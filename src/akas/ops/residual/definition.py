@@ -78,3 +78,41 @@ for _kind in ("normalized_block_mix", "message_blend"):
     IMPLEMENTATIONS += (
         Implementation(_kind, "akas.ops.residual.kernel", "reference", factory=_kind),
     )
+
+
+def lower(graph, commit, settings, *, provider, target):
+    """Fold private mtp_cast staging into residual concatenate producers."""
+    if set(settings) - {"fused_staging"}:
+        raise ValueError("unknown residual policy")
+    if type(settings.get("fused_staging", False)) is not bool:
+        raise ValueError("residual staging fusion must be a boolean")
+    if settings.get("fused_staging"):
+        if provider != "cuda" or graph.contract != "reference":
+            raise ValueError(
+                "residual staging fusion currently requires CUDA reference arithmetic"
+            )
+        from akas.compilation.storage import fuse_output_casts
+
+        # concatenate emits output_dtype; head_gate and the linear/MoE producers do
+        # not, so only concatenate->mtp_cast folds without touching hash-locked kernels.
+        graph = fuse_output_casts(
+            graph, {"concatenate": -1}, cast_kind="mtp_cast", dtype="bfloat16"
+        )
+    return graph, commit
+
+
+def search_policies(graph, commit, *, provider, target):
+    if provider != "cuda" or graph.contract != "reference":
+        return []
+    from akas.graph import Graph
+    from akas.compilation.storage import fuse_output_casts
+
+    candidate = fuse_output_casts(
+        Graph.from_metadata(graph.metadata()),
+        {"concatenate": -1},
+        cast_kind="mtp_cast",
+        dtype="bfloat16",
+    )
+    if len(candidate.calls) >= len(graph.calls):
+        return []
+    return [{"fused_staging": True}]

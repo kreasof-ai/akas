@@ -43,13 +43,28 @@ def fuse_output_casts(graph, producers, *, cast_kind, dtype):
         producer = calls[producer_index]
         if producer.kind not in producers:
             continue
-        output = (
+        references = (*producer.arguments, *producer.bindings.values())
+        if sum(name in family for name in references) != 1:
+            continue
+        # Resolve the producer output that feeds this cast. Prefer the declared
+        # positional output (or explicit ``out`` binding); otherwise fall back to
+        # the unique producer argument that lives in the cast's storage family,
+        # which covers multi-output producers such as head_gate.
+        declared = (
             producer.bindings.get("out")
             if producer.bindings
             else producer.arguments[producers[producer.kind]]
+            if producers[producer.kind] is not None
+            else None
         )
-        references = (*producer.arguments, *producer.bindings.values())
-        if output not in family or sum(name in family for name in references) != 1:
+        if declared in family:
+            output = declared
+        else:
+            members = [name for name in references if name in family]
+            if len(members) != 1:
+                continue
+            output = members[0]
+        if output not in family:
             continue
         calls[producer_index] = replace(
             producer,
