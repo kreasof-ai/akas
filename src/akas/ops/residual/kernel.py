@@ -186,6 +186,77 @@ def normalized_block_mix(spec, schedule):
     return compute
 
 
+def block_mix_rms(spec, schedule):
+    """Fuse normalized_block_mix -> rms into one decode kernel.
+
+    Applies the learned-query softmax over the RMS-normalized residual bank
+    blocks (exactly as ``normalized_block_mix``), then RMS-normalizes the mix
+    against ``weight`` (exactly as ``rms``). Reads the bank as-is; the per-block
+    normalization, softmax, and outer reduction preserve the reference rounding.
+    """
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, width, blocks = (p[name] for name in ("r", "c", "blocks"))
+    queries, index = p["queries"], p["index"]
+    eps = p["eps"]
+    tile = 1 << (width - 1).bit_length()
+    weight_dtype = p.get("weight_dtype", "bfloat16")
+    output_dtype = p.get("output_dtype", "bfloat16")
+
+    @kernel
+    def compute(
+        bank: Tensor((rows, blocks, width), "float32"),
+        query: Tensor((queries, width), "float32"),
+        weight: Tensor((width,), weight_dtype),
+    ) -> Tensor((rows, width), output_dtype):
+        out = output((rows, width), output_dtype)
+        with T.Kernel(rows, threads=128) as row:
+            values = T.alloc_fragment((blocks, tile), "float32")
+            products = T.alloc_fragment((blocks, tile), "float32")
+            norms = T.alloc_fragment((blocks,), "float32")
+            scores = T.alloc_fragment((blocks,), "float32")
+            maximum = T.alloc_fragment((1,), "float32")
+            denominator = T.alloc_fragment((1,), "float32")
+            mixed = T.alloc_fragment((tile,), "float32")
+            squares = T.alloc_fragment((tile,), "float32")
+            total = T.alloc_fragment((1,), "float32")
+            for b, c in T.Parallel(blocks, tile):
+                values[b, c] = T.if_then_else(c < width, bank[row, b, c], 0.0)
+                products[b, c] = values[b, c] * values[b, c]
+            T.reduce_sum(products, norms, dim=1)
+            for b, c in T.Parallel(blocks, tile):
+                values[b, c] *= T.rsqrt(norms[b] / width + eps)
+                products[b, c] = T.if_then_else(
+                    c < width, values[b, c] * query[index, c], 0.0
+                )
+            T.reduce_sum(products, scores, dim=1)
+            for b in T.Parallel(blocks):
+                scores[b] *= width**-0.5
+            T.reduce_max(scores, maximum, dim=0)
+            for b in T.Parallel(blocks):
+                scores[b] = T.exp(scores[b] - maximum[0])
+            T.reduce_sum(scores, denominator, dim=0)
+            for b, c in T.Parallel(blocks, tile):
+                products[b, c] = values[b, c] * scores[b]
+            T.reduce_sum(products, mixed, dim=0)
+            # Outer RMS over the mixed row.
+            for c in T.Parallel(tile):
+                mixed[c] = T.if_then_else(c < width, mixed[c] / denominator[0], 0.0)
+                squares[c] = mixed[c] * mixed[c]
+            T.reduce_sum(squares, total, dim=0)
+            for c in T.Parallel(tile):
+                if c < width:
+                    out[row, c] = (
+                        mixed[c]
+                        * T.rsqrt(total[0] / width + eps)
+                        * T.cast(weight[c], "float32")
+                    )
+        return out
+
+    return compute
+
+
 def message_blend(spec, schedule):
     """Apply separate bounded forget and gain gates to two residual streams."""
     import tilelang.language as T

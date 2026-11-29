@@ -1,6 +1,29 @@
 """Independent numerical and state qualification for residual."""
 
 
+def block_mix_rms_validation(kind, p, signature):
+    """Reference for the fused normalized_block_mix -> rms kernel."""
+    import numpy as np
+    from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    rows, width, blocks, eps = (p[name] for name in ("r", "c", "blocks", "eps"))
+    query = values["query"].astype("float64")
+    index = p["index"]
+    bank = values["bank"].astype("float64")
+    normalized = bank / np.sqrt(np.mean(bank**2, axis=-1, keepdims=True) + eps)
+    scores = normalized @ query[index] / np.sqrt(width)
+    gates = np.exp(scores - scores.max(axis=-1, keepdims=True))
+    gates /= gates.sum(axis=-1, keepdims=True)
+    mixed = np.einsum("rb,rbc->rc", gates, normalized)
+    total = np.sum(mixed**2, axis=-1, keepdims=True)
+    out = mixed / np.sqrt(total / width + eps) * values["weight"].astype("float64")
+    if p.get("output_dtype", "bfloat16") == "bfloat16":
+        out = decode_bfloat16(encode_bfloat16(out.astype("float32")))
+    return ValidationCase(values, {**values, "out": out.astype("float32")})
+
+
 def validation(kind, p, signature):
     from akas.validation import ValidationCase, sample_arguments
 

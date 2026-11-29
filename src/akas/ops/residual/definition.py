@@ -4,6 +4,7 @@ from akas.kernels.spec import OutputABI
 from akas.kernels.spec import Implementation
 from akas.ops.residual.validation import validation
 from akas.ops.residual.validation import bank_validation
+from akas.ops.residual.validation import block_mix_rms_validation
 from akas.ops.residual.validation import block_mix_validation
 from akas.ops.residual.validation import scaled_residual_validation
 
@@ -79,18 +80,96 @@ for _kind in ("normalized_block_mix", "message_blend"):
         Implementation(_kind, "akas.ops.residual.kernel", "reference", factory=_kind),
     )
 
+# Fused concatenate -> normalized_block_mix -> rms decode kernel.
+OUTPUT_ARGUMENTS["reference"]["block_mix_rms"] = OutputABI((-1,), ("out",))
+VALIDATIONS["block_mix_rms"] = block_mix_rms_validation
+IMPLEMENTATIONS += (
+    Implementation(
+        "block_mix_rms",
+        "akas.ops.residual.kernel",
+        "reference",
+        factory="block_mix_rms",
+    ),
+)
+
+
+def fuse_block_mix_rms(graph):
+    """Merge normalized_block_mix -> rms into block_mix_rms.
+
+    The fused kernel reads the residual bank and folds the outer rms, so the
+    separate rms disappears. Only single-use, reference-contract windows where
+    the mix output feeds exactly one rms are rewritten.
+    """
+    from dataclasses import replace
+
+    calls = list(graph.calls)
+
+    def owner(name):
+        return graph.storage_owner(name)
+
+    consumers = {}
+    for i, call in enumerate(calls):
+        for name in (*call.arguments, *call.bindings.values()):
+            consumers.setdefault(owner(name), []).append(i)
+    result, index = [], 0
+    while index < len(calls):
+        window = calls[index : index + 2]
+        if (
+            len(window) == 2
+            and window[0].kind == "normalized_block_mix"
+            and window[1].kind == "rms"
+            and not any(call.bindings for call in window)
+            and graph.contract == "reference"
+        ):
+            mix, rms = window
+            mixed = owner(mix.arguments[-1])
+            if (
+                len(mix.arguments) == 3
+                and len(rms.arguments) == 3
+                and owner(rms.arguments[0]) == mixed
+                and consumers.get(mixed, []) == [index, index + 1]
+            ):
+                parameters = dict(rms.parameters)
+                parameters.update(
+                    blocks=mix.parameters["blocks"],
+                    queries=mix.parameters["queries"],
+                    index=mix.parameters["index"],
+                    eps=mix.parameters["eps"],
+                    weight_dtype=graph.buffers[rms.arguments[1]].dtype,
+                    output_dtype=graph.buffers[rms.arguments[-1]].dtype,
+                )
+                result.append(
+                    replace(
+                        rms,
+                        kind="block_mix_rms",
+                        parameters=parameters,
+                        arguments=(
+                            mix.arguments[0],
+                            mix.arguments[1],
+                            rms.arguments[1],
+                            rms.arguments[-1],
+                        ),
+                    )
+                )
+                index += 2
+                continue
+        result.append(calls[index])
+        index += 1
+    graph.calls = result
+    return graph
+
 
 def lower(graph, commit, settings, *, provider, target):
     """Fold private mtp_cast staging into residual concatenate producers."""
-    if set(settings) - {"fused_staging"}:
+    if set(settings) - {"fused_staging", "fused_mix_rms"}:
         raise ValueError("unknown residual policy")
-    if type(settings.get("fused_staging", False)) is not bool:
-        raise ValueError("residual staging fusion must be a boolean")
+    for key in ("fused_staging", "fused_mix_rms"):
+        if type(settings.get(key, False)) is not bool:
+            raise ValueError(f"residual {key} fusion must be a boolean")
+    if provider != "cuda" or graph.contract != "reference":
+        if settings.get("fused_staging") or settings.get("fused_mix_rms"):
+            raise ValueError("residual fusion requires CUDA reference arithmetic")
     if settings.get("fused_staging"):
-        if provider != "cuda" or graph.contract != "reference":
-            raise ValueError(
-                "residual staging fusion currently requires CUDA reference arithmetic"
-            )
         from akas.compilation.storage import fuse_output_casts
 
         # concatenate emits output_dtype; head_gate and the linear/MoE producers do
@@ -98,6 +177,8 @@ def lower(graph, commit, settings, *, provider, target):
         graph = fuse_output_casts(
             graph, {"concatenate": -1}, cast_kind="mtp_cast", dtype="bfloat16"
         )
+    if settings.get("fused_mix_rms"):
+        graph = fuse_block_mix_rms(graph)
     return graph, commit
 
 
@@ -107,12 +188,16 @@ def search_policies(graph, commit, *, provider, target):
     from akas.graph import Graph
     from akas.compilation.storage import fuse_output_casts
 
-    candidate = fuse_output_casts(
+    policies = []
+    staged = fuse_output_casts(
         Graph.from_metadata(graph.metadata()),
         {"concatenate": -1},
         cast_kind="mtp_cast",
         dtype="bfloat16",
     )
-    if len(candidate.calls) >= len(graph.calls):
-        return []
-    return [{"fused_staging": True}]
+    if len(staged.calls) < len(graph.calls):
+        policies.append({"fused_staging": True})
+    mixed = fuse_block_mix_rms(Graph.from_metadata(graph.metadata()))
+    if len(mixed.calls) < len(graph.calls):
+        policies.append({"fused_mix_rms": True})
+    return policies
