@@ -15,6 +15,7 @@ def compose(
     phase=None,
     kv_dtype="bfloat16",
     reuse_residual_banks=True,
+    weight_layout="row-major",
 ):
     from math import prod
     from akas.graph import Graph
@@ -22,6 +23,8 @@ def compose(
     config = checkpoint.config
     if provider != "cuda" or kv_dtype != "bfloat16":
         raise ValueError("Inkling 2 Mini text requires CUDA and BF16 KV")
+    if weight_layout not in ("row-major", "tile-major"):
+        raise ValueError("Inkling 2 Mini weight layout must be row-major or tile-major")
     if phase not in (None, "decode", "prefill"):
         raise ValueError("Inkling 2 Mini supports autoregressive text phases")
     if (
@@ -364,16 +367,19 @@ def compose(
                 if encoding == "nvfp4"
                 else ("_scale",)
             )
+            moe_params = dict(
+                **tile_params,
+                o=columns,
+                k=depth,
+                encoding=encoding,
+                routed_input=routed,
+            )
+            if encoding == "nvfp4" and weight_layout == "tile-major":
+                moe_params["weight_tile_major"] = True
             out = graph.buffer(dest + "." + part, (count, top, columns), "float32")
             graph(
                 "block_scaled_experts",
-                dict(
-                    **tile_params,
-                    o=columns,
-                    k=depth,
-                    encoding=encoding,
-                    routed_input=routed,
-                ),
+                moe_params,
                 input_,
                 weight(name),
                 *(weight(name + suffix) for suffix in suffixes),

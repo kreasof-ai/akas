@@ -6,7 +6,10 @@ from .validation import validation
 from akas.quantization.formats import Format, Storage
 
 
-def layout(shape):
+def layout(shape, **_options):
+    # Storage shape is identical for row-major and tile-major (same buffers, same
+    # sizes; tile-major only permutes bytes within the payload), so layout options
+    # do not change the declared storage.
     if len(shape) != 3 or shape[-1] % 16:
         raise ValueError("NVFP4 expert weights require complete 16-value blocks")
     experts, rows, depth = shape

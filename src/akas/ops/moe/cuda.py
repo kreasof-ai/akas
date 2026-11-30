@@ -1510,8 +1510,9 @@ def block_scaled_experts(spec, schedule):
         p[key] for key in ("r", "top", "experts", "o", "k")
     )
     routed = p.get("routed_input", False)
+    bind_options = {"tile_major": True} if p.get("weight_tile_major") else {}
     layout = get("weights", p["encoding"]).bind(
-        (experts, columns, depth), provider="cuda"
+        (experts, columns, depth), provider="cuda", **bind_options
     )
     values, scale = layout.storage.buffers[:2]
     read = (

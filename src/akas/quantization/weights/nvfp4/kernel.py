@@ -1,6 +1,36 @@
 """Unpack low-nibble-first E2M1 and apply the two weight scales."""
 
 
+def _tile_major(values, shape, width, *, grain):
+    """Permute ``(experts*rows, width)`` row-major into grain-tile-major flat order.
+
+    Pure byte permutation: ``[expert][row_block][k_block][row_in_tile][col_in_tile]``.
+    ``width`` is the per-row element count (packed words or scale bytes) for one
+    ``grain``-deep k-strip is ``width * grain // depth`` per grain tile.
+    """
+    import numpy as np
+
+    experts, rows, depth = shape
+    if rows % grain or depth % grain:
+        raise ValueError("tile-major repack grain must divide rows and depth")
+    nbx, nbk = rows // grain, depth // grain
+    per = width * grain // depth  # elements per (grain row) x (grain k) tile row
+    v6 = values.reshape(experts, nbx, grain, nbk, per)
+    return np.ascontiguousarray(v6.transpose(0, 1, 3, 2, 4)).reshape(-1)
+
+
+def repack_tile_major_words(words, shape, *, grain=64):
+    """Reorder packed words ``(experts*rows, depth//8)`` uint32 to grain-tile-major."""
+    experts, rows, depth = shape
+    return _tile_major(words, shape, depth // 8, grain=grain)
+
+
+def repack_tile_major_scales(scales, shape, *, grain=64):
+    """Reorder scale bytes ``(experts*rows, depth//16)`` uint8 to grain-tile-major."""
+    experts, rows, depth = shape
+    return _tile_major(scales, shape, depth // 16, grain=grain)
+
+
 def bind(shape):
     import tilelang.language as T
 

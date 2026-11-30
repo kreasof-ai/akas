@@ -6,7 +6,13 @@ from types import MappingProxyType
 import numpy as np
 from akas.checkpoints.safetensors import upload_bits
 
-DTYPES = {"BF16": "bfloat16", "F32": "float32", "F16": "float16", "F8_E4M3": "uint8", "U8": "uint8"}
+DTYPES = {
+    "BF16": "bfloat16",
+    "F32": "float32",
+    "F16": "float16",
+    "F8_E4M3": "uint8",
+    "U8": "uint8",
+}
 
 
 class UploadBatch:
@@ -45,15 +51,25 @@ class UploadBatch:
 def upload_packed(device, checkpoint, *, layouts=None, placements=None, arena=False):
     layouts = dict(layouts or {})
     placements = dict(placements or {})
-    if placements.keys() - checkpoint.tensors.keys() or set(placements.values()) - {"device", "host"}:
+    if placements.keys() - checkpoint.tensors.keys() or set(placements.values()) - {
+        "device",
+        "host",
+    }:
         raise ValueError("invalid packed weight placement")
     if layouts.keys() - checkpoint.tensors.keys():
         raise ValueError("upload layout references an unknown tensor")
     allocation = None
     if arena:
         from akas.memory.arena import UploadArena
-        allocation = UploadArena(device, [info.nbytes for name, info in checkpoint.tensors.items()
-                                         if placements.get(name) != "host"])
+
+        allocation = UploadArena(
+            device,
+            [
+                info.nbytes
+                for name, info in checkpoint.tensors.items()
+                if placements.get(name) != "host"
+            ],
+        )
     weights = {}
     try:
         with UploadBatch(device) as transfers:
@@ -78,6 +94,7 @@ def upload_packed(device, checkpoint, *, layouts=None, placements=None, arena=Fa
                     raw = pack_words(raw)
                 if placements.get(name) == "host":
                     from akas.memory.mapped import from_numpy
+
                     weights[name] = from_numpy(device, raw)
                 elif allocation is not None:
                     weights[name] = allocation.upload(raw)
@@ -116,9 +133,17 @@ def convert_storage(raw, source_dtype, target_dtype):
     return np.ascontiguousarray(values.astype(target_dtype)).view("uint8")
 
 
-def upload_shards(device, tensors, wanted, layouts, *, conversions=None):
-    """Map one shard at a time and copy bytes into declared grouped layouts."""
+def upload_shards(
+    device, tensors, wanted, layouts, *, conversions=None, transforms=None
+):
+    """Map one shard at a time and copy bytes into declared grouped layouts.
+
+    ``transforms`` maps a tensor name to a callable ``transform(raw_u8) -> bytes``
+    applied to that tensor's host bytes before the HtoD copy (e.g. a bit-exact
+    weight-layout repack). The callable must preserve the declared byte count.
+    """
     conversions = dict(conversions or {})
+    transforms = dict(transforms or {})
     groups = {layouts[name][0] for name in wanted}
     if conversions.keys() - groups:
         raise ValueError("weight conversion names an undeclared storage group")
@@ -148,8 +173,10 @@ def upload_shards(device, tensors, wanted, layouts, *, conversions=None):
             ):
                 # Preserve logical destinations while visiting file pages in
                 # physical order, independent of expert or projection grouping.
-                sources = sorted((name for name in wanted if tensors[name].shard == shard),
-                                 key=lambda name: tensors[name].offset)
+                sources = sorted(
+                    (name for name in wanted if tensors[name].shard == shard),
+                    key=lambda name: tensors[name].offset,
+                )
                 for name in sources:
                     info = tensors[name]
                     group, offset, _ = layouts[name]
@@ -161,6 +188,14 @@ def upload_shards(device, tensors, wanted, layouts, *, conversions=None):
                         # CUDA pins them for DMA. Direct copies from cold mappings
                         # can serialize storage faults inside the driver.
                         data = view.copy() if group not in conversions else view
+                        if name in transforms:
+                            data = np.ascontiguousarray(
+                                transforms[name](np.ascontiguousarray(data))
+                            )
+                            if data.nbytes != info.nbytes:
+                                raise ValueError(
+                                    f"weight transform changed byte count for {name}"
+                                )
                         destination_offset = offset
                         if group in conversions:
                             data = convert_storage(

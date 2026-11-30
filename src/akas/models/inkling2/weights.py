@@ -168,6 +168,11 @@ class Inkling2MiniCheckpoint:
         self.tokenizer = (
             _InklingTokenizer.from_pretrained(directory) if tokenizer else None
         )
+        # Weight layout uploaded to the device. "row-major" is the checkpoint's
+        # native GGUF layout; "tile-major" repacks nvfp4 expert banks into
+        # grain-tile-contiguous order for the coalesced decoders. Compose reads
+        # this to request the matching weight decoder.
+        self.weight_layout = "row-major"
 
     def inventory(self):
         from collections import Counter
@@ -187,11 +192,74 @@ class Inkling2MiniCheckpoint:
         tensor = self._tensors[name]
         return graph.buffer(name, tensor.shape, _DTYPES[tensor.dtype], role="weight")
 
-    def upload(self, device, *, weights=None):
+    def _tile_major_transforms(self, wanted):
+        """Per-tensor bit-exact repack into grain-tile-major for nvfp4 expert banks.
+
+        Only the nvfp4 expert weight payloads and their block scales are repacked;
+        the per-expert amax and denominator keep their (experts,)/(1,) shapes.
+        """
+        from akas.quantization.weights.nvfp4.kernel import (
+            repack_tile_major_scales,
+            repack_tile_major_words,
+        )
+
+        experts = self.config.experts
+        width = self.config.width
+        intermediate = self.config.expert_width
+        # part -> (columns, depth) for the two expert projections.
+        geometry = {
+            "w13": (2 * intermediate, width),
+            "w2": (width, intermediate),
+        }
+        transforms = {}
+        for name in wanted:
+            if not name.startswith(_PREFIX) or ".mlp.experts." not in name:
+                continue
+            part = name.rsplit(".mlp.experts.", 1)[1]
+            base, _, suffix = part.partition("_weight")
+            if base not in geometry:
+                continue
+            columns, depth = geometry[base]
+            shape = (experts, columns, depth)
+            if suffix == "" and name.endswith("_weight"):
+                # (experts, columns, depth//2) uint8 -> words (experts*columns, depth//8)
+                def weight_transform(raw, shape=shape, depth=depth):
+                    words = raw.view("uint32").reshape(-1, depth // 8)
+                    words_tm = repack_tile_major_words(words, shape)
+                    return words_tm.view("uint8").reshape(raw.shape)
+
+                transforms[name] = weight_transform
+            elif suffix == "_scale":
+                # (experts, columns, depth//16) uint8 scales
+                def scale_transform(raw, shape=shape, depth=depth):
+                    scales = raw.reshape(-1, depth // 16)
+                    scales_tm = repack_tile_major_scales(scales, shape)
+                    return scales_tm.reshape(raw.shape)
+
+                transforms[name] = scale_transform
+        return transforms
+
+    def program_upload_options(self, weights, *, model_options):
+        layout = model_options.get("weight_layout", "row-major")
+        if layout not in ("row-major", "tile-major"):
+            raise ValueError("weight layout must be row-major or tile-major")
+        return dict(weight_layout=layout) if layout != "row-major" else {}
+
+    def upload(self, device, *, weights=None, weight_layout="row-major"):
         from akas.checkpoints.upload import upload_shards
 
         if device.info["provider"] != "cuda":
             raise ValueError("Inkling 2 Mini requires CUDA")
         wanted = tuple(self._tensors) if weights is None else tuple(weights)
         layouts = {name: (name, 0, self._tensors[name].shape) for name in wanted}
-        return upload_shards(device, self._tensors, wanted, layouts)
+        if weight_layout not in ("row-major", "tile-major"):
+            raise ValueError("invalid Inkling 2 Mini weight layout")
+        transforms = (
+            self._tile_major_transforms(wanted)
+            if weight_layout == "tile-major"
+            else None
+        )
+        self.weight_layout = weight_layout
+        return upload_shards(
+            device, self._tensors, wanted, layouts, transforms=transforms
+        )
