@@ -1,0 +1,198 @@
+{
+  "metadata": {
+    "runtime": "akas",
+    "model": "thinkingmachines/Inkling-2-Mini",
+    "provider": "cuda",
+    "target": "sm_89",
+    "purpose": "native-engine-phase-comparison",
+    "mode": "ar",
+    "weight_format": "nvfp4-mxfp8",
+    "kv_dtype": "bfloat16",
+    "protocol": "native-engine-phase-wall-time-v1",
+    "model_throughput_qualified": false,
+    "device": {
+      "name": "NVIDIA L40S",
+      "memory_mib": 46068,
+      "driver": "595.112.07"
+    },
+    "measurement_date_utc": "2026-11-30",
+    "checkpoint_source": {
+      "repo": "thinkingmachines/Inkling-2-Mini",
+      "revision": "c9d028302cd0f035fdf8e7e91f089a4ce94d2195"
+    },
+    "checkpoint_sha256": "98081592b0d0b229ca4abc584c7bf01cb2e6eb30259f5923cff6fd7b1ecaf8e7",
+    "warmup": 1,
+    "repeats": 3,
+    "graphs": true,
+    "prompt_seed": "17 + batch * 4099 + 2048",
+    "prompt_vocab": 200058,
+    "sampling": {
+      "temperature": 0,
+      "ignore_eos": true,
+      "output_tokens": 128
+    },
+    "dependencies": {
+      "vllm": "0.34.1rc1.dev248+g8c102bebd",
+      "sglang": "0.5.6.post3.dev15594+gffc106df9"
+    },
+    "sglang_ada_source_sha256": "62bbbf18a0cee33cbfa0ec0c953b91b8b02a702b8d8b9884e7d8f840f009d307",
+    "program_sha256": {
+      "tile-major": "32b3ba85139d30ab3e2ee86bdf38fc9621255d9fb36e8896bbe78ff4a2bde5e0",
+      "hybrid-lane-mma-recon": "8e3bf79289c985c63af4667badd17a6d90418d64ddfba54d843b98605d391a5b"
+    }
+  },
+  "results": [
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 128
+      },
+      "status": "ok",
+      "model_throughput_qualified": false,
+      "prompt_digest": "bc7642647a27587fc39b61d7732ad2fc50b029ca339f15c9ec1f4431d0234caa",
+      "prefill_variant": "tile-major",
+      "decode_variant": "hybrid-lane-mma-recon",
+      "samples": [
+        {
+          "repetition": 1,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 0.31846463100009714,
+          "decode_seconds": 1.9687376340007177,
+          "prefill_tokens_per_second": 6430.855425195947,
+          "decode_tokens_per_second": 64.50834169402265
+        },
+        {
+          "repetition": 2,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 0.31815189700137125,
+          "decode_seconds": 1.9685826419990917,
+          "prefill_tokens_per_second": 6437.176767772575,
+          "decode_tokens_per_second": 64.51342061567289
+        },
+        {
+          "repetition": 3,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 0.31794190499931574,
+          "decode_seconds": 1.9687097300011374,
+          "prefill_tokens_per_second": 6441.428348378323,
+          "decode_tokens_per_second": 64.5092560191322
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 2048,
+        "generated": 128
+      },
+      "status": "ok",
+      "model_throughput_qualified": false,
+      "prompt_digest": "ca50cd968f3d1ed6f6b1ec34cb52b7c94cc96fcad110d7fd992501535ac82e35",
+      "prefill_variant": "hybrid-lane-mma-recon",
+      "decode_variant": "tile-major",
+      "samples": [
+        {
+          "repetition": 1,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 1.3160688890020538,
+          "decode_seconds": 2.612233659001504,
+          "prefill_tokens_per_second": 6224.598171461841,
+          "decode_tokens_per_second": 194.46958668857255
+        },
+        {
+          "repetition": 2,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 1.3165232710016426,
+          "decode_seconds": 2.6117529530019965,
+          "prefill_tokens_per_second": 6222.449827086862,
+          "decode_tokens_per_second": 194.50537977418406
+        },
+        {
+          "repetition": 3,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 1.318626475000201,
+          "decode_seconds": 2.611955927000963,
+          "prefill_tokens_per_second": 6212.525044288035,
+          "decode_tokens_per_second": 194.49026484274697
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 16,
+        "prompt": 2048,
+        "generated": 128
+      },
+      "status": "ok",
+      "model_throughput_qualified": false,
+      "prompt_digest": "a21e52f4cf5e86fe594e9029f804535a2d557bb451131657c5f25a4293867e0a",
+      "prefill_variant": "hybrid-lane-mma-recon",
+      "decode_variant": "tile-major",
+      "samples": [
+        {
+          "repetition": 1,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 5.268159238999942,
+          "decode_seconds": 3.9383301149973704,
+          "prefill_tokens_per_second": 6220.009402415172,
+          "decode_tokens_per_second": 515.954717016239
+        },
+        {
+          "repetition": 2,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 5.257405642001686,
+          "decode_seconds": 3.938411864997761,
+          "prefill_tokens_per_second": 6232.731927362566,
+          "decode_tokens_per_second": 515.9440072937001
+        },
+        {
+          "repetition": 3,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 5.248540955999488,
+          "decode_seconds": 3.9388907749998907,
+          "prefill_tokens_per_second": 6243.258893225106,
+          "decode_tokens_per_second": 515.881276245863
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 64,
+        "prompt": 2048,
+        "generated": 128
+      },
+      "status": "ok",
+      "model_throughput_qualified": false,
+      "prompt_digest": "98afc89df4014bb96a3819b7b613edfd3645d3179a2445589970bb490999ff09",
+      "prefill_variant": "hybrid-lane-mma-recon",
+      "decode_variant": "tile-major",
+      "samples": [
+        {
+          "repetition": 1,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 20.990901385001052,
+          "decode_seconds": 7.716991221001081,
+          "prefill_tokens_per_second": 6244.229230368204,
+          "decode_tokens_per_second": 1053.2602366943734
+        },
+        {
+          "repetition": 2,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 21.020686210998974,
+          "decode_seconds": 7.712469697002234,
+          "prefill_tokens_per_second": 6235.381599075353,
+          "decode_tokens_per_second": 1053.877722613196
+        },
+        {
+          "repetition": 3,
+          "phase_protocol": "native-engine-phase-wall-time-v1",
+          "prefill_seconds": 21.081395484001405,
+          "decode_seconds": 7.715415648999624,
+          "prefill_tokens_per_second": 6217.4252221334245,
+          "decode_tokens_per_second": 1053.4753239190518
+        }
+      ]
+    }
+  ]
+}
