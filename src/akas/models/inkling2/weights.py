@@ -204,33 +204,36 @@ class Inkling2MiniCheckpoint:
         )
 
         experts = self.config.experts
-        width = self.config.width
-        intermediate = self.config.expert_width
-        # part -> (columns, depth) for the two expert projections.
-        geometry = {
-            "w13": (2 * intermediate, width),
-            "w2": (width, intermediate),
-        }
         transforms = {}
         for name in wanted:
             if not name.startswith(_PREFIX) or ".mlp.experts." not in name:
                 continue
             part = name.rsplit(".mlp.experts.", 1)[1]
             base, _, suffix = part.partition("_weight")
-            if base not in geometry:
+            # Only nvfp4 expert payloads/scales are repacked (mxfp8 layers use a
+            # different codec and are left row-major); amax/denominator keep their
+            # (experts,)/(1,) shapes. Geometry is derived from each tensor's own
+            # shape, not a hardcoded per-part mapping.
+            base_weight_name = name[: len(name) - len(suffix)] if suffix else name
+            if self._formats.get(base_weight_name) != "nvfp4":
                 continue
-            columns, depth = geometry[base]
-            shape = (experts, columns, depth)
-            if suffix == "" and name.endswith("_weight"):
-                # (experts, columns, depth//2) uint8 -> words (experts*columns, depth//8)
+            declared = self._tensors[name].shape
+            if suffix == "" and name.endswith("_weight") and len(declared) == 3:
+                e, columns, packed = declared
+                depth = packed * 2  # payload stores depth//2 packed nibbles
+                shape = (e, columns, depth)
+
                 def weight_transform(raw, shape=shape, depth=depth):
                     words = raw.view("uint32").reshape(-1, depth // 8)
                     words_tm = repack_tile_major_words(words, shape)
                     return words_tm.view("uint8").reshape(raw.shape)
 
                 transforms[name] = weight_transform
-            elif suffix == "_scale":
-                # (experts, columns, depth//16) uint8 scales
+            elif suffix == "_scale" and len(declared) == 3:
+                e, columns, spacked = declared
+                depth = spacked * 16  # scales store depth//16 block bytes
+                shape = (e, columns, depth)
+
                 def scale_transform(raw, shape=shape, depth=depth):
                     scales = raw.reshape(-1, depth // 16)
                     scales_tm = repack_tile_major_scales(scales, shape)
