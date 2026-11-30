@@ -1804,4 +1804,18 @@ IMPLEMENTATIONS += (
         "reference",
         factory="relative_decode_grouped",
     ),
+    Implementation(
+        "relative_decode_grouped",
+        "akas.ops.attention.cuda",
+        "reference",
+        factory="relative_decode_grouped",
+        name="attention.cuda.relative_decode_contiguous",
+        targets=("sm_89",),
+        priority=20,
+        required=("r", "capacity", "extent"),
+        defaults=(("bulk_cache", True),),
+        accepts=lambda p: (
+            p["r"] >= 64 or (p["r"] >= 16 and p["capacity"] > p["extent"])
+        ),
+    ),
 )

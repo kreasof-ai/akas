@@ -4186,6 +4186,7 @@ def relative_decode_grouped(spec, schedule):
         with T.Kernel(kv_heads, splits, rows, threads=128) as (kv_head, split, row):
             current = positions[row]
             start = T.max(current + 1 - capacity, 0) + split * tile
+            cache_start = start % capacity
             query = T.alloc_shared((queries, depth), "bfloat16")
             keys = T.alloc_shared((tile, depth), "bfloat16")
             values = T.alloc_shared((tile, depth), "bfloat16")
@@ -4198,17 +4199,28 @@ def relative_decode_grouped(spec, schedule):
             for i, d in T.Parallel(queries, depth):
                 head = kv_head * group + T.min(i, group - 1)
                 query[i, d] = T.if_then_else(i < group, q[row, head * depth + d], 0.0)
-            for j, d in T.Parallel(tile, depth):
-                position = start + j
-                if enabled[row] == 0 or position > current:
-                    keys[j, d] = 0
-                    values[j, d] = 0
-                elif position == current:
-                    keys[j, d] = k[row, kv_head * depth + d]
-                    values[j, d] = v[row, kv_head * depth + d]
-                else:
-                    keys[j, d] = kc[row, kv_head, position % capacity, d]
-                    values[j, d] = vc[row, kv_head, position % capacity, d]
+            # Whole cached tiles can use contiguous copies. Wraps and the
+            # current token still need the indexed load below.
+            if (
+                p.get("bulk_cache", False)
+                and enabled[row] != 0
+                and start + tile <= current
+                and cache_start + tile <= capacity
+            ):
+                T.copy(kc[row, kv_head, cache_start : cache_start + tile, :], keys)
+                T.copy(vc[row, kv_head, cache_start : cache_start + tile, :], values)
+            else:
+                for j, d in T.Parallel(tile, depth):
+                    position = start + j
+                    if enabled[row] == 0 or position > current:
+                        keys[j, d] = 0
+                        values[j, d] = 0
+                    elif position == current:
+                        keys[j, d] = k[row, kv_head * depth + d]
+                        values[j, d] = v[row, kv_head * depth + d]
+                    else:
+                        keys[j, d] = kc[row, kv_head, position % capacity, d]
+                        values[j, d] = vc[row, kv_head, position % capacity, d]
             T.gemm(query, keys, scores, transpose_B=True, clear_accum=True)
 
             for i, j in T.Parallel(queries, tile):
