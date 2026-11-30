@@ -800,6 +800,23 @@ def block_scaled_expert_validation(kind, p, signature):
         weights = bf16(decode_rows(*args))
         source = values["x"][rr, rank] if p["routed_input"] else values["x"][rr]
         out[rr, rank] = source @ weights.T
+    if p.get("weight_tile_major"):
+        # The expected output above is computed from the row-major bank. The kernel
+        # under test reads the grain-tile-major layout, so repack the generated
+        # payload/scales before launch. The repack is a pure byte permutation
+        # (bit-exact), so the expected output is unchanged.
+        from akas.quantization.weights.nvfp4.kernel import (
+            repack_tile_major_scales,
+            repack_tile_major_words,
+        )
+
+        shape = (experts, p["o"], p["k"])
+        words = values["w"].reshape(experts * p["o"], p["k"] // 2).view("uint32")
+        scales = values["scale"].reshape(experts * p["o"], p["k"] // 16)
+        words_tm = repack_tile_major_words(words, shape)
+        scales_tm = repack_tile_major_scales(scales, shape)
+        values["w"] = words_tm.view("uint8").reshape(values["w"].shape)
+        values["scale"] = scales_tm.reshape(values["scale"].shape)
     return ValidationCase(values, {**values, "out": out}, atol=0.003, rtol=0.003)
 
 
