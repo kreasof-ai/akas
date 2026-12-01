@@ -488,6 +488,18 @@ IMPLEMENTATIONS += (
         accepts=lambda p: p["c"] % 128 == 0,
         name="normalization.webgpu.affine_layer_norm",
     ),
+    Implementation(
+        "affine_layer_norm",
+        "akas.ops.normalization.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=25,
+        factory="affine_layer_norm",
+        defaults=(("threads", 64),),
+        space=(("threads", (64, 32)),),
+        accepts=lambda p: p["c"] % 64 == 0 and p["c"] % 128 != 0,
+        name="normalization.webgpu.affine_layer_norm_64",
+    ),
 )
 
 OUTPUT_ARGUMENTS["reference"]["post_add_rms"] = OutputABI((-2, -1), ("hidden", "out"))

@@ -1,0 +1,32 @@
+{
+  "id": "loopdet-s",
+  "model": "LoopDet-S",
+  "modes": [
+    "vision"
+  ],
+  "weights": {
+    "f32": {
+      "path": "build/checkpoints/loopdvr/loopdet-s.pth",
+      "source": {
+        "repo": "Siruuui/LoopDVR_Weights",
+        "release": "v1.0",
+        "file": "loopdet-s.pth",
+        "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopdet-s.pth"
+      },
+      "sha256": "67b11c0d6b20096362b6f3e6930bd9748a4083cc3e4affa93c8689bf29c3d307"
+    }
+  },
+  "runtime_options": {
+    "akas": {
+      "definition": "akas.models.loopdvr:LoopDVR",
+      "vision_factory": "akas.models.loopdvr.interface:service",
+      "profile": "vision",
+      "task": "detection",
+      "resolution": [
+        640,
+        640
+      ],
+      "reference_factory": "akas.models.loopdvr.reference:service"
+    }
+  }
+}

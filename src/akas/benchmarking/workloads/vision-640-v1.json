@@ -1,0 +1,25 @@
+{
+  "id": "vision-640-v1",
+  "protocol": "native-image-forward-v1",
+  "batch": 1,
+  "resolution": [
+    640,
+    640
+  ],
+  "cases": [
+    {
+      "id": "image-seed-17",
+      "seed": 17
+    },
+    {
+      "id": "image-seed-29",
+      "seed": 29
+    }
+  ],
+  "warmup": 1,
+  "repeats": 3,
+  "rtol": 0.002,
+  "atol": 0.002,
+  "input": "deterministic normalized RGB fixture",
+  "timing": "synchronized full forward including upload and raw output readback"
+}

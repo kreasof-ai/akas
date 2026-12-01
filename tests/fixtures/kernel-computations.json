@@ -105,7 +105,9 @@
             "launch:bbd83f248bd6bc0473cce4535fdce3dd83c88414133b9614bd565d9fa5b95fc1"
           ],
           "reason": "Add an occupancy annotation and optional TMA without changing default floating attention.",
-          "qualification_tests": ["probe.py"],
+          "qualification_tests": [
+            "probe.py"
+          ],
           "qualification_run": "20261117231458075664-bc9db56b"
         }
       ]
@@ -136,8 +138,18 @@
       "computations": [
         "inline:075700114fa7e6420290909cb3f6486fbe79c38093d9fbaa91cd4a107aaa06ed",
         "inline:0dbef03cac768cdbdbe0a6793ca2a717aea4cf81a21a7fb5d71e74c6ce446984",
+        "inline:1f39165858f34004f923a83e68df6a876b0d8e09d23a6265e6f208a2c5114603",
+        "inline:4639bd12882e821ebf89b2ef7c4b352041113e78ba52bdda868905ff00a0a93c",
+        "inline:9a6c39b5c3f5b148b6d985878c56ad3b35e396885852c3567d08ef17e5fb6fc9",
         "inline:df212e63a767683f3467b062530d9e2e0e63b8948aeb99e767117f9b2d958a15",
+        "inline:e693dbe9cbd68e05edb2b08fdfd6237829e654d7cbd9aaa85e29105ef53799a0",
+        "inline:f46f12246b9e9e8a172f58454941ed0001bc0963d69127180ae807ecf3cb0ab0",
+        "launch:11090a9e74debf7319655121f58eb8e3cca33e78fc970e59656f7cb7db653cd6",
+        "launch:14b0332aadf8f40617bb6f7da0c41b29a4a05c450e23d06bb7b7eb924ab9837c",
+        "launch:3e471eb24dd0c9fb3df33240cc8fcaf5609f550d1e37babd9380cac84d8dccc1",
+        "launch:58b1cfac900d62be204faa84b33b32a583e37accac7d4a35a820035cd11ddda4",
         "launch:866e1f24f604719e390a7bc48c92fa1c41b5862fd4e970df108e58373d21e17b",
+        "launch:9913d0536e16aa64f591c5794ae1e91e0e9c0e4999854e798d4332dcd1d29497",
         "launch:d4f5b6c830db48ebf7f44aa4914b6fb90e4ba5abf85a3842e83fefb270a574e6"
       ]
     },
@@ -312,6 +324,7 @@
         "inline:28f3d3087af247d4f5b1de30011fed49c6b713b22868bca6c2e1f02744042b0e",
         "inline:3884e782fa64981b1e51810821073d121c6a9660e7c1a2b3ef84a516817317cb",
         "inline:3d127f88b139af872fd6f218093402941ed1692dacbd9fb78cdce9da0d22bbca",
+        "inline:40e54e21cd93cbf1f64848abd455c8a1071a56d53614d6a26748e57bad0d65b4",
         "inline:513b68aa40fe2ff19e4d56007e0ca7401ea9f41706b930c6cd9be81406dab59e",
         "inline:5eb396ebe9f0f530dad8557fe1cfea80f3be0aced896b44692c08faaad0aa7d0",
         "inline:68263a9646b9af24e7b4f2a4a1129e080a8702eecfba1adb53abc42bb02578e6",
@@ -665,7 +678,9 @@
             "launch:d759335e5cfc2250e08d260ddb51e0ed2cbefca12afb556f6d58229e69b72ec7"
           ],
           "reason": "Keep default 64-thread argmax tie and mask handling, and flatten the embedding grid without changing output or invalid-row writes.",
-          "qualification_tests": ["probe.py"],
+          "qualification_tests": [
+            "probe.py"
+          ],
           "qualification_run": "20261117231458075664-bc9db56b"
         }
       ]
@@ -761,6 +776,32 @@
       ],
       "related_modules": [
         "akas.quantization.weights.ggml.cuda"
+      ]
+    },
+    {
+      "module": "akas.ops.vision.kernel",
+      "computations": [
+        "launch:037a87de5c7a7b0f59cdb8c2842c2e17f8a49ee986b66b3c78b10a1c10dc296a",
+        "launch:047b702575baad1aef34b1c415bbc6a3ee5b468da015093db4610db5a5461f54",
+        "launch:25efc0e19624591c74dbaadbaebede19dab1c29cc1e116fc4dd9c2ffdcf449cf",
+        "launch:2991f9a37c68d0db38340a519ce776c91e46e349f5867fc8d68255a16938d7d1",
+        "launch:3a4f8bb009984ac4443d875bbbc401492af68ef209514ad750da264fb93ee05d",
+        "launch:3e7d94b20a89cfb3ae6a4ea673b18c18564af13af5c117a6a041234df7a9208e",
+        "launch:51fcd5905c5d084a432817a41af7fd6194feb22c377e8916031837d79108c9cb",
+        "launch:5308e50c62a8b6f7479d4caad4fb73be6faae4f3cb74c71fa0327c2f9af6475c",
+        "launch:53464677172f86ec5ac0df68320f3c27889540175a6ecbcacd4bf0f23ea9bcff",
+        "launch:591ff04aa97b77914428704882eada5375da77a56378790ae533dc9c0da940e5",
+        "launch:5af69d108417845b5db33a7d0421c1c88d155c9bbfaa9f84b94a8511b57ff1c4",
+        "launch:7a29d1741173805e4513c058233d44775cb54bdb07e1fd38cb8e834519f8707a",
+        "launch:8a4e420bf24c632daf027013491debfd33659cca8762b271200396b98234bccf",
+        "launch:8da6ba60cadcdba96c43456646ee7ccb6662577bd90082ccd9b7e9fc3dd8c8f7",
+        "launch:a1e9210641595d3db1a3bc1260ec99fa9c003e3828abb1482b17b0a34bb2e1d6",
+        "launch:be0c072812a545cc783c253589d1659c5b3ca78a19f6ba631768332e7ea41984",
+        "launch:becc61b0dfbdc8a5788c8d865e130d24b1f45c35a3f33da01a2402008a215a31",
+        "launch:db87a02bf6ba616b0bd8200f4cfe2d35a577b7db52a0b5161eff98d17799a138",
+        "launch:de5d41f6835faa8f75d4b98b5da3efee0b76b4d09513db0fe8a83690b43e7438",
+        "launch:f44395eb30fb0de50442bde039c00c7c355711e805bbef1852b36915252df922",
+        "launch:f7d023546bba578d0c29e4811d02c648722321258a0757bdd74d9c49bee7bd6d"
       ]
     }
   ]

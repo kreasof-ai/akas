@@ -68,6 +68,10 @@ def staged_projection_validation(kind, p, signature):
             result *= 0.5 * (1 + factors)
         elif activation == "softplus":
             result = np.logaddexp(0, result)
+        elif activation == "relu":
+            result = np.maximum(result, 0)
+        elif activation == "silu":
+            result /= 1 + np.exp(-result)
         out[start:stop] = result
     return ValidationCase(values, {**values, "out": out.reshape(-1)}, 2e-4, 2e-5)
 

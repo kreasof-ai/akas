@@ -4,6 +4,15 @@ Each report contains the full requested matrix, all available AKAS and baseline 
 
 | Started UTC | Workload | Source | Qualified AKAS | Qualified baselines | Report |
 | --- | --- | --- | ---: | ---: | --- |
+| 2026-12-01T11:31:31.349615Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 9/12 | 0/0 | [full tables](20261201T113131Z-586336d03c6e/README.md) |
+| 2026-12-01T11:24:16.695587Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/1 | 0/0 | [full tables](20261201T112416Z-9c5e6fe43a9c/README.md) |
+| 2026-12-01T11:19:21.030991Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 1/1 | 0/0 | [full tables](20261201T111921Z-ce45b1107c0a/README.md) |
+| 2026-12-01T11:12:51.445511Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 1/1 | 0/0 | [full tables](20261201T111251Z-498060ea5fd1/README.md) |
+| 2026-12-01T10:49:43.616209Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/2 | 0/0 | [full tables](20261201T104943Z-0fa91af77707/README.md) |
+| 2026-12-01T10:48:33.323406Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/2 | 0/0 | [full tables](20261201T104833Z-0fa91af77707/README.md) |
+| 2026-12-01T10:42:04.675031Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/2 | 0/0 | [full tables](20261201T104204Z-c13a996cf156/README.md) |
+| 2026-12-01T10:40:17.865721Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/2 | 0/0 | [full tables](20261201T104017Z-fe7eb69842ea/README.md) |
+| 2026-12-01T10:14:35.048125Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 10/12 | 0/0 | [full tables](20261201T101435Z-376a41318f42/README.md) |
 | 2026-11-20T14:49:56.732293Z | voice-enhancement-demo-v1 | `f0ae08c399aa772b3b6581da59e6eb5299935d31` | 0/1 | 0/1 | [full tables](https://github.com/kreasof-ai/akas/blob/3509655cbc7a2d69d909888bcb2e537e35673921/benchmarks/reports/20261120T144956Z-62830d583809/README.md) |
 | 2026-11-20T08:43:41.194215Z | asr-length-v1 | `d1c4d39f378e007e8dd87fd1d4a9a940733df847` | 0/1 | 0/1 | [full tables](https://github.com/kreasof-ai/akas/blob/415ff7dc9f59135e1fe0eb7674290b2a3fdeb94b/benchmarks/reports/20261120T084341Z-00a86639c319/README.md) |
 | 2026-11-17T22:44:39.048177Z | speech-concurrent-v1 | `a3f3cc4a9cbdafe266de7187cd2bbb645826370d` | 0/5 | 0/5 | [full tables](https://github.com/kreasof-ai/akas/blob/71eaf6e680f9d5ec85a5043cc5e35433ac144232/benchmarks/reports/20261117T224439Z-2426baf919b1/README.md) |

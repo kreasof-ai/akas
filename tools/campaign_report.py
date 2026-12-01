@@ -18,9 +18,11 @@ from akas.benchmarking.provenance import digest, write
 from akas.benchmarking import archive
 from akas.benchmarking import enhancement, transcription
 from akas.benchmarking.workload import prompt_digest
+from akas.benchmarking.workload import VISION_PROTOCOL
 from akas.optimization.context import workload
 
 SCHEMA = "akas.campaign-report.v1"
+VISION_SCHEMA = "akas.vision-campaign-report.v1"
 SPEECH_SCHEMA = "akas.speech-report.v1"
 NATIVE_STREAM_SCHEMA = "akas.native-stream-baseline-report.v1"
 STREAM_COMPARISON_SCHEMA = "akas.native-stream-comparison-report.v1"
@@ -838,6 +840,8 @@ def table_rows(profiles):
 
 
 def render(data, out, history):
+    if data.get("schema")==VISION_SCHEMA:
+        return render_vision(data,Path(out).resolve(),Path(history).resolve())
     if data.get("schema") == STREAM_COMPARISON_SCHEMA:
         return render_native_stream_comparison(data, Path(out).resolve(), Path(history).resolve())
     if data.get("schema") == NATIVE_STREAM_SCHEMA:
@@ -1433,8 +1437,75 @@ def index(history):
     text(reports / "README.md", "\n".join(lines) + "\n")
 
 
+def collect_vision(campaign, history):
+    """Retain all requested configurations and only attest sealed full-model runs."""
+    state=read(campaign)
+    requested=workload(state["specification"]["workload"])
+    profiles=[]
+    for entry in state["entries"]:
+        winner=entry.get("winner") or {}
+        run_id=winner.get("run_id")
+        observed=record(history,run_id) if run_id else None
+        valid=bool(observed and observed["status"]=="passed" and entry.get("status")=="complete"
+                   and observed["metadata"].get("qualified") and observed["metadata"].get("protocol")==VISION_PROTOCOL
+                   and observed["metadata"].get("vision_workload",{}).get("definition")==requested
+                   and observed.get("source",{}).get("tree_sha256")==state["source"]["tree_sha256"]
+                   and [row["case"] for row in observed["results"]]==requested["cases"]
+                   and all(row["status"]=="ok" and len(row["samples"])==requested["repeats"]
+                           and row["checks"] and all(check["close"] and check["deterministic"] for check in row["checks"].values())
+                           for row in observed["results"]))
+        profiles.append(dict(id=entry["id"],kind="akas",status=entry.get("status","pending"),
+                             qualifying_status="passed" if valid else "unqualified",
+                             run_id=run_id,metadata=observed["metadata"] if observed else {},
+                             rows=observed["results"] if observed else [],
+                             error=winner.get("error") or entry.get("error")))
+    return dict(schema=VISION_SCHEMA,campaign=state,workload=requested,profiles=profiles)
+
+
+def render_vision(data,out,history):
+    """Canonical image-forward report; no token-phase rates or cross-device speedups."""
+    out.mkdir(parents=True,exist_ok=True)
+    state=data["campaign"]
+    profiles=data["profiles"]
+    if [p["id"] for p in profiles]!=[e["id"] for e in state["entries"]]:
+        raise ValueError("vision report does not cover the requested matrix")
+    data["workload"]=workload(data["workload"])
+    lines=["# Image forward optimization","",
+           "Synchronized full forward includes input upload and raw output readback. Numerical checks compare the exact compiled binary with independent upstream FP32 output on the fixed normalized RGB fixtures; this is not COCO AP measurement.","",
+           f"Workload: `{data['workload']['id']}`. Qualified configurations: **{sum(p['qualifying_status']=='passed' for p in profiles)}/{len(profiles)}**.","",
+           "| Configuration | Case | Median ms | Maximum abs. error | Qualification | Run |",
+           "| --- | --- | ---: | ---: | --- | --- |"]
+    fields=("configuration","case","status","qualified","median_ms","max_abs","rms","run_id")
+    csv_buffer=io.StringIO()
+    writer=csv.DictWriter(csv_buffer,fieldnames=fields,lineterminator="\n")
+    writer.writeheader()
+    errors=[]
+    for p in profiles:
+        for row in p["rows"] or [dict(case={"id":"—"},status=p["status"])]:
+            checks=row.get("checks",{})
+            error=max((c["max_abs"] for c in checks.values()),default=None)
+            rms=max((c["rms"] for c in checks.values()),default=None)
+            median_ms=row.get("median_ms")
+            writer.writerow(dict(configuration=p["id"],case=row["case"]["id"],status=row["status"],qualified=p["qualifying_status"],median_ms=median_ms,max_abs=error,rms=rms,run_id=p["run_id"]))
+            label=f"{median_ms:.3f}" if median_ms is not None else "—"
+            error_label=f"{error:.5g}" if error is not None else "—"
+            run=f"[{p['run_id']}](../../runs/{p['run_id']}/report.json)" if p["run_id"] else "—"
+            lines.append(f"| {p['id']} | {row['case']['id']} | {label} | {error_label} | {p['qualifying_status']} | {run} |")
+        if p.get("error"):
+            errors.append(f"- {p['id']}: {str(p['error']).replace(chr(10),' ')}")
+    if errors:
+        lines.extend(("", "## Unqualified configurations", "", *errors))
+    (out/"README.md").write_bytes(("\n".join(lines)+"\n").encode("utf-8"))
+    (out/"measurements.csv").write_bytes(csv_buffer.getvalue().encode("utf-8"))
+    write(out/"campaign.json",state)
+    write(out/"report.json",data)
+    index(history)
+    return out
+
+
 def export(campaign, *, history="benchmarks", out=None):
-    data = collect(campaign, history)
+    state=read(campaign)
+    data = collect_vision(campaign,history) if workload(state["specification"]["workload"]).get("protocol")==VISION_PROTOCOL else collect(campaign, history)
     destination = Path(out) if out else report_directory(data["campaign"], history)
     render(data, destination, history)
     return destination
@@ -2946,7 +3017,7 @@ def check(history="benchmarks"):
                 raise ValueError(f"Unexpected report entry: {folder}")
             data = read(folder / "report.json")
             expected_files = (
-                STREAM_COMPARISON_FILES if data.get("schema") == STREAM_COMPARISON_SCHEMA else
+                STREAM_COMPARISON_FILES if data.get("schema") in (STREAM_COMPARISON_SCHEMA,VISION_SCHEMA) else
                 SPEECH_FILES
                 if data.get("schema") in (SPEECH_SCHEMA, NATIVE_STREAM_SCHEMA)
                 else REPORT_FILES

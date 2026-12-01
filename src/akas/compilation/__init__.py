@@ -7,6 +7,7 @@ PROFILES = {
     "reference": ("akas.compilation.compile", "compile_program"),
     "floating": ("akas.compilation.compile", "compile_program"),
     "speech": ("akas.compilation.compile", "compile_forwards"),
+    "vision": ("akas.compilation.compile", "compile_forwards"),
 }
 
 
@@ -22,7 +23,7 @@ def compile_checkpoint(
     """Load with a supplied definition; reusable profiles never name a model family."""
     module, factory = PROFILES[profile]
     loaded = definition.checkpoint_type(checkpoint, **(checkpoint_options or {}))
-    if profile == "speech":
+    if profile in ("speech", "vision"):
         options["definition"] = definition
     else:
         options["definition"] = definition.compose

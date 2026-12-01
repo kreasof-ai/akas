@@ -48,6 +48,23 @@ def main():
     generate.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
     generate.add_argument("--device", type=int, default=0)
     generate.set_defaults(run=_generate)
+    predict = commands.add_parser(
+        "predict", help="run a compiled image recognition service"
+    )
+    predict.add_argument(
+        "--factory",
+        type=_factory,
+        required=True,
+        help="module:callable yielding an image predictor",
+    )
+    predict.add_argument("--checkpoint", type=Path, required=True)
+    predict.add_argument("--bundle", type=Path, required=True)
+    predict.add_argument("--input", type=Path, required=True)
+    predict.add_argument(
+        "--out", type=Path, required=True, help="save named output arrays as NPZ"
+    )
+    predict.add_argument("--device", type=int, default=0)
+    predict.set_defaults(run=_predict)
     serve = commands.add_parser("serve", help="serve an Engine supplied by a factory")
     serving_source = serve.add_mutually_exclusive_group(required=True)
     serving_source.add_argument(
@@ -63,7 +80,9 @@ def main():
     )
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8103)
-    serve.add_argument("--speech", action="store_true", help="serve complete PCM utterances")
+    serve.add_argument(
+        "--speech", action="store_true", help="serve complete PCM utterances"
+    )
     serve.set_defaults(run=_serve)
     from akas.compilation import PROFILES
 
@@ -129,6 +148,20 @@ def _inspect(args):
     config = asdict(checkpoint.config)
     inventory = checkpoint.inventory() if hasattr(checkpoint, "inventory") else None
     print(json.dumps(dict(config=config, inventory=inventory), indent=2))
+
+
+def _predict(args):
+    import numpy as np
+
+    with args.factory(args.checkpoint, args.bundle, device=args.device) as model:
+        result = model.predict_image(args.input)
+    with args.out.open("wb") as output:
+        np.savez_compressed(output, **result)
+    print(
+        json.dumps(
+            {name: list(value.shape) for name, value in result.items()}, indent=2
+        )
+    )
 
 
 def _generate(args):

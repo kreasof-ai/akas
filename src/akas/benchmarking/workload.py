@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 ENHANCEMENT_PROTOCOL = "warm-voice-enhancement-v1"
+VISION_PROTOCOL = "native-image-forward-v1"
 
 
 def load(value):

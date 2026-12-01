@@ -12,7 +12,7 @@ import subprocess
 import tarfile
 import uuid
 
-from akas.benchmarking.workload import ENHANCEMENT_PROTOCOL, STANDARD, STANDARD_SHA256
+from akas.benchmarking.workload import ENHANCEMENT_PROTOCOL, VISION_PROTOCOL, STANDARD, STANDARD_SHA256
 from akas.benchmarking import archive
 from akas.benchmarking.provenance import digest, source_identity, utc, write
 from akas.benchmarking.transcription import PROTOCOL as ASR_PROTOCOL
@@ -29,7 +29,7 @@ SPEECH_PROTOCOLS = (
 def shapes(report):
     """Keep total-output and legacy additional-decode accounting distinguishable."""
     protocol = report["metadata"].get("protocol")
-    if protocol in SPEECH_PROTOCOLS:
+    if protocol in (*SPEECH_PROTOCOLS, VISION_PROTOCOL):
         return []
     result = []
     for row in report["results"]:
@@ -315,6 +315,8 @@ class Recorder:
         )
         if report["metadata"].get("protocol") in SPEECH_PROTOCOLS:
             self.record["workload"].update(report["metadata"]["speech_workload"])
+        if report["metadata"].get("protocol") == VISION_PROTOCOL:
+            self.record["workload"].update(report["metadata"]["vision_workload"])
         if standard:
             self.record["workload"]["definition"] = STANDARD
             self.record["workload"]["sha256"] = STANDARD_SHA256

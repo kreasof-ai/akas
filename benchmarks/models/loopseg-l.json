@@ -1,0 +1,32 @@
+{
+  "id": "loopseg-l",
+  "model": "LoopSeg-L",
+  "modes": [
+    "vision"
+  ],
+  "weights": {
+    "f32": {
+      "path": "build/checkpoints/loopdvr/loopseg-l.pth",
+      "source": {
+        "repo": "Siruuui/LoopDVR_Weights",
+        "release": "v1.0",
+        "file": "loopseg-l.pth",
+        "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopseg-l.pth"
+      },
+      "sha256": "97f59c0d6cb6c76e76fa7796e4faaa8f94d41427c18bd7cfff05f8aa9272b680"
+    }
+  },
+  "runtime_options": {
+    "akas": {
+      "definition": "akas.models.loopdvr:LoopDVR",
+      "vision_factory": "akas.models.loopdvr.interface:service",
+      "profile": "vision",
+      "task": "segmentation",
+      "resolution": [
+        640,
+        640
+      ],
+      "reference_factory": "akas.models.loopdvr.reference:service"
+    }
+  }
+}

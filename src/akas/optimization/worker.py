@@ -6,7 +6,6 @@ from functools import partial
 import json
 import os
 from pathlib import Path
-import resource
 import traceback
 
 from akas.benchmarking.history import Recorder
@@ -38,22 +37,10 @@ def candidate(job, output):
     # Bundles own their paths. Link immutable files rather than symlinking
     # outside the loader's integrity boundary. Atomic cache writes and artifact
     # replacement leave the preceding attempt intact.
+    from akas.compilation.cache import copy_immutable, seed
     import shutil
 
-    def link(source, target):
-        Path(target).unlink(missing_ok=True)
-        try:
-            os.link(source, target)
-        except OSError:
-            shutil.copy2(source, target)
-
-    for previous in job.get("cache_sources", ()):
-        for name in ("search-cache", "search-kernels", "compiler-cache"):
-            cache = Path(previous) / name
-            if cache.is_dir():
-                shutil.copytree(
-                    cache, program / name, copy_function=link, dirs_exist_ok=True
-                )
+    seed(program, job.get("cache_sources", ()))
     model = symbol(context["definition"])
     data = context["workload"]
     capacity = max(data["batches"])
@@ -226,9 +213,13 @@ def candidate(job, output):
             recipe["trials"] > 1 or not fully_seeded
         )
         precompiled = os.environ.get("AKAS_PRECOMPILED_PROGRAM")
-        if precompiled and Path(precompiled, "program.json").is_file() and not need_gpu_search:
+        if (
+            precompiled
+            and Path(precompiled, "program.json").is_file()
+            and not need_gpu_search
+        ):
             shutil.copytree(
-                precompiled, program, copy_function=link, dirs_exist_ok=True
+                precompiled, program, copy_function=copy_immutable, dirs_exist_ok=True
             )
         elif not need_gpu_search and not (program / "program.json").is_file():
             compile_checkpoint(
@@ -269,7 +260,9 @@ def candidate(job, output):
                     deferred=recipe["deferred"],
                     search=need_gpu_search,
                     search_settings=(
-                        SearchSettings(budget=1, width=1, warmup=0, samples=1, repeats=1)
+                        SearchSettings(
+                            budget=1, width=1, warmup=0, samples=1, repeats=1
+                        )
                         if recipe["trials"] <= 1
                         else SearchSettings(budget=recipe["trials"])
                     ),
@@ -329,9 +322,12 @@ def candidate(job, output):
                     vocab=loaded.config.vocab,
                 )
             )
-        report["metadata"]["cpu_peak_rss_bytes"] = (
-            resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
-        )
+        if os.name != "nt":
+            import resource
+
+            report["metadata"]["cpu_peak_rss_bytes"] = (
+                resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+            )
         descriptor["status"] = "qualified"
         write(root / "candidate.json", descriptor)
         result.update(
@@ -411,6 +407,10 @@ def main():
             from akas.optimization.planning import probe
 
             result = probe(job["context"], job["provider"])
+        elif job["action"] == "forward":
+            from akas.optimization.forward import forward_candidate
+
+            result = forward_candidate(job, output)
         else:
             result = candidate(job, output)
     except BaseException as error:

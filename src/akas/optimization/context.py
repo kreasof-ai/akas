@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 import re
 
-from akas.benchmarking.workload import load
+from akas.benchmarking.workload import load, VISION_PROTOCOL
 
 
 def identity(value):
@@ -87,6 +87,10 @@ def discover(checkpoint, definition=None):
 
 def workload(value="standard-v1"):
     data = dict(value) if isinstance(value, dict) else load(value)
+    if data.get("protocol") == VISION_PROTOCOL:
+        from akas.benchmarking.vision import validate
+
+        return validate(data)
     for key in ("batches", "prefix_tokens"):
         values = data.get(key)
         if (
@@ -122,16 +126,44 @@ class Context:
     tpot_ms: float | None = None
     kv_dtype: str | None = None
     mode: str = "auto"
+    reference_factory: str | None = None
+    reference_source: str | None = None
+    cache_sources: tuple = ()
+    operation_search_budget: int = 2
+    forward_options: dict | None = None
 
     def __post_init__(self):
         workload(self.workload)
-        if self.mode not in ("auto", "ar", "mtp") or self.kv_dtype not in (
+        if self.mode not in ("auto", "ar", "mtp", "vision") or self.kv_dtype not in (
             None,
             "float16",
             "bfloat16",
             "fp8",
         ):
             raise ValueError("invalid generation mode or cache precision")
+        if self.mode == "vision":
+            if (
+                self.workload.get("protocol") != VISION_PROTOCOL
+                or not self.reference_factory
+                or not self.reference_source
+                or self.kv_dtype is not None
+            ):
+                raise ValueError(
+                    "vision optimization requires the image workload, an independent reference factory and source"
+                )
+            if (
+                type(self.operation_search_budget) is not int
+                or self.operation_search_budget < 1
+            ):
+                raise ValueError(
+                    "fixed-forward search requires a positive operation budget"
+                )
+            if self.forward_options is not None and not isinstance(
+                self.forward_options, dict
+            ):
+                raise ValueError("fixed-forward options must be an object")
+        elif self.workload.get("protocol") == VISION_PROTOCOL:
+            raise ValueError("image workload requires vision mode")
         if (
             self.backend not in ("auto", "cuda", "webgpu")
             or type(self.device) is not int
@@ -159,10 +191,27 @@ class Context:
             args.tpot_ms,
             args.kv_cache,
             args.mode,
+            getattr(args, "reference_factory", None),
+            str(args.reference_source.resolve())
+            if getattr(args, "reference_source", None)
+            else None,
+            tuple(str(path.resolve()) for path in getattr(args, "cache_source", ())),
+            getattr(args, "operation_search_budget", 2),
+            getattr(args, "forward_options", None),
         )
 
     def metadata(self):
-        return asdict(self)
+        result = asdict(self)
+        if self.mode != "vision":
+            result.pop("reference_factory")
+            result.pop("reference_source")
+            result.pop("cache_sources")
+            result.pop("operation_search_budget")
+            result.pop("forward_options")
+        else:
+            result["cache_sources"] = list(self.cache_sources)
+            result["forward_options"] = dict(self.forward_options or {})
+        return result
 
 
 def source_root():

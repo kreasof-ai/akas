@@ -179,6 +179,13 @@ decoder with the official NVFP4/MXFP8 expert weights. The
 [Inkling 2 Mini guide](inkling2/README.md) covers CUDA compilation, per-pass
 request state, and the concurrent prefill/decode benchmark.
 
+## LoopDVR
+
+`from akas.models.loopdvr import LoopDVR` selects any of the twelve released
+LoopDet, LoopSeg and LoopPose checkpoints (S/M/L/X). The
+[LoopDVR guide](loopdvr/README.md) describes the fixed 640×640 Vision Forward
+graph, grouped weight reuse, checkpoint folding, task outputs and interface.
+
 ## Inworld Voice Isolator
 
 `from akas.models.voice_isolator import VoiceIsolator` selects the released

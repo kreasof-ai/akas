@@ -1627,6 +1627,78 @@ VALIDATIONS["rotary_compact"] = rotary_compact_validation
 VALIDATIONS["head_rms_rotary"] = head_rms_rotary_validation
 VALIDATIONS["causal_grouped"] = causal_grouped_validation
 VALIDATIONS["full_attention"] = full_attention_validation
+
+
+def full_attention_matrix_validation(kind, p, signature):
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    args = sample_arguments(signature)
+    r, h, chunk = (p[name] for name in ("r", "h", "chunk"))
+    x = args["x"].astype("float64")
+    if kind == "full_attention_softmax":
+        probability = np.exp(x - x.max(axis=-1, keepdims=True))
+        out = probability / probability.sum(axis=-1, keepdims=True)
+    else:
+        d = p["d"]
+        w = args["w"].astype("float64").reshape(r // chunk, chunk, h, d)
+        w = w.transpose(0, 2, 1, 3).reshape(-1, chunk, d)
+        if p["product"] == "qk":
+            q = x.reshape(r // chunk, chunk, h, d).transpose(0, 2, 1, 3)
+            out = (q.reshape(-1, chunk, d) @ w.swapaxes(-1, -2)) * d**-0.5
+        else:
+            # Normalize synthetic scores to a representative probability matrix.
+            x = np.exp(x - x.max(axis=-1, keepdims=True))
+            x /= x.sum(axis=-1, keepdims=True)
+            args["x"][:] = x.astype("float32")
+            out = (args["x"].astype("float64") @ w).reshape(r // chunk, h, chunk, d)
+            out = out.transpose(0, 2, 1, 3).reshape(r, h * d)
+    return ValidationCase(args, {**args, "out": out.astype("float32")}, 2e-4, 2e-5)
+
+
+VALIDATIONS["full_attention_matrix"] = full_attention_matrix_validation
+VALIDATIONS["full_attention_softmax"] = full_attention_matrix_validation
+
+
+def full_attention_flash_validation(kind, p, signature):
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    args = sample_arguments(signature)
+    r, h, d, splits = (p[name] for name in ("r", "h", "d", "splits"))
+    if kind == "full_attention_flash_partial":
+        q, k, v = (
+            args[name].astype("float64").reshape(r, h, d).transpose(1, 0, 2)
+            for name in ("q", "k", "v")
+        )
+        span = ((r + 32 * splits - 1) // (32 * splits)) * 32
+        partial = np.empty((splits, r, h * d), dtype="float32")
+        stats = np.empty((splits, r, h, 2), dtype="float32")
+        for split in range(splits):
+            live = slice(split * span, min(r, (split + 1) * span))
+            scores = (q @ k[:, live].swapaxes(-1, -2)) * d**-0.5
+            peak = scores.max(axis=-1, keepdims=True)
+            prob = np.exp(scores - peak)
+            partial[split] = (prob @ v[:, live]).transpose(1, 0, 2).reshape(r, h * d)
+            stats[split, :, :, 0] = peak[:, :, 0].T
+            stats[split, :, :, 1] = prob.sum(axis=-1).T
+        return ValidationCase(
+            args, {**args, "partial": partial, "stats": stats}, 2e-4, 2e-5
+        )
+    stats = args["stats"]
+    stats[..., 1] = np.abs(stats[..., 1]) + 1
+    peak = stats[..., 0].astype("float64")
+    factors = np.exp(peak - peak.max(axis=0, keepdims=True))
+    mass = (stats[..., 1] * factors).sum(axis=0)
+    partial = args["partial"].astype("float64").reshape(splits, r, h, d)
+    out = (partial * factors[..., None]).sum(axis=0) / mass[..., None]
+    return ValidationCase(
+        args, {**args, "out": out.reshape(r, h * d).astype("float32")}, 2e-4, 2e-5
+    )
+
+
+VALIDATIONS["full_attention_flash_partial"] = full_attention_flash_validation
+VALIDATIONS["full_attention_flash_merge"] = full_attention_flash_validation
 VALIDATIONS["qkv_rotary_cache"] = qkv_rotary_cache_validation
 VALIDATIONS["window_attention_current"] = window_current_validation
 VALIDATIONS["window_cache_tail"] = window_tail_validation

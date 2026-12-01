@@ -1710,6 +1710,51 @@ IMPLEMENTATIONS += tuple(
 )
 
 OUTPUT_ARGUMENTS["reference"]["full_attention"] = OutputABI((-1,), ("out",))
+for _kind in ("full_attention_matrix", "full_attention_softmax"):
+    OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["reference"]["full_attention_flash_partial"] = OutputABI(
+    (-2, -1), ("partial", "stats")
+)
+OUTPUT_ARGUMENTS["reference"]["full_attention_flash_merge"] = OutputABI((-1,), ("out",))
+IMPLEMENTATIONS += (
+    Implementation(
+        "full_attention_flash_partial",
+        "akas.ops.attention.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="full_attention_flash_partial",
+        space=(("query_rows", (32, 16)),),
+    ),
+    Implementation(
+        "full_attention_flash_merge",
+        "akas.ops.attention.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="full_attention_flash_merge",
+    ),
+    Implementation(
+        "full_attention_matrix",
+        "akas.ops.attention.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="full_attention_matrix",
+        space=(
+            (
+                "tile_geometry",
+                ((32, 64, 4, 4), (64, 64, 4, 4), (64, 64, 8, 8), (32, 64, 4, 8)),
+            ),
+            ("tile_k", (16, 32)),
+        ),
+    ),
+    Implementation(
+        "full_attention_softmax",
+        "akas.ops.attention.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="full_attention_softmax",
+        space=(("threads", (128, 256, 64)),),
+    ),
+)
 IMPLEMENTATIONS += (
     Implementation(
         "full_attention",
@@ -1718,6 +1763,17 @@ IMPLEMENTATIONS += (
         provider="webgpu",
         factory="full_attention",
         name="attention.webgpu.full_attention",
+        accepts=lambda p: p["d"] in (32, 64, 128) and 0 < p["chunk"] <= 2048,
+    ),
+    Implementation(
+        "full_attention",
+        "akas.ops.attention.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="full_attention_small_heads",
+        name="attention.webgpu.full_attention_small_heads",
+        accepts=lambda p: 0 < p["d"] < 32 and 0 < p["chunk"] <= 2048,
+        space=(("threads", (32, 64)),),
     ),
     Implementation(
         "full_attention",

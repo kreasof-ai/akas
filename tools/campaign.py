@@ -1,12 +1,12 @@
 """Run a declared model matrix serially, with cumulative campaign and per-model budgets."""
 
 import argparse
-from dataclasses import asdict
 import json
 from pathlib import Path
 import time
 
-from akas.benchmarking.provenance import source_identity, utc, write
+from akas.benchmarking.provenance import digest, source_identity, utc, write
+from akas.benchmarking.workload import VISION_PROTOCOL
 from akas.optimization.context import (
     Context,
     discover,
@@ -31,7 +31,15 @@ def entries(spec, root):
         for precision in spec["formats"]:
             path = (root / model["weights"][precision]["path"]).resolve()
             try:
-                definition, error = discover(path), None
+                if "vision" in model["modes"]:
+                    if digest(path) != model["weights"][precision]["sha256"]:
+                        raise ValueError("released checkpoint checksum mismatch")
+                    definition = discover(
+                        path, model["runtime_options"]["akas"]["definition"]
+                    )
+                else:
+                    definition = discover(path)
+                error = None
             except (ValueError, OSError) as failure:
                 definition, error = None, f"{type(failure).__name__}: {failure}"
             for backend in spec["backends"]:
@@ -55,8 +63,30 @@ def entries(spec, root):
                             backend=backend,
                             kv_dtype=None if cache == "default" else cache,
                             mode=mode,
+                            reference_factory=model.get("runtime_options", {})
+                            .get("akas", {})
+                            .get("reference_factory")
+                            if mode == "vision"
+                            else None,
+                            reference_source=str(
+                                (root / spec["reference_source"]).resolve()
+                            )
+                            if mode == "vision"
+                            else None,
+                            cache_sources=tuple(
+                                str((root / value).resolve())
+                                for value in spec.get("cache_sources", ())
+                            )
+                            if mode == "vision"
+                            else (),
+                            operation_search_budget=spec.get(
+                                "operation_search_budget", 2
+                            ),
+                            forward_options=spec.get("forward_options")
+                            if mode == "vision"
+                            else None,
                         )
-                        result.append(dict(id=key, context=asdict(context)))
+                        result.append(dict(id=key, context=context.metadata()))
     return result
 
 
@@ -72,6 +102,10 @@ def run(specification, out, *, budget, slice_seconds, history):
         measurement_limits=measurement_limits(),
         source=source_identity(root)["tree_sha256"],
     )
+    if frozen["workload"].get("protocol") == VISION_PROTOCOL:
+        from akas.optimization.forward import reference_sources
+
+        frozen["reference_sources"] = reference_sources(root / spec["reference_source"])
     baseline_lock = None
     if spec.get("baseline_lock"):
         baseline_lock = json.loads((root / spec["baseline_lock"]).read_text())
@@ -143,6 +177,11 @@ def run(specification, out, *, budget, slice_seconds, history):
                     or declarations(spec, root) != models
                     or json.loads(Path(specification).read_text()) != spec
                     or workload(spec["workload"]) != frozen["workload"]
+                    or (
+                        "reference_sources" in frozen
+                        and reference_sources(root / spec["reference_source"])
+                        != frozen["reference_sources"]
+                    )
                 ):
                     state["status"] = "invalidated"
                     raise ValueError("campaign inputs changed during execution")

@@ -1,0 +1,18 @@
+# Dense vision operations
+
+These fixed-shape operations cover static layout changes, spatial interpolation,
+depthwise filtering, coordinate transformations, selection and deformable attention.
+They use the same portable functional kernels on CUDA and WebGPU, with explicit
+FP32 arithmetic. The model uses the existing tiled projection/attention operations
+for dense work, rather than a separate compiler or host-side neural-network path.
+Sampling uses zero padding and half-pixel coordinates; resize uses border clamping.
+Box-referenced attention with non-nominal point scales takes the actual stored
+scale tensor. The nominal portable variant remains available for unscaled and
+pose-reference geometry; checkpoint values must never be reconstructed from the
+point counts for a release that stores its own scale buffer.
+Separate reference-order box sampling and distribution expectation variants
+normalize probabilities before accumulation and retain the normalized grid
+coordinate arithmetic. They are explicit model candidates, not replacements
+for the default qualified computations.
+Each operation has an independent NumPy reference.
+

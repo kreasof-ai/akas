@@ -1463,3 +1463,36 @@ def _tiled_bias(spec, schedule, build_algorithm, weight_dtype):
         return out
 
     return compute
+
+
+def tiled_bias_post_activation(spec, schedule):
+    """Fuse ReLU/SiLU into the projection write, with an explicit operand dtype."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    r, k, o = (p[key] for key in ("r", "k", "o"))
+    dtype = p.get("weight_dtype", "float32")
+    activation = p["activation"]
+
+    @T.macro
+    def epilogue(out, bias, index, total, unused):
+        value = total + bias[index % o]
+        if activation == "relu":
+            out[index] = T.max(value, 0.0)
+        else:
+            out[index] = value / (1.0 + T.exp(-value))
+
+    build = _tiled_w16a16_algorithm if dtype == "float16" else _tiled_f32_algorithm
+    algorithm = build(p, epilogue)
+
+    @kernel
+    def compute(
+        x: Tensor((r * k,), "float32"),
+        w: Tensor((o * k,), dtype),
+        bias: Tensor((o,), "float32"),
+    ) -> Tensor((r * o,), "float32"):
+        out = output((r * o,), "float32")
+        algorithm(x, w, out, residual=bias)
+        return out
+
+    return compute

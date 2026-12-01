@@ -1,0 +1,31 @@
+{
+  "models": [
+    "loopdet-s",
+    "loopseg-s",
+    "looppose-s",
+    "loopdet-m",
+    "loopseg-m",
+    "looppose-m",
+    "loopdet-l",
+    "loopseg-l",
+    "looppose-l",
+    "loopdet-x",
+    "loopseg-x",
+    "looppose-x"
+  ],
+  "formats": [
+    "f32"
+  ],
+  "backends": [
+    "webgpu"
+  ],
+  "caches": [
+    "default"
+  ],
+  "workload": "vision-640-v1",
+  "configuration_budget": "15m",
+  "reference_source": "build/loopdvr-reference",
+  "cache_sources": [
+    "build/loopdvr-campaign"
+  ]
+}

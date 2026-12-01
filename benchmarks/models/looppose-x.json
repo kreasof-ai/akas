@@ -1,0 +1,32 @@
+{
+  "id": "looppose-x",
+  "model": "LoopPose-X",
+  "modes": [
+    "vision"
+  ],
+  "weights": {
+    "f32": {
+      "path": "build/checkpoints/loopdvr/looppose-x.pth",
+      "source": {
+        "repo": "Siruuui/LoopDVR_Weights",
+        "release": "v1.0",
+        "file": "looppose-x.pth",
+        "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/looppose-x.pth"
+      },
+      "sha256": "8fb3c86361f108e8cce3dbb96f4094a300a2d6513cd1bc0284a5150e0796d460"
+    }
+  },
+  "runtime_options": {
+    "akas": {
+      "definition": "akas.models.loopdvr:LoopDVR",
+      "vision_factory": "akas.models.loopdvr.interface:service",
+      "profile": "vision",
+      "task": "pose",
+      "resolution": [
+        640,
+        640
+      ],
+      "reference_factory": "akas.models.loopdvr.reference:service"
+    }
+  }
+}

@@ -188,4 +188,15 @@ inputs and KV state in full.
 
 Adjacent-pair rotary with optional per-head RMS normalization supports the ZONOS3 backbone and ZAC. The WebGPU grouped causal kernel covers its 32-channel attention heads with a bounded native F16 cache.
 
+## Long bidirectional attention
+
+For long, fixed-length bidirectional attention, `full_attention_matrix` and
+`full_attention_softmax` expose a three-stage FP32 alternative with tiled QK,
+row-local normalization and tiled PV. The head-major scores are scratch only.
+`full_attention_flash_partial` and `full_attention_flash_merge` instead keep
+score tiles in workgroup storage, retaining only a maximum, denominator and
+weighted value per query and key partition. These WebGPU candidates preserve
+all sequence positions and are qualified independently; their relative speed
+depends on the geometry and device.
+
 Return to the [operation index](../README.md).

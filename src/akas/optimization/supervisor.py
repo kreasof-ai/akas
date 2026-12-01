@@ -20,10 +20,28 @@ from akas.optimization.provenance import software
 
 @contextmanager
 def lock(path):
-    import fcntl
-
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import msvcrt
+
+        with path.open("a+b") as stream:
+            if stream.tell() == 0:
+                stream.write(b"\0")
+                stream.flush()
+            stream.seek(0)
+            try:
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                raise RuntimeError("another optimizer owns " + str(path)) from None
+            try:
+                yield
+            finally:
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+        return
+    import fcntl
+
     with path.open("a+") as stream:
         try:
             fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -37,11 +55,17 @@ def lock(path):
 
 def terminate(process):
     if process.poll() is None:
-        os.killpg(process.pid, signal.SIGTERM)
+        if os.name == "nt":
+            process.terminate()
+        else:
+            os.killpg(process.pid, signal.SIGTERM)
         try:
             process.wait(timeout=2)
         except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
+            if os.name == "nt":
+                process.kill()
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
             process.wait(timeout=5)
 
 
@@ -128,7 +152,7 @@ def execute(
                 ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
-                start_new_session=True,
+                start_new_session=os.name != "nt",
             )
             if checkpoint:
                 checkpoint(process.pid)
@@ -248,6 +272,13 @@ def verify_result(result):
 
 def optimize(context: Context, out, *, budget, history="benchmarks"):
     from akas.checkpoints.identity import checkpoint_digest
+
+    if context.mode == "vision":
+        from akas.optimization.forward import optimize_forward
+
+        return optimize_forward(
+            context, out, budget=budget, history=history, lock=lock, execute=execute
+        )
 
     if not math.isfinite(budget) or budget <= 0:
         raise ValueError("optimization budget must be positive")

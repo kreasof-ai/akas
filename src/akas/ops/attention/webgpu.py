@@ -130,7 +130,7 @@ def full_attention(spec, schedule):
 
     p = {**spec.parameters, **schedule}
     rows, heads, d, chunk = (p[n] for n in ("r", "h", "d", "chunk"))
-    if d not in (64, 128) or not 0 < chunk <= 1024 or rows % chunk:
+    if d not in (32, 64, 128) or not 0 < chunk <= 2048 or rows % chunk:
         raise ValueError("unsupported full attention geometry")
     shape = (rows, heads * d)
     reduce_max, reduce_sum = tree_reduce(d, "max"), tree_reduce(d)
@@ -189,6 +189,75 @@ def full_attention(spec, schedule):
     return compute
 
 
+def full_attention_small_heads(spec, schedule):
+    """Non-power-of-two head sizes use a padded workgroup, not padded weights."""
+    import tilelang.language as T
+    from akas.kernels.reductions import tree_reduce
+
+    p = spec.parameters
+    rows, heads, d, chunk = (p[n] for n in ("r", "h", "d", "chunk"))
+    threads = schedule.get("threads", 32)
+    if not 0 < d <= threads or rows % chunk or not 0 < chunk <= 2048:
+        raise ValueError("unsupported small-head attention geometry")
+    shape = (rows, heads * d)
+    reduce_max, reduce_sum = tree_reduce(threads, "max"), tree_reduce(threads)
+
+    @kernel
+    def compute(
+        q: Tensor(shape, "float32"),
+        k: Tensor(shape, "float32"),
+        v: Tensor(shape, "float32"),
+    ) -> Tensor(shape, "float32"):
+        out = output(shape, "float32")
+        with T.Kernel(heads, rows, threads=threads) as (head, row):
+            lane = T.get_thread_binding()
+            base = row // chunk * chunk
+            query = T.alloc_shared((d,), "float32")
+            scores = T.alloc_shared((chunk,), "float32")
+            scratch = T.alloc_shared((threads,), "float32")
+            peak = T.alloc_var("float32")
+            peak = -1e30
+            if lane < d:
+                query[lane] = q[row, head * d + lane]
+            T.sync_threads()
+            for tile in T.serial(T.ceildiv(chunk, threads)):
+                index = tile * threads + lane
+                if index < chunk:
+                    score = T.alloc_var("float32")
+                    score = 0.0
+                    for channel in T.serial(d):
+                        score += query[channel] * k[base + index, head * d + channel]
+                    scaled = score * d**-0.5
+                    scores[index] = scaled
+                    peak = T.max(peak, scaled)
+            scratch[lane] = peak
+            T.sync_threads()
+            reduce_max(scratch, lane)
+            maximum = T.alloc_var("float32")
+            maximum = scratch[0]
+            T.sync_threads()
+            total = T.alloc_var("float32")
+            total = 0.0
+            for tile in T.serial(T.ceildiv(chunk, threads)):
+                index = tile * threads + lane
+                if index < chunk:
+                    probability = T.exp(scores[index] - maximum)
+                    scores[index] = probability
+                    total += probability
+            scratch[lane] = total
+            T.sync_threads()
+            reduce_sum(scratch, lane)
+            if lane < d:
+                value = T.alloc_var("float32")
+                value = 0.0
+                for index in T.serial(chunk):
+                    value += scores[index] * v[base + index, head * d + lane]
+                out[row, head * d + lane] = value / scratch[0]
+        return out
+
+    return compute
+
+
 def full_attention_tiled(spec, schedule):
     """Reuse coalesced F32 key/value loads across nearby offline queries."""
     import tilelang.language as T
@@ -198,7 +267,7 @@ def full_attention_tiled(spec, schedule):
     p = {**spec.parameters, **schedule}
     rows, heads, d, chunk = (p[n] for n in ("r", "h", "d", "chunk"))
     bm, bk = p.get("query_rows", 8), 32
-    if d != 64 or not 0 < chunk <= 1024 or rows % chunk or bm not in (4, 8, 16):
+    if d != 64 or not 0 < chunk <= 2048 or rows % chunk or bm not in (4, 8, 16):
         raise ValueError("unsupported tiled full attention geometry")
     shape = (rows, heads * d)
     query_tiles = (chunk + bm - 1) // bm
@@ -379,6 +448,421 @@ def full_attention_tiled(spec, schedule):
                     )
                 T.sync_threads()
             store_rows(out, accum, sums, base, tile_start, head, lane)
+        return out
+
+    return compute
+
+
+def full_attention_matrix(spec, schedule):
+    """Batched tiled QK or probability-value product with direct head addressing."""
+    import tilelang.language as T
+    from tensor.compiler.webgpu.schedules.registers import registers
+
+    p = {**spec.parameters, **schedule}
+    r, h, d, chunk = (p[n] for n in ("r", "h", "d", "chunk"))
+    scores = p["product"] == "qk"
+    slots = r // chunk
+    n, depth = (chunk, d) if scores else (d, chunk)
+    bm, bn, mm, mn = p.get("tile_geometry", (32, 64, 4, 4))
+    bk = p.get("tile_k", 16)
+    rm, rn = bm // mm, bn // mn
+    threads = rm * rn
+    data = (r, h * d)
+    matrix = (slots * h, chunk, chunk)
+    lhs_shape, out_shape = (data, matrix) if scores else (matrix, data)
+
+    @T.macro
+    def accumulate(acc: T.Ref, left, right):
+        acc = T.call_extern("float32", "fma", left, right, acc)
+
+    def outer(acc, a, b, mi, ni, k):
+        for i in range(mm):
+            for j in range(mn):
+                accumulate(acc[i, j][0], a[k, mi + i * rm], b[k, ni + j * rn])
+
+    @T.macro
+    def store(out, total, index, row, col):
+        if row < chunk and col < n:
+            if scores:
+                out[index, row, col] = total * d**-0.5
+            else:
+                out[index // h * chunk + row, index % h * d + col] = total
+
+    def stores(out, acc, index, by, bx, mi, ni):
+        for i in range(mm):
+            for j in range(mn):
+                store(
+                    out,
+                    acc[i, j][0],
+                    index,
+                    by * bm + mi + i * rm,
+                    bx * bn + ni + j * rn,
+                )
+
+    @kernel
+    def compute(x: Tensor(lhs_shape, "float32"), w: Tensor(data, "float32")) -> Tensor(
+        out_shape, "float32"
+    ):
+        out = output(out_shape, "float32")
+        with T.Kernel(
+            T.ceildiv(n, bn), T.ceildiv(chunk, bm), slots * h, threads=threads
+        ) as (bx, by, index):
+            tx = T.get_thread_binding()
+            mi, ni = tx // rn, tx % rn
+            head, base = index % h, index // h * chunk
+            a = T.alloc_shared((bk, bm + 1), "float32")
+            b = T.alloc_shared((bk, bn + 1), "float32")
+            acc = registers((mm, mn))
+            for tile in T.serial(T.ceildiv(depth, bk)):
+                for load in T.serial(T.ceildiv(bm * bk, threads)):
+                    flat = load * threads + tx
+                    ar, ak = flat // bk, flat % bk
+                    row, k = by * bm + ar, tile * bk + ak
+                    if ar < bm:
+                        if row < chunk and k < depth:
+                            if scores:
+                                a[ak, ar] = x[base + row, head * d + k]
+                            else:
+                                a[ak, ar] = x[index, row, k]
+                        else:
+                            a[ak, ar] = 0.0
+                for load in T.serial(T.ceildiv(bn * bk, threads)):
+                    flat = load * threads + tx
+                    if scores:
+                        br, bkk = flat // bk, flat % bk
+                    else:
+                        br, bkk = flat % bn, flat // bn
+                    col, k = bx * bn + br, tile * bk + bkk
+                    if br < bn and bkk < bk:
+                        if col < n and k < depth:
+                            if scores:
+                                b[bkk, br] = w[base + col, head * d + k]
+                            else:
+                                b[bkk, br] = w[base + k, head * d + col]
+                        else:
+                            b[bkk, br] = 0.0
+                T.sync_threads()
+                for k_group in T.serial(bk // 4):
+                    for offset in T.unroll(4):
+                        outer(acc, a, b, mi, ni, k_group * 4 + offset)
+                T.sync_threads()
+            stores(out, acc, index, by, bx, mi, ni)
+        return out
+
+    return compute
+
+
+def full_attention_softmax(spec, schedule):
+    """Normalize complete score rows using workgroup-cooperative reductions."""
+    import tilelang.language as T
+    from akas.kernels.webgpu import subgroup_reduce
+
+    p = {**spec.parameters, **schedule}
+    r, h, chunk = (p[n] for n in ("r", "h", "chunk"))
+    threads = p.get("threads", 128)
+    count = (chunk + threads - 1) // threads
+    shape = (r // chunk * h, chunk, chunk)
+    reduce_max = subgroup_reduce(threads, "max")
+    reduce_sum = subgroup_reduce(threads)
+
+    @kernel
+    def compute(x: Tensor(shape, "float32")) -> Tensor(shape, "float32"):
+        out = output(shape, "float32")
+        with T.Kernel(chunk, r // chunk * h, threads=threads) as (row, group):
+            lane = T.get_thread_binding()
+            scratch = T.alloc_shared((threads,), "float32")
+            peak = T.alloc_var("float32")
+            peak = -1e30
+            for i in T.unroll(count):
+                col = i * threads + lane
+                if col < chunk:
+                    peak = T.max(peak, x[group, row, col])
+            reduce_max(scratch, lane, peak)
+            maximum = scratch[0]
+            total = T.alloc_var("float32")
+            total = 0.0
+            for i in T.unroll(count):
+                col = i * threads + lane
+                if col < chunk:
+                    total += T.exp(x[group, row, col] - maximum)
+            T.sync_threads()
+            reduce_sum(scratch, lane, total)
+            inverse = 1.0 / scratch[0]
+            for i in T.unroll(count):
+                col = i * threads + lane
+                if col < chunk:
+                    out[group, row, col] = T.exp(x[group, row, col] - maximum) * inverse
+        return out
+
+    return compute
+
+
+def full_attention_flash_partial(spec, schedule):
+    """Online softmax over key tiles; keep both matrix products in shared memory."""
+    import tilelang.language as T
+    from tensor.compiler.webgpu.schedules.registers import registers
+
+    p = {**spec.parameters, **schedule}
+    r, h, d, chunk, splits = (p[n] for n in ("r", "h", "d", "chunk", "splits"))
+    bm, bk, rm, rn = p.get("query_rows", 32), 32, p.get("query_rows", 32) // 4, 16
+    mm, mk, mv, threads = 4, bk // rn, d // rn, rm * rn
+    tiles = (chunk + splits * bk - 1) // (splits * bk)
+    data = (r, h * d)
+    physical = (splits, r, h * d)
+    statistics = (splits, r, h, 2)
+    if (
+        d != 64
+        or bm not in (16, 32)
+        or r != chunk
+        or (splits - 1) * tiles * bk >= chunk
+    ):
+        raise ValueError("unsupported flash attention geometry")
+
+    def reduction(maximum):
+        @T.macro
+        def reduce(value: T.Ref, scratch, tx, lane):
+            if T.call_extern("uint32", "tensor_subgroup_size") >= rn:
+                for step in T.unroll(4):
+                    other = T.call_extern(
+                        "float32", "subgroupShuffleXor", value, T.uint32(8 >> step)
+                    )
+                    if maximum:
+                        value = T.max(value, other)
+                    else:
+                        value += other
+            else:
+                scratch[tx] = value
+                T.sync_threads()
+                for step in T.unroll(4):
+                    stride = 8 >> step
+                    if lane < stride:
+                        if maximum:
+                            scratch[tx] = T.max(scratch[tx], scratch[tx + stride])
+                        else:
+                            scratch[tx] += scratch[tx + stride]
+                    T.sync_threads()
+                value = scratch[tx - lane]
+                T.sync_threads()
+
+        return reduce
+
+    maximum, summation = reduction(True), reduction(False)
+
+    @T.macro
+    def fma(acc: T.Ref, left, right):
+        acc = T.call_extern("float32", "fma", left, right, acc)
+
+    def qk_product(acc, q, kv, mi, ni, k):
+        left = [q[k, mi + i * rm] for i in range(mm)]
+        right = [kv[k * (bk + 1) + ni + j * rn] for j in range(mk)]
+        for i in range(mm):
+            for j in range(mk):
+                fma(acc[i, j][0], left[i], right[j])
+
+    def pv_product(acc, probability, kv, mi, ni, k):
+        left = [probability[mi + i * rm, k] for i in range(mm)]
+        right = [kv[k * (d + 1) + ni + j * rn] for j in range(mv)]
+        for i in range(mm):
+            for j in range(mv):
+                fma(acc[i, j][0], left[i], right[j])
+
+    @T.macro
+    def normalize_row(
+        s0: T.Ref,
+        s1: T.Ref,
+        peak: T.Ref,
+        total: T.Ref,
+        factor: T.Ref,
+        prob,
+        scratch,
+        tx,
+        ni,
+        row,
+        start,
+    ):
+        s0 = T.if_then_else(start + ni < chunk, s0 * d**-0.5, -1e30)
+        s1 = T.if_then_else(start + ni + rn < chunk, s1 * d**-0.5, -1e30)
+        tile_peak = T.alloc_var("float32")
+        tile_peak = T.max(s0, s1)
+        maximum(tile_peak, scratch, tx, ni)
+        next_peak = T.max(peak, tile_peak)
+        factor = T.exp(peak - next_peak)
+        s0 = T.if_then_else(start + ni < chunk, T.exp(s0 - next_peak), 0.0)
+        s1 = T.if_then_else(start + ni + rn < chunk, T.exp(s1 - next_peak), 0.0)
+        mass = T.alloc_var("float32")
+        mass = s0 + s1
+        summation(mass, scratch, tx, ni)
+        peak = next_peak
+        total = total * factor + mass
+        prob[row, ni] = s0
+        prob[row, ni + rn] = s1
+
+    @T.macro
+    def rescale(acc: T.Ref, factor):
+        acc *= factor
+
+    def normalize(scores, peaks, totals, accumulated, prob, scratch, tx, mi, ni, start):
+        factors = registers((mm,))
+        for i in range(mm):
+            normalize_row(
+                scores[i, 0][0],
+                scores[i, 1][0],
+                peaks[i,][0],
+                totals[i,][0],
+                factors[i,][0],
+                prob,
+                scratch,
+                tx,
+                ni,
+                mi + i * rm,
+                start,
+            )
+            for j in range(mv):
+                rescale(accumulated[i, j][0], factors[i,][0])
+
+    @T.macro
+    def initialize_peak(peak: T.Ref):
+        peak = -1e30
+
+    def initialize_peaks(peaks):
+        for i in range(mm):
+            initialize_peak(peaks[i,][0])
+
+    @T.macro
+    def write_value(partial, value, split, row, head, col):
+        if row < chunk:
+            partial[split, row, head * d + col] = value
+
+    @T.macro
+    def write_stats(stats, peak, total, split, row, head, ni):
+        if row < chunk and ni == 0:
+            stats[split, row, head, 0] = peak
+            stats[split, row, head, 1] = total
+
+    def stores(partial, stats, accumulated, peaks, totals, split, start, head, mi, ni):
+        for i in range(mm):
+            row = start + mi + i * rm
+            write_stats(stats, peaks[i,][0], totals[i,][0], split, row, head, ni)
+            for j in range(mv):
+                write_value(
+                    partial, accumulated[i, j][0], split, row, head, ni + j * rn
+                )
+
+    @kernel
+    def compute(
+        q: Tensor(data, "float32"),
+        k: Tensor(data, "float32"),
+        v: Tensor(data, "float32"),
+    ) -> tuple[Tensor(physical, "float32"), Tensor(statistics, "float32")]:
+        partial = output(physical, "float32")
+        stats = output(statistics, "float32")
+        with T.Kernel(T.ceildiv(chunk, bm), h, splits, threads=threads) as (
+            by,
+            head,
+            split,
+        ):
+            tx = T.get_thread_binding()
+            mi, ni = tx // rn, tx % rn
+            start = by * bm
+            query = T.alloc_shared((d, bm + 1), "float32")
+            kv = T.alloc_shared((max(d * (bk + 1), bk * (d + 1)),), "float32")
+            probability = T.alloc_shared((bm, bk + 1), "float32")
+            scratch = T.alloc_shared((threads,), "float32")
+            peaks, totals, accumulated = (
+                registers((mm,)),
+                registers((mm,)),
+                registers((mm, mv)),
+            )
+            initialize_peaks(peaks)
+            for load in T.serial(T.ceildiv(bm * d, threads)):
+                flat = load * threads + tx
+                qr, channel = flat // d, flat % d
+                if qr < bm:
+                    query[channel, qr] = T.if_then_else(
+                        start + qr < chunk, q[start + qr, head * d + channel], 0.0
+                    )
+            T.sync_threads()
+            for tile in T.serial(tiles):
+                key_start = (split * tiles + tile) * bk
+                for load in T.serial(T.ceildiv(bk * d, threads)):
+                    flat = load * threads + tx
+                    kr, channel = flat // d, flat % d
+                    if kr < bk:
+                        kv[channel * (bk + 1) + kr] = T.if_then_else(
+                            key_start + kr < chunk,
+                            k[key_start + kr, head * d + channel],
+                            0.0,
+                        )
+                T.sync_threads()
+                scores = registers((mm, mk))
+                for group in T.serial(d // 4):
+                    for offset in T.unroll(4):
+                        qk_product(scores, query, kv, mi, ni, group * 4 + offset)
+                normalize(
+                    scores,
+                    peaks,
+                    totals,
+                    accumulated,
+                    probability,
+                    scratch,
+                    tx,
+                    mi,
+                    ni,
+                    key_start,
+                )
+                T.sync_threads()
+                for load in T.serial(T.ceildiv(bk * d, threads)):
+                    flat = load * threads + tx
+                    kr, channel = flat // d, flat % d
+                    if kr < bk:
+                        kv[kr * (d + 1) + channel] = T.if_then_else(
+                            key_start + kr < chunk,
+                            v[key_start + kr, head * d + channel],
+                            0.0,
+                        )
+                T.sync_threads()
+                for group in T.serial(bk // 4):
+                    for offset in T.unroll(4):
+                        pv_product(
+                            accumulated, probability, kv, mi, ni, group * 4 + offset
+                        )
+                T.sync_threads()
+            stores(
+                partial, stats, accumulated, peaks, totals, split, start, head, mi, ni
+            )
+        return partial, stats
+
+    return compute
+
+
+def full_attention_flash_merge(spec, schedule):
+    """Combine unnormalized split values with their softmax statistics."""
+    import tilelang.language as T
+
+    p = spec.parameters
+    r, h, d, splits = (p[n] for n in ("r", "h", "d", "splits"))
+    shape = (r, h * d)
+
+    @kernel
+    def compute(
+        partial: Tensor((splits, r, h * d), "float32"),
+        stats: Tensor((splits, r, h, 2), "float32"),
+    ) -> Tensor(shape, "float32"):
+        out = output(shape, "float32")
+        with T.Kernel(h, r, threads=d) as (head, row):
+            lane = T.get_thread_binding()
+            peak = T.alloc_var("float32")
+            peak = -1e30
+            for split in T.unroll(splits):
+                peak = T.max(peak, stats[split, row, head, 0])
+            total = T.alloc_var("float32")
+            value = T.alloc_var("float32")
+            total, value = 0.0, 0.0
+            for split in T.unroll(splits):
+                factor = T.exp(stats[split, row, head, 0] - peak)
+                total += stats[split, row, head, 1] * factor
+                value += partial[split, row, head * d + lane] * factor
+            out[row, head * d + lane] = value / total
         return out
 
     return compute
