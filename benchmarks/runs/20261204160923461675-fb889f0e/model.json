@@ -1,0 +1,41 @@
+{
+  "schema": "akas.benchmark-model.v1",
+  "id": "qwen4-35b-a3b-fp8",
+  "model": "Qwen/Qwen4-35B-A3B-FP8",
+  "aliases": [
+    "qwen4"
+  ],
+  "modes": [
+    "ar"
+  ],
+  "weights": {
+    "fp8": {
+      "path": "build/checkpoints/qwen4-35b-a3b-fp8",
+      "source": {
+        "repo": "Qwen/Qwen4-35B-A3B-FP8",
+        "revision": "4d35041fcd017a5608bd83bb65388757919d029c"
+      }
+    }
+  },
+  "runtime_options": {
+    "vllm": {
+      "trust_remote_code": true,
+      "language_model_only": true,
+      "kv_cache_dtype": "nvfp4",
+      "max_num_batched_tokens": 8192,
+      "enable_flashinfer_autotune": false,
+      "attention_config": {
+        "indexer_kv_dtype": "fp8"
+      }
+    },
+    "sglang": {
+      "trust_remote_code": true,
+      "qsa_indexer_dtype": "fp8_e4m3",
+      "linear_attn_prefill_backend": "flashinfer",
+      "linear_attn_decode_backend": "flashinfer",
+      "mamba_ssm_dtype": "bfloat16",
+      "chunked_prefill_size": 8192,
+      "ple_offload_embedding": false
+    }
+  }
+}
