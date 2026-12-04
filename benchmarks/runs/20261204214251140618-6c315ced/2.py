@@ -1,5 +1,0 @@
-# DSL implementation SHA256: 4b2c854043d76c8855979e5d522ba457d28de20f1bbd0c596db1937d1e681d1b
-from akas.kernels.definition import define
-
-def tensor_export():
-    return {"kernel": define({'contract': 'block-fp8', 'kind': 'gdn_mapped_recurrent', 'parameters': {'heads': 4, 'key': 128, 'pool': 8, 'slots': 4, 'state_dtype': 'float32', 'value': 128}, 'phase': 'decode'}, {}, {'provider': 'cuda', 'target': 'sm_89'}, {'axes': ['rows_per_warp', 'warps'], 'contract': 'block-fp8', 'defaults': {}, 'factory': 'vector_recurrent', 'identifier': 'gdn.cuda.decode:vector-recurrent', 'kind': 'gdn_mapped_recurrent', 'module': 'akas.ops.gdn.cuda', 'phase': 'decode', 'provider': 'cuda', 'semantic_keys': None, 'targets': []})}
