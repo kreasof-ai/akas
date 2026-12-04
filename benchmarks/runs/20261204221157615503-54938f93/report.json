@@ -1,0 +1,89 @@
+{
+  "metadata": {
+    "protocol": "qwen4-dense-int8-precision",
+    "reference_run": "20261204220023735572-d6a2ac94",
+    "checks": [
+      {
+        "mode": "w8",
+        "prompt": "bos",
+        "step": 0,
+        "actual": 3710,
+        "expected": 3710,
+        "rms": 0.1865189242249427,
+        "weights": 2117599232,
+        "projections": 344
+      },
+      {
+        "mode": "w8",
+        "prompt": "bos",
+        "step": 1,
+        "actual": 19888,
+        "expected": 19888,
+        "rms": 0.040906055781180915,
+        "weights": 2117599232,
+        "projections": 344
+      },
+      {
+        "mode": "w8",
+        "prompt": "chat",
+        "step": 0,
+        "actual": 248068,
+        "expected": 248068,
+        "rms": 0.5419594462509137,
+        "weights": 2117599232,
+        "projections": 344
+      },
+      {
+        "mode": "w8",
+        "prompt": "chat",
+        "step": 1,
+        "actual": 760,
+        "expected": 760,
+        "rms": 0.7579039804840478,
+        "weights": 2117599232,
+        "projections": 344
+      },
+      {
+        "mode": "a8w8",
+        "prompt": "bos",
+        "step": 0,
+        "actual": 3710,
+        "expected": 3710,
+        "rms": 0.21246208291342134,
+        "weights": 2117599232,
+        "projections": 344
+      },
+      {
+        "mode": "a8w8",
+        "prompt": "bos",
+        "step": 1,
+        "actual": 220,
+        "expected": 19888,
+        "rms": 0.4426979449087517,
+        "weights": 2117599232,
+        "projections": 344
+      },
+      {
+        "mode": "a8w8",
+        "prompt": "chat",
+        "step": 0,
+        "actual": 248068,
+        "expected": 248068,
+        "rms": 0.48944608480336305,
+        "weights": 2117599232,
+        "projections": 344
+      },
+      {
+        "mode": "a8w8",
+        "prompt": "chat",
+        "step": 1,
+        "actual": 760,
+        "expected": 760,
+        "rms": 0.8061959284364711,
+        "weights": 2117599232,
+        "projections": 344
+      }
+    ]
+  },
+  "results": []
+}

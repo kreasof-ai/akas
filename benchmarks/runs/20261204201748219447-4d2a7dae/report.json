@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "protocol": "operation-validation",
+    "checks": [
+      {
+        "output": "gated",
+        "outside": 0,
+        "max_abs": 0.001953125
+      },
+      {
+        "output": "conv_input",
+        "outside": 0,
+        "max_abs": 0.03125
+      }
+    ]
+  },
+  "results": []
+}

@@ -1,0 +1,349 @@
+"""Offline projection and recurrent-state schedule development."""
+
+from akas.kernels.kernel import Tensor, kernel, output
+
+
+def hyper_project_mix(spec, schedule):
+    """Fuse the up projection with the residual-branch sigmoid reduction."""
+    import tilelang.language as T
+
+    p = spec.parameters
+    rows, width, groups, depth = (p[name] for name in ("r", "width", "count", "k"))
+    m, n, k = schedule.get("tile", (32, 32, 64))
+    stages = schedule.get("stages", 2)
+    if width % n or depth % k:
+        raise ValueError("hyper-connection projection requires full channel tiles")
+
+    @kernel
+    def compute(
+        normed: Tensor((rows, groups * width), "bfloat16"),
+        x: Tensor((rows, depth), "bfloat16"),
+        w: Tensor((groups * width, depth), "bfloat16"),
+    ) -> Tensor((rows, width), "bfloat16"):
+        out = output((rows, width), "bfloat16")
+        with T.Kernel(width // n, T.ceildiv(rows, m), threads=128) as (column, row):
+            T.use_swizzle(8)
+            lhs = T.alloc_shared((m, k), "bfloat16")
+            rhs = T.alloc_shared((groups * n, k), "bfloat16")
+            accum = T.alloc_fragment((m, groups * n), "float32")
+            T.clear(accum)
+            for block in T.Pipelined(depth // k, num_stages=stages):
+                T.copy(x[row * m : row * m + m, block * k : block * k + k], lhs)
+                for branch in T.unroll(groups):
+                    first = branch * width + column * n
+                    T.copy(
+                        w[first : first + n, block * k : block * k + k],
+                        rhs[branch * n : (branch + 1) * n, :],
+                    )
+                T.gemm(lhs, rhs, accum, transpose_B=True)
+            gate = T.alloc_shared((m, groups * n), "float32")
+            T.copy(accum, gate)
+            for i, j in T.Parallel(m, n):
+                if row * m + i < rows:
+                    total = T.alloc_var("float32")
+                    total = 0
+                    for branch in T.unroll(groups):
+                        rounded = T.cast(
+                            T.cast(gate[i, branch * n + j], "bfloat16"), "float32"
+                        )
+                        value = T.cast(
+                            normed[row * m + i, branch * width + column * n + j],
+                            "float32",
+                        )
+                        gate_value = 1 / (1 + T.exp(-rounded))
+                        total += value * gate_value
+                    out[row * m + i, column * n + j] = total / groups
+        return out
+
+    return compute
+
+
+def streamed_bf16(spec, schedule):
+    """Use contiguous, asynchronously staged panels for dense BF16 projections."""
+    import tilelang.language as T
+
+    rows, depth, columns = (spec.parameters[name] for name in ("r", "k", "o"))
+    m, n, k = schedule.get("tile", (64, 64, 64))
+    stages = schedule.get("stages", 3)
+    threads = schedule.get("threads", 128)
+    if depth % k:
+        raise ValueError("projection depth must be tiled without a tail")
+
+    @kernel
+    def compute(
+        x: Tensor((rows, depth), "bfloat16"),
+        w: Tensor((columns, depth), "bfloat16"),
+    ) -> Tensor((rows, columns), "float32"):
+        out = output((rows, columns), "float32")
+        with T.Kernel(T.ceildiv(columns, n), T.ceildiv(rows, m), threads=threads) as (
+            column,
+            row,
+        ):
+            T.use_swizzle(8)
+            a = T.alloc_shared((m, k), "bfloat16")
+            b = T.alloc_shared((n, k), "bfloat16")
+            c = T.alloc_fragment((m, n), "float32")
+            T.clear(c)
+            for block in T.Pipelined(depth // k, num_stages=stages):
+                T.copy(x[row * m : row * m + m, block * k : block * k + k], a)
+                T.copy(w[column * n : column * n + n, block * k : block * k + k], b)
+                T.gemm(a, b, c, transpose_B=True)
+            T.copy(c, out[row * m : row * m + m, column * n : column * n + n])
+        return out
+
+    return compute
+
+
+def skinny_bf16(spec, schedule):
+    """Fill the grid even for a one-column, deep projection."""
+    import tilelang.language as T
+
+    rows, depth, columns = (spec.parameters[name] for name in ("r", "k", "o"))
+    threads = schedule.get("threads", 128)
+    vector = schedule.get("vector", 8)
+    if depth % (threads * vector):
+        raise ValueError("skinny projection requires complete thread vectors")
+
+    @kernel
+    def compute(
+        x: Tensor((rows, depth), "bfloat16"),
+        w: Tensor((columns, depth), "bfloat16"),
+    ) -> Tensor((rows, columns), "float32"):
+        out = output((rows, columns), "float32")
+        with T.Kernel(columns, rows, threads=threads) as (column, row):
+            thread = T.get_thread_binding()
+            sums = T.alloc_local((vector,), "float32")
+            a = T.alloc_local((vector,), "bfloat16")
+            b = T.alloc_local((vector,), "bfloat16")
+            for j in T.unroll(vector):
+                sums[j] = 0
+            for tile in T.serial(depth // (threads * vector)):
+                offset = (tile * threads + thread) * vector
+                for j in T.vectorized(vector):
+                    a[j] = x[row, offset + j]
+                    b[j] = w[column, offset + j]
+                for j in T.unroll(vector):
+                    sums[j] = T.ieee_fmaf(T.cast(a[j], "float32"), T.cast(b[j], "float32"), sums[j])
+            shared = T.alloc_shared((threads // 32,), "float32")
+            total = T.alloc_var("float32")
+            total = 0
+            for j in T.unroll(vector):
+                total += sums[j]
+            for shift in T.unroll(5):
+                total += T.shfl_down(total, 16 >> shift)
+            if thread % 32 == 0:
+                shared[thread // 32] = total
+            T.sync_threads()
+            if thread == 0:
+                total = 0
+                for warp in T.unroll(threads // 32):
+                    total += shared[warp]
+                out[row, column] = total
+        return out
+
+    return compute
+
+
+def vector_recurrent(spec, schedule):
+    """Map slots explicitly and vectorize each warp's state load/store."""
+    import tilelang.language as T
+
+    p = spec.parameters
+    slots, pool, heads, key, value = (
+        p[name] for name in ("slots", "pool", "heads", "key", "value")
+    )
+    state_dtype = p.get("state_dtype", "float32")
+    warps = schedule.get("warps", 4)
+    rows_per_warp = schedule.get("rows_per_warp", 4)
+    tile = warps * rows_per_warp
+    vector = key // 32
+    if key != 128 or value % tile:
+        raise ValueError("unsupported recurrent warp tile")
+
+    @kernel
+    def compute(
+        q: Tensor((slots, heads, key), "float32"),
+        k: Tensor((slots, heads, key), "float32"),
+        v: Tensor((slots, heads, value), "float32"),
+        log_decay: Tensor((slots, heads), "float32"),
+        beta: Tensor((slots, heads), "float32"),
+        active: Tensor((slots,), "int32"),
+        state: Tensor((pool, heads, value, key), state_dtype),
+        mapping: Tensor((slots,), "int32"),
+    ) -> tuple[
+        Tensor((pool, heads, value, key), state_dtype), Tensor((slots, heads, value), "float32")
+    ]:
+        out = output((slots, heads, value), "float32")
+        with T.Kernel(value // tile, heads, slots, threads=warps * 32) as (part, head, slot):
+            tx = T.get_thread_binding()
+            lane = tx % 32
+            first_value = part * tile + tx // 32 * rows_per_warp
+            request = mapping[slot]
+            if (active[slot] != 0) & (request >= 0) & (request < pool):
+                query = T.alloc_local((vector,), "float32")
+                keys = T.alloc_local((vector,), "float32")
+                rows = T.alloc_local((vector,), state_dtype)
+                matrix = T.alloc_local((vector,), "float32")
+                decay = T.exp(log_decay[slot, head])
+                gain = beta[slot, head]
+                for j in T.vectorized(vector):
+                    query[j] = q[slot, head, lane * vector + j]
+                    keys[j] = k[slot, head, lane * vector + j]
+                for i in T.unroll(rows_per_warp):
+                    row = first_value + i
+                    for j in T.vectorized(vector):
+                        rows[j] = state[request, head, row, lane * vector + j]
+                    prediction = T.alloc_var("float32")
+                    prediction = 0
+                    for j in T.unroll(vector):
+                        matrix[j] = T.cast(rows[j], "float32") * decay
+                        prediction += matrix[j] * keys[j]
+                    for shift in T.unroll(5):
+                        prediction += T.shfl_down(prediction, 16 >> shift)
+                    residual = v[slot, head, row] - T.shfl_sync(prediction, 0)
+                    result = T.alloc_var("float32")
+                    result = 0
+                    for j in T.unroll(vector):
+                        matrix[j] += (keys[j] * gain) * residual
+                        result += matrix[j] * query[j]
+                        rows[j] = T.cast(matrix[j], state_dtype)
+                    for j in T.vectorized(vector):
+                        state[request, head, row, lane * vector + j] = rows[j]
+                    for shift in T.unroll(5):
+                        result += T.shfl_down(result, 16 >> shift)
+                    if lane == 0:
+                        out[slot, head, row] = result
+            elif lane == 0:
+                for i in T.unroll(rows_per_warp):
+                    out[slot, head, first_value + i] = 0
+        return state, out
+
+    return compute
+
+
+def split_qsa(spec, schedule):
+    """Compute sparse attention over independent ranges of selected tokens."""
+    import tilelang.language as T
+
+    p = spec.parameters
+    slots, chunk, pool, capacity, selected, splits = (
+        p[n] for n in ("slots", "chunk", "pool", "capacity", "selected", "splits")
+    )
+    rows, depth, group = slots * chunk, 256, 8
+    tokens = schedule.get("tokens", 32)
+    threads = tokens * 2
+    tiles_per_split = T.ceildiv(T.ceildiv(selected, tokens), splits)
+    partial_shape = rows, 2, splits, group, depth
+    stat_shape = rows, 2, splits, group, 2
+
+    @kernel
+    def compute(
+        q: Tensor((rows, 16, depth), "bfloat16"),
+        kc: Tensor((pool, 2, capacity, depth), "bfloat16"),
+        vc: Tensor((pool, 2, capacity, depth), "bfloat16"),
+        indices: Tensor((rows, selected), "int32"),
+        mapping: Tensor((slots,), "int32"),
+    ) -> tuple[Tensor(partial_shape, "float32"), Tensor(stat_shape, "float32")]:
+        partial = output(partial_shape, "float32")
+        stats = output(stat_shape, "float32")
+        with T.Kernel(rows, 2, splits, threads=threads) as (row, head, split):
+            request = mapping[row // chunk]
+            query = T.alloc_shared((group, depth), "bfloat16")
+            key = T.alloc_shared((tokens, depth), "bfloat16")
+            value = T.alloc_shared((tokens, depth), "bfloat16")
+            valid = T.alloc_shared((tokens,), "int32")
+            probability = T.alloc_shared((tokens, group), "bfloat16")
+            score = T.alloc_fragment((tokens, group), "float32")
+            result = T.alloc_fragment((depth, group), "float32")
+            maximum = T.alloc_fragment((group,), "float32")
+            previous = T.alloc_fragment((group,), "float32")
+            correction = T.alloc_fragment((group,), "float32")
+            total = T.alloc_fragment((group,), "float32")
+            normalizer = T.alloc_fragment((group,), "float32")
+            T.fill(maximum, -T.infinity("float32"))
+            T.clear(normalizer)
+            T.clear(result)
+            T.copy(q[row, head * group : (head + 1) * group, :], query)
+            for local in T.serial(tiles_per_split):
+                begin = (split * tiles_per_split + local) * tokens
+                for i in T.Parallel(tokens):
+                    valid[i] = T.if_then_else(begin + i < selected, indices[row, begin + i], -1)
+                for i, j in T.Parallel(tokens, depth):
+                    index = valid[i]
+                    live = (index >= 0) & (index < capacity) & (request >= 0) & (request < pool)
+                    key[i, j] = T.if_then_else(live, kc[T.max(request, 0), head, T.max(index, 0), j], 0)
+                    value[i, j] = T.if_then_else(live, vc[T.max(request, 0), head, T.max(index, 0), j], 0)
+                T.gemm(key, query, score, transpose_B=True, clear_accum=True)
+                T.copy(maximum, previous)
+                for i, j in T.Parallel(tokens, group):
+                    index = valid[i]
+                    live = (index >= 0) & (index < capacity) & (request >= 0) & (request < pool)
+                    score[i, j] = T.if_then_else(live, score[i, j] / 16, -T.infinity("float32"))
+                T.reduce_max(score, maximum, dim=0, clear=False)
+                for j in T.Parallel(group):
+                    correction[j] = T.if_then_else(T.isfinite(previous[j]), T.exp(previous[j] - maximum[j]), 0)
+                    normalizer[j] = normalizer[j] * correction[j]
+                for i, j in T.Parallel(tokens, group):
+                    score[i, j] = T.if_then_else(T.isfinite(maximum[j]), T.exp(score[i, j] - maximum[j]), 0)
+                T.reduce_sum(score, total, dim=0)
+                for j in T.Parallel(group):
+                    normalizer[j] += total[j]
+                for i, j in T.Parallel(depth, group):
+                    result[i, j] = T.call_extern("float32", "__fmul_rn", result[i, j], correction[j])
+                T.copy(score, probability)
+                T.gemm(value, probability, result, transpose_A=True)
+            for j, i in T.Parallel(group, depth):
+                partial[row, head, split, j, i] = result[i, j]
+            for j in T.Parallel(group):
+                stats[row, head, split, j, 0] = T.if_then_else(normalizer[j] > 0, maximum[j], 0)
+                stats[row, head, split, j, 1] = normalizer[j]
+        return partial, stats
+
+    return compute
+
+
+def merge_qsa(spec, schedule):
+    """Merge split softmax states before the original BF16 sigmoid gate."""
+    import tilelang.language as T
+
+    p = spec.parameters
+    rows, splits = p["slots"] * p["chunk"], p["splits"]
+    depth, group = 256, 8
+    partial_shape = rows, 2, splits, group, depth
+    stat_shape = rows, 2, splits, group, 2
+
+    @kernel
+    def compute(
+        partial: Tensor(partial_shape, "float32"),
+        stats: Tensor(stat_shape, "float32"),
+        projection: Tensor((rows, 8192), "float32"),
+    ) -> Tensor((rows, 4096), "bfloat16"):
+        out = output((rows, 4096), "bfloat16")
+        with T.Kernel(rows, 16, threads=128) as (row, head):
+            factors = T.alloc_shared((splits,), "float32")
+            denominator = T.alloc_shared((1,), "float32")
+            if T.get_thread_binding() == 0:
+                maximum = T.alloc_var("float32")
+                maximum = -T.infinity("float32")
+                denominator[0] = 0
+                for s in T.serial(splits):
+                    if stats[row, head // group, s, head % group, 1] > 0:
+                        maximum = T.max(maximum, stats[row, head // group, s, head % group, 0])
+                for s in T.serial(splits):
+                    norm = stats[row, head // group, s, head % group, 1]
+                    factors[s] = T.if_then_else(
+                        norm > 0, T.exp(stats[row, head // group, s, head % group, 0] - maximum), 0
+                    )
+                    denominator[0] += norm * factors[s]
+            T.sync_threads()
+            for j in T.Parallel(depth):
+                total = T.alloc_var("float32")
+                total = 0
+                for s in T.serial(splits):
+                    total += factors[s] * partial[row, head // group, s, head % group, j]
+                rounded = T.cast(T.cast(T.if_then_else(denominator[0] > 0, total / denominator[0], 0), "bfloat16"), "float32")
+                gate = T.cast(T.cast(projection[row, head * depth * 2 + depth + j], "bfloat16"), "float32")
+                out[row, head * depth + j] = T.cast(rounded / (1 + T.exp(-gate)), "bfloat16")
+        return out
+
+    return compute

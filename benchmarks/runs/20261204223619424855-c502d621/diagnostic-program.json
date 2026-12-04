@@ -1,0 +1,260 @@
+{
+  "schema": "akas.program.v1",
+  "provider": "cuda",
+  "target": "sm_120",
+  "config": {
+    "layers": [
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention"
+    ],
+    "context_limit": 1048576,
+    "epsilon": 1e-06,
+    "rope_theta": 10000000.0,
+    "width": 2048,
+    "vocab": 248320,
+    "heads": 16,
+    "kv_heads": 2,
+    "head_dim": 256,
+    "rotary_dim": 64,
+    "key_heads": 16,
+    "value_heads": 32,
+    "key_dim": 128,
+    "value_dim": 128,
+    "conv_width": 4,
+    "experts": 256,
+    "top_k": 8,
+    "expert_width": 512,
+    "shared_width": 512,
+    "hc_count": 4,
+    "hc_lowrank": 256,
+    "ple_layer_ids": [
+      2
+    ],
+    "ple_embed_dim": 2048,
+    "ple_conv_kernel": 4,
+    "ngram_size": 3,
+    "heads_per_ngram": 8,
+    "ngram_vocab_base": 10000000,
+    "ngram_divisor": 512,
+    "split_ngram_parts": 128,
+    "indexer_heads": 4,
+    "indexer_kv_heads": 1,
+    "indexer_dim": 128,
+    "indexer_budget": 2048,
+    "indexer_ratio": 4,
+    "output_gate_type": "sigmoid",
+    "eos_token_id": 248044
+  },
+  "max_requests": 256,
+  "max_context": 2176,
+  "phases": [
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 2048,
+      "path": "fast/prefill-b1-t2048/phase.json",
+      "sha256": "94574002ae683aabd58d291e4bfe9b72009e5daead33c0d1998288d916d0c085",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "lengths",
+        "head_active": "head_active"
+      },
+      "prediction": "prediction",
+      "feedback": false,
+      "features": {
+        "hidden": "normal",
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 4,
+      "chunk": 2048,
+      "path": "fast/prefill-b4-t2048/phase.json",
+      "sha256": "6ac9f105da3fa666bbbb778bc49a3f0ae3df8753e0cbe49a6045edb21a7b4032",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "lengths",
+        "head_active": "head_active"
+      },
+      "prediction": "prediction",
+      "feedback": false,
+      "features": {
+        "hidden": "normal",
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 1,
+      "chunk": 1,
+      "path": "fast/decode-b1-t1/phase.json",
+      "sha256": "1a032c1aa3afe9027a82b257aa959a476868eb646ce853c97ccc66a529d1d382",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active",
+        "head_active": "active"
+      },
+      "prediction": "prediction",
+      "feedback": true,
+      "features": {
+        "hidden": "normal",
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 4,
+      "chunk": 1,
+      "path": "fast/decode-b4-t1/phase.json",
+      "sha256": "88be434edfeb40984c6dd4be6d77d9aaa58aee78550604a52046b16cf0782ec6",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active",
+        "head_active": "active"
+      },
+      "prediction": "prediction",
+      "feedback": true,
+      "features": {
+        "hidden": "normal",
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 16,
+      "chunk": 1,
+      "path": "fast/decode-b16-t1/phase.json",
+      "sha256": "d8563078630c0f9b742a32e6fcdcaf60db07b4d34c8fa7f8739a3034ad114c47",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active",
+        "head_active": "active"
+      },
+      "prediction": "prediction",
+      "feedback": true,
+      "features": {
+        "hidden": "normal",
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 32,
+      "chunk": 1,
+      "path": "fast/decode-b32-t1/phase.json",
+      "sha256": "5e43056e0ce70ab3f4584f62dad65bd374cb5885ef5b4f0865448ee8c10a80e3",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active",
+        "head_active": "active"
+      },
+      "prediction": "prediction",
+      "feedback": true,
+      "features": {
+        "hidden": "normal",
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 64,
+      "chunk": 1,
+      "path": "fast/decode-b64-t1/phase.json",
+      "sha256": "a37ffb0585521a51ed79b11cf308f432ad493238093bfa23777c4e8958e87c92",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active",
+        "head_active": "active"
+      },
+      "prediction": "prediction",
+      "feedback": true,
+      "features": {
+        "hidden": "normal",
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 256,
+      "chunk": 1,
+      "path": "fast/decode-b256-t1/phase.json",
+      "sha256": "243d1ff7fe847a079d08a7b0a1efa03e4717ac6998f1251e9960d8dafaf0a961",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active",
+        "head_active": "active"
+      },
+      "prediction": "prediction",
+      "feedback": true,
+      "features": {
+        "hidden": "normal",
+        "logits": "logits"
+      }
+    }
+  ],
+  "reset": {
+    "path": "programs/916b703f883c4e9685b36add592a347e/phases/reset.json",
+    "sha256": "0028acea927de7e2106fe1ee1f0482d507d1f571ceac7946f9f61d2283a21107",
+    "mapping": "mapping"
+  },
+  "rounds": [],
+  "upload_options": {
+    "pack_experts": true
+  },
+  "model_options": {
+    "fused_experts": true
+  },
+  "policy": {
+    "gdn": {
+      "chunk_size": 32
+    }
+  },
+  "scratch_arena": true
+}

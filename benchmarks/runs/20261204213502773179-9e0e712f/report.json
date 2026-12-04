@@ -1,0 +1,47 @@
+{
+  "metadata": {
+    "checks": [
+      {
+        "name": "streamed_bf16",
+        "parameters": {
+          "r": 73,
+          "k": 256,
+          "o": 288
+        },
+        "passed": true,
+        "max_abs": 7.152557373046875e-07
+      },
+      {
+        "name": "streamed_bf16",
+        "parameters": {
+          "r": 4,
+          "k": 2048,
+          "o": 32
+        },
+        "passed": true,
+        "max_abs": 9.5367431640625e-06
+      },
+      {
+        "name": "skinny_bf16",
+        "parameters": {
+          "r": 67,
+          "k": 2048,
+          "o": 1
+        },
+        "passed": true,
+        "max_abs": 2.384185791015625e-07
+      },
+      {
+        "name": "skinny_bf16",
+        "parameters": {
+          "r": 4,
+          "k": 2048,
+          "o": 32
+        },
+        "passed": true,
+        "max_abs": 2.384185791015625e-07
+      }
+    ]
+  },
+  "results": []
+}

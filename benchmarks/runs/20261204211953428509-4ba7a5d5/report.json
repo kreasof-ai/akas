@@ -1,0 +1,277 @@
+{
+  "metadata": {
+    "checks": [
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "q",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "k",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "v",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "g",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "beta",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "lengths",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "incoming_key",
+        "passed": true,
+        "max_abs": 0.0001220703125
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "delta_value",
+        "passed": true,
+        "max_abs": 0.000244140625
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "incoming_query",
+        "passed": true,
+        "max_abs": 0.000244140625
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "outgoing_key",
+        "passed": true,
+        "max_abs": 0.000244140625
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "causal",
+        "passed": true,
+        "max_abs": 0.00048828125
+      },
+      {
+        "kind": "gdn_chunk_factors",
+        "buffer": "decay",
+        "passed": true,
+        "max_abs": 5.960464477539063e-08
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "incoming_key",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "delta_value",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "incoming_query",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "outgoing_key",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "causal",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "decay",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "mapping",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "lengths",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "state",
+        "passed": true,
+        "max_abs": 7.530744187533855e-05
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "buffer": "out",
+        "passed": true,
+        "max_abs": 0.0002817213535308838
+      },
+      {
+        "kind": "gdn_chunk_recurrent",
+        "target": "sm_120",
+        "passed": false
+      },
+      {
+        "kind": "qsa_score",
+        "buffer": "query",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "qsa_score",
+        "buffer": "compressed",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "qsa_score",
+        "buffer": "positions",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "qsa_score",
+        "buffer": "mapping",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "qsa_score",
+        "buffer": "lengths",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "qsa_score",
+        "buffer": "scores",
+        "passed": true,
+        "max_abs": 2.9802322387695312e-08
+      },
+      {
+        "kind": "qsa_select_scores",
+        "buffer": "scores",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "qsa_select_scores",
+        "buffer": "positions",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "qsa_select_scores",
+        "buffer": "mapping",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "qsa_select_scores",
+        "buffer": "lengths",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "qsa_select_scores",
+        "buffer": "indices",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "x",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "activation_scales",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "w",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "scales",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "w2",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "scales2",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "counts",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "routes",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "tile_experts",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "tile_offsets",
+        "passed": true,
+        "max_abs": 0.0
+      },
+      {
+        "kind": "fp8_expert_swiglu",
+        "buffer": "output_scales",
+        "passed": true,
+        "max_abs": 0.0
+      }
+    ],
+    "protocol": "operation-validation"
+  },
+  "results": []
+}

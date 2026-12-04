@@ -1,0 +1,21 @@
+[
+  {
+    "phase": "decode",
+    "rows": 16,
+    "chunk": 1,
+    "path": "fast/decode-b16-t1/phase.json",
+    "sha256": "d8563078630c0f9b742a32e6fcdcaf60db07b4d34c8fa7f8739a3034ad114c47",
+    "inputs": {
+      "tokens": "tokens",
+      "mapping": "mapping",
+      "lengths": "active",
+      "head_active": "active"
+    },
+    "prediction": "prediction",
+    "feedback": true,
+    "features": {
+      "hidden": "normal",
+      "logits": "logits"
+    }
+  }
+]

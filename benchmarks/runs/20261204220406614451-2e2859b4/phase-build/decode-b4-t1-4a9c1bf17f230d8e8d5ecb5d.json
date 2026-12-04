@@ -1,0 +1,70 @@
+{
+  "key": "4a9c1bf17f230d8e8d5ecb5d",
+  "kind": "fp8_expert_swiglu",
+  "parameters": {
+    "r": 4,
+    "top": 8,
+    "experts": 256,
+    "block_m": 16,
+    "compact": true,
+    "o": 512,
+    "k": 2048,
+    "routed_input": false,
+    "partitions": 1,
+    "product_dtype": "bfloat16",
+    "activation_dtype": "bfloat16"
+  },
+  "selected": {
+    "implementation": "moe.cuda.fp8-swiglu:compact",
+    "schedule": {
+      "stages": 2,
+      "threads": 128,
+      "reuse_partial": true
+    },
+    "score": 1.0,
+    "measurements": [
+      3.7999999709427355e-05
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 4,
+        "top": 8,
+        "experts": 256,
+        "block_m": 16,
+        "compact": true,
+        "o": 512,
+        "k": 2048,
+        "routed_input": false,
+        "partitions": 1,
+        "product_dtype": "bfloat16",
+        "activation_dtype": "bfloat16",
+        "stages": 2,
+        "threads": 128,
+        "reuse_partial": true
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          3.857599943876266e-05,
+          3.742399998009205e-05
+        ],
+        "completed_seconds": [
+          4.85844999928986e-05,
+          4.6543999985715345e-05
+        ],
+        "median_gpu_seconds": 3.7999999709427355e-05,
+        "median_completed_seconds": 4.756424998930697e-05,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 3.7999999709427355e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

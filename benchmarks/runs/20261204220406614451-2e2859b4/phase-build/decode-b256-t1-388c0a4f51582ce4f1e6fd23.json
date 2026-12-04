@@ -1,0 +1,51 @@
+{
+  "key": "388c0a4f51582ce4f1e6fd23",
+  "kind": "expert_tiles",
+  "parameters": {
+    "r": 256,
+    "top": 8,
+    "experts": 256,
+    "block_m": 16,
+    "compact": true
+  },
+  "selected": {
+    "implementation": "moe.pipeline",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      9.880000026896596e-06
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 256,
+        "top": 8,
+        "experts": 256,
+        "block_m": 16,
+        "compact": true
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          1.0224000085145235e-05,
+          9.535999968647956e-06
+        ],
+        "completed_seconds": [
+          2.034550004736957e-05,
+          1.8165999961183843e-05
+        ],
+        "median_gpu_seconds": 9.880000026896596e-06,
+        "median_completed_seconds": 1.9255750004276706e-05,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 9.880000026896596e-06,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

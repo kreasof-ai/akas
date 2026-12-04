@@ -1,0 +1,20 @@
+{
+  "metadata": {
+    "protocol": "operation-validation",
+    "checks": [
+      {
+        "operation": "qwen4_gdn_scan",
+        "passed": true
+      },
+      {
+        "operation": "gdn_conv",
+        "passed": true
+      },
+      {
+        "operation": "bf16_linear",
+        "passed": true
+      }
+    ]
+  },
+  "results": []
+}

@@ -1,0 +1,21 @@
+{
+  "metadata": {
+    "protocol": "qwen4-hyper-update-norm-parity",
+    "target": "sm_89",
+    "checks": [
+      {
+        "buffer": "hyper",
+        "bitwise": true,
+        "max_abs": 0.0,
+        "equal_fraction": 1.0
+      },
+      {
+        "buffer": "normed",
+        "bitwise": true,
+        "max_abs": 0.0,
+        "equal_fraction": 1.0
+      }
+    ]
+  },
+  "results": []
+}

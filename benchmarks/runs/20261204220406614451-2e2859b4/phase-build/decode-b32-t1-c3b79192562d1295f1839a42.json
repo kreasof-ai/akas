@@ -1,0 +1,49 @@
+{
+  "key": "c3b79192562d1295f1839a42",
+  "kind": "ple_gate",
+  "parameters": {
+    "r": 32,
+    "groups": 4,
+    "width": 2048,
+    "eps": 1e-06
+  },
+  "selected": {
+    "implementation": "qwen4.ple_gate:parallel",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      1.5088000101968645e-05
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "r": 32,
+        "groups": 4,
+        "width": 2048,
+        "eps": 1e-06
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          1.5999999828636645e-05,
+          1.4176000375300646e-05
+        ],
+        "completed_seconds": [
+          2.6680999951622653e-05,
+          2.425350004386928e-05
+        ],
+        "median_gpu_seconds": 1.5088000101968645e-05,
+        "median_completed_seconds": 2.5467249997745967e-05,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 1.5088000101968645e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

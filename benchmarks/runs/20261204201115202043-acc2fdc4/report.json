@@ -1,0 +1,40 @@
+{
+  "metadata": {
+    "protocol": "operation-validation",
+    "checks": [
+      {
+        "operation": "gdn_conv",
+        "commit": true,
+        "lengths": [
+          0,
+          1,
+          2,
+          3,
+          15,
+          16,
+          17,
+          32,
+          33
+        ],
+        "bitwise": true
+      },
+      {
+        "operation": "gdn_conv",
+        "commit": false,
+        "lengths": [
+          0,
+          1,
+          2,
+          3,
+          15,
+          16,
+          17,
+          32,
+          33
+        ],
+        "bitwise": true
+      }
+    ]
+  },
+  "results": []
+}

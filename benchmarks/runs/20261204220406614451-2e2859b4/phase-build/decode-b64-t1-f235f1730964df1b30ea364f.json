@@ -1,0 +1,51 @@
+{
+  "key": "f235f1730964df1b30ea364f",
+  "kind": "expert_routes",
+  "parameters": {
+    "slots": 64,
+    "chunk": 1,
+    "experts": 256,
+    "top": 8,
+    "bucket_policy": true
+  },
+  "selected": {
+    "implementation": "moe.cuda.prefill",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      1.0039999848231673e-05
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "slots": 64,
+        "chunk": 1,
+        "experts": 256,
+        "top": 8,
+        "bucket_policy": true
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          1.0671999771147966e-05,
+          9.40799992531538e-06
+        ],
+        "completed_seconds": [
+          2.090549998001734e-05,
+          1.791900001535396e-05
+        ],
+        "median_gpu_seconds": 1.0039999848231673e-05,
+        "median_completed_seconds": 1.941224999768565e-05,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 1.0039999848231673e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
