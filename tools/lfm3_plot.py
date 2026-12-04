@@ -5,7 +5,17 @@ import json
 from pathlib import Path
 
 
-def plot(report, output):
+def plot(
+    report,
+    output,
+    *,
+    title=None,
+    subtitle=None,
+    akas_label=None,
+    baseline_label=None,
+    footer=None,
+    hashsalt=None,
+):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -20,13 +30,13 @@ def plot(report, output):
             "font.family": "DejaVu Sans",
             "font.size": 11,
             "svg.fonttype": "path",
-            "svg.hashsalt": "akas-lfm3-showcase",
+            "svg.hashsalt": hashsalt or "akas-lfm3-showcase",
         }
     )
     fig, axes = plt.subplots(1, 2, figsize=(13, 6.2))
     series = (
-        ("akas", "AKAS · FP16 KV", "#2563eb", "o"),
-        ("baseline", "llama.cpp · FP16 KV", "#ea580c", "s"),
+        ("akas", akas_label or "AKAS · FP16 KV", "#2563eb", "o"),
+        ("baseline", baseline_label or "llama.cpp · FP16 KV", "#ea580c", "s"),
     )
     phases = (
         ("prefill_tok_s", "prefill_tokens_per_second", "Prefill"),
@@ -34,7 +44,15 @@ def plot(report, output):
     )
     for axis, (metric, sample_key, title) in zip(axes, phases):
         for kind, label, color, marker in series:
-            profile = next(p for p in data["profiles"] if p["kind"] == kind)
+            candidates = [p for p in data["profiles"] if p["kind"] == kind]
+            profile = next(
+                (
+                    p
+                    for p in candidates
+                    if all(row.get("samples") for row in p["measurements"])
+                ),
+                candidates[0],
+            )
             rows = sorted(profile["measurements"], key=lambda row: row["prefix"])
             values = [row[metric] for row in rows]
             low = [
@@ -70,7 +88,7 @@ def plot(report, output):
         axis.spines[["bottom", "left"]].set_color("#cbd5e1")
         axis.tick_params(colors="#475569")
     fig.suptitle(
-        "LFM3-1.7B on NVIDIA L4",
+        title or "LFM3-1.7B on NVIDIA L4",
         x=0.07,
         y=0.97,
         ha="left",
@@ -81,7 +99,8 @@ def plot(report, output):
     fig.text(
         0.07,
         0.895,
-        "QAD Q4_0 weights  ·  CUDA  ·  1 request × 128 output tokens  ·  October 28, 2026",
+        subtitle
+        or "QAD Q4_0 weights  ·  CUDA  ·  1 request × 128 output tokens  ·  October 28, 2026",
         fontsize=11,
         color="#475569",
     )
@@ -98,7 +117,8 @@ def plot(report, output):
     fig.text(
         0.07,
         0.045,
-        "FP16 KV · Median and observed range of 3 repetitions after 1 warmup\n"
+        footer
+        or "FP16 KV · Median and observed range of 3 repetitions after 1 warmup\n"
         "Identical checkpoint and synthetic input IDs. Phase timing boundaries differ; "
         "these are not end-to-end speedups.",
         fontsize=9,
@@ -122,5 +142,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--title")
+    parser.add_argument("--subtitle")
+    parser.add_argument("--akas-label")
+    parser.add_argument("--baseline-label")
+    parser.add_argument("--footer")
+    parser.add_argument("--hashsalt")
     args = parser.parse_args()
-    plot(args.report, args.output)
+    plot(
+        args.report,
+        args.output,
+        title=args.title,
+        subtitle=args.subtitle,
+        akas_label=args.akas_label,
+        baseline_label=args.baseline_label,
+        footer=args.footer,
+        hashsalt=args.hashsalt,
+    )
