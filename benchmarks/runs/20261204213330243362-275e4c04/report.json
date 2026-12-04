@@ -1,0 +1,69 @@
+{
+  "metadata": {
+    "checks": [
+      {
+        "kind": "streamed_bf16",
+        "parameters": {
+          "r": 2048,
+          "k": 2048,
+          "o": 8192
+        },
+        "schedule": {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "stages": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "streamed_bf16",
+        "parameters": {
+          "r": 8192,
+          "k": 8192,
+          "o": 288
+        },
+        "schedule": {
+          "tile": [
+            128,
+            64,
+            64
+          ],
+          "stages": 3,
+          "threads": 256
+        },
+        "passed": true
+      },
+      {
+        "kind": "streamed_bf16",
+        "parameters": {
+          "r": 16,
+          "k": 8192,
+          "o": 288
+        },
+        "schedule": {
+          "tile": [
+            16,
+            32,
+            128
+          ],
+          "stages": 3
+        },
+        "passed": true
+      },
+      {
+        "kind": "skinny_bf16",
+        "parameters": {
+          "r": 1,
+          "k": 2048,
+          "o": 1
+        },
+        "schedule": {},
+        "passed": true
+      }
+    ]
+  },
+  "results": []
+}

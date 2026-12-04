@@ -1,0 +1,54 @@
+{
+  "metadata": {
+    "protocol": "qwen4-fused-decode-offline",
+    "checks": [
+      {
+        "schedule": {
+          "threads": 128,
+          "pair_layout": "separate",
+          "reuse_partial": true
+        },
+        "compiled": true
+      },
+      {
+        "schedule": {
+          "threads": 128,
+          "pair_layout": "wide"
+        },
+        "compiled": true
+      },
+      {
+        "schedule": {
+          "threads": 256,
+          "pair_layout": "wide"
+        },
+        "compiled": true
+      },
+      {
+        "schedule": {
+          "threads": 128,
+          "pair_layout": "separate",
+          "mma_orientation": "weight"
+        },
+        "compiled": true
+      },
+      {
+        "schedule": {
+          "threads": 256,
+          "pair_layout": "separate",
+          "mma_orientation": "weight"
+        },
+        "compiled": true
+      },
+      {
+        "schedule": {
+          "threads": 128,
+          "pair_layout": "separate",
+          "inplace_epilogue": true
+        },
+        "compiled": true
+      }
+    ]
+  },
+  "results": []
+}

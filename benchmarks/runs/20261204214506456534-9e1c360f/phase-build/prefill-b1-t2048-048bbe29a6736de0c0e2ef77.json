@@ -1,0 +1,112 @@
+{
+  "key": "048bbe29a6736de0c0e2ef77",
+  "kind": "expert_partial",
+  "parameters": {
+    "r": 2048,
+    "top": 8,
+    "experts": 256,
+    "block_m": 32,
+    "compact": true,
+    "o": 2048,
+    "k": 512,
+    "routed_input": true,
+    "partitions": 1,
+    "output_dtype": "bfloat16"
+  },
+  "selected": {
+    "implementation": "moe.pipeline",
+    "schedule": {
+      "columns": 64,
+      "threads": 128,
+      "stages": 1,
+      "activation_vector": 16,
+      "min_blocks": 1,
+      "combined_scales": false,
+      "mma_orientation": "activation"
+    },
+    "score": 0.9997228977467818,
+    "measurements": [
+      0.0003174799978733063
+    ],
+    "trials": 1
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 2048,
+        "top": 8,
+        "experts": 256,
+        "block_m": 32,
+        "compact": true,
+        "o": 2048,
+        "k": 512,
+        "routed_input": true,
+        "partitions": 1,
+        "output_dtype": "bfloat16",
+        "activation_vector": 16,
+        "stages": 1
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.00031836798787117,
+          0.000316768005490303
+        ],
+        "completed_seconds": [
+          0.00033280200000262994,
+          0.00032956749998902524
+        ],
+        "median_gpu_seconds": 0.0003175679966807365,
+        "median_completed_seconds": 0.0003311847499958276,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0003175679966807365,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 2048,
+        "top": 8,
+        "experts": 256,
+        "block_m": 32,
+        "compact": true,
+        "o": 2048,
+        "k": 512,
+        "routed_input": true,
+        "partitions": 1,
+        "output_dtype": "bfloat16",
+        "columns": 64,
+        "threads": 128,
+        "stages": 1,
+        "activation_vector": 16,
+        "min_blocks": 1,
+        "combined_scales": false,
+        "mma_orientation": "activation"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0003190879970788956,
+          0.000315871998667717
+        ],
+        "completed_seconds": [
+          0.00033293299999570536,
+          0.0003301690000085955
+        ],
+        "median_gpu_seconds": 0.0003174799978733063,
+        "median_completed_seconds": 0.00033155100000215043,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0003174799978733063,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

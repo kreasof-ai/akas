@@ -1,0 +1,26 @@
+{
+  "schema": "akas.search-progress.v1",
+  "identity": "aa1249fc3d5aae016cbb7ce25323afdce64a2bd35074e69ffdfd16236753b4cc",
+  "events": [
+    {
+      "config": {
+        "family": "moe.cuda.fp8-swiglu:compact",
+        "stages": 2,
+        "pair_layout": "separate",
+        "threads": 128,
+        "reuse_partial": true,
+        "inplace_epilogue": false,
+        "quantize_pair": false,
+        "packed_quantize": false,
+        "min_blocks": 1,
+        "combined_scales": false,
+        "mma_orientation": "activation"
+      },
+      "times": [
+        8.908800035715102e-05
+      ],
+      "score": 0.9561533926102992
+    }
+  ],
+  "sha256": "2c5bad1b96538e05ac3b8b20cd3d2de552c0837840c5a9cb586aa83bde622f69"
+}

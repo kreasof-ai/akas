@@ -1,0 +1,85 @@
+{
+  "key": "7c76c4b79a87a3c7aa01701f",
+  "kind": "gdn_mapped_recurrent",
+  "parameters": {
+    "slots": 1,
+    "pool": 256,
+    "heads": 32,
+    "key": 128,
+    "value": 128,
+    "state_dtype": "float32"
+  },
+  "selected": {
+    "implementation": "gdn.cuda.decode:vector-recurrent",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      2.05680001527071e-05
+    ],
+    "trials": 1
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.gdn.cuda",
+      "parameters": {
+        "slots": 1,
+        "pool": 256,
+        "heads": 32,
+        "key": 128,
+        "value": 128,
+        "state_dtype": "float32"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          2.116800006479025e-05,
+          1.996800024062395e-05
+        ],
+        "completed_seconds": [
+          3.3275999953730206e-05,
+          3.1317999969360244e-05
+        ],
+        "median_gpu_seconds": 2.05680001527071e-05,
+        "median_completed_seconds": 3.2296999961545225e-05,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 2.05680001527071e-05,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.gdn.cuda",
+      "parameters": {
+        "slots": 1,
+        "pool": 256,
+        "heads": 32,
+        "key": 128,
+        "value": 128,
+        "state_dtype": "float32",
+        "rows_per_warp": 4,
+        "warps": 4
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          2.1247999742627146e-05,
+          2.5439999997615813e-05
+        ],
+        "completed_seconds": [
+          3.381599998419915e-05,
+          3.695049997531896e-05
+        ],
+        "median_gpu_seconds": 2.334399987012148e-05,
+        "median_completed_seconds": 3.538324997975906e-05,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 2.334399987012148e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

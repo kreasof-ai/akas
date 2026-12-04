@@ -1,0 +1,88 @@
+{
+  "key": "12a8c2437c77adb16c7cb2c7",
+  "kind": "gdn_chunk_factors",
+  "parameters": {
+    "slots": 4,
+    "chunk": 2048,
+    "pool": 256,
+    "heads": 32,
+    "key": 128,
+    "value": 128,
+    "tile": 32
+  },
+  "selected": {
+    "implementation": "gdn.cuda.prefill:chunk-factors",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.00043280799686908723
+    ],
+    "trials": 1
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.gdn.cuda",
+      "parameters": {
+        "slots": 4,
+        "chunk": 2048,
+        "pool": 256,
+        "heads": 32,
+        "key": 128,
+        "value": 128,
+        "tile": 32
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.00043518398702144625,
+          0.0004304320067167282
+        ],
+        "completed_seconds": [
+          0.00044743950007841704,
+          0.0004413969999745859
+        ],
+        "median_gpu_seconds": 0.00043280799686908723,
+        "median_completed_seconds": 0.0004444182500265015,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00043280799686908723,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.gdn.cuda",
+      "parameters": {
+        "slots": 4,
+        "chunk": 2048,
+        "pool": 256,
+        "heads": 32,
+        "key": 128,
+        "value": 128,
+        "tile": 32,
+        "threads": 128,
+        "blocked_inverse": true
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.00043489599227905274,
+          0.00043097600340843197
+        ],
+        "completed_seconds": [
+          0.0004470790000254965,
+          0.00044230800006062054
+        ],
+        "median_gpu_seconds": 0.0004329359978437424,
+        "median_completed_seconds": 0.0004446935000430585,
+        "warmup": 1,
+        "samples": 2,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0004329359978437424,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
