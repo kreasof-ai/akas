@@ -1,0 +1,681 @@
+{
+  "identity": "9e8a38992c14732eb9981e534a39d77274ecd437589a9eafd1174b15497d2aff",
+  "context": {
+    "graph": {
+      "contract": "block-fp8",
+      "phase": "prefill",
+      "buffers": [
+        {
+          "name": "q",
+          "shape": [
+            128,
+            32,
+            128
+          ],
+          "dtype": "float32",
+          "role": "scratch"
+        },
+        {
+          "name": "k",
+          "shape": [
+            128,
+            32,
+            128
+          ],
+          "dtype": "float32",
+          "role": "scratch"
+        },
+        {
+          "name": "v",
+          "shape": [
+            128,
+            32,
+            128
+          ],
+          "dtype": "float32",
+          "role": "scratch"
+        },
+        {
+          "name": "g",
+          "shape": [
+            128,
+            32
+          ],
+          "dtype": "float32",
+          "role": "scratch"
+        },
+        {
+          "name": "beta",
+          "shape": [
+            128,
+            32
+          ],
+          "dtype": "float32",
+          "role": "scratch"
+        },
+        {
+          "name": "lengths",
+          "shape": [
+            2
+          ],
+          "dtype": "int32",
+          "role": "scratch"
+        },
+        {
+          "name": "mapping",
+          "shape": [
+            2
+          ],
+          "dtype": "int32",
+          "role": "input"
+        },
+        {
+          "name": "state",
+          "shape": [
+            32,
+            32,
+            128,
+            128
+          ],
+          "dtype": "bfloat16",
+          "role": "state"
+        },
+        {
+          "name": "out",
+          "shape": [
+            128,
+            32,
+            128
+          ],
+          "dtype": "float32",
+          "role": "scratch"
+        },
+        {
+          "name": "gdn.factor.incoming_key",
+          "shape": [
+            2,
+            32,
+            2,
+            32,
+            128
+          ],
+          "dtype": "float16",
+          "role": "scratch"
+        },
+        {
+          "name": "gdn.factor.delta_value",
+          "shape": [
+            2,
+            32,
+            2,
+            32,
+            128
+          ],
+          "dtype": "float16",
+          "role": "scratch"
+        },
+        {
+          "name": "gdn.factor.incoming_query",
+          "shape": [
+            2,
+            32,
+            2,
+            32,
+            128
+          ],
+          "dtype": "float16",
+          "role": "scratch"
+        },
+        {
+          "name": "gdn.factor.outgoing_key",
+          "shape": [
+            2,
+            32,
+            2,
+            32,
+            128
+          ],
+          "dtype": "float16",
+          "role": "scratch"
+        },
+        {
+          "name": "gdn.factor.causal",
+          "shape": [
+            2,
+            32,
+            2,
+            32,
+            32
+          ],
+          "dtype": "float16",
+          "role": "scratch"
+        },
+        {
+          "name": "gdn.factor.decay",
+          "shape": [
+            2,
+            32,
+            2
+          ],
+          "dtype": "float32",
+          "role": "scratch"
+        }
+      ],
+      "calls": [
+        {
+          "kind": "gdn_chunk_factors",
+          "parameters": {
+            "slots": 2,
+            "pool": 32,
+            "heads": 32,
+            "key": 128,
+            "value": 128,
+            "state_dtype": "bfloat16",
+            "chunk": 64,
+            "tile": 32
+          },
+          "arguments": [],
+          "bindings": {
+            "q": "q",
+            "k": "k",
+            "v": "v",
+            "g": "g",
+            "beta": "beta",
+            "lengths": "lengths",
+            "incoming_key": "gdn.factor.incoming_key",
+            "delta_value": "gdn.factor.delta_value",
+            "incoming_query": "gdn.factor.incoming_query",
+            "outgoing_key": "gdn.factor.outgoing_key",
+            "causal": "gdn.factor.causal",
+            "decay": "gdn.factor.decay"
+          },
+          "label": null
+        },
+        {
+          "kind": "gdn_chunk_recurrent",
+          "parameters": {
+            "slots": 2,
+            "pool": 32,
+            "heads": 32,
+            "key": 128,
+            "value": 128,
+            "state_dtype": "bfloat16",
+            "chunk": 64,
+            "tile": 32
+          },
+          "arguments": [],
+          "bindings": {
+            "incoming_key": "gdn.factor.incoming_key",
+            "delta_value": "gdn.factor.delta_value",
+            "incoming_query": "gdn.factor.incoming_query",
+            "outgoing_key": "gdn.factor.outgoing_key",
+            "causal": "gdn.factor.causal",
+            "decay": "gdn.factor.decay",
+            "mapping": "mapping",
+            "lengths": "lengths",
+            "state": "state",
+            "out": "out"
+          },
+          "label": null
+        }
+      ]
+    },
+    "target": "sm_89",
+    "provider": "cuda",
+    "device": {
+      "ordinal": "0",
+      "name": "NVIDIA L4",
+      "arch": "sm_89",
+      "provider": "cuda"
+    },
+    "settings": {
+      "budget": 1,
+      "width": 4,
+      "warmup": 1,
+      "samples": 2,
+      "repeats": 1,
+      "cache_working_set_bytes": 67108864
+    },
+    "cache_working_set": {
+      "method": "independent-canonical-matmul",
+      "target": "sm_89",
+      "seed": 17,
+      "requested_weight_bytes": 67108864,
+      "weight_bytes": 67108864,
+      "working_set_bytes": 69337088,
+      "geometry": {
+        "m": 32,
+        "n": 16384,
+        "k": 2048
+      },
+      "dtype": "float16",
+      "artifact_sha256": "fb49851453af8f8739133f50fadecb3a2518ab83473cbe8833b9b68d217177b6",
+      "source_sha256": "582dfc7bc41f1785837308db10f33b2dbf1672430a3ae49ebaaea72737bced72"
+    },
+    "sources": {
+      "akas.artifacts.fingerprint": "925c086e09e92ed8fd22c0fc1689e15bbcf37600182f8920cf9e1a43f5eb83ba",
+      "akas.artifacts.read": "43f1f4f132bfe99b1057489db39ce4e8b474b090f780402d1e258072468f76da",
+      "akas.artifacts.schema": "f55ed76e9d5d61221d56c63b634e0ebce51c1669091d4b8c3c5deb75938103e6",
+      "akas.checkpoints.upload": "93f7eaffa88b1f3ad9c3273d85919ec984e7506b576d127d89e005d0c5271c70",
+      "akas.execution.batch": "d96743fb0e72d155de20e0c4bca525a121aadd62953b53507ad62dc2e407df7a",
+      "akas.execution.executor": "53ee752eb00cb8fe1686ac90f5c807fccb08eb0847d57ab3d89704297f7ab408",
+      "akas.execution.forward": "ac59ffd0af400988e0d24ddce658325ee08f4806cac9bf2e279376d07e65a25b",
+      "akas.execution.plan": "95c4c8a5042f78a903150d208753629f0721bd8a746a9ac076bdcbfef5a9f8ac",
+      "akas.execution.replay": "2c4e7fe25a359f3044456aa9eeaafb09bb810de55bc27b9cd8401a557996684d",
+      "akas.execution.state": "3a8288d16a6f612c39b4fd36b773242f49a48a8242c1f1498dda190949711c45",
+      "akas.execution.workspace": "1fb439eb070899f6f0917a995cdd2a2360048a80140bfcea578898aef028b0b7",
+      "akas.graph": "e7686deb2e02d4f22cf6779191ca8f5526f5837ff6861c37d10e60da51de2559",
+      "akas.kernels.definition": "d74d335b690d154cb2880b544b39f6f27aa380f94c0c10c9adee0bb97dafbbe1",
+      "akas.kernels.kernel": "d93633376ad79915c2c68af47423acbfbda53fada88039dc089bd1e414080903",
+      "akas.kernels.reductions": "359fc36b38ce1acef3cac9f953ea041a32e501d773e046bb5e50b459cf38c7b4",
+      "akas.kernels.registry": "11e2f585cb68718908a902490a7c28a549c095d21e120dcb560ba2ca3170303a",
+      "akas.kernels.spec": "cae8510ac6696f48f123eec570472d5875c07429f81caed10310b47620e50205",
+      "akas.kernels.webgpu": "7cd6248dc8b9f2b0a70bde32194a4c99a781de1301845b0b95ef4cb18e548b5b",
+      "akas.memory.arena": "37b6a55ae98f6ff837a115d6f59a57cb593a10bf286d256e7a1fe39d80bfa406",
+      "akas.memory.estimates": "92f57acc9760e611bb5a234b617644eda7e7b7f258ba3a0ef06d46ea98f1b916",
+      "akas.memory.layouts": "f104af0c1a70661584d7bdc782d7c59cd5282f589f4d1025a2243245c407e12f",
+      "akas.memory.mapped": "3db06928c996b89cd8079da5b905d964e1c4c0f0ef60762294fba3ebe859cdf5",
+      "akas.memory.state": "435198681a76f5bdd2088930c2e0bbf6ad30193d8b3d8fc263eb9f2f4ac6c4b8",
+      "akas.memory.transfer": "b477d53281cec5ad04e6f08b05b7941e817e80cfe9a4c4203159c8f729993414",
+      "akas.models.blocks": "9ee87e21e60f4745481d02919d65d55adf2ef7ba59f0d9406c7a378e52aeedde",
+      "akas.ops.activation.cuda": "8353cd5e3dafb60e2b812e6c571c343d8a5f5c0cb3b8f830d40677e3e975f0fe",
+      "akas.ops.activation.definition": "3eabf76b290812b52f2bc633c0eaff30f211798f69c065388cbc9b0a29edf9c3",
+      "akas.ops.activation.kernel": "81840cb626a9e222cb6933bc0104a539220c229c8cf578325fe1c789e3b7620d",
+      "akas.ops.activation.validation": "d8402f4621b169e0f60706635258dafda091322c74c34c6c9deff312f9b8223c",
+      "akas.ops.activation.webgpu": "a8d8a0569a883af5174aa0e49d89d7af60bb01ab3dd6a60db1b626bb056212ba",
+      "akas.ops.attention.cuda": "fb2dfb63165d35f8dd05ee5194ad94a4ec8d55f2794a0043b7be338525529e97",
+      "akas.ops.attention.definition": "6af6824915b5794559f1a4075dd9cae83e769ece29b99017293dd9620d835d90",
+      "akas.ops.attention.kernel": "4affa30d20045df66c054b290f27e870fda4ef76853ced314f0a6d253928ac7d",
+      "akas.ops.attention.validation": "d4f0a39557dca35895b337a3048061e6c40516c61107304280ce7b2f7cb69859",
+      "akas.ops.attention.webgpu": "6fc14b652682e1632eb0256ec50298756635e9bb91fc75bbd2da1e35cc53ca8d",
+      "akas.ops.control.cuda": "c9c5a8093c0afa175208259e191d11ff7de4df21d859c20510d549a3423af468",
+      "akas.ops.control.definition": "0addd80d6ae5b181956cf9d53d3a7c5145f7486db983182adcf57745be499d93",
+      "akas.ops.control.kernel": "30041b548a5b3be119ccb280c6e899c3fb369b7a66b9fb8cd88b179a53205bc1",
+      "akas.ops.control.validation": "88832ad43f0eb8a4efc565993f7d474910caf2590ff6ddca92debe1731ee9cd1",
+      "akas.ops.control.webgpu": "cfd8cdfbf4b0ad6b9d0a6b04a947f749b617ae3b22488aa109893e29814da9cf",
+      "akas.ops.convolution.cuda": "5f2ff89b6a7b9270ce166b2aceb639671330d89b07e86eff025edb988cb75928",
+      "akas.ops.convolution.definition": "ba738cd3c77b60397285012fb966c216c784ea98250ac825e8b04a6e7ea0ed26",
+      "akas.ops.convolution.kernel": "7acc46fa6ea9202bd24f7a09511a16fe2ddde7bba26adf3c0df023fe9de5cf17",
+      "akas.ops.convolution.validation": "5693f4152f3dde3f8ab9d129734646a466ea607cdc338ae1d5404e553ffd4cd9",
+      "akas.ops.convolution.webgpu": "41861d4d32ff0010384a92da6794748cd36a2862e740675a08e65255bea0d93e",
+      "akas.ops.gdn.cuda": "8732669816fc7ac39d525dc7a73c855aa22536ed31a1d7fcb3fbd342e292a429",
+      "akas.ops.gdn.definition": "3d52b2bb4666fed1fb72ab7dc6c22540ab97153af2f6ea0d4e317b78ab172d7a",
+      "akas.ops.gdn.kernel": "f28ac08227bead6a25215a13a07bb3c627650f3bfea8bc70bd4266cec438bf88",
+      "akas.ops.gdn.validation": "dd131b404ac008b215bb00831b8018b5cd4512954fb1e392f994a671ca0d1972",
+      "akas.ops.gdn.webgpu": "f55ebdbaa58babb8c54324e044857bd2542790ed6e55a7e1f22251783e9093dc",
+      "akas.ops.indexing.cuda": "8227f4ef6348f9fd629a26bb427a30a51ce0f94855653a56b8dd9658fa9f185f",
+      "akas.ops.indexing.definition": "b3de4d452a44461c3624f6a4428ce985a67a9fc77f4247ffd0ae32aab5b7384a",
+      "akas.ops.indexing.kernel": "58f9ded5944aceaddb6ae2532a08edeacb624d20012e1be47841566c268850d3",
+      "akas.ops.indexing.validation": "77e284720bc6abe61ccbe0c6e6259792198adc3eb85402676ce68a63812cb962",
+      "akas.ops.indexing.webgpu": "d2e999aa10ff653410925b3cb99564fe9328aa916a03c204651452328abbf770",
+      "akas.ops.linear.cuda": "42f893b9ce66475ce8ab701c264a97308b267cd6f62977000b4eb9c7f8c7a542",
+      "akas.ops.linear.definition": "012203571e4f4f5f6a124e2095c35e0463c33d2927bcca6e39c064a8d589256d",
+      "akas.ops.linear.kernel": "7460158f03b3d9e26b096e90b6d59771ed7ca4c7ab42eafc1bb3b94e90b14b49",
+      "akas.ops.linear.validation": "39596309179e89535f3808554858668ed845b75df2b5e9917c2ee66bbc99b98c",
+      "akas.ops.linear.webgpu": "4225fcff0723892ea6e97952d51511d9d739e34e1501c53797511cfa235b40d1",
+      "akas.ops.mamba.cuda": "ee8b7720a38887bbc1f0e85f2031702899cc0eb9b8cfad1fb0ee2792eba3a5a2",
+      "akas.ops.mamba.definition": "2d3292982362dd57cc6dce41053b7b93b392a3842d88241e930a268fa3bb4ac4",
+      "akas.ops.mamba.kernel": "796a663c874834533dfbb5a9a63baa180ed678a54d614e523046bf42e5d10540",
+      "akas.ops.mamba.validation": "10dba3c546670eb188163e12facb80623fc98a8960729df22fe2adfd15eb0e2d",
+      "akas.ops.mamba.webgpu": "975a16d873ba0316bc6e1cde9a7dc4ac9aaf61cb3b0f58d3d25a6c67baa8e72b",
+      "akas.ops.moe.cuda": "9297ed6f057f02509006fc4707aff557802e215d0e1fd30d4583962c0895f530",
+      "akas.ops.moe.definition": "3ae3367776c3a773829e135742631829e7a999bef746a0c7bcb68662e6fdf6b6",
+      "akas.ops.moe.kernel": "e492e8488b602299d076d8113368f712a1b18478820f8ec44f7fb810657ea629",
+      "akas.ops.moe.validation": "f6b359eb9b983376e8d40d45d542e9291ec11ccd173ffdc72f6d84f471f550c3",
+      "akas.ops.moe.webgpu": "91d0776cc68f27f0db6dc5f5e8982f2910b5ec945dfdee1d35acfa9031d900ea",
+      "akas.ops.mtp.cuda": "3a18b4d729fce3318402070522f0b92cdc1caba0e5e24ddf10bf930a3f7fdef7",
+      "akas.ops.mtp.definition": "e6a44b4aa8ba15ecf41c4607490ac8ef45bf47de157ab08c253b057c37a85c26",
+      "akas.ops.mtp.kernel": "d673a8b57d0200f96da83526fdf478f766807d47f1618dba81d7e1916651b9c6",
+      "akas.ops.mtp.validation": "73a6ee0ec458c906840c9ce195fcf069966b67b67be1851cf6b823aebf8c0160",
+      "akas.ops.mtp.webgpu": "f15d96138f07937af5d26779faa5ad54a19e0d443dc19293056a54c88839c8fb",
+      "akas.ops.normalization.cuda": "4460d91c381c640d4dc148154b1f6cb48b6c1ac2d7fd6b0ef9469be9269b0ebd",
+      "akas.ops.normalization.definition": "ca9a34fe2a7544c5ea38ef12726a594cd11ff9b23e503b8dba83b433a10ffe43",
+      "akas.ops.normalization.kernel": "3973ea0d79d6e0638553b9adf141f528be71592d0ea1749b4651f6ac5f0a7a2a",
+      "akas.ops.normalization.validation": "27e238e7d76a398a5d2c18c84d1bdc068f2e72fc996b4f85460d6e6c0d77723b",
+      "akas.ops.normalization.webgpu": "f7d845a8558957ebddca103e9cb683becddd21d69a69f1a66d214152d2fb021f",
+      "akas.ops.planning": "2a402be9c75445033170441e536718c205db8c499420a8557cb5990bd8b1ff5e",
+      "akas.ops.qwen4.cuda": "b57c661a02bfa643d7919d340d4518cc8d0d297cd556381f271e7defc2b26a9a",
+      "akas.ops.qwen4.definition": "4813c9d215b62fbc060d8db25c96f43b86e142ceb482f28534df24fe4ea8fdb5",
+      "akas.ops.qwen4.kernel": "000d56423b3bcfa5149f91225f6282136d4dfc89be24965ccb12144508f7124f",
+      "akas.ops.qwen4.validation": "265b753a0a47d3f794d830a136c53c9ea364c7702f71a1c78670d030b73bdd73",
+      "akas.ops.qwen4.webgpu": "afb4a1330613a8b90f9bca181726c80b4ecbf164824eed37cdfcbaaadbcc42fe",
+      "akas.ops.residual.cuda": "df72f86dcf45335564e6930462be366e75ca92b8785024d7f772348f99300cf1",
+      "akas.ops.residual.definition": "8f03ca2fc7a2363edc62c98c6f44509d57b98da13c9a896dee445cf020356658",
+      "akas.ops.residual.kernel": "91b2494ce868adf68ea81b80aa0c2d6ce09387d2058aeed1f9dc339f3f59c3fc",
+      "akas.ops.residual.validation": "1330d880fadbb7a288f17530902d2ec43b8e6357a7255b1feba1199d7f735a94",
+      "akas.ops.residual.webgpu": "92e4b871c0ac2130d4e4179a853da3eb76a00444880a441759abe28040f6b80d",
+      "akas.ops.sequence.cuda": "81cf509583df4e86b392a60fc482657dd8d36d9c71a2a39e458006e80560ce86",
+      "akas.ops.sequence.definition": "c3185f12172694e6f3fe9a0acf904127da04455d9e16613529a57a59b47ae570",
+      "akas.ops.sequence.kernel": "41197f2176823cbe35fe337412d52778331463bb048a40cab2b158a516453782",
+      "akas.ops.sequence.validation": "455a26154f61bc6dc365b628d7c8227dd449f148a537052821349661d0eee755",
+      "akas.ops.sequence.webgpu": "ae0dd7049617406795865f81a74acf5320e61394b705acac9b11aa70e9071afe",
+      "akas.ops.spectral.cuda": "135b869dd1106f7fe2ebbe7ae715625ed76e3ce6ed991e5e6921f87c8b0d613e",
+      "akas.ops.spectral.definition": "08048f7d96072631f42950f3fbb7a9a8fa41cc7c42938b8491442ae0efa2f6e3",
+      "akas.ops.spectral.kernel": "0c271fad1e5248be71d4fb6d587c31de247dcd176e735637ffe6ff9cbe1b6558",
+      "akas.ops.spectral.validation": "f93c9403586fc05a9d8fe5e89789b397f0b8687773bfa291c5fa1fa9a1b5e31a",
+      "akas.ops.spectral.webgpu": "3f564435f7a44b32b70c50a68a5d9bc993a7ba0a5e8f31f4afd155a22280f6ee",
+      "akas.ops.vision.cuda": "dc8730d24a6c6f69c3fc9b1b050460cbe70285b3d31df9ff88693d626b572f83",
+      "akas.ops.vision.definition": "44cdc465ccd0cd9d262bf6a6235f3da32e56b59941cdbf85671130d79661a26f",
+      "akas.ops.vision.kernel": "163409ead1f38fdea3ca7e890f7060b11c1450c3051978da8368db1e7549311d",
+      "akas.ops.vision.validation": "a276651ac3e046d337efc1953e011c5f15764bb78b9c37178b6e701e7c6d219d",
+      "akas.ops.vision.webgpu": "12b3c5374659e368878b34f7044e3ff73600f592578b48bcb13344b649649ca2",
+      "akas.ops.vocabulary.cuda": "aa86b96fa52f97349da7be6bee9c4a3af37672eaa86ae43b921846800b5b808e",
+      "akas.ops.vocabulary.definition": "bb3bf8d5a409a9baa30f19bdbcd3a676e893e196543f470e73f2f08ce1e047df",
+      "akas.ops.vocabulary.kernel": "80d4e151b5e36091872cb737121772697e4be9f7554f0737245d227f31e045c4",
+      "akas.ops.vocabulary.validation": "01bf2c3c2feaa801ba23bead76d1d69d643be2795e1d4a86cacab08907eda01e",
+      "akas.ops.vocabulary.webgpu": "105eaa75ec87179e5e2314ddefcf2ed960d4e21bf7d4336008cfe29b32dc0d0e",
+      "akas.quantization.activations._shared.integer": "edf3fca45952610da7f0626c51f2b79491a522e0c860ccd091a990a78c188b83",
+      "akas.quantization.activations._shared.packing": "0ffd5c49550cfdef0983a34b6ff0bde827eb0e78747e8f2bc9d7f48be29854c8",
+      "akas.quantization.activations.fp8.cuda": "29d1477548845ab3b7c60e2fb36fd764f418af9f592a5ab9fd240fb352942c6f",
+      "akas.quantization.activations.fp8.definition": "f51b0dcfd3af709aa6269b2daf103dfcac406d11f15a1555cc1c81077dd77eaf",
+      "akas.quantization.activations.fp8.kernel": "20e1363729a56cd4b7d1fd79ddc739f7f646f7d15c065d1cca4b2be751b1576a",
+      "akas.quantization.activations.fp8.validation": "ef11584796e848bc6e2b180f81e71744481127ce162916e3582daae2a16e65a6",
+      "akas.quantization.activations.fp8.webgpu": "26e1f6a93df0313f30335ceebe9616fccb082bb272a3173e27a5dcab1d3df6c7",
+      "akas.quantization.activations.q16.cuda": "2d68ea16ebb4fbb5f84b5fb161bbbe39a17008ec4e26506dd1cbd0f5c0795bc0",
+      "akas.quantization.activations.q16.definition": "79ac60afd709cbd3794e31ed419d074d7c89c114fe42822ff5761557d4564a9b",
+      "akas.quantization.activations.q16.kernel": "25b0b85f5ee3ac193bea20138e20438e80281cb7436ef28026c5c179ca17cfdb",
+      "akas.quantization.activations.q16.validation": "1fb98e92b127f878abd0ffcf9e1815f84a4433c2cc7751c512894349707bdbe4",
+      "akas.quantization.activations.q16.webgpu": "4f68374c43efbdb3c7ea85ea6e9a60e8dc8bea5c8858515cf318d5c16977b4f3",
+      "akas.quantization.activations.q8.cuda": "71bf76bfe436bcad498de47b2465f5cda6c43394f3efce602050a604d6a0c4d1",
+      "akas.quantization.activations.q8.definition": "a9a9ce101449fc51bbf8c40c495bc4f4fe43df1d35596605c221f000985902a7",
+      "akas.quantization.activations.q8.kernel": "88c8591b75995a7639ee83884d2905b454e5afa4be447187718ab04ef0bc8038",
+      "akas.quantization.activations.q8.validation": "3630f9474a092bc6da1a7eb17c756d6f31449235463ec0706de1210e86510685",
+      "akas.quantization.activations.q8.webgpu": "ddf215464ae13dfff823918f38ee2a130b7558e209da8a8380628a86c3e41969",
+      "akas.quantization.formats": "0eedc8fbafea2d7377f817caf12e1013f529246159dbe1b3b2fcafc820139fe3",
+      "akas.quantization.host": "11e8ff6511bcdfb595b11a343de605ab205c0c162741368505a1fa7ca03bfff8",
+      "akas.quantization.kv.codec": "7fd2bae31328ff8c5f84a67f1f44e8664d010356c39eeee5129ed9b29242edef",
+      "akas.quantization.kv.fp8.cuda": "2de7849bb6dd9a46f1b920ce8963fcd573005a993d5ff5a036a3046eae902340",
+      "akas.quantization.kv.fp8.definition": "4e6818785d97c39b96adfd4760c89c0699d3461402efaa663449363fa68d930d",
+      "akas.quantization.kv.fp8.kernel": "d8a956264ca25422bf6a00cb3fe99ccc19e11c8e511857bcf983b6babc49aa0f",
+      "akas.quantization.kv.fp8.validation": "b598f086621dc67e317dd534b8c8b0e70d1c1e288b00edf84ee4caaef92879e5",
+      "akas.quantization.kv.fp8.webgpu": "da2233edba89a55fbdd88ca3dec22d1246bcb05708a4030294618c3c5c195672",
+      "akas.quantization.storage.access": "deac8a1fad69315881eeba53bec0aa6b5497ea502c7f91a7c1b6b3da21be1db2",
+      "akas.quantization.storage.e4m3": "b8820aefa32ddc1cf99d0a67481f8021844a4b4e1892807e01baf072b414e073",
+      "akas.quantization.storage.fp8": "52db68e7950585d0085004fa43e13087f34a848753dfb85ffab1a9aba206f867",
+      "akas.quantization.storage.ggml": "ba5bf0465fbc9c229029e7be374a5c4f603acb5df5b3bfb111350c6d4e9bca37",
+      "akas.quantization.storage.packing": "7aedcf2c287e570f153a5af3471b8a18cdf176649fba6361e2ab6e1c80fc3782",
+      "akas.quantization.storage.rounding": "dc9627126dabe5a951c6c90b1ae29ae6098beecb3045d0eedb68b7e07a88f598",
+      "akas.quantization.weights.cuda": "ff0ae3d5e641a39bfcde51a351c51125317dc14090ecf8ee097cefa87edc1d2c",
+      "akas.quantization.weights.fp8.cuda": "cc09f8e80d5fd725fd6154d05671b051194e78cfb12db2fa81890786b75f32a1",
+      "akas.quantization.weights.fp8.definition": "7d2e1f9e8919e07bf443ae376472f704d8a21bbdf31e0804878e1d99d73f059f",
+      "akas.quantization.weights.fp8.kernel": "afa2cea38614e57cb8ccf67b1bdb3fd2ac85f1f873e6fd11914b6f56c98eb0e5",
+      "akas.quantization.weights.fp8.validation": "5acdc56f4905764af10796d5d686322bb0c3bf9053816e245ae0942306b717c5",
+      "akas.quantization.weights.fp8.webgpu": "d4e73b41c9bb54c950e7753d168ca24d29d5230aebe62855351db0fce9f96532",
+      "akas.quantization.weights.ggml.cuda": "ff0e21b9ac784485aeba6c20fb4db929463fc7f7f37dbdf8d09764da4b5d467b",
+      "akas.quantization.weights.ggml.definition": "49ca671315ebd75f4a0fda3230305a9cf5d17adfa6f6e4b8732653d50e01af72",
+      "akas.quantization.weights.ggml.kernel": "cd02470f861a55c93069df9b4fafefaecd0d6e58bb6a242319e66dd8973b2d86",
+      "akas.quantization.weights.ggml.validation": "9d4ac9653138e35e74dda8ba5e897c40553b987210817b7306b2d7c63960c846",
+      "akas.quantization.weights.ggml.webgpu": "4f8e17a285662b3bb8ca5cde875f61ff67661285f083a3f7047e907de82b99af",
+      "akas.quantization.weights.mxfp8.cuda": "d0ba5f38ab4f66ed769b1eb591c76821b446040e32520f57b324946524d67523",
+      "akas.quantization.weights.mxfp8.definition": "1850ffb7b1d7e85800143f39f57caa7825486cc51ca3f4c975d4590b4344c676",
+      "akas.quantization.weights.mxfp8.kernel": "1e5a52b7fc8da7d11612df5f70c148e0f6e063a5986a35c096bc42c8e741bfb6",
+      "akas.quantization.weights.mxfp8.validation": "1e359fe392c680c564172f1990d1beef51831b952af59885d8b4838cc30a041a",
+      "akas.quantization.weights.mxfp8.webgpu": "c7d1f2cecc3b3b9861464d488ede0684d06d1dad033dc203f9c3689c8291e111",
+      "akas.quantization.weights.nvfp4.cuda": "e4f76061a6bf8da8211c9ccfc93e6f8360c0c4b5a6bd43623000f9d1dd33a5e2",
+      "akas.quantization.weights.nvfp4.definition": "04fb354d425c873d49d6f5b1d25ecb81c6d48bfe57ae22bc8883411a05734d62",
+      "akas.quantization.weights.nvfp4.kernel": "8ac23eeb5d7139b75e92d3c7193b44805eaf1fdab4f7fd19dea5a71c6de7a7d2",
+      "akas.quantization.weights.nvfp4.validation": "92fb95c3e61a86be666c0024b46023392e2f965f6b11535f971cd19426fcc520",
+      "akas.quantization.weights.nvfp4.webgpu": "c7d1f2cecc3b3b9861464d488ede0684d06d1dad033dc203f9c3689c8291e111",
+      "akas.quantization.weights.reference": "e584867391dc3d9a38b4a7ad9f960c011e3f5f513b533ec6b3b293744a5af4c8",
+      "akas.tensor.device": "fdfb240e85ede5840b5c56c0041f6d6291de75fe8a7c1449c17b2dd0c8cb8363",
+      "akas.tensor.executor": "f74459c1cd8fbe33dc6a8ac275c934bf0111739c020a671cea29cea0e8b80e95",
+      "akas.tensor.graph": "b1ee47df63623f05a90e5f448b8a4e4d5ce85327e66e25900b644118cb00b149",
+      "akas.validation": "301241f9b97464f72c7373d3c9ac952498dd36429c985cd4681183b403036446"
+    },
+    "compiler": {
+      "lowering_sha256": "3a15d2ba350f72aba86041f1c7089ac5017f6baf5c5b476b696d51f1eeca34cc",
+      "signature_sha256": "86ad799fd3643c97f3c146f5f4323da36eca12cf14a984988e2eb22eb4bd554c",
+      "tensor_map_sha256": "f188e01106d494dcce26a3c2a2832ffb1155074bf56f3712b2f637e5bd7fea8a"
+    },
+    "qualification_sources": {
+      "akas.compilation.selection": "b72f49bd85e916f6ec4114f34f1fee78e04baf1178224235138cabd0baf59199",
+      "akas.compilation.state": "db99641c6211e463e0818308c09a423545a11c4920602ac70db7da2090ea7127",
+      "akas.compilation.tuning": "621d94de8c2310ec9cadb0e62a9524447a60cc3f2066af2ea2c694d7f9364b7e",
+      "akas.compilation.validate": "1988d1b48268b280f8a477382d2b51259613d287616b8224731f3f7ff498e81a"
+    },
+    "tensor_search_sources": {
+      "tensor.compiler.search": "e8895d3cde26d7bcc1da75db2dbfadc4bdfd0e35b770298e0741bdcadd8ff354",
+      "tensor.compiler.tuning": "6d0031bfdafc335ff1259174f178aee0f525fdfbd6092803be6f05b1be3ad616"
+    },
+    "baseline": [
+      {
+        "key": "613bc60003c960605854fd36",
+        "schedule": {
+          "implementation": "gdn.cuda.prefill:chunk-factors"
+        }
+      },
+      {
+        "key": "6d926af4d826648002a2028b",
+        "schedule": {
+          "implementation": "gdn.cuda.prefill:chunk-recurrent"
+        }
+      }
+    ],
+    "catalog": null
+  },
+  "profile": {
+    "schema": "tensor.schedule-profile.v1",
+    "provider": "cuda",
+    "target": "sm_89",
+    "entries": [
+      {
+        "operation": "gdn_chunk_factors",
+        "parameters": {
+          "slots": 2,
+          "pool": 32,
+          "heads": 32,
+          "key": 128,
+          "value": 128,
+          "state_dtype": "bfloat16",
+          "chunk": 64,
+          "tile": 32
+        },
+        "schedule": {
+          "implementation": "gdn.cuda.prefill:chunk-factors"
+        }
+      },
+      {
+        "operation": "gdn_chunk_recurrent",
+        "parameters": {
+          "slots": 2,
+          "pool": 32,
+          "heads": 32,
+          "key": 128,
+          "value": 128,
+          "state_dtype": "bfloat16",
+          "chunk": 64,
+          "tile": 32
+        },
+        "schedule": {
+          "implementation": "gdn.cuda.prefill:chunk-recurrent"
+        }
+      }
+    ]
+  },
+  "operations": [
+    {
+      "key": "613bc60003c960605854fd36",
+      "kind": "gdn_chunk_factors",
+      "parameters": {
+        "slots": 2,
+        "pool": 32,
+        "heads": 32,
+        "key": 128,
+        "value": 128,
+        "state_dtype": "bfloat16",
+        "chunk": 64,
+        "tile": 32
+      },
+      "selected": {
+        "implementation": "gdn.cuda.prefill:chunk-factors",
+        "schedule": {},
+        "score": 1.0,
+        "measurements": [
+          3.6352001130580906e-05
+        ],
+        "trials": 1
+      },
+      "candidates": [
+        {
+          "implementation": "akas.ops.gdn.cuda",
+          "parameters": {
+            "slots": 2,
+            "pool": 32,
+            "heads": 32,
+            "key": 128,
+            "value": 128,
+            "state_dtype": "bfloat16",
+            "chunk": 64,
+            "tile": 32
+          },
+          "status": "passed",
+          "timing": {
+            "gpu_seconds": [
+              3.686400130391121e-05,
+              3.58400009572506e-05
+            ],
+            "completed_seconds": [
+              4.70730010420084e-05,
+              4.4221989810466766e-05
+            ],
+            "median_gpu_seconds": 3.6352001130580906e-05,
+            "median_completed_seconds": 4.564749542623758e-05,
+            "warmup": 1,
+            "samples": 2,
+            "repeats": 1,
+            "metric": "gpu_seconds",
+            "median_seconds": 3.6352001130580906e-05,
+            "execution": "prepared-plan"
+          }
+        },
+        {
+          "implementation": "akas.ops.gdn.cuda",
+          "parameters": {
+            "slots": 2,
+            "pool": 32,
+            "heads": 32,
+            "key": 128,
+            "value": 128,
+            "state_dtype": "bfloat16",
+            "chunk": 64,
+            "tile": 32,
+            "threads": 128,
+            "blocked_inverse": true
+          },
+          "status": "passed",
+          "timing": {
+            "gpu_seconds": [
+              3.7888001650571824e-05,
+              3.58400009572506e-05
+            ],
+            "completed_seconds": [
+              4.8653018893674016e-05,
+              4.464201629161835e-05
+            ],
+            "median_gpu_seconds": 3.686400130391121e-05,
+            "median_completed_seconds": 4.664751759264618e-05,
+            "warmup": 1,
+            "samples": 2,
+            "repeats": 1,
+            "metric": "gpu_seconds",
+            "median_seconds": 3.686400130391121e-05,
+            "execution": "prepared-plan"
+          }
+        }
+      ]
+    },
+    {
+      "key": "6d926af4d826648002a2028b",
+      "kind": "gdn_chunk_recurrent",
+      "parameters": {
+        "slots": 2,
+        "pool": 32,
+        "heads": 32,
+        "key": 128,
+        "value": 128,
+        "state_dtype": "bfloat16",
+        "chunk": 64,
+        "tile": 32
+      },
+      "selected": {
+        "implementation": "gdn.cuda.prefill:chunk-recurrent",
+        "schedule": {},
+        "score": 1.0,
+        "measurements": [
+          5.417599901556969e-05
+        ],
+        "trials": 1
+      },
+      "candidates": [
+        {
+          "implementation": "akas.ops.gdn.cuda",
+          "parameters": {
+            "slots": 2,
+            "pool": 32,
+            "heads": 32,
+            "key": 128,
+            "value": 128,
+            "state_dtype": "bfloat16",
+            "chunk": 64,
+            "tile": 32
+          },
+          "status": "passed",
+          "timing": {
+            "gpu_seconds": [
+              5.3247999399900436e-05,
+              5.510399863123894e-05
+            ],
+            "completed_seconds": [
+              6.462400779128075e-05,
+              6.568300887010992e-05
+            ],
+            "median_gpu_seconds": 5.417599901556969e-05,
+            "median_completed_seconds": 6.515350833069533e-05,
+            "warmup": 1,
+            "samples": 2,
+            "repeats": 1,
+            "metric": "gpu_seconds",
+            "median_seconds": 5.417599901556969e-05,
+            "execution": "prepared-plan"
+          }
+        },
+        {
+          "implementation": "akas.ops.gdn.cuda",
+          "parameters": {
+            "slots": 2,
+            "pool": 32,
+            "heads": 32,
+            "key": 128,
+            "value": 128,
+            "state_dtype": "bfloat16",
+            "chunk": 64,
+            "tile": 32,
+            "value_tile": 32,
+            "threads": 128,
+            "stages": 1
+          },
+          "status": "passed",
+          "timing": {
+            "gpu_seconds": [
+              5.222399905323982e-05,
+              6.143999844789505e-05
+            ],
+            "completed_seconds": [
+              6.477400893345475e-05,
+              7.710402132943273e-05
+            ],
+            "median_gpu_seconds": 5.6831998750567436e-05,
+            "median_completed_seconds": 7.093901513144374e-05,
+            "warmup": 1,
+            "samples": 2,
+            "repeats": 1,
+            "metric": "gpu_seconds",
+            "median_seconds": 5.6831998750567436e-05,
+            "execution": "prepared-plan"
+          }
+        }
+      ]
+    }
+  ],
+  "cache_hit": false
+}

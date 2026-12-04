@@ -1,0 +1,60 @@
+{
+  "metadata": {
+    "protocol": "qwen4-hyper-fusion-sm120-compilation",
+    "target": "sm_120",
+    "checks": [
+      {
+        "kind": "hyper_project_mix",
+        "rows": 1,
+        "phase": "decode",
+        "schedule": {},
+        "compiled": true
+      },
+      {
+        "kind": "hyper_project_mix",
+        "rows": 4,
+        "phase": "decode",
+        "schedule": {},
+        "compiled": true
+      },
+      {
+        "kind": "hyper_project_mix",
+        "rows": 2048,
+        "phase": "prefill",
+        "schedule": {
+          "tile": [
+            32,
+            32,
+            64
+          ],
+          "stages": 2
+        },
+        "compiled": true
+      },
+      {
+        "kind": "hyper_project_mix",
+        "rows": 8192,
+        "phase": "prefill",
+        "schedule": {
+          "tile": [
+            32,
+            32,
+            64
+          ],
+          "stages": 2
+        },
+        "compiled": true
+      },
+      {
+        "kind": "hyper_update_norm",
+        "rows": 8192,
+        "phase": "prefill",
+        "schedule": {
+          "threads": 256
+        },
+        "compiled": true
+      }
+    ]
+  },
+  "results": []
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "akas.search-progress.v1",
+  "identity": "d51f8113e2fda85c64809992370d2f4ec1990f6a1dd5cc44d7f92ce818ff64aa",
+  "events": [
+    {
+      "config": {
+        "family": "qwen4.hyper-project-mix:gemv",
+        "threads": 128,
+        "vector": 4
+      },
+      "times": [
+        2.3488000035285952e-05
+      ],
+      "score": 0.997282588064393
+    },
+    {
+      "config": {
+        "family": "qwen4.hyper-project-mix:gemv",
+        "threads": 64,
+        "vector": 4
+      },
+      "times": [
+        2.4608000181615352e-05
+      ],
+      "score": 1.0448369410482947
+    }
+  ],
+  "sha256": "0e6ef094119e272dff2d0e51fa18a0c7c16a34398608b30e6d508ea08501e26f"
+}

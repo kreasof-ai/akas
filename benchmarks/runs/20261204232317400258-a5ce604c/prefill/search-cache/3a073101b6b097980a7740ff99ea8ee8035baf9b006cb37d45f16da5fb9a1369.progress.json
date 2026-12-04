@@ -1,0 +1,19 @@
+{
+  "schema": "akas.search-progress.v1",
+  "identity": "17a8dbeea088e4a67d77711002bc57a5360043fd12f9624366af440bf4b97ed5",
+  "events": [
+    {
+      "config": {
+        "family": "gdn.cuda.prefill:chunk-recurrent",
+        "value_tile": 32,
+        "threads": 128,
+        "stages": 1
+      },
+      "times": [
+        5.6831998750567436e-05
+      ],
+      "score": 1.049025394699864
+    }
+  ],
+  "sha256": "d0545d1a551563da81312b9366dafc5bd53d481be6889541e028e9050ccb36b5"
+}

@@ -1,0 +1,22 @@
+{
+  "schema": "akas.search-progress.v1",
+  "identity": "f9f9e6476c6dc01929104c11cfc4fa6f210047b9e12cf7e91e5c4d87fe92ff6a",
+  "events": [
+    {
+      "config": {
+        "family": "qwen4.hyper-project-mix",
+        "tile": [
+          32,
+          32,
+          64
+        ],
+        "stages": 2
+      },
+      "times": [
+        1.6400000080466272e-05
+      ],
+      "score": 1.0019550491191866
+    }
+  ],
+  "sha256": "f0fd99b5ba8b47915998ca8229c42e08bc6b50b3304e03079e2f57d39bc5b7de"
+}
