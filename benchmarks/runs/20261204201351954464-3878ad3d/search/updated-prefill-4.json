@@ -1,0 +1,73 @@
+{
+  "d3db49086873b26c39b235dc": {
+    "kind": "gdn_conv",
+    "parameters": {
+      "slots": 4,
+      "chunk": 2048
+    },
+    "sha256": "973b00a0816e6ec9bb40c5ac4fbb554a390b5c93e710c141fb2477078ca2a248",
+    "path": "continuation/prefill-4/kernels/d3db49086873b26c39b235dc.tbin",
+    "schedule": {
+      "tokens": 8,
+      "implementation": "gdn.cuda.prefill:tiled-conv"
+    }
+  },
+  "e7d079bf4cb3716416d550bb": {
+    "kind": "expert_partial",
+    "parameters": {
+      "r": 8192,
+      "experts": 256,
+      "top": 8,
+      "o": 512,
+      "k": 2048,
+      "routed_input": false,
+      "compact": true,
+      "partitions": 1,
+      "block_m": 64,
+      "columns": 64,
+      "threads": 128,
+      "stages": 1
+    },
+    "sha256": "b5fe513a8007c3320947edcdb8894f2b2deb6a99fca5c5c9f2155492f15c0703",
+    "path": "continuation/prefill-4/kernels/e7d079bf4cb3716416d550bb.tbin",
+    "schedule": {
+      "columns": 64,
+      "threads": 128,
+      "stages": 2,
+      "activation_vector": 16,
+      "min_blocks": 1,
+      "combined_scales": false,
+      "mma_orientation": "activation",
+      "implementation": "moe.pipeline"
+    }
+  },
+  "8e433affe7354384aa370067": {
+    "kind": "expert_partial",
+    "parameters": {
+      "r": 8192,
+      "experts": 256,
+      "top": 8,
+      "o": 2048,
+      "k": 512,
+      "routed_input": true,
+      "compact": true,
+      "partitions": 1,
+      "block_m": 64,
+      "columns": 64,
+      "threads": 128,
+      "stages": 1
+    },
+    "sha256": "eca66efa3ed52894a4d73f4124c0aae26ac1e79c74acebcc8cec99457f4fed28",
+    "path": "continuation/prefill-4/kernels/8e433affe7354384aa370067.tbin",
+    "schedule": {
+      "columns": 64,
+      "threads": 128,
+      "stages": 2,
+      "activation_vector": 16,
+      "min_blocks": 1,
+      "combined_scales": false,
+      "mma_orientation": "activation",
+      "implementation": "moe.pipeline"
+    }
+  }
+}
