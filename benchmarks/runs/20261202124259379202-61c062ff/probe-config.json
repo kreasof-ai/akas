@@ -1,0 +1,53 @@
+{
+  "device_name": "NVIDIA L4",
+  "checkpoint": "/home/sagemaker-user/akas/build/checkpoints/inkling-2-mini-gguf/q4_k_m.gguf",
+  "mode": "ar",
+  "provider": "cuda",
+  "output_tokens": 128,
+  "shapes": [
+    [
+      1,
+      32
+    ],
+    [
+      1,
+      512
+    ],
+    [
+      1,
+      2048
+    ],
+    [
+      1,
+      8192
+    ],
+    [
+      1,
+      16384
+    ],
+    [
+      1,
+      32768
+    ],
+    [
+      1,
+      65536
+    ],
+    [
+      1,
+      130944
+    ]
+  ],
+  "runtime_options": {
+    "ubatch_size": 64,
+    "load_mode": "none"
+  },
+  "optimized": true,
+  "streaming": true,
+  "warmup": 1,
+  "repeats": 2,
+  "deadline_seconds": 3600,
+  "vocab": 200058,
+  "binary": "/home/sagemaker-user/akas/build/baselines/llama.cpp/build-cuda/bin/llama-server",
+  "runtime_revision": "c7a9208f7b8da2056694138db5d9778395a559e0"
+}

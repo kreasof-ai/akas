@@ -1,0 +1,34 @@
+{
+  "schema": "akas.benchmark-model.v1",
+  "id": "inkling-2-mini",
+  "model": "thinkingmachines/Inkling-2-Mini",
+  "aliases": [],
+  "modes": ["ar"],
+  "weights": {
+    "nvfp4-mxfp8": {
+      "path": "build/checkpoints/inkling-2-mini",
+      "source": {
+        "repo": "thinkingmachines/Inkling-2-Mini",
+        "revision": "c9d028302cd0f035fdf8e7e91f089a4ce94d2195"
+      }
+    },
+    "q4_k_m": {
+      "path": "build/checkpoints/inkling-2-mini-gguf/q4_k_m.gguf",
+      "source": {
+        "repo": "unsloth/Inkling-2-Mini-GGUF",
+        "revision": "8078d149286eec7193795413b9e0643da6d11fa1",
+        "file": "Mainline_Support/Inkling-2-Mini-UD-Q4_K_M.gguf_file",
+        "sha256": "78fcedcf93c5d1bfe83e225513b71392bb52259be0eaa5f8899c856a2e5834ae"
+      }
+    }
+  },
+  "runtime_options": {
+    "vllm": {
+      "kv_cache_dtype": "auto",
+      "limit_mm_per_prompt": {"image": 0},
+      "skip_tokenizer_init": false
+    },
+    "sglang": {"kv_cache_dtype": "auto", "enable_multimodal": false},
+    "llama": {"ubatch_size": 64, "load_mode": "none"}
+  }
+}
