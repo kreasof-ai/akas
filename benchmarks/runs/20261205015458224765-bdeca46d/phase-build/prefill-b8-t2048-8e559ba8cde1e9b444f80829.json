@@ -1,0 +1,51 @@
+{
+  "key": "8e559ba8cde1e9b444f80829",
+  "kind": "ple_conv",
+  "parameters": {
+    "slots": 8,
+    "chunk": 2048,
+    "pool": 256,
+    "width": 8192
+  },
+  "selected": {
+    "implementation": "qwen4.ple_conv",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.0020022079944610597
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.kernel",
+      "parameters": {
+        "slots": 8,
+        "chunk": 2048,
+        "pool": 256,
+        "width": 8192
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0020022079944610597,
+          0.001999664008617401,
+          0.0020079200267791746
+        ],
+        "completed_seconds": [
+          0.0020162749999599328,
+          0.0020125700000050983,
+          0.0020220345000154794
+        ],
+        "median_gpu_seconds": 0.0020022079944610597,
+        "median_completed_seconds": 0.0020162749999599328,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0020022079944610597,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

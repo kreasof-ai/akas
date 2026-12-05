@@ -1,0 +1,49 @@
+{
+  "key": "bb51de782085f291a3917c91",
+  "kind": "silu_scale",
+  "parameters": {
+    "r": 16384,
+    "width": 256,
+    "scale": 0.25
+  },
+  "selected": {
+    "implementation": "qwen4.silu_scale",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      2.7231999672949313e-05
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.kernel",
+      "parameters": {
+        "r": 16384,
+        "width": 256,
+        "scale": 0.25
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          3.111999947577715e-05,
+          2.7231999672949313e-05,
+          2.5904000736773016e-05
+        ],
+        "completed_seconds": [
+          4.433999998809668e-05,
+          3.850000001648368e-05,
+          3.740999994761296e-05
+        ],
+        "median_gpu_seconds": 2.7231999672949313e-05,
+        "median_completed_seconds": 3.850000001648368e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 2.7231999672949313e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

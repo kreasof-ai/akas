@@ -1,0 +1,53 @@
+{
+  "key": "da7fe980852ca09baa8562c3",
+  "kind": "qsa_attention",
+  "parameters": {
+    "slots": 128,
+    "chunk": 1,
+    "pool": 256,
+    "capacity": 2176,
+    "selected": 2051
+  },
+  "selected": {
+    "implementation": "qwen4.qsa_attention",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.00039982400834560395
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.kernel",
+      "parameters": {
+        "slots": 128,
+        "chunk": 1,
+        "pool": 256,
+        "capacity": 2176,
+        "selected": 2051
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0004028960019350052,
+          0.00039905600249767303,
+          0.00039982400834560395
+        ],
+        "completed_seconds": [
+          0.0004136600000066437,
+          0.00040692500000716336,
+          0.00040778000001751025
+        ],
+        "median_gpu_seconds": 0.00039982400834560395,
+        "median_completed_seconds": 0.00040778000001751025,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00039982400834560395,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

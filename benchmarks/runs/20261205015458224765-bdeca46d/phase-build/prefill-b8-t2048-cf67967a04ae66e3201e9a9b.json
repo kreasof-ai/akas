@@ -1,0 +1,47 @@
+{
+  "key": "cf67967a04ae66e3201e9a9b",
+  "kind": "argmax",
+  "parameters": {
+    "r": 8,
+    "vocab": 248320
+  },
+  "selected": {
+    "implementation": "vocabulary.cuda.decode",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      4.443199932575226e-05
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.vocabulary.kernel",
+      "parameters": {
+        "r": 8,
+        "vocab": 248320
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          4.593599960207939e-05,
+          4.433600045740605e-05,
+          4.443199932575226e-05
+        ],
+        "completed_seconds": [
+          5.6174999997438135e-05,
+          5.182500001410517e-05,
+          5.240000001549561e-05
+        ],
+        "median_gpu_seconds": 4.443199932575226e-05,
+        "median_completed_seconds": 5.240000001549561e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 4.443199932575226e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

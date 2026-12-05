@@ -1,0 +1,51 @@
+{
+  "key": "e4f14e135cd617f2e76fd730",
+  "kind": "swiglu",
+  "parameters": {
+    "r": 128,
+    "c": 512,
+    "round_inputs": true,
+    "round_dtype": "bfloat16"
+  },
+  "selected": {
+    "implementation": "activation.kernel",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      6.495999870821834e-06
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.activation.kernel",
+      "parameters": {
+        "r": 128,
+        "c": 512,
+        "round_inputs": true,
+        "round_dtype": "bfloat16"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          6.6559999249875545e-06,
+          5.375999957323074e-06,
+          6.495999870821834e-06
+        ],
+        "completed_seconds": [
+          1.3780000003293935e-05,
+          1.2684999994405644e-05,
+          1.3704999993535694e-05
+        ],
+        "median_gpu_seconds": 6.495999870821834e-06,
+        "median_completed_seconds": 1.3704999993535694e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 6.495999870821834e-06,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

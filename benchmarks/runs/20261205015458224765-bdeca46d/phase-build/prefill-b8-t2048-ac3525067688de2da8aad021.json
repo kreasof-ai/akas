@@ -1,0 +1,49 @@
+{
+  "key": "ac3525067688de2da8aad021",
+  "kind": "last_rows",
+  "parameters": {
+    "slots": 8,
+    "chunk": 2048,
+    "width": 2048
+  },
+  "selected": {
+    "implementation": "sequence.cuda.prefill",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      6.208000006154179e-06
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.sequence.kernel",
+      "parameters": {
+        "slots": 8,
+        "chunk": 2048,
+        "width": 2048
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          6.208000006154179e-06,
+          6.527999881654978e-06,
+          5.504000000655651e-06
+        ],
+        "completed_seconds": [
+          1.5920000009828073e-05,
+          1.3550000005579932e-05,
+          1.2285000025258341e-05
+        ],
+        "median_gpu_seconds": 6.208000006154179e-06,
+        "median_completed_seconds": 1.3550000005579932e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 6.208000006154179e-06,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

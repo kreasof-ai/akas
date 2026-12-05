@@ -1,0 +1,60 @@
+{
+  "key": "9bfc9f79dc6fc44b6d233cf7",
+  "kind": "bf16_linear",
+  "parameters": {
+    "r": 16384,
+    "k": 2048,
+    "o": 8192
+  },
+  "selected": {
+    "implementation": "linear.cuda.block_fp8:streamed",
+    "schedule": {
+      "tile": [
+        64,
+        128,
+        64
+      ]
+    },
+    "score": 1.0,
+    "measurements": [
+      0.0019588800072669983
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.linear.cuda",
+      "parameters": {
+        "r": 16384,
+        "k": 2048,
+        "o": 8192,
+        "tile": [
+          64,
+          128,
+          64
+        ]
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0019588800072669983,
+          0.0019566400051116944,
+          0.0019602880477905273
+        ],
+        "completed_seconds": [
+          0.001971510000004173,
+          0.001967355000005,
+          0.0019713599999704456
+        ],
+        "median_gpu_seconds": 0.0019588800072669983,
+        "median_completed_seconds": 0.0019713599999704456,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0019588800072669983,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

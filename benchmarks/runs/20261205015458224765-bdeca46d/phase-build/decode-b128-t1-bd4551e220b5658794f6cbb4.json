@@ -1,0 +1,58 @@
+{
+  "key": "bd4551e220b5658794f6cbb4",
+  "kind": "hyper_update_norm",
+  "parameters": {
+    "injection_width": 288,
+    "injection_offset": 256,
+    "r": 128,
+    "width": 2048,
+    "count": 4,
+    "eps": 1e-06
+  },
+  "selected": {
+    "implementation": "qwen4.hyper-update-norm",
+    "schedule": {
+      "threads": 64
+    },
+    "score": 1.0,
+    "measurements": [
+      1.3344000093638897e-05
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "injection_width": 288,
+        "injection_offset": 256,
+        "r": 128,
+        "width": 2048,
+        "count": 4,
+        "eps": 1e-06,
+        "threads": 64
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          1.846399949863553e-05,
+          1.3232000172138214e-05,
+          1.3344000093638897e-05
+        ],
+        "completed_seconds": [
+          2.891000000104782e-05,
+          2.1630000002659244e-05,
+          2.160499999703802e-05
+        ],
+        "median_gpu_seconds": 1.3344000093638897e-05,
+        "median_completed_seconds": 2.1630000002659244e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 1.3344000093638897e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

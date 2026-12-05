@@ -1,0 +1,1168 @@
+{
+  "run_id": "20261205012759830284-11b4f980",
+  "archive_commit": "58f323496683f37aad79856db0740df7ed473199",
+  "phases": {
+    "decode-b128-t1": {
+      "05c776301e7b8a3bed93b869": {
+        "kind": "qsa_compress",
+        "parameters": {
+          "slots": 128,
+          "chunk": 1,
+          "pool": 256,
+          "groups": 544,
+          "ratio": 4,
+          "dim": 128,
+          "eps": 1e-06,
+          "theta": 10000000.0
+        },
+        "schedule": {
+          "implementation": "qwen4.qsa_compress"
+        },
+        "evidence_sha256": "64222d97e90ffeddc723c40c1e4841d42d37b16281ab3916081f7cf9feceb92e"
+      },
+      "1706b1c6aa8fa6e690a5ac9d": {
+        "kind": "silu_scale",
+        "parameters": {
+          "r": 128,
+          "width": 256,
+          "scale": 0.25,
+          "input_width": 288
+        },
+        "schedule": {
+          "implementation": "qwen4.silu_scale"
+        },
+        "evidence_sha256": "62e6fb66ca9fc2829d4f39073d57cbcd45f2e4905f2d1aa7b97148937873f4a2"
+      },
+      "174c0f26a69515dc36c1e499": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 8192,
+          "o": 288
+        },
+        "schedule": {
+          "tile": [
+            16,
+            32,
+            128
+          ],
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "1a81a690733d8a46f8ba48701526c7266dcc64e553a06e1372f7feda30ddf484"
+      },
+      "1909449ea0e95eb7a0a1d06c": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 2048,
+          "o": 256
+        },
+        "schedule": {
+          "implementation": "linear.cuda.block_fp8:large-batch"
+        },
+        "evidence_sha256": "a6749dea616b4c7460e06c6f577c9e9815cd9390d1b2d57bb57bfbd5c0b53a24"
+      },
+      "31b88ef17d2a233b8ae17ef3": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 2048,
+          "o": 1
+        },
+        "schedule": {
+          "threads": 64,
+          "vector": 8,
+          "implementation": "linear.cuda.decode:skinny-bf16"
+        },
+        "evidence_sha256": "eba437e9e3d83c978bdd0ba89f30838fc537dbf303d2c777079e927b3db9ad7c"
+      },
+      "3c63fbb249058bd7f7ac3462": {
+        "kind": "embedding",
+        "parameters": {
+          "r": 128,
+          "c": 2048,
+          "vocab": 248320
+        },
+        "schedule": {
+          "implementation": "vocabulary.cuda.decode"
+        },
+        "evidence_sha256": "e62f2e194ecea692d6e8deeb0615b7c66146c73b895e106c5b26832bb6b29284"
+      },
+      "48b8dd031b18d3b655408bbf": {
+        "kind": "hyper_project_mix",
+        "parameters": {
+          "r": 128,
+          "width": 2048,
+          "count": 4,
+          "k": 256
+        },
+        "schedule": {
+          "tile": [
+            16,
+            32,
+            64
+          ],
+          "stages": 1,
+          "implementation": "qwen4.hyper-project-mix"
+        },
+        "evidence_sha256": "39b56192e27df60461f562f885beb74ab194a7314da73fbb2b28d4260c1d74e8"
+      },
+      "48e5aef870d2bf2f4bb3ad9c": {
+        "kind": "expert_partial",
+        "parameters": {
+          "r": 128,
+          "top": 8,
+          "experts": 256,
+          "block_m": 16,
+          "compact": true,
+          "o": 2048,
+          "k": 512,
+          "routed_input": true,
+          "partitions": 1,
+          "output_dtype": "bfloat16"
+        },
+        "schedule": {
+          "columns": 64,
+          "threads": 128,
+          "stages": 1,
+          "activation_vector": 16,
+          "min_blocks": 1,
+          "combined_scales": false,
+          "mma_orientation": "activation",
+          "implementation": "moe.pipeline"
+        },
+        "evidence_sha256": "7446fd14def0463fa3543170a0709bd7c187a31d6d520f8c1b18f1a1edd66482"
+      },
+      "495f8ae75b95188225ebc655": {
+        "kind": "attention_kv",
+        "parameters": {
+          "r": 128,
+          "eps": 1e-06,
+          "capacity": 2176,
+          "theta": 10000000.0
+        },
+        "schedule": {
+          "implementation": "attention.cuda.decode"
+        },
+        "evidence_sha256": "e0870f0a600d513ff8de243fd26b361c2e252c1ec61d1a7c68cc1643e8b3678c"
+      },
+      "5286816e6651a623f5e93a07": {
+        "kind": "ple_gate",
+        "parameters": {
+          "r": 128,
+          "groups": 4,
+          "width": 2048,
+          "eps": 1e-06
+        },
+        "schedule": {
+          "implementation": "qwen4.ple_gate:parallel"
+        },
+        "evidence_sha256": "8fcf171e657ddd018d1690946ca03578a9d52df96f9466953fc3665de060c35c"
+      },
+      "53a64a660316ece5a3320baa": {
+        "kind": "router",
+        "parameters": {
+          "r": 128,
+          "experts": 256,
+          "top": 8
+        },
+        "schedule": {
+          "implementation": "moe.cuda.decode"
+        },
+        "evidence_sha256": "575c0f6a507e807ce6b03f8c125ff2669ac981a5505ab5a31253ee7100ad5ca5"
+      },
+      "54f22eae291d14b3ca0189b2": {
+        "kind": "hyper_update",
+        "parameters": {
+          "r": 128,
+          "width": 2048,
+          "count": 4,
+          "injection_width": 288,
+          "injection_offset": 256
+        },
+        "schedule": {
+          "implementation": "qwen4.hyper_update"
+        },
+        "evidence_sha256": "6016bdba2be39d8ffec7fb21e50ffff565557266c2c6ef832858cb9cab761eec"
+      },
+      "550e609f2c4eba8740e973b0": {
+        "kind": "expert_routes",
+        "parameters": {
+          "slots": 128,
+          "chunk": 1,
+          "experts": 256,
+          "top": 8,
+          "bucket_policy": true
+        },
+        "schedule": {
+          "implementation": "moe.cuda.prefill"
+        },
+        "evidence_sha256": "4a1a9edf296c36f589cfd9c3e4f0da95548a6b27f3ed8ecb0fad0413ca077942"
+      },
+      "557df792de8fb6c4e29026d8": {
+        "kind": "ple_embed",
+        "parameters": {
+          "r": 128,
+          "heads": 16,
+          "width": 128,
+          "table_rows": 160003584,
+          "ngram_size": 3,
+          "heads_per_ngram": 8
+        },
+        "schedule": {
+          "implementation": "qwen4.ple_embed"
+        },
+        "evidence_sha256": "3205a902a07ff2221820b3f2152bf06d921596126f516ce364c49df714f94f58"
+      },
+      "5a5401dc0b441987224a8378": {
+        "kind": "gdn_mapped_recurrent",
+        "parameters": {
+          "slots": 128,
+          "pool": 256,
+          "heads": 32,
+          "key": 128,
+          "value": 128,
+          "state_dtype": "bfloat16"
+        },
+        "schedule": {
+          "rows_per_warp": 4,
+          "warps": 8,
+          "implementation": "gdn.cuda.decode:vector-recurrent"
+        },
+        "evidence_sha256": "84c59f7922df8d3959b4aa8219b5a9086214bdf37d217ddab5cf26ad026bacc0"
+      },
+      "64097b079e2953af3b591713": {
+        "kind": "qwen4_gdn_norm",
+        "parameters": {
+          "r": 128,
+          "heads": 32,
+          "d": 128,
+          "eps": 1e-06
+        },
+        "schedule": {
+          "implementation": "qwen4.qwen4_gdn_norm"
+        },
+        "evidence_sha256": "968ee6747e7548969b095013de8d321b55009f3889e5b6f399b0eb43fc37522f"
+      },
+      "640b41b8938744495c4c2d04": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 4096,
+          "o": 2048
+        },
+        "schedule": {
+          "tile": [
+            64,
+            64,
+            64
+          ],
+          "stages": 3,
+          "threads": 128,
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "7bec53c69c37ff9e639a5df00c897cf6042e8a989b5ace80492869675196bcde"
+      },
+      "677f44fa7d86bffd7d9bf879": {
+        "kind": "fp8_expert_swiglu",
+        "parameters": {
+          "r": 128,
+          "top": 8,
+          "experts": 256,
+          "block_m": 16,
+          "compact": true,
+          "o": 512,
+          "k": 2048,
+          "routed_input": false,
+          "partitions": 1,
+          "product_dtype": "bfloat16",
+          "activation_dtype": "bfloat16"
+        },
+        "schedule": {
+          "stages": 1,
+          "pair_layout": "separate",
+          "threads": 128,
+          "reuse_partial": true,
+          "inplace_epilogue": false,
+          "quantize_pair": false,
+          "packed_quantize": false,
+          "min_blocks": 1,
+          "combined_scales": false,
+          "mma_orientation": "activation",
+          "implementation": "moe.cuda.fp8-swiglu:compact"
+        },
+        "evidence_sha256": "60e4ec9c4f224ece79f5e9ae27645cda1b91dcd7507c5cf06b2241824058d716"
+      },
+      "6ba69993917af64e60cd3740": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 2048,
+          "o": 32
+        },
+        "schedule": {
+          "threads": 64,
+          "vector": 8,
+          "implementation": "linear.cuda.decode:skinny-bf16"
+        },
+        "evidence_sha256": "27886405efffdff98c46d912dc8a09e69e60e72dc8b7926b981ce5ba707ee130"
+      },
+      "75094eab0e5e3d0b49f09701": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 2048,
+          "o": 4096
+        },
+        "schedule": {
+          "tile": [
+            64,
+            64,
+            64
+          ],
+          "stages": 3,
+          "threads": 128,
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "04d1729364fa9e5b7d9f2a93c6c0b5c4937f86c32c3408d87aeb524a8eb643dc"
+      },
+      "7a4f8081f8937afc7cbd184a": {
+        "kind": "group_rms",
+        "parameters": {
+          "r": 128,
+          "groups": 4,
+          "width": 2048,
+          "eps": 1e-06
+        },
+        "schedule": {
+          "implementation": "qwen4.group_rms"
+        },
+        "evidence_sha256": "4821597ad62cdf5779c6a99b952dda47b2319b7106a5a1fce10d9c53c3d70171"
+      },
+      "811580655d7797fb643d39c5": {
+        "kind": "expert_tiles",
+        "parameters": {
+          "r": 128,
+          "top": 8,
+          "experts": 256,
+          "block_m": 16,
+          "compact": true
+        },
+        "schedule": {
+          "implementation": "moe.pipeline"
+        },
+        "evidence_sha256": "909b490804392e65e986277d4424ea874bf749051ebf9056168df3b9fdcb4058"
+      },
+      "83a07533be98f8c52c907dda": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 2048,
+          "o": 512
+        },
+        "schedule": {
+          "implementation": "linear.cuda.block_fp8:large-batch"
+        },
+        "evidence_sha256": "09c9bcbb3305d78ddd2bcdd3d01f590492c196f736c28c99b6d71fb9639e1975"
+      },
+      "866d46be36689ef1f7f56349": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 2048,
+          "o": 640
+        },
+        "schedule": {
+          "implementation": "linear.cuda.block_fp8:large-batch"
+        },
+        "evidence_sha256": "a6daf6d2403f1014a9cc2d2416b84d1be58b4d63d8b9e0fe035e0787b42273eb"
+      },
+      "89d2265fa9cdf1072f25bc94": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 2048,
+          "o": 8192
+        },
+        "schedule": {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "stages": 3,
+          "threads": 128,
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "8a7b97689cbda5280ec462b5ac41bae40ecdb4057e9db771630136a66fe23791"
+      },
+      "8b0332abe27ee1f7afcea758": {
+        "kind": "moe_combine",
+        "parameters": {
+          "r": 128,
+          "top": 8,
+          "c": 2048,
+          "expert_dtype": "bfloat16"
+        },
+        "schedule": {
+          "implementation": "moe.cuda.decode"
+        },
+        "evidence_sha256": "c04a076d3970159747180a803ba935386ed170876392c3cfbdbf56e420f13c00"
+      },
+      "8de78475c1d1d43b05385af3": {
+        "kind": "attention_q",
+        "parameters": {
+          "r": 128,
+          "eps": 1e-06,
+          "capacity": 2176,
+          "theta": 10000000.0
+        },
+        "schedule": {
+          "implementation": "attention.cuda.decode"
+        },
+        "evidence_sha256": "b104326a5e081240208a876361d4f14061ac954ae6cbadd09746db374507cbde"
+      },
+      "94252227cbc7478eee278974": {
+        "kind": "qsa_qk",
+        "parameters": {
+          "r": 128,
+          "heads": 4,
+          "dim": 128,
+          "eps": 1e-06,
+          "theta": 10000000.0
+        },
+        "schedule": {
+          "implementation": "qwen4.qsa_qk"
+        },
+        "evidence_sha256": "afcd8088fd7cf0548a118764371c713f206763f23b8521e870177dd64d7819f6"
+      },
+      "972d5a3e9ac91ca7cda83873": {
+        "kind": "round_bf16",
+        "parameters": {
+          "r": 128,
+          "width": 8
+        },
+        "schedule": {
+          "implementation": "qwen4.round_bf16"
+        },
+        "evidence_sha256": "44a279cc9dc97f13e773ba306c44bf4a49ecc720827950eb5b2a217492f8c6c9"
+      },
+      "9ce26e71b418821606f9ee5f": {
+        "kind": "quantize",
+        "parameters": {
+          "r": 128,
+          "k": 2048
+        },
+        "schedule": {
+          "implementation": "akas.quantization.activations.fp8"
+        },
+        "evidence_sha256": "9f7a29bc06293af9b605b90ec64db0d7152f0c706be2f3541da6e2b735407abf"
+      },
+      "a371508701dcd4869563f9e7": {
+        "kind": "hyper_repeat",
+        "parameters": {
+          "r": 128,
+          "width": 2048,
+          "count": 4
+        },
+        "schedule": {
+          "implementation": "qwen4.hyper_repeat"
+        },
+        "evidence_sha256": "9b4718b7a26d7252d20953402a2f87edc582215dad1f2b7b8faa94ed0269db9e"
+      },
+      "a76439526d6f1d3dfdbd874c": {
+        "kind": "gdn_prepare",
+        "parameters": {
+          "r": 128
+        },
+        "schedule": {
+          "implementation": "gdn.cuda.decode"
+        },
+        "evidence_sha256": "01509acfc838d2936582a2eb33015219c1c2c6cf46123ec38278fdeba73bb4ac"
+      },
+      "b38cc3ce2d565310ede30e41": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 512,
+          "o": 2048
+        },
+        "schedule": {
+          "tile": [
+            64,
+            64,
+            64
+          ],
+          "stages": 3,
+          "threads": 128,
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "e0612af615895764e007e27da8a0b65da975dc3cb59f000bc2ca76b9ca6c5553"
+      },
+      "bd4551e220b5658794f6cbb4": {
+        "kind": "hyper_update_norm",
+        "parameters": {
+          "injection_width": 288,
+          "injection_offset": 256,
+          "r": 128,
+          "width": 2048,
+          "count": 4,
+          "eps": 1e-06
+        },
+        "schedule": {
+          "threads": 64,
+          "implementation": "qwen4.hyper-update-norm"
+        },
+        "evidence_sha256": "2694b36f2ffddd03a95d54bdd8cf320cfed21f66d1eb79aa552bbcd632b15eca"
+      },
+      "ca698a88a379b649eef7d0c0": {
+        "kind": "ple_conv",
+        "parameters": {
+          "slots": 128,
+          "chunk": 1,
+          "pool": 256,
+          "width": 8192
+        },
+        "schedule": {
+          "implementation": "qwen4.ple_conv"
+        },
+        "evidence_sha256": "3e93bacdc242465bdca5db2385600fad0824d7bace5398851d1274ac2366b417"
+      },
+      "d06761030a3deb7263e06704": {
+        "kind": "gather_position",
+        "parameters": {
+          "r": 128,
+          "pool": 256
+        },
+        "schedule": {
+          "implementation": "qwen4.gather_position"
+        },
+        "evidence_sha256": "9bb623fd3b9123996865f72fa6ea97cf78d5d3e298622980ddc9cd615559e199"
+      },
+      "d5301f73e35c9d74e86133ef": {
+        "kind": "gdn_conv",
+        "parameters": {
+          "r": 128
+        },
+        "schedule": {
+          "implementation": "gdn.cuda.decode"
+        },
+        "evidence_sha256": "0cabf507fe1374d296c8ec7bbe2db9459d7c6749e7212122c5263f0f244c69ea"
+      },
+      "e4f14e135cd617f2e76fd730": {
+        "kind": "swiglu",
+        "parameters": {
+          "r": 128,
+          "c": 512,
+          "round_inputs": true,
+          "round_dtype": "bfloat16"
+        },
+        "schedule": {
+          "implementation": "activation.kernel"
+        },
+        "evidence_sha256": "bff9b9d3cbfd12784fca0f41fe34ef279b72d8d68a4482c0eeb240c56bb32392"
+      },
+      "e8679f00d8eb0248f6a4fc80": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 128,
+          "k": 2048,
+          "o": 2048
+        },
+        "schedule": {
+          "tile": [
+            64,
+            64,
+            64
+          ],
+          "stages": 3,
+          "threads": 128,
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "f9f87cfb82b266875e4d37605ba307dd113aa59290781890dfa8132b7af19b09"
+      },
+      "f76e42ffab07964b241ba263": {
+        "kind": "ngram_context",
+        "parameters": {
+          "slots": 128,
+          "chunk": 1,
+          "pool": 256,
+          "eos": 248044
+        },
+        "schedule": {
+          "implementation": "qwen4.ngram_context"
+        },
+        "evidence_sha256": "5258b6e9cfabaf4d58dd5d389078afac76b24f4625e89c0a5d5a6856d5ba83fa"
+      }
+    },
+    "prefill-b8-t2048": {
+      "053d57b326be5bd40916dfce": {
+        "kind": "ngram_context",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048,
+          "pool": 256,
+          "eos": 248044
+        },
+        "schedule": {
+          "implementation": "qwen4.ngram_context"
+        },
+        "evidence_sha256": "a5beea55c2727b62e31916c2e3a251bac6cc5d851cb716369a8677eca53536fc"
+      },
+      "1d887a1e22579e4e16540b1e": {
+        "kind": "hyper_repeat",
+        "parameters": {
+          "r": 16384,
+          "width": 2048,
+          "count": 4
+        },
+        "schedule": {
+          "implementation": "qwen4.hyper_repeat"
+        },
+        "evidence_sha256": "ba1d72b778f5662d0ee1a1cc663f986203a4e02dcd81389b6f787d2efee57101"
+      },
+      "28543d4bb1cadc24c244abae": {
+        "kind": "silu_scale",
+        "parameters": {
+          "r": 16384,
+          "width": 256,
+          "scale": 0.25,
+          "input_width": 288
+        },
+        "schedule": {
+          "implementation": "qwen4.silu_scale"
+        },
+        "evidence_sha256": "910ff64677ac9589d73f57e83066bcef070d7de8c9b86b3f608b17aa472b8345"
+      },
+      "3a340c82a4ffe7b7eab9d6d4": {
+        "kind": "hyper_update_norm",
+        "parameters": {
+          "injection_width": 288,
+          "injection_offset": 256,
+          "r": 16384,
+          "width": 2048,
+          "count": 4,
+          "eps": 1e-06
+        },
+        "schedule": {
+          "threads": 64,
+          "implementation": "qwen4.hyper-update-norm"
+        },
+        "evidence_sha256": "92156184295c539cff7c6cd2dfbefa30a019b4983034ff2636778bdf13bdd4af"
+      },
+      "3d8396c8be863cbb892d9e1f": {
+        "kind": "embedding",
+        "parameters": {
+          "r": 16384,
+          "c": 2048,
+          "vocab": 248320
+        },
+        "schedule": {
+          "implementation": "vocabulary.cuda.decode"
+        },
+        "evidence_sha256": "5c849fa97194e8bec1a62d9cbdf2327a1c4e49ebc65bcca26513f88c02686ea6"
+      },
+      "3f72255da4b6f0bb590bea1d": {
+        "kind": "fp8_expert_swiglu",
+        "parameters": {
+          "r": 16384,
+          "top": 8,
+          "experts": 256,
+          "block_m": 64,
+          "compact": true,
+          "o": 512,
+          "k": 2048,
+          "routed_input": false,
+          "partitions": 1,
+          "product_dtype": "bfloat16",
+          "activation_dtype": "bfloat16"
+        },
+        "schedule": {
+          "stages": 2,
+          "pair_layout": "separate",
+          "threads": 256,
+          "reuse_partial": false,
+          "inplace_epilogue": false,
+          "quantize_pair": false,
+          "packed_quantize": false,
+          "min_blocks": 1,
+          "combined_scales": false,
+          "mma_orientation": "activation",
+          "implementation": "moe.cuda.fp8-swiglu:compact"
+        },
+        "evidence_sha256": "5a7f758c9a196b96505d542703764f0dfec48263629627a19055b8e24bb09e34"
+      },
+      "4bd213fc68e83e8cead50b50": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 2048,
+          "o": 640
+        },
+        "schedule": {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "317acc2dcde05cc5380603908326d6d30e85f47d714f4126d35fc1fabb506a63"
+      },
+      "50a3ca973e7d79821f078ced": {
+        "kind": "hyper_project_mix",
+        "parameters": {
+          "r": 16384,
+          "width": 2048,
+          "count": 4,
+          "k": 256
+        },
+        "schedule": {
+          "tile": [
+            32,
+            32,
+            64
+          ],
+          "stages": 1,
+          "implementation": "qwen4.hyper-project-mix"
+        },
+        "evidence_sha256": "06cd474affbda28c1cf48d36e230f3094775ba0c83340efc7ef61a8989f07122"
+      },
+      "5a3198f33556649333f23390": {
+        "kind": "gdn_chunk_factors",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048,
+          "pool": 256,
+          "heads": 32,
+          "key": 128,
+          "value": 128,
+          "state_dtype": "bfloat16",
+          "tile": 32
+        },
+        "schedule": {
+          "implementation": "gdn.cuda.prefill:chunk-factors"
+        },
+        "evidence_sha256": "4c55a4e594c9600fdfc52fc63534de3a992af5115bce8d4f2bc79843e5bfabc6"
+      },
+      "77fdcbb17d8398b680199eb9": {
+        "kind": "gdn_prepare",
+        "parameters": {
+          "r": 16384
+        },
+        "schedule": {
+          "implementation": "gdn.cuda.decode"
+        },
+        "evidence_sha256": "a96f40eec95960aa67e5ee6713a35c80111a58a98bc79e79a2e89112d425baf4"
+      },
+      "8e559ba8cde1e9b444f80829": {
+        "kind": "ple_conv",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048,
+          "pool": 256,
+          "width": 8192
+        },
+        "schedule": {
+          "implementation": "qwen4.ple_conv"
+        },
+        "evidence_sha256": "d82aac89bc88d6970e021a9079142c2acba3271ba203f397213eb22a70bac861"
+      },
+      "8fa45b84cd0ab2b23f1212bd": {
+        "kind": "hyper_update",
+        "parameters": {
+          "r": 16384,
+          "width": 2048,
+          "count": 4,
+          "injection_width": 288,
+          "injection_offset": 256
+        },
+        "schedule": {
+          "implementation": "qwen4.hyper_update"
+        },
+        "evidence_sha256": "e68608dc81f1309d957eed78210c92eb79ff035153b387eac3b864e7e829ff6d"
+      },
+      "97a01674725d65bdd2892f09": {
+        "kind": "router",
+        "parameters": {
+          "r": 16384,
+          "experts": 256,
+          "top": 8
+        },
+        "schedule": {
+          "implementation": "moe.cuda.decode"
+        },
+        "evidence_sha256": "59f6af372ab52fdd0c7eed0f90a3cb9002a9fe0d80b8972d4a94524b963f9a08"
+      },
+      "9a60038ffc87fecc819ff11a": {
+        "kind": "expert_routes",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048,
+          "experts": 256,
+          "top": 8
+        },
+        "schedule": {
+          "implementation": "moe.cuda.prefill"
+        },
+        "evidence_sha256": "5f7440efc12d09345f80bc5c9d755509129dcfec4ffaffa873b050fa77e9e8e6"
+      },
+      "9bfc9f79dc6fc44b6d233cf7": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 2048,
+          "o": 8192
+        },
+        "schedule": {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "d072b90808f0b69c70ec751b4d301a7af9e324851e0311e801e0927b0f0fc0d1"
+      },
+      "a7e8e12a5f830ec25fc430da": {
+        "kind": "gdn_conv",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048
+        },
+        "schedule": {
+          "implementation": "gdn.cuda.prefill"
+        },
+        "evidence_sha256": "2f6dfb9d6084e763dfd2baee0b71c7f99bad24ff43179f31b6be36fff3ff51f2"
+      },
+      "abb62cd050a915f2589c2c05": {
+        "kind": "group_rms",
+        "parameters": {
+          "r": 16384,
+          "groups": 4,
+          "width": 2048,
+          "eps": 1e-06
+        },
+        "schedule": {
+          "implementation": "qwen4.group_rms"
+        },
+        "evidence_sha256": "b311f5186fc98a4aa7c1ecb64bcca3744acede8d95f2d8c28bbb28b1f54ff215"
+      },
+      "b1c85b5c8ad2d5981d890729": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 2048,
+          "o": 512
+        },
+        "schedule": {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "stages": 3,
+          "threads": 128,
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "534853678ba429dda7f46e63807d01eb8787684b685c4ef0138962172e5d1eca"
+      },
+      "b5e32de9288aefffb4176ad3": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 4096,
+          "o": 2048
+        },
+        "schedule": {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "8f47830f9674cb4ee74b86bed4d2792310b753d1e989dc81fdbbaa3e8f4c0fa9"
+      },
+      "befff99aae058447976c1efa": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 2048,
+          "o": 2048
+        },
+        "schedule": {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "e84cbd31a2e4633f6a875d697397637d929943932dd2bae813db62df091bc36c"
+      },
+      "c55144f73a627e62891ae115": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 2048,
+          "o": 256
+        },
+        "schedule": {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "stages": 3,
+          "threads": 128,
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "3e5495a3bd805615e0f51cb992a370af7db16abc9ee7b7b1a2ba648e16e8df52"
+      },
+      "cd8bb2b014ba8a1c7932092f": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 2048,
+          "o": 32
+        },
+        "schedule": {
+          "m": 64,
+          "n": 32,
+          "depth": 64,
+          "stages": 2,
+          "threads": 128,
+          "implementation": "linear.cuda.block_fp8:tiled-prefill"
+        },
+        "evidence_sha256": "a72a08cb38f04fa2db5008d6b3334ef8e80b1dd8bce41492c98f3fe2703992ab"
+      },
+      "d22890d1ff65c6eee2c97203": {
+        "kind": "qwen4_gdn_norm",
+        "parameters": {
+          "r": 16384,
+          "heads": 32,
+          "d": 128,
+          "eps": 1e-06
+        },
+        "schedule": {
+          "implementation": "qwen4.qwen4_gdn_norm"
+        },
+        "evidence_sha256": "22bb925e112b737efed00f71557d2aadde580c7e8073e187c8770118e651aa5d"
+      },
+      "df043a3832264587a8c1f9c1": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 8192,
+          "o": 288
+        },
+        "schedule": {
+          "tile": [
+            128,
+            64,
+            64
+          ],
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "cf7b266823a5b9fd358453892601f6e0a5fe42afdabc7a1869b0571690fe8f20"
+      },
+      "e10d125a4868a699e3d03d63": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 512,
+          "o": 2048
+        },
+        "schedule": {
+          "tile": [
+            64,
+            64,
+            64
+          ],
+          "stages": 2,
+          "threads": 128,
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "f90f6512391c0c3cca9e4d890b2c0596a8879bf7ddfa36eb2098f10aecc962fa"
+      },
+      "e207a7dededccc50f0166f7c": {
+        "kind": "quantize",
+        "parameters": {
+          "r": 16384,
+          "k": 2048
+        },
+        "schedule": {
+          "implementation": "akas.quantization.activations.fp8"
+        },
+        "evidence_sha256": "538b87b60d57fe2b14774678843532642f22126b8a2020db7f0122968857eda8"
+      },
+      "e6f88f3509decd5eaf1ed84a": {
+        "kind": "ple_gate",
+        "parameters": {
+          "r": 16384,
+          "groups": 4,
+          "width": 2048,
+          "eps": 1e-06
+        },
+        "schedule": {
+          "threads": 128,
+          "implementation": "qwen4.ple_gate:parallel"
+        },
+        "evidence_sha256": "9d5de8947b4a2afef006659cec1f0e63a28d0a772edfa5e4390dc9558e249b95"
+      },
+      "e7dd41c3007f5ca3a412a94b": {
+        "kind": "gdn_chunk_recurrent",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048,
+          "pool": 256,
+          "heads": 32,
+          "key": 128,
+          "value": 128,
+          "state_dtype": "bfloat16",
+          "tile": 32
+        },
+        "schedule": {
+          "value_tile": 64,
+          "threads": 128,
+          "stages": 1,
+          "implementation": "gdn.cuda.prefill:chunk-recurrent"
+        },
+        "evidence_sha256": "a7da451bfa32f6f07c3e8537a19c7277220d7a983d2cd56b97dae4228c5e45f9"
+      },
+      "eaefd29dba0a1afe67c79c94": {
+        "kind": "expert_tiles",
+        "parameters": {
+          "r": 16384,
+          "top": 8,
+          "experts": 256,
+          "block_m": 64,
+          "compact": true
+        },
+        "schedule": {
+          "implementation": "moe.pipeline"
+        },
+        "evidence_sha256": "01a10696844936567befa6111e8606ef3f7e9746b8806dc12dffe74765c9efdc"
+      },
+      "f0a978d646bf065c3e689968": {
+        "kind": "controls",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048
+        },
+        "schedule": {
+          "implementation": "sequence.cuda.prefill"
+        },
+        "evidence_sha256": "d8fff2227d9175c2425e1dd35c756eee84f4e21196b1e2e7bf6cd469a33df78b"
+      },
+      "f4252abe9b7b9796c7157a11": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 2048,
+          "o": 4096
+        },
+        "schedule": {
+          "tile": [
+            64,
+            128,
+            64
+          ],
+          "implementation": "linear.cuda.block_fp8:streamed"
+        },
+        "evidence_sha256": "c91c8480f386363f5a1d42450a53634c059c34781db55f0d8963b88bf9b15125"
+      },
+      "f4dc35db1855d4477521633b": {
+        "kind": "bf16_linear",
+        "parameters": {
+          "r": 16384,
+          "k": 2048,
+          "o": 1
+        },
+        "schedule": {
+          "implementation": "linear.cuda.block_fp8"
+        },
+        "evidence_sha256": "d4aa5c502a409295c24d250089f95213716fbe3b69d5105fc8cac8be8f65ec28"
+      },
+      "f9597d2c6abdeacf806e78ce": {
+        "kind": "ple_embed",
+        "parameters": {
+          "r": 16384,
+          "heads": 16,
+          "width": 128,
+          "table_rows": 160003584,
+          "ngram_size": 3,
+          "heads_per_ngram": 8
+        },
+        "schedule": {
+          "implementation": "qwen4.ple_embed"
+        },
+        "evidence_sha256": "fb753d92612a5742698d21659cfeae9de97f2dcac846e84f357937c6063a5251"
+      },
+      "f994a5c4daa6da61a01dfd1b": {
+        "kind": "moe_combine",
+        "parameters": {
+          "r": 16384,
+          "top": 8,
+          "c": 2048,
+          "expert_dtype": "bfloat16"
+        },
+        "schedule": {
+          "implementation": "moe.cuda.decode"
+        },
+        "evidence_sha256": "7161898250c0970f62183615d7e7f313cb750d6f07972dc5a8f8295ee90e35a1"
+      },
+      "fb089c75831ca95c7975292f": {
+        "kind": "swiglu",
+        "parameters": {
+          "r": 16384,
+          "c": 512,
+          "round_inputs": true,
+          "round_dtype": "bfloat16"
+        },
+        "schedule": {
+          "implementation": "activation.kernel"
+        },
+        "evidence_sha256": "418c8572713301bdbe1d1c84643377c651d3312e583b40a8e40fcda58d7e93aa"
+      },
+      "fb9aaa70e0a012e7db939c89": {
+        "kind": "expert_partial",
+        "parameters": {
+          "r": 16384,
+          "top": 8,
+          "experts": 256,
+          "block_m": 64,
+          "compact": true,
+          "o": 2048,
+          "k": 512,
+          "routed_input": true,
+          "partitions": 1,
+          "output_dtype": "bfloat16"
+        },
+        "schedule": {
+          "columns": 64,
+          "threads": 128,
+          "stages": 1,
+          "activation_vector": 16,
+          "min_blocks": 1,
+          "combined_scales": false,
+          "mma_orientation": "activation",
+          "implementation": "moe.pipeline"
+        },
+        "evidence_sha256": "7583197b4f161efb59ee50b85fefffcca686754d5de4a1f21a078df1e3005950"
+      },
+      "fca742ff0c904d14c3343a19": {
+        "kind": "round_bf16",
+        "parameters": {
+          "r": 16384,
+          "width": 8
+        },
+        "schedule": {
+          "implementation": "qwen4.round_bf16"
+        },
+        "evidence_sha256": "ebdc075c1eeab4ae0c1d7e232104a3acf21123f2bb69db9f454231c439e5b522"
+      }
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "key": "5a5401dc0b441987224a8378",
+  "kind": "gdn_mapped_recurrent",
+  "parameters": {
+    "slots": 128,
+    "pool": 256,
+    "heads": 32,
+    "key": 128,
+    "value": 128,
+    "state_dtype": "bfloat16"
+  },
+  "selected": {
+    "implementation": "gdn.cuda.decode:vector-recurrent",
+    "schedule": {
+      "rows_per_warp": 4,
+      "warps": 8
+    },
+    "score": 1.0,
+    "measurements": [
+      0.00017398399859666825
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.gdn.cuda",
+      "parameters": {
+        "slots": 128,
+        "pool": 256,
+        "heads": 32,
+        "key": 128,
+        "value": 128,
+        "state_dtype": "bfloat16",
+        "rows_per_warp": 4,
+        "warps": 8
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.00017396800220012665,
+          0.00017398399859666825,
+          0.00017507199943065643
+        ],
+        "completed_seconds": [
+          0.00018977999999947315,
+          0.00018957500000027494,
+          0.00019050499999906378
+        ],
+        "median_gpu_seconds": 0.00017398399859666825,
+        "median_completed_seconds": 0.00018977999999947315,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00017398399859666825,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

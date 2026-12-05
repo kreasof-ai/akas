@@ -1,0 +1,51 @@
+{
+  "key": "0ef712790416633fdec7eea8",
+  "kind": "attention_q",
+  "parameters": {
+    "r": 16384,
+    "eps": 1e-06,
+    "capacity": 2176,
+    "theta": 10000000.0
+  },
+  "selected": {
+    "implementation": "attention.cuda.decode",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.0003576319962739945
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.attention.cuda",
+      "parameters": {
+        "r": 16384,
+        "eps": 1e-06,
+        "capacity": 2176,
+        "theta": 10000000.0
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.00035571199655532837,
+          0.000358831986784935,
+          0.0003576319962739945
+        ],
+        "completed_seconds": [
+          0.0003697949999832417,
+          0.0003728849999902195,
+          0.00037152999999534586
+        ],
+        "median_gpu_seconds": 0.0003576319962739945,
+        "median_completed_seconds": 0.00037152999999534586,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0003576319962739945,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

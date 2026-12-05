@@ -1,0 +1,64 @@
+{
+  "key": "50a3ca973e7d79821f078ced",
+  "kind": "hyper_project_mix",
+  "parameters": {
+    "r": 16384,
+    "width": 2048,
+    "count": 4,
+    "k": 256
+  },
+  "selected": {
+    "implementation": "qwen4.hyper-project-mix",
+    "schedule": {
+      "tile": [
+        32,
+        32,
+        64
+      ],
+      "stages": 1
+    },
+    "score": 1.0,
+    "measurements": [
+      0.0008500480055809021
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "r": 16384,
+        "width": 2048,
+        "count": 4,
+        "k": 256,
+        "tile": [
+          32,
+          32,
+          64
+        ],
+        "stages": 1
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0008500480055809021,
+          0.0008494720160961151,
+          0.0008504799902439117
+        ],
+        "completed_seconds": [
+          0.0008643349999886141,
+          0.0008638999999845964,
+          0.0008648549999747956
+        ],
+        "median_gpu_seconds": 0.0008500480055809021,
+        "median_completed_seconds": 0.0008643349999886141,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0008500480055809021,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
