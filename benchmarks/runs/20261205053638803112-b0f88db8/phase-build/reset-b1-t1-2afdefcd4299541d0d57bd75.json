@@ -1,0 +1,51 @@
+{
+  "key": "2afdefcd4299541d0d57bd75",
+  "kind": "clear_rows",
+  "parameters": {
+    "rows": 1,
+    "pool": 256,
+    "width": 4096,
+    "dtype": "float32"
+  },
+  "selected": {
+    "implementation": "indexing.rows",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      4.864000016823411e-06
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.indexing.kernel",
+      "parameters": {
+        "rows": 1,
+        "pool": 256,
+        "width": 4096,
+        "dtype": "float32"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          6.720000179484486e-06,
+          4.864000016823411e-06,
+          4.592000041157007e-06
+        ],
+        "completed_seconds": [
+          1.673999999241005e-05,
+          1.2779999991607838e-05,
+          1.2710000007132294e-05
+        ],
+        "median_gpu_seconds": 4.864000016823411e-06,
+        "median_completed_seconds": 1.2779999991607838e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 4.864000016823411e-06,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
