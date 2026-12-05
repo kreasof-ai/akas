@@ -1,6 +1,6 @@
 {
   "schema": "akas.campaign-report.v1",
-  "generated_at": "2026-12-05T08:47:48.150809+00:00",
+  "generated_at": "2026-12-05T08:49:33.986918+00:00",
   "campaign": {
     "schema": "akas.matrix-campaign.v1",
     "specification": {
@@ -527,7 +527,7 @@
       "captured_at": "2026-12-05T08:43:26.322695Z",
       "changed_during_run": false
     },
-    "created_at": "2026-12-05T08:43:26.322695Z",
+    "created_at": "2026-12-05T08:15:22.110632Z",
     "updated_at": "2026-12-05T08:46:00.331636Z",
     "status": "retained measurements",
     "spent_seconds": 0,
@@ -545,6 +545,7 @@
       }
     ],
     "retained_run_ids": [
+      "20261205081522110632-66808eee",
       "20261205084326322695-8bc14dae"
     ],
     "baseline_lock": {
@@ -579,9 +580,9 @@
         }
       }
     },
-    "identity": "ae1b049d41386e25f70fbe85897a2cf4f639d3d3d785f9ca5c1c844649070d3f"
+    "identity": "07fa06a96392bff951f1b231bbaf134b76c80526e57ed0f3853acb9de58e102a"
   },
-  "campaign_sha256": "93d7559a8d8a8d9a871fcdeb291de0d6058d08b5a112a9f64e2bd13f9d5d56de",
+  "campaign_sha256": "3a481bcb4af7556f4594afab3dbc8305ecb460aaea9aa3b33bb25ec896efe0a4",
   "workload": {
     "schema": "akas.workload.v1",
     "id": "concurrent-prefill-v1",
@@ -839,8 +840,8 @@
       ],
       "peak_device_bytes": null,
       "qualifying_status": "passed",
-      "reference_run_id": "20261205084326322695-8bc14dae",
-      "geomean_http_speedup": 1.0
+      "reference_run_id": "20261205081522110632-66808eee",
+      "geomean_http_speedup": 1.0038183564282328
     },
     {
       "id": "baseline-qwen4-35b-a3b-fp8-vllm-cuda-fp8-ar",
@@ -1197,6 +1198,221 @@
     {
       "configuration": "qwen4-35b-a3b-fp8-fp8-cuda-bfloat16-ar",
       "recipe": {
+        "id": "retained-20261205081522110632-66808eee",
+        "trials": 0
+      },
+      "status": "passed",
+      "run_id": "20261205081522110632-66808eee",
+      "error": null,
+      "elapsed_seconds": null,
+      "last_phase": null,
+      "sampled_peak_device_bytes": null,
+      "measurements": [
+        {
+          "batch": 1,
+          "prefix": 2048,
+          "output": 128,
+          "status": "ok",
+          "qualification": "unqualified",
+          "run_id": "20261205081522110632-66808eee",
+          "error": null,
+          "repetitions": 2,
+          "phase_protocol": "client-stream-burst-v1",
+          "prefill_tok_s": 21824.987853613333,
+          "decode_tok_s": 137.22124133975402,
+          "native_output_tok_s": 125.47253160403449,
+          "engine_output_tok_s": null,
+          "burst_output_tok_s": 125.47253160403449,
+          "ttft_ms": 93.83746050001207,
+          "tpot_ms": 7.2875022598425385,
+          "samples": [
+            {
+              "wall_seconds": 1.0206183479999993,
+              "output_tokens_per_second": 125.41416705943845,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 21806.714862484074,
+              "decode_tokens_per_second": 137.1764891517272,
+              "ttft_seconds": 0.09391602600001647,
+              "tpot_seconds": 0.007289878944881927
+            },
+            {
+              "wall_seconds": 1.0196692920000032,
+              "output_tokens_per_second": 125.5308961486305,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 21843.260844742596,
+              "decode_tokens_per_second": 137.26599352778084,
+              "ttft_seconds": 0.09375889500000767,
+              "tpot_seconds": 0.00728512557480315
+            }
+          ],
+          "engine_samples": [],
+          "serving_samples": []
+        },
+        {
+          "batch": 4,
+          "prefix": 2048,
+          "output": 128,
+          "status": "ok",
+          "qualification": "unqualified",
+          "run_id": "20261205081522110632-66808eee",
+          "error": null,
+          "repetitions": 2,
+          "phase_protocol": "client-stream-burst-v1",
+          "prefill_tok_s": 24027.441601432383,
+          "decode_tok_s": 429.9442386797151,
+          "native_output_tok_s": 335.94457738616325,
+          "engine_output_tok_s": null,
+          "burst_output_tok_s": 335.94457738616325,
+          "ttft_ms": 340.9436989999932,
+          "tpot_ms": 9.30353296850396,
+          "samples": [
+            {
+              "wall_seconds": 1.5240623229999812,
+              "output_tokens_per_second": 335.94426702457514,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 24009.01669876449,
+              "decode_tokens_per_second": 430.080058708701,
+              "ttft_seconds": 0.3412051439999857,
+              "tpot_seconds": 0.009300593968504021
+            },
+            {
+              "wall_seconds": 1.5240595069999756,
+              "output_tokens_per_second": 335.9448877477513,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 24045.866504100275,
+              "decode_tokens_per_second": 429.8084186507292,
+              "ttft_seconds": 0.34068225400000074,
+              "tpot_seconds": 0.009306471968503899
+            }
+          ],
+          "engine_samples": [],
+          "serving_samples": []
+        },
+        {
+          "batch": 16,
+          "prefix": 2048,
+          "output": 128,
+          "status": "ok",
+          "qualification": "unqualified",
+          "run_id": "20261205081522110632-66808eee",
+          "error": null,
+          "repetitions": 2,
+          "phase_protocol": "client-stream-burst-v1",
+          "prefill_tok_s": 24303.099100600324,
+          "decode_tok_s": 1157.7757760959616,
+          "native_output_tok_s": 659.1722463056227,
+          "engine_output_tok_s": null,
+          "burst_output_tok_s": 659.1722463056227,
+          "ttft_ms": 1348.3351749999883,
+          "tpot_ms": 13.819602043307077,
+          "samples": [
+            {
+              "wall_seconds": 3.111860668999981,
+              "output_tokens_per_second": 658.1271521575353,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 24188.912590409378,
+              "decode_tokens_per_second": 1157.9765231930987,
+              "ttft_seconds": 1.3546702390000007,
+              "tpot_seconds": 0.013817205858267572
+            },
+            {
+              "wall_seconds": 3.102008799999993,
+              "output_tokens_per_second": 660.2173404537101,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 24417.28561079127,
+              "decode_tokens_per_second": 1157.5750289988248,
+              "ttft_seconds": 1.342000110999976,
+              "tpot_seconds": 0.013821998228346581
+            }
+          ],
+          "engine_samples": [],
+          "serving_samples": []
+        },
+        {
+          "batch": 64,
+          "prefix": 2048,
+          "output": 128,
+          "status": "ok",
+          "qualification": "unqualified",
+          "run_id": "20261205081522110632-66808eee",
+          "error": null,
+          "repetitions": 2,
+          "phase_protocol": "client-stream-burst-v1",
+          "prefill_tok_s": 25084.591262451206,
+          "decode_tok_s": 3014.3469901524963,
+          "native_output_tok_s": 1033.4532334852988,
+          "engine_output_tok_s": null,
+          "burst_output_tok_s": 1033.4532334852988,
+          "ttft_ms": 5225.200241999999,
+          "tpot_ms": 21.23232785039371,
+          "samples": [
+            {
+              "wall_seconds": 7.942870739,
+              "output_tokens_per_second": 1031.3651410411048,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 25076.89602243941,
+              "decode_tokens_per_second": 2999.258734384612,
+              "ttft_seconds": 5.226803184999994,
+              "tpot_seconds": 0.021338605858267683
+            },
+            {
+              "wall_seconds": 7.910838316999985,
+              "output_tokens_per_second": 1035.5413259294926,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 25092.286502462997,
+              "decode_tokens_per_second": 3029.4352459203806,
+              "ttft_seconds": 5.223597299000005,
+              "tpot_seconds": 0.02112604984251974
+            }
+          ],
+          "engine_samples": [],
+          "serving_samples": []
+        },
+        {
+          "batch": 256,
+          "prefix": 2048,
+          "output": 128,
+          "status": "ok",
+          "qualification": "unqualified",
+          "run_id": "20261205081522110632-66808eee",
+          "error": null,
+          "repetitions": 2,
+          "phase_protocol": "client-stream-burst-v1",
+          "prefill_tok_s": 25075.023764673126,
+          "decode_tok_s": 6017.301895761973,
+          "native_output_tok_s": 1244.6614590465072,
+          "engine_output_tok_s": null,
+          "burst_output_tok_s": 1244.6614590465072,
+          "ttft_ms": 20908.774238999995,
+          "tpot_ms": 42.543990015747966,
+          "samples": [
+            {
+              "wall_seconds": 26.331561306000026,
+              "output_tokens_per_second": 1244.4381713337043,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 25071.402766943258,
+              "decode_tokens_per_second": 6015.181949582361,
+              "ttft_seconds": 20.91179360299998,
+              "tpot_seconds": 0.04255897862204722
+            },
+            {
+              "wall_seconds": 26.322115429000007,
+              "output_tokens_per_second": 1244.88474675931,
+              "phase_protocol": "client-stream-burst-v1",
+              "prefill_tokens_per_second": 25078.644762402997,
+              "decode_tokens_per_second": 6019.421841941585,
+              "ttft_seconds": 20.905754875000014,
+              "tpot_seconds": 0.04252900140944871
+            }
+          ],
+          "engine_samples": [],
+          "serving_samples": []
+        }
+      ]
+    },
+    {
+      "configuration": "qwen4-35b-a3b-fp8-fp8-cuda-bfloat16-ar",
+      "recipe": {
         "id": "retained-20261205084326322695-8bc14dae",
         "trials": 0
       },
@@ -1411,6 +1627,362 @@
     }
   ],
   "evidence": {
+    "20261205081522110632-66808eee": {
+      "run_id": "20261205081522110632-66808eee",
+      "started_at": "2026-12-05T08:15:22.110632Z",
+      "completed_at": "2026-12-05T08:17:59.291622Z",
+      "status": "passed",
+      "source": {
+        "revision": null,
+        "dirty": null,
+        "tree_sha256": "d447e2dfbe4d8ff8bab9dde56f20db22fe24296ec13d610a84cdf2886338a038",
+        "captured_at": "2026-12-05T08:15:22.110632Z",
+        "changed_during_run": false
+      },
+      "metadata": {
+        "runtime": "akas",
+        "model": "Qwen/Qwen4-35B-A3B-FP8",
+        "mode": "ar",
+        "provider": "cuda",
+        "target": "sm_120",
+        "device": {
+          "name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+          "uuid": "GPU-0bd3f2a9-34cd-6904-3e6e-b4754758ff7b",
+          "driver": "620.70.06",
+          "memory_mib": 97887
+        },
+        "purpose": "comparison",
+        "command": [
+          "/usr/local/bin/python",
+          "-u",
+          "-m",
+          "tools.baselines.akas",
+          "--config",
+          "/workspace/akas/build/baselines/akas-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.config.json",
+          "--out",
+          "/workspace/akas/build/baselines/akas-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.json"
+        ],
+        "protocol": "client-stream-burst-v1",
+        "checkpoint": "/__modal/volumes/vo-zU0Zv7yPlScMsxuFL4f7LB/qwen4-35b-a3b-fp8",
+        "checkpoint_sha256": "5d0db3ee24ad14f4e4fd232091116adaeb6350673ad2aae4f3445eaf1667ce4a",
+        "checkpoint_source": {
+          "repo": "Qwen/Qwen4-35B-A3B-FP8",
+          "revision": "4d35041fcd017a5608bd83bb65388757919d029c"
+        },
+        "model_definition_sha256": "f5a5b27ba3640ad3229be4ab3bffb2813b4888b3e60ed0e27806dd781f3eefe2",
+        "environment": {
+          "CUDA_HOME": "/usr/local/cuda",
+          "OMP_NUM_THREADS": "8",
+          "OPENBLAS_NUM_THREADS": "8",
+          "MAX_JOBS": null,
+          "VK_ICD_FILENAMES": null,
+          "LD_LIBRARY_PATH": "/usr/local/cuda/lib64",
+          "CUDA_VISIBLE_DEVICES": null,
+          "VLLM_BATCH_INVARIANT": null,
+          "VLLM_USE_BREAKABLE_CUDAGRAPH": null
+        },
+        "warmup": 1,
+        "repeats": 2,
+        "graphs": true,
+        "weight_format": "fp8",
+        "kv_dtype": "bfloat16",
+        "prompts": "deterministic uniform model-vocabulary IDs; seed=17+B*4099+P",
+        "sampling": {
+          "temperature": 0,
+          "ignore_eos": true,
+          "output_tokens": 128
+        },
+        "model_throughput_qualified": false,
+        "sampled_peak_device_bytes": 79155953664,
+        "runtime_version": null,
+        "runtime_revision": null,
+        "configuration": {
+          "bundle": "/__modal/volumes/vo-zU0Zv7yPlScMsxuFL4f7LB/qwen4-program-hyper-retuned-bf16-recurrent-packed-prefill-gdn-int8-v8",
+          "max_requests": 256,
+          "max_context": 2176,
+          "prefill_chunk": 2048,
+          "prefill_requests": 4,
+          "graphs": true
+        },
+        "error": null,
+        "returncode": 0
+      },
+      "dependencies": {
+        "akas": "0.1.0",
+        "tensor-workspace": "0.1.0",
+        "nvidia-cublas": "13.4.1.3",
+        "propcache": "0.3.1",
+        "nvidia-cudnn-cu13": "9.26.0.51",
+        "httpcore2": "2.18.0",
+        "click": "8.5.1",
+        "fsspec": "2026.9.0",
+        "z3-solver": "4.15.4.0",
+        "anyio": "4.16.0",
+        "multidict": "6.4.4",
+        "nvidia-cuda-cccl": "13.3.5.0.6",
+        "attrs": "25.3.0",
+        "nvidia-cusolver": "12.2.0.11",
+        "sympy": "1.14.0",
+        "safetensors": "0.8.0",
+        "nvidia-cusparse": "12.7.10.12",
+        "nvidia-cuda-cupti": "13.2.86",
+        "truststore": "0.10.5",
+        "apache-tvm-ffi": "0.1.12",
+        "triton": "3.9.0",
+        "h11": "0.16.0",
+        "torch_c_dlpack_ext": "0.1.5",
+        "hf-xet": "1.8.0",
+        "aiohappyeyeballs": "2.6.1",
+        "cuda-toolkit": "13.2.2",
+        "cloudpickle": "3.1.3",
+        "psutil": "7.2.2",
+        "nvidia-cuda-runtime": "13.2.86",
+        "nvidia-cufft": "12.2.0.57",
+        "pip": "23.3.2",
+        "nvidia-nvjitlink": "13.5.37",
+        "Jinja2": "3.1.6",
+        "nvidia-nvshmem-cu13": "3.7.2",
+        "frozenlist": "1.6.0",
+        "nvidia-cufile": "1.17.1.22",
+        "nvidia-cuda-nvrtc": "13.2.86",
+        "setuptools": "84.2.1",
+        "mpmath": "1.3.0",
+        "nvidia-nvtx": "13.2.86",
+        "filelock": "4.3.3",
+        "regex": "2026.12.2",
+        "ml_dtypes": "0.7.0",
+        "cuda-bindings": "13.5.0",
+        "networkx": "3.7",
+        "aiosignal": "1.3.2",
+        "yarl": "1.20.0",
+        "cuda-pathfinder": "1.9.1",
+        "numpy": "2.5.3",
+        "PyYAML": "6.0.4",
+        "nvidia-cusparselt-cu13": "0.8.1",
+        "tilelang": "0.1.14",
+        "nvidia-nccl-cu13": "2.30.7",
+        "typing_extensions": "4.13.2",
+        "tqdm": "4.70.1",
+        "huggingface_hub": "2.6.0",
+        "httpx2": "2.18.0",
+        "packaging": "26.4",
+        "torch": "2.15.0",
+        "tokenizers": "0.23.3",
+        "idna": "3.10",
+        "aiohttp": "3.12.7",
+        "MarkupSafe": "3.0.4",
+        "hyperframe": "6.1.0",
+        "certifi": "2026.10.19",
+        "protobuf": "6.31.1",
+        "hpack": "4.1.0",
+        "cbor2": "5.7.0",
+        "h2": "4.2.0",
+        "grpclib": "0.4.8"
+      },
+      "environment": {
+        "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.39",
+        "python": "3.12.1",
+        "cpu_count": 24,
+        "packages": {
+          "tensor-workspace": {
+            "version": "0.1.0",
+            "record_sha256": "40555288d4bc44f370eb1f64ad4870eb2b551b3ce2ba96e5125c38dff5b12b9a",
+            "vcs": {
+              "vcs": "git",
+              "commit_id": "d854b5399e5124673fde931445c630d3e598ca76",
+              "requested_revision": "d854b5399e5124673fde931445c630d3e598ca76"
+            }
+          },
+          "tilelang": {
+            "version": "0.1.14",
+            "record_sha256": "696f0e32bc84cfc534f617251546014cdcfd75fbb6e39277a9cf6ac276a581b2",
+            "vcs": null
+          },
+          "apache-tvm-ffi": {
+            "version": "0.1.12",
+            "record_sha256": "7ab8921f0dc965147234768540f1e8ad4027fca320be3de06e8a1b023879dae4",
+            "vcs": null
+          },
+          "numpy": {
+            "version": "2.5.3",
+            "record_sha256": "795c900f90b40ab8b0b574bfd1f33b8511556b286c7676dffc98dd6b0474aba3",
+            "vcs": null
+          }
+        },
+        "nvidia_smi": "index, uuid, name, driver_version, memory.total [MiB], power.limit [W], clocks.max.sm [MHz], clocks.max.memory [MHz]\n0, GPU-0bd3f2a9-34cd-6904-3e6e-b4754758ff7b, NVIDIA RTX PRO 6000 Blackwell Server Edition, 620.70.06, 97887 MiB, 600.00 W, 2430 MHz, 12481 MHz"
+      },
+      "change": {
+        "kind": "configuration",
+        "description": "Measure compiled AKAS streamed text execution",
+        "parent_run": null
+      },
+      "workload": {
+        "id": "standard-v1",
+        "shapes": [
+          {
+            "batch": 1,
+            "prefix_tokens": 2048,
+            "output_tokens": 128,
+            "cached_prefix_tokens": 0,
+            "ragged": false
+          },
+          {
+            "batch": 4,
+            "prefix_tokens": 2048,
+            "output_tokens": 128,
+            "cached_prefix_tokens": 0,
+            "ragged": false
+          },
+          {
+            "batch": 16,
+            "prefix_tokens": 2048,
+            "output_tokens": 128,
+            "cached_prefix_tokens": 0,
+            "ragged": false
+          },
+          {
+            "batch": 64,
+            "prefix_tokens": 2048,
+            "output_tokens": 128,
+            "cached_prefix_tokens": 0,
+            "ragged": false
+          },
+          {
+            "batch": 256,
+            "prefix_tokens": 2048,
+            "output_tokens": 128,
+            "cached_prefix_tokens": 0,
+            "ragged": false
+          }
+        ],
+        "definition": {
+          "schema": "akas.workload.v1",
+          "id": "standard-v1",
+          "description": "Text inference at fixed active request counts, short and medium prompts.",
+          "batches": [
+            1,
+            4,
+            16,
+            64,
+            256
+          ],
+          "prefix_tokens": [
+            32,
+            2048
+          ],
+          "output_tokens": 128,
+          "cached_prefix_tokens": 0,
+          "early_eos": false,
+          "sampling": {
+            "temperature": 0
+          },
+          "prefix_cache": false,
+          "cpu_offload": false,
+          "timing": "Prefill includes the first predicted token; decode measures the remaining 127 committed tokens.",
+          "metrics": [
+            "prefill_tokens_per_second",
+            "decode_tokens_per_second",
+            "ttft_seconds",
+            "inter_token_seconds",
+            "peak_vram_bytes"
+          ]
+        },
+        "sha256": "c0096be8906c3d00e94c03bcddcbeb0e868112df5be1dd07d4ebc6e2eb1a7ef7"
+      },
+      "artifacts": [
+        {
+          "path": "source.tar.gz",
+          "sha256": "d34ab795e8fbb2c77cc66182e122f78c4ef7c8f98d5b7b9d08b134c25fea360d",
+          "bytes": 779702
+        },
+        {
+          "path": "model.json",
+          "sha256": "f5a5b27ba3640ad3229be4ab3bffb2813b4888b3e60ed0e27806dd781f3eefe2",
+          "bytes": 996
+        },
+        {
+          "path": "probe-config.json",
+          "sha256": "e084ad7ce6d206d9112585a3084cc429505673970f107546276838ee2d671e7f",
+          "bytes": 669
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/program.json",
+          "sha256": "2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d",
+          "bytes": 6551
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/prefill-b1-t2048.json",
+          "sha256": "fde71c1248f8c076aaf6b9a7f8334ce27d574864ea4116ac0938d62251acc2cb",
+          "bytes": 923943
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/prefill-b4-t2048.json",
+          "sha256": "d277cdf4115a75c9a7c379c0280e2aab96e84a6879d04c594ab4afa6d8cdf13c",
+          "bytes": 923590
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/decode-b1-t1.json",
+          "sha256": "a61fb3ceb378d97d3fb2983d7dbad60ea6be10864ef0c8e1be3d9b72b3368a16",
+          "bytes": 861051
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/decode-b4-t1.json",
+          "sha256": "82a3e12938b937ebee7067754569f0f6ecc976e01e90c6c8a4c7811be27bbf74",
+          "bytes": 860709
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/decode-b16-t1.json",
+          "sha256": "de00984ce052a2ebf0830f1c1491a77fd0f8a4abf97fd60bcf66db550384e75f",
+          "bytes": 863964
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/decode-b32-t1.json",
+          "sha256": "44d650922149ec2dcbbfbcc9d2cc024ed0e4d2f8806e05ffd19573a93e91892f",
+          "bytes": 864232
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/decode-b64-t1.json",
+          "sha256": "fcf07c0488f72491182eaa37952c28482bd075a1121f7b1bd5f244c1c1a9acec",
+          "bytes": 863738
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/decode-b256-t1.json",
+          "sha256": "669a13ab6765ce9d28e07f43d3e906251809accf150f59117e861b71fc4d1b00",
+          "bytes": 860000
+        },
+        {
+          "path": "programs/2baa6201fa1ff3d9336fda9b1a09e89323eb26235386ba80825d112c599e524d/reset-b1-t1.json",
+          "sha256": "af33886697e6ea162e7f649a7dd8ddb85c5f833f937713da2bcb375d7e82a9bf",
+          "bytes": 71333
+        },
+        {
+          "path": "kernels.json.gz",
+          "sha256": "55e12da6c5a9a38b17ef949054ff2d7fe36da2ecba45f86fde820f3f21bc4cb4",
+          "bytes": 2040084
+        },
+        {
+          "path": "akas-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.json",
+          "sha256": "32cfe6315183936a88e49b5f998f16421e226db89c60acb1baddff4d08251466",
+          "bytes": 6555515
+        },
+        {
+          "path": "akas-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.log",
+          "sha256": "ddeb6c4a7700889c4f3302b3e9d03bd1a11976ec1431ad19c904219134dc775d",
+          "bytes": 192
+        },
+        {
+          "path": "probe.py",
+          "sha256": "b0a0df55b64f166691399bdaa9174c4f5a260f85bac968b35c9c32541fe4d527",
+          "bytes": 2246
+        },
+        {
+          "path": "report.json",
+          "sha256": "676c87be24a855559ef8699fd8070b53770a5d2ea0695e0cc5bb96ea7371a1cb",
+          "bytes": 5931492
+        }
+      ],
+      "checkpoint_sha256": "5d0db3ee24ad14f4e4fd232091116adaeb6350673ad2aae4f3445eaf1667ce4a"
+    },
     "20261205084326322695-8bc14dae": {
       "run_id": "20261205084326322695-8bc14dae",
       "started_at": "2026-12-05T08:43:26.322695Z",

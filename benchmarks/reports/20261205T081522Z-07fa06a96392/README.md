@@ -1,6 +1,6 @@
 # Campaign benchmark report
 
-UTC: 2026-12-05T08:43:26.322695Z → 2026-12-05T08:46:00.331636Z. Status: `retained measurements`. Active time: 0.00 hours; per-configuration ceiling: not set.
+UTC: 2026-12-05T08:15:22.110632Z → 2026-12-05T08:46:00.331636Z. Status: `retained measurements`. Active time: 0.00 hours; per-configuration ceiling: not set.
 
 Source: `None`; measured source tree: `fdef42f1b4c1c9fd1935a55840423e007b458ffa48b83c35bcee99014c2987d9`.
 
@@ -27,7 +27,7 @@ Captured host: 24 logical CPUs; Linux-4.19.0-gvisor-x86_64-with-glibc2.39.
 
 ```text
 index, uuid, name, driver_version, memory.total [MiB], power.limit [W], clocks.max.sm [MHz], clocks.max.memory [MHz]
-0, GPU-f08fa479-b547-2f33-ad3c-95b348e03cff, NVIDIA RTX PRO 6000 Blackwell Server Edition, 620.70.06, 97887 MiB, 600.00 W, 2430 MHz, 12481 MHz
+0, GPU-0bd3f2a9-34cd-6904-3e6e-b4754758ff7b, NVIDIA RTX PRO 6000 Blackwell Server Edition, 620.70.06, 97887 MiB, 600.00 W, 2430 MHz, 12481 MHz
 ```
 
 Full dependency versions, runtime hyperparameters, checkpoint hashes, UTC timestamps, sample values and artifact checksums are retained in the linked run records and report.json. Selected schedules include each operation’s parameters, implementation, geometry and qualification evidence.
@@ -38,7 +38,7 @@ HTTP speedup below is against the first qualified AKAS candidate in the same con
 
 | Configuration | KV dtype | Chunk | Prefill group | Replay | Trials allowance | HTTP speedup over own reference | Peak VRAM GiB | Evidence |
 | --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- |
-| qwen4-35b-a3b-fp8-fp8-cuda-bfloat16-ar | bfloat16 | None | None | None | 0 | 1.000x | — | [20261205084326322695-8bc14dae](https://github.com/kreasof-ai/akas/blob/e1a9415715cb89f6bbc88cfec679087ddd82a9ba/benchmarks/runs/20261205084326322695-8bc14dae/run.json) |
+| qwen4-35b-a3b-fp8-fp8-cuda-bfloat16-ar | bfloat16 | None | None | None | 0 | 1.004x | — | [20261205084326322695-8bc14dae](https://github.com/kreasof-ai/akas/blob/e1a9415715cb89f6bbc88cfec679087ddd82a9ba/benchmarks/runs/20261205084326322695-8bc14dae/run.json) |
 
 ## Complete requested AKAS coverage
 
@@ -48,7 +48,7 @@ HTTP speedup below is against the first qualified AKAS candidate in the same con
 
 ## Candidate outcomes
 
-1 attempts: 1 passed.
+2 attempts: 2 passed.
 
 | Rejection or deadline | Attempts |
 | --- | ---: |
