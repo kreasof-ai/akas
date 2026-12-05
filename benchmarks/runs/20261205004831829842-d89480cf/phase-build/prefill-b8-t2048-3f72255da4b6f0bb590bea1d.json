@@ -1,0 +1,302 @@
+{
+  "key": "3f72255da4b6f0bb590bea1d",
+  "kind": "fp8_expert_swiglu",
+  "parameters": {
+    "r": 16384,
+    "top": 8,
+    "experts": 256,
+    "block_m": 64,
+    "compact": true,
+    "o": 512,
+    "k": 2048,
+    "routed_input": false,
+    "partitions": 1,
+    "product_dtype": "bfloat16",
+    "activation_dtype": "bfloat16"
+  },
+  "selected": {
+    "implementation": "moe.cuda.fp8-swiglu:compact",
+    "schedule": {
+      "stages": 2,
+      "pair_layout": "separate",
+      "threads": 256,
+      "reuse_partial": true,
+      "inplace_epilogue": false,
+      "quantize_pair": false,
+      "packed_quantize": false,
+      "min_blocks": 1,
+      "combined_scales": false,
+      "mma_orientation": "activation"
+    },
+    "score": 0.9967541149396608,
+    "measurements": [
+      0.0023240000009536743
+    ],
+    "trials": 5
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 16384,
+        "top": 8,
+        "experts": 256,
+        "block_m": 64,
+        "compact": true,
+        "o": 512,
+        "k": 2048,
+        "routed_input": false,
+        "partitions": 1,
+        "product_dtype": "bfloat16",
+        "activation_dtype": "bfloat16",
+        "stages": 2,
+        "pair_layout": "separate",
+        "threads": 256,
+        "reuse_partial": true,
+        "inplace_epilogue": false,
+        "quantize_pair": false,
+        "packed_quantize": false,
+        "min_blocks": 1,
+        "combined_scales": false,
+        "mma_orientation": "activation"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0023344639539718626,
+          0.0023292640447616576,
+          0.0023315680027008057
+        ],
+        "completed_seconds": [
+          0.002346922500009896,
+          0.0023399475000474013,
+          0.0023420905000079983
+        ],
+        "median_gpu_seconds": 0.0023315680027008057,
+        "median_completed_seconds": 0.0023420905000079983,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0023315680027008057,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 16384,
+        "top": 8,
+        "experts": 256,
+        "block_m": 64,
+        "compact": true,
+        "o": 512,
+        "k": 2048,
+        "routed_input": false,
+        "partitions": 1,
+        "product_dtype": "bfloat16",
+        "activation_dtype": "bfloat16",
+        "stages": 2,
+        "pair_layout": "separate",
+        "threads": 256,
+        "reuse_partial": true,
+        "inplace_epilogue": false,
+        "quantize_pair": false,
+        "packed_quantize": false,
+        "min_blocks": 1,
+        "combined_scales": false,
+        "mma_orientation": "activation"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0023240000009536743,
+          0.002327648043632507,
+          0.0023142240047454837
+        ],
+        "completed_seconds": [
+          0.002334539499941002,
+          0.0023363569999332867,
+          0.0023206989999948746
+        ],
+        "median_gpu_seconds": 0.0023240000009536743,
+        "median_completed_seconds": 0.002334539499941002,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0023240000009536743,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 16384,
+        "top": 8,
+        "experts": 256,
+        "block_m": 64,
+        "compact": true,
+        "o": 512,
+        "k": 2048,
+        "routed_input": false,
+        "partitions": 1,
+        "product_dtype": "bfloat16",
+        "activation_dtype": "bfloat16",
+        "stages": 1,
+        "pair_layout": "separate",
+        "threads": 256,
+        "reuse_partial": true,
+        "inplace_epilogue": false,
+        "quantize_pair": false,
+        "packed_quantize": false,
+        "min_blocks": 1,
+        "combined_scales": false,
+        "mma_orientation": "activation"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0029725120067596437,
+          0.0029537600278854367,
+          0.00296339201927185
+        ],
+        "completed_seconds": [
+          0.002984084999980041,
+          0.002961446999961481,
+          0.002970885500019449
+        ],
+        "median_gpu_seconds": 0.00296339201927185,
+        "median_completed_seconds": 0.002970885500019449,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00296339201927185,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 16384,
+        "top": 8,
+        "experts": 256,
+        "block_m": 64,
+        "compact": true,
+        "o": 512,
+        "k": 2048,
+        "routed_input": false,
+        "partitions": 1,
+        "product_dtype": "bfloat16",
+        "activation_dtype": "bfloat16",
+        "stages": 2,
+        "pair_layout": "wide",
+        "threads": 256,
+        "reuse_partial": true,
+        "inplace_epilogue": false,
+        "quantize_pair": false,
+        "packed_quantize": false,
+        "min_blocks": 1,
+        "combined_scales": false,
+        "mma_orientation": "activation"
+      },
+      "status": "rejected",
+      "reason": "launch shared memory exceeds this device's limit"
+    },
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 16384,
+        "top": 8,
+        "experts": 256,
+        "block_m": 64,
+        "compact": true,
+        "o": 512,
+        "k": 2048,
+        "routed_input": false,
+        "partitions": 1,
+        "product_dtype": "bfloat16",
+        "activation_dtype": "bfloat16",
+        "stages": 2,
+        "pair_layout": "separate",
+        "threads": 128,
+        "reuse_partial": true,
+        "inplace_epilogue": false,
+        "quantize_pair": false,
+        "packed_quantize": false,
+        "min_blocks": 1,
+        "combined_scales": false,
+        "mma_orientation": "activation"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0031976799964904784,
+          0.00320033597946167,
+          0.0031912479400634766
+        ],
+        "completed_seconds": [
+          0.003208459999996194,
+          0.003208199499965758,
+          0.0031988810000029844
+        ],
+        "median_gpu_seconds": 0.0031976799964904784,
+        "median_completed_seconds": 0.003208199499965758,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0031976799964904784,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 16384,
+        "top": 8,
+        "experts": 256,
+        "block_m": 64,
+        "compact": true,
+        "o": 512,
+        "k": 2048,
+        "routed_input": false,
+        "partitions": 1,
+        "product_dtype": "bfloat16",
+        "activation_dtype": "bfloat16",
+        "stages": 2,
+        "pair_layout": "separate",
+        "threads": 256,
+        "reuse_partial": false,
+        "inplace_epilogue": false,
+        "quantize_pair": false,
+        "packed_quantize": false,
+        "min_blocks": 1,
+        "combined_scales": false,
+        "mma_orientation": "activation"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0023354719877243042,
+          0.002331439971923828,
+          0.0023254239559173584
+        ],
+        "completed_seconds": [
+          0.0023445394999725977,
+          0.0023405135000302835,
+          0.0023340784999277275
+        ],
+        "median_gpu_seconds": 0.002331439971923828,
+        "median_completed_seconds": 0.0023405135000302835,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.002331439971923828,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

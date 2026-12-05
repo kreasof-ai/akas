@@ -1,0 +1,2510 @@
+{
+  "metadata": {
+    "protocol": "qwen4-bos-layer-trace",
+    "prompt": [
+      248044
+    ],
+    "checkpoint_sha256": "5d0db3ee24ad14f4e4fd232091116adaeb6350673ad2aae4f3445eaf1667ce4a",
+    "program_sha256": "1d5828bda59ec6ac502fc03b67dca6edeac6577eda457876c546060051d1fb16",
+    "oracle_run": "20261204235901370488-38af5863",
+    "replay_bitwise": true,
+    "checks": [
+      {
+        "name": "layer.0.attn_residual_input",
+        "exact": 8192,
+        "size": 8192,
+        "rms": 0.0,
+        "max_abs": 0.0
+      },
+      {
+        "name": "layer.0.attn_input",
+        "exact": 1703,
+        "size": 2048,
+        "rms": 0.0018956086834090702,
+        "max_abs": 0.03125
+      },
+      {
+        "name": "layer.0.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0007935774237861484,
+        "max_abs": 0.007118813693523407
+      },
+      {
+        "name": "layer.0.ffn_residual_input",
+        "exact": 6855,
+        "size": 8192,
+        "rms": 6.0285961261852557e-05,
+        "max_abs": 0.0009765625
+      },
+      {
+        "name": "layer.0.ffn_input",
+        "exact": 775,
+        "size": 2048,
+        "rms": 0.0012928573574536109,
+        "max_abs": 0.0078125
+      },
+      {
+        "name": "layer.0.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.0.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.001145121035113142,
+        "max_abs": 0.001953125
+      },
+      {
+        "name": "layer.0.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.000998418345025752,
+        "max_abs": 0.004192709922790527
+      },
+      {
+        "name": "layer.0.output",
+        "exact": 3340,
+        "size": 8192,
+        "rms": 0.0007080672881357448,
+        "max_abs": 0.0078125
+      },
+      {
+        "name": "layer.1.attn_residual_input",
+        "exact": 3895,
+        "size": 8192,
+        "rms": 0.0007102532181398144,
+        "max_abs": 0.0078125
+      },
+      {
+        "name": "layer.1.attn_input",
+        "exact": 430,
+        "size": 2048,
+        "rms": 0.004082764377708324,
+        "max_abs": 0.046875
+      },
+      {
+        "name": "layer.1.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0012603727633350753,
+        "max_abs": 0.005626767873764038
+      },
+      {
+        "name": "layer.1.ffn_residual_input",
+        "exact": 3160,
+        "size": 8192,
+        "rms": 0.0007146671262365217,
+        "max_abs": 0.0078125
+      },
+      {
+        "name": "layer.1.ffn_input",
+        "exact": 271,
+        "size": 2048,
+        "rms": 0.0029282107766333523,
+        "max_abs": 0.015625
+      },
+      {
+        "name": "layer.1.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.1.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0016826231386828884,
+        "max_abs": 0.001953125
+      },
+      {
+        "name": "layer.1.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.005654921716467099,
+        "max_abs": 0.03582561016082764
+      },
+      {
+        "name": "layer.1.output",
+        "exact": 1731,
+        "size": 8192,
+        "rms": 0.0014333872568658274,
+        "max_abs": 0.013671875
+      },
+      {
+        "name": "layer.2.attn_residual_input",
+        "exact": 1731,
+        "size": 8192,
+        "rms": 0.0014333872568658274,
+        "max_abs": 0.013671875
+      },
+      {
+        "name": "layer.2.attn_input",
+        "exact": 53,
+        "size": 2048,
+        "rms": 0.04304219794928228,
+        "max_abs": 0.375
+      },
+      {
+        "name": "layer.2.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.019693072329360378,
+        "max_abs": 0.16818761825561523
+      },
+      {
+        "name": "layer.2.ffn_residual_input",
+        "exact": 1659,
+        "size": 8192,
+        "rms": 0.0015538683760164763,
+        "max_abs": 0.017578125
+      },
+      {
+        "name": "layer.2.ffn_input",
+        "exact": 114,
+        "size": 2048,
+        "rms": 0.017182833516591067,
+        "max_abs": 0.078125
+      },
+      {
+        "name": "layer.2.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.2.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.002237585788552656,
+        "max_abs": 0.00439453125
+      },
+      {
+        "name": "layer.2.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.002414866019274844,
+        "max_abs": 0.012879133224487305
+      },
+      {
+        "name": "layer.2.output",
+        "exact": 1511,
+        "size": 8192,
+        "rms": 0.001899908341470249,
+        "max_abs": 0.01953125
+      },
+      {
+        "name": "layer.3.attn_residual_input",
+        "exact": 1511,
+        "size": 8192,
+        "rms": 0.001899908341470249,
+        "max_abs": 0.01953125
+      },
+      {
+        "name": "layer.3.attn_input",
+        "exact": 35,
+        "size": 2048,
+        "rms": 0.0025870374390893,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.3.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.002991430868533645,
+        "max_abs": 0.02400970458984375
+      },
+      {
+        "name": "layer.3.ffn_residual_input",
+        "exact": 1267,
+        "size": 8192,
+        "rms": 0.0019120004670379865,
+        "max_abs": 0.017578125
+      },
+      {
+        "name": "layer.3.ffn_input",
+        "exact": 72,
+        "size": 2048,
+        "rms": 0.01628520711939722,
+        "max_abs": 0.0703125
+      },
+      {
+        "name": "layer.3.ids",
+        "exact": 4,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.3.routing",
+        "exact": 2,
+        "size": 8,
+        "rms": 0.0011835155901895335,
+        "max_abs": 0.0029296875
+      },
+      {
+        "name": "layer.3.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0018416050576259449,
+        "max_abs": 0.007001101970672607
+      },
+      {
+        "name": "layer.3.output",
+        "exact": 1200,
+        "size": 8192,
+        "rms": 0.0019992849713855827,
+        "max_abs": 0.017578125
+      },
+      {
+        "name": "layer.4.attn_residual_input",
+        "exact": 1200,
+        "size": 8192,
+        "rms": 0.0019992849713855827,
+        "max_abs": 0.017578125
+      },
+      {
+        "name": "layer.4.attn_input",
+        "exact": 312,
+        "size": 2048,
+        "rms": 0.013739387532802365,
+        "max_abs": 0.08984375
+      },
+      {
+        "name": "layer.4.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.005423519691673278,
+        "max_abs": 0.029278874397277832
+      },
+      {
+        "name": "layer.4.ffn_residual_input",
+        "exact": 912,
+        "size": 8192,
+        "rms": 0.00206022838364887,
+        "max_abs": 0.017578125
+      },
+      {
+        "name": "layer.4.ffn_input",
+        "exact": 109,
+        "size": 2048,
+        "rms": 0.011564155596090581,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.4.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.4.routing",
+        "exact": 3,
+        "size": 8,
+        "rms": 0.0019145980397165677,
+        "max_abs": 0.00341796875
+      },
+      {
+        "name": "layer.4.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0018284926947376426,
+        "max_abs": 0.006565840914845467
+      },
+      {
+        "name": "layer.4.output",
+        "exact": 801,
+        "size": 8192,
+        "rms": 0.0021169433022375445,
+        "max_abs": 0.0166015625
+      },
+      {
+        "name": "layer.5.attn_residual_input",
+        "exact": 801,
+        "size": 8192,
+        "rms": 0.0021169433022375445,
+        "max_abs": 0.0166015625
+      },
+      {
+        "name": "layer.5.attn_input",
+        "exact": 96,
+        "size": 2048,
+        "rms": 0.018320329472981112,
+        "max_abs": 0.080078125
+      },
+      {
+        "name": "layer.5.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.003667390699916071,
+        "max_abs": 0.12819480895996094
+      },
+      {
+        "name": "layer.5.ffn_residual_input",
+        "exact": 465,
+        "size": 8192,
+        "rms": 0.0023097541622484146,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.5.ffn_input",
+        "exact": 91,
+        "size": 2048,
+        "rms": 0.011536833795557658,
+        "max_abs": 0.05859375
+      },
+      {
+        "name": "layer.5.ids",
+        "exact": 5,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.5.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0017857347214755607,
+        "max_abs": 0.001953125
+      },
+      {
+        "name": "layer.5.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.007894144032318213,
+        "max_abs": 0.028424710035324097
+      },
+      {
+        "name": "layer.5.output",
+        "exact": 394,
+        "size": 8192,
+        "rms": 0.0031160639703205245,
+        "max_abs": 0.078125
+      },
+      {
+        "name": "layer.6.attn_residual_input",
+        "exact": 394,
+        "size": 8192,
+        "rms": 0.0031160639703205245,
+        "max_abs": 0.078125
+      },
+      {
+        "name": "layer.6.attn_input",
+        "exact": 73,
+        "size": 2048,
+        "rms": 0.017047848074189995,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.6.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.003582276846134067,
+        "max_abs": 0.01883840560913086
+      },
+      {
+        "name": "layer.6.ffn_residual_input",
+        "exact": 419,
+        "size": 8192,
+        "rms": 0.003315426990126305,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.6.ffn_input",
+        "exact": 78,
+        "size": 2048,
+        "rms": 0.0212226719869025,
+        "max_abs": 0.08984375
+      },
+      {
+        "name": "layer.6.ids",
+        "exact": 3,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.6.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0033829117335329633,
+        "max_abs": 0.0068359375
+      },
+      {
+        "name": "layer.6.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0024247154012627618,
+        "max_abs": 0.008532746229320765
+      },
+      {
+        "name": "layer.6.output",
+        "exact": 422,
+        "size": 8192,
+        "rms": 0.003327224163696105,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.7.attn_residual_input",
+        "exact": 422,
+        "size": 8192,
+        "rms": 0.003327224163696105,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.7.attn_input",
+        "exact": 79,
+        "size": 2048,
+        "rms": 0.0018474749459438688,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.7.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.002052342503535207,
+        "max_abs": 0.009599924087524414
+      },
+      {
+        "name": "layer.7.ffn_residual_input",
+        "exact": 435,
+        "size": 8192,
+        "rms": 0.0033034355531296835,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.7.ffn_input",
+        "exact": 71,
+        "size": 2048,
+        "rms": 0.021717861011739448,
+        "max_abs": 0.087890625
+      },
+      {
+        "name": "layer.7.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.7.routing",
+        "exact": 2,
+        "size": 8,
+        "rms": 0.0028887108315916094,
+        "max_abs": 0.005859375
+      },
+      {
+        "name": "layer.7.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.007889257210435647,
+        "max_abs": 0.03210878372192383
+      },
+      {
+        "name": "layer.7.output",
+        "exact": 414,
+        "size": 8192,
+        "rms": 0.003774324562384031,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.8.attn_residual_input",
+        "exact": 414,
+        "size": 8192,
+        "rms": 0.003774324562384031,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.8.attn_input",
+        "exact": 73,
+        "size": 2048,
+        "rms": 0.02369579263384439,
+        "max_abs": 0.1171875
+      },
+      {
+        "name": "layer.8.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.002372862900642902,
+        "max_abs": 0.011320754885673523
+      },
+      {
+        "name": "layer.8.ffn_residual_input",
+        "exact": 422,
+        "size": 8192,
+        "rms": 0.00378461100134974,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.8.ffn_input",
+        "exact": 57,
+        "size": 2048,
+        "rms": 0.021359207750475024,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.8.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.8.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0012918707573557572,
+        "max_abs": 0.00244140625
+      },
+      {
+        "name": "layer.8.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0022251649149284906,
+        "max_abs": 0.009296029806137085
+      },
+      {
+        "name": "layer.8.output",
+        "exact": 425,
+        "size": 8192,
+        "rms": 0.0037936199121050155,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.9.attn_residual_input",
+        "exact": 425,
+        "size": 8192,
+        "rms": 0.0037936199121050155,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.9.attn_input",
+        "exact": 73,
+        "size": 2048,
+        "rms": 0.025891422359247053,
+        "max_abs": 0.109375
+      },
+      {
+        "name": "layer.9.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0018973209826716514,
+        "max_abs": 0.011684685945510864
+      },
+      {
+        "name": "layer.9.ffn_residual_input",
+        "exact": 428,
+        "size": 8192,
+        "rms": 0.0037974136335885552,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.9.ffn_input",
+        "exact": 67,
+        "size": 2048,
+        "rms": 0.015934944780120676,
+        "max_abs": 0.094482421875
+      },
+      {
+        "name": "layer.9.ids",
+        "exact": 4,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.9.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0020499091337581377,
+        "max_abs": 0.0029296875
+      },
+      {
+        "name": "layer.9.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.002621921696340145,
+        "max_abs": 0.014269024133682251
+      },
+      {
+        "name": "layer.9.output",
+        "exact": 395,
+        "size": 8192,
+        "rms": 0.003978941986016276,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.10.attn_residual_input",
+        "exact": 395,
+        "size": 8192,
+        "rms": 0.003978941986016276,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.10.attn_input",
+        "exact": 114,
+        "size": 2048,
+        "rms": 0.010398438130034172,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.10.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0013020401671665052,
+        "max_abs": 0.018169105052947998
+      },
+      {
+        "name": "layer.10.ffn_residual_input",
+        "exact": 398,
+        "size": 8192,
+        "rms": 0.004155739279748023,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.10.ffn_input",
+        "exact": 84,
+        "size": 2048,
+        "rms": 0.013435615093115355,
+        "max_abs": 0.0595703125
+      },
+      {
+        "name": "layer.10.ids",
+        "exact": 5,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.10.routing",
+        "exact": 1,
+        "size": 8,
+        "rms": 0.0014209529695828633,
+        "max_abs": 0.00244140625
+      },
+      {
+        "name": "layer.10.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.004166061281747839,
+        "max_abs": 0.019163012504577637
+      },
+      {
+        "name": "layer.10.output",
+        "exact": 356,
+        "size": 8192,
+        "rms": 0.004546416977535964,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.11.attn_residual_input",
+        "exact": 356,
+        "size": 8192,
+        "rms": 0.004546416977535964,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.11.attn_input",
+        "exact": 89,
+        "size": 2048,
+        "rms": 0.011960140739809668,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.11.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.01398418262209906,
+        "max_abs": 0.0579681396484375
+      },
+      {
+        "name": "layer.11.ffn_residual_input",
+        "exact": 387,
+        "size": 8192,
+        "rms": 0.004789059317782852,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.11.ffn_input",
+        "exact": 100,
+        "size": 2048,
+        "rms": 0.010754102283723494,
+        "max_abs": 0.07568359375
+      },
+      {
+        "name": "layer.11.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.11.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.002489755621871477,
+        "max_abs": 0.005859375
+      },
+      {
+        "name": "layer.11.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.012564449785758504,
+        "max_abs": 0.05533480644226074
+      },
+      {
+        "name": "layer.11.output",
+        "exact": 338,
+        "size": 8192,
+        "rms": 0.013413537525985784,
+        "max_abs": 0.1875
+      },
+      {
+        "name": "layer.12.attn_residual_input",
+        "exact": 338,
+        "size": 8192,
+        "rms": 0.013413537525985784,
+        "max_abs": 0.1875
+      },
+      {
+        "name": "layer.12.attn_input",
+        "exact": 123,
+        "size": 2048,
+        "rms": 0.009078644255797089,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.12.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0010092955727352682,
+        "max_abs": 0.00427805632352829
+      },
+      {
+        "name": "layer.12.ffn_residual_input",
+        "exact": 338,
+        "size": 8192,
+        "rms": 0.013438198371471812,
+        "max_abs": 0.1875
+      },
+      {
+        "name": "layer.12.ffn_input",
+        "exact": 78,
+        "size": 2048,
+        "rms": 0.013857287526758107,
+        "max_abs": 0.10595703125
+      },
+      {
+        "name": "layer.12.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.12.routing",
+        "exact": 1,
+        "size": 8,
+        "rms": 0.0018752797236007343,
+        "max_abs": 0.00390625
+      },
+      {
+        "name": "layer.12.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.005834177045932014,
+        "max_abs": 0.04198038578033447
+      },
+      {
+        "name": "layer.12.output",
+        "exact": 350,
+        "size": 8192,
+        "rms": 0.014007399965534939,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.13.attn_residual_input",
+        "exact": 350,
+        "size": 8192,
+        "rms": 0.014007399965534939,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.13.attn_input",
+        "exact": 144,
+        "size": 2048,
+        "rms": 0.008485096515757216,
+        "max_abs": 0.0546875
+      },
+      {
+        "name": "layer.13.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0006565057395373282,
+        "max_abs": 0.004795357584953308
+      },
+      {
+        "name": "layer.13.ffn_residual_input",
+        "exact": 352,
+        "size": 8192,
+        "rms": 0.014020818976541448,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.13.ffn_input",
+        "exact": 102,
+        "size": 2048,
+        "rms": 0.011686449543532488,
+        "max_abs": 0.1220703125
+      },
+      {
+        "name": "layer.13.ids",
+        "exact": 4,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.13.routing",
+        "exact": 2,
+        "size": 8,
+        "rms": 0.0014950498918354358,
+        "max_abs": 0.00390625
+      },
+      {
+        "name": "layer.13.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0013108686725344513,
+        "max_abs": 0.00634407252073288
+      },
+      {
+        "name": "layer.13.output",
+        "exact": 332,
+        "size": 8192,
+        "rms": 0.014020154310199831,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.14.attn_residual_input",
+        "exact": 332,
+        "size": 8192,
+        "rms": 0.014020154310199831,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.14.attn_input",
+        "exact": 145,
+        "size": 2048,
+        "rms": 0.008542029710438319,
+        "max_abs": 0.046875
+      },
+      {
+        "name": "layer.14.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0014627551733232367,
+        "max_abs": 0.01002281904220581
+      },
+      {
+        "name": "layer.14.ffn_residual_input",
+        "exact": 330,
+        "size": 8192,
+        "rms": 0.01402921061221587,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.14.ffn_input",
+        "exact": 73,
+        "size": 2048,
+        "rms": 0.01541566142491926,
+        "max_abs": 0.125
+      },
+      {
+        "name": "layer.14.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.14.routing",
+        "exact": 5,
+        "size": 8,
+        "rms": 0.002237585788552656,
+        "max_abs": 0.0048828125
+      },
+      {
+        "name": "layer.14.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.003530201515549371,
+        "max_abs": 0.02847391366958618
+      },
+      {
+        "name": "layer.14.output",
+        "exact": 267,
+        "size": 8192,
+        "rms": 0.014503514037455843,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.15.attn_residual_input",
+        "exact": 267,
+        "size": 8192,
+        "rms": 0.014503514037455843,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.15.attn_input",
+        "exact": 95,
+        "size": 2048,
+        "rms": 0.00347649636530728,
+        "max_abs": 0.125
+      },
+      {
+        "name": "layer.15.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0034572398946940935,
+        "max_abs": 0.017650306224822998
+      },
+      {
+        "name": "layer.15.ffn_residual_input",
+        "exact": 268,
+        "size": 8192,
+        "rms": 0.014560153811633223,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.15.ffn_input",
+        "exact": 78,
+        "size": 2048,
+        "rms": 0.014925490265299659,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.15.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.15.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0014850494458735887,
+        "max_abs": 0.00244140625
+      },
+      {
+        "name": "layer.15.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.006086002713465618,
+        "max_abs": 0.06618213653564453
+      },
+      {
+        "name": "layer.15.output",
+        "exact": 256,
+        "size": 8192,
+        "rms": 0.015161599997390354,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.16.attn_residual_input",
+        "exact": 256,
+        "size": 8192,
+        "rms": 0.015161599997390354,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.16.attn_input",
+        "exact": 162,
+        "size": 2048,
+        "rms": 0.005896387665676091,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.16.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0009331471740995193,
+        "max_abs": 0.005904689431190491
+      },
+      {
+        "name": "layer.16.ffn_residual_input",
+        "exact": 250,
+        "size": 8192,
+        "rms": 0.015173190310870879,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.16.ffn_input",
+        "exact": 96,
+        "size": 2048,
+        "rms": 0.011202288101657134,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.16.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.16.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0014749811979485562,
+        "max_abs": 0.00244140625
+      },
+      {
+        "name": "layer.16.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0016033813143699854,
+        "max_abs": 0.005034230649471283
+      },
+      {
+        "name": "layer.16.output",
+        "exact": 263,
+        "size": 8192,
+        "rms": 0.015189117542913225,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.17.attn_residual_input",
+        "exact": 263,
+        "size": 8192,
+        "rms": 0.015189117542913225,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.17.attn_input",
+        "exact": 118,
+        "size": 2048,
+        "rms": 0.014965429717349467,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.17.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0004009147533394566,
+        "max_abs": 0.0019146054983139038
+      },
+      {
+        "name": "layer.17.ffn_residual_input",
+        "exact": 260,
+        "size": 8192,
+        "rms": 0.015230617880265588,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.17.ffn_input",
+        "exact": 143,
+        "size": 2048,
+        "rms": 0.012484961605927394,
+        "max_abs": 0.080078125
+      },
+      {
+        "name": "layer.17.ids",
+        "exact": 7,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.17.routing",
+        "exact": 2,
+        "size": 8,
+        "rms": 0.0012802842384889545,
+        "max_abs": 0.001953125
+      },
+      {
+        "name": "layer.17.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.009435818353562582,
+        "max_abs": 0.039608003571629524
+      },
+      {
+        "name": "layer.17.output",
+        "exact": 240,
+        "size": 8192,
+        "rms": 0.01534928351523151,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.18.attn_residual_input",
+        "exact": 240,
+        "size": 8192,
+        "rms": 0.01534928351523151,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.18.attn_input",
+        "exact": 174,
+        "size": 2048,
+        "rms": 0.007441891621856982,
+        "max_abs": 0.04296875
+      },
+      {
+        "name": "layer.18.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0009265454788389782,
+        "max_abs": 0.005907595157623291
+      },
+      {
+        "name": "layer.18.ffn_residual_input",
+        "exact": 252,
+        "size": 8192,
+        "rms": 0.015291876102284857,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.18.ffn_input",
+        "exact": 87,
+        "size": 2048,
+        "rms": 0.01700367147066193,
+        "max_abs": 0.109375
+      },
+      {
+        "name": "layer.18.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.18.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0024596486425305037,
+        "max_abs": 0.00390625
+      },
+      {
+        "name": "layer.18.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0021364869222713387,
+        "max_abs": 0.009429410099983215
+      },
+      {
+        "name": "layer.18.output",
+        "exact": 278,
+        "size": 8192,
+        "rms": 0.015497506882798169,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.19.attn_residual_input",
+        "exact": 278,
+        "size": 8192,
+        "rms": 0.015497506882798169,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.19.attn_input",
+        "exact": 101,
+        "size": 2048,
+        "rms": 0.002111459864835288,
+        "max_abs": 0.03125
+      },
+      {
+        "name": "layer.19.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0017215447337216212,
+        "max_abs": 0.0142134428024292
+      },
+      {
+        "name": "layer.19.ffn_residual_input",
+        "exact": 286,
+        "size": 8192,
+        "rms": 0.015515649595648134,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.19.ffn_input",
+        "exact": 94,
+        "size": 2048,
+        "rms": 0.015134101733341471,
+        "max_abs": 0.08203125
+      },
+      {
+        "name": "layer.19.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.19.routing",
+        "exact": 1,
+        "size": 8,
+        "rms": 0.0017327965779514636,
+        "max_abs": 0.00390625
+      },
+      {
+        "name": "layer.19.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.006938456082894445,
+        "max_abs": 0.06751525402069092
+      },
+      {
+        "name": "layer.19.output",
+        "exact": 261,
+        "size": 8192,
+        "rms": 0.01692194206481979,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.20.attn_residual_input",
+        "exact": 261,
+        "size": 8192,
+        "rms": 0.01692194206481979,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.20.attn_input",
+        "exact": 103,
+        "size": 2048,
+        "rms": 0.012250177730297192,
+        "max_abs": 0.05078125
+      },
+      {
+        "name": "layer.20.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0005168455668798224,
+        "max_abs": 0.016420722007751465
+      },
+      {
+        "name": "layer.20.ffn_residual_input",
+        "exact": 263,
+        "size": 8192,
+        "rms": 0.016931896852999943,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.20.ffn_input",
+        "exact": 106,
+        "size": 2048,
+        "rms": 0.014640821168841016,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.20.ids",
+        "exact": 4,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.20.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0028938646462718987,
+        "max_abs": 0.0068359375
+      },
+      {
+        "name": "layer.20.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0034267146200819584,
+        "max_abs": 0.01458568125963211
+      },
+      {
+        "name": "layer.20.output",
+        "exact": 258,
+        "size": 8192,
+        "rms": 0.017061593447733676,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.21.attn_residual_input",
+        "exact": 258,
+        "size": 8192,
+        "rms": 0.017061593447733676,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.21.attn_input",
+        "exact": 106,
+        "size": 2048,
+        "rms": 0.01120676696881602,
+        "max_abs": 0.078125
+      },
+      {
+        "name": "layer.21.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0010531389577161988,
+        "max_abs": 0.007480800151824951
+      },
+      {
+        "name": "layer.21.ffn_residual_input",
+        "exact": 260,
+        "size": 8192,
+        "rms": 0.017059396417307783,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.21.ffn_input",
+        "exact": 105,
+        "size": 2048,
+        "rms": 0.016067039740106367,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.21.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.21.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.004404692029460136,
+        "max_abs": 0.01171875
+      },
+      {
+        "name": "layer.21.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.005177766375580318,
+        "max_abs": 0.020863592624664307
+      },
+      {
+        "name": "layer.21.output",
+        "exact": 283,
+        "size": 8192,
+        "rms": 0.017144964060486913,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.22.attn_residual_input",
+        "exact": 283,
+        "size": 8192,
+        "rms": 0.017144964060486913,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.22.attn_input",
+        "exact": 115,
+        "size": 2048,
+        "rms": 0.01917202050022002,
+        "max_abs": 0.09375
+      },
+      {
+        "name": "layer.22.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0014783362995812175,
+        "max_abs": 0.005387291312217712
+      },
+      {
+        "name": "layer.22.ffn_residual_input",
+        "exact": 283,
+        "size": 8192,
+        "rms": 0.017160975097816594,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.22.ffn_input",
+        "exact": 105,
+        "size": 2048,
+        "rms": 0.019469707084449832,
+        "max_abs": 0.126708984375
+      },
+      {
+        "name": "layer.22.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.22.routing",
+        "exact": 1,
+        "size": 8,
+        "rms": 0.003234287426633733,
+        "max_abs": 0.0078125
+      },
+      {
+        "name": "layer.22.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.02805974272563552,
+        "max_abs": 0.2874412536621094
+      },
+      {
+        "name": "layer.22.output",
+        "exact": 275,
+        "size": 8192,
+        "rms": 0.031401247341552904,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.23.attn_residual_input",
+        "exact": 275,
+        "size": 8192,
+        "rms": 0.031401247341552904,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.23.attn_input",
+        "exact": 79,
+        "size": 2048,
+        "rms": 0.0029594601263274976,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.23.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.005290535744156142,
+        "max_abs": 0.06229960918426514
+      },
+      {
+        "name": "layer.23.ffn_residual_input",
+        "exact": 271,
+        "size": 8192,
+        "rms": 0.03137518566809728,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.23.ffn_input",
+        "exact": 105,
+        "size": 2048,
+        "rms": 0.017727838395632953,
+        "max_abs": 0.1328125
+      },
+      {
+        "name": "layer.23.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.23.routing",
+        "exact": 3,
+        "size": 8,
+        "rms": 0.002971352891757345,
+        "max_abs": 0.005859375
+      },
+      {
+        "name": "layer.23.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.007158671620386606,
+        "max_abs": 0.0266859233379364
+      },
+      {
+        "name": "layer.23.output",
+        "exact": 289,
+        "size": 8192,
+        "rms": 0.032264742625646006,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.24.attn_residual_input",
+        "exact": 289,
+        "size": 8192,
+        "rms": 0.032264742625646006,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.24.attn_input",
+        "exact": 80,
+        "size": 2048,
+        "rms": 0.011637588011343977,
+        "max_abs": 0.0703125
+      },
+      {
+        "name": "layer.24.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0013648134772086635,
+        "max_abs": 0.011899590492248535
+      },
+      {
+        "name": "layer.24.ffn_residual_input",
+        "exact": 292,
+        "size": 8192,
+        "rms": 0.03227172964883457,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.24.ffn_input",
+        "exact": 108,
+        "size": 2048,
+        "rms": 0.017183774380784864,
+        "max_abs": 0.0703125
+      },
+      {
+        "name": "layer.24.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.24.routing",
+        "exact": 1,
+        "size": 8,
+        "rms": 0.0018851861830420534,
+        "max_abs": 0.0029296875
+      },
+      {
+        "name": "layer.24.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.007002547300109632,
+        "max_abs": 0.029582977294921875
+      },
+      {
+        "name": "layer.24.output",
+        "exact": 304,
+        "size": 8192,
+        "rms": 0.03311698186666055,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.25.attn_residual_input",
+        "exact": 304,
+        "size": 8192,
+        "rms": 0.03311698186666055,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.25.attn_input",
+        "exact": 125,
+        "size": 2048,
+        "rms": 0.011777638188895483,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.25.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0051512898732237215,
+        "max_abs": 0.026176154613494873
+      },
+      {
+        "name": "layer.25.ffn_residual_input",
+        "exact": 311,
+        "size": 8192,
+        "rms": 0.03331339926698875,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.25.ffn_input",
+        "exact": 106,
+        "size": 2048,
+        "rms": 0.018138556172050086,
+        "max_abs": 0.140625
+      },
+      {
+        "name": "layer.25.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.25.routing",
+        "exact": 2,
+        "size": 8,
+        "rms": 0.0013147375017418222,
+        "max_abs": 0.001953125
+      },
+      {
+        "name": "layer.25.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.003962035034112582,
+        "max_abs": 0.01593819260597229
+      },
+      {
+        "name": "layer.25.output",
+        "exact": 303,
+        "size": 8192,
+        "rms": 0.03343838283043776,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.26.attn_residual_input",
+        "exact": 303,
+        "size": 8192,
+        "rms": 0.03343838283043776,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.26.attn_input",
+        "exact": 128,
+        "size": 2048,
+        "rms": 0.023864129807800238,
+        "max_abs": 0.15625
+      },
+      {
+        "name": "layer.26.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.002791737186787262,
+        "max_abs": 0.01248370110988617
+      },
+      {
+        "name": "layer.26.ffn_residual_input",
+        "exact": 292,
+        "size": 8192,
+        "rms": 0.03377755965981576,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.26.ffn_input",
+        "exact": 63,
+        "size": 2048,
+        "rms": 0.030055080475112763,
+        "max_abs": 0.15625
+      },
+      {
+        "name": "layer.26.ids",
+        "exact": 5,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.26.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0023417146109925386,
+        "max_abs": 0.005859375
+      },
+      {
+        "name": "layer.26.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.020036681223767318,
+        "max_abs": 0.07453607767820358
+      },
+      {
+        "name": "layer.26.output",
+        "exact": 337,
+        "size": 8192,
+        "rms": 0.03986989828559126,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.27.attn_residual_input",
+        "exact": 337,
+        "size": 8192,
+        "rms": 0.03986989828559126,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.27.attn_input",
+        "exact": 60,
+        "size": 2048,
+        "rms": 0.004418729698507037,
+        "max_abs": 0.05859375
+      },
+      {
+        "name": "layer.27.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.002478905062138565,
+        "max_abs": 0.02925121784210205
+      },
+      {
+        "name": "layer.27.ffn_residual_input",
+        "exact": 314,
+        "size": 8192,
+        "rms": 0.03992996348620347,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.27.ffn_input",
+        "exact": 102,
+        "size": 2048,
+        "rms": 0.023915345007600407,
+        "max_abs": 0.15625
+      },
+      {
+        "name": "layer.27.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.27.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0025076463115446946,
+        "max_abs": 0.0048828125
+      },
+      {
+        "name": "layer.27.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.006958767365529241,
+        "max_abs": 0.047972604632377625
+      },
+      {
+        "name": "layer.27.output",
+        "exact": 311,
+        "size": 8192,
+        "rms": 0.0402286237113689,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.28.attn_residual_input",
+        "exact": 311,
+        "size": 8192,
+        "rms": 0.0402286237113689,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.28.attn_input",
+        "exact": 103,
+        "size": 2048,
+        "rms": 0.015305591565548069,
+        "max_abs": 0.078125
+      },
+      {
+        "name": "layer.28.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0013403779627980748,
+        "max_abs": 0.013248391449451447
+      },
+      {
+        "name": "layer.28.ffn_residual_input",
+        "exact": 326,
+        "size": 8192,
+        "rms": 0.040199535044097866,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.28.ffn_input",
+        "exact": 63,
+        "size": 2048,
+        "rms": 0.02915262632750229,
+        "max_abs": 0.1640625
+      },
+      {
+        "name": "layer.28.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.28.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.003608824584739864,
+        "max_abs": 0.0068359375
+      },
+      {
+        "name": "layer.28.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.005010692399164723,
+        "max_abs": 0.019177019596099854
+      },
+      {
+        "name": "layer.28.output",
+        "exact": 301,
+        "size": 8192,
+        "rms": 0.04045119847130359,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.29.attn_residual_input",
+        "exact": 301,
+        "size": 8192,
+        "rms": 0.04045119847130359,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.29.attn_input",
+        "exact": 99,
+        "size": 2048,
+        "rms": 0.02808652126975229,
+        "max_abs": 0.13671875
+      },
+      {
+        "name": "layer.29.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.012771942492441159,
+        "max_abs": 0.04900813102722168
+      },
+      {
+        "name": "layer.29.ffn_residual_input",
+        "exact": 289,
+        "size": 8192,
+        "rms": 0.042224312420028706,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.29.ffn_input",
+        "exact": 82,
+        "size": 2048,
+        "rms": 0.028095422832282318,
+        "max_abs": 0.109375
+      },
+      {
+        "name": "layer.29.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.29.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.003694518054302138,
+        "max_abs": 0.0078125
+      },
+      {
+        "name": "layer.29.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0051976986258002655,
+        "max_abs": 0.018595069646835327
+      },
+      {
+        "name": "layer.29.output",
+        "exact": 285,
+        "size": 8192,
+        "rms": 0.042464875394450215,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.30.attn_residual_input",
+        "exact": 285,
+        "size": 8192,
+        "rms": 0.042464875394450215,
+        "max_abs": 0.5
+      },
+      {
+        "name": "layer.30.attn_input",
+        "exact": 107,
+        "size": 2048,
+        "rms": 0.019346808931950503,
+        "max_abs": 0.08984375
+      },
+      {
+        "name": "layer.30.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0026695996369009187,
+        "max_abs": 0.021230757236480713
+      },
+      {
+        "name": "layer.30.ffn_residual_input",
+        "exact": 292,
+        "size": 8192,
+        "rms": 0.04251161740355955,
+        "max_abs": 0.53125
+      },
+      {
+        "name": "layer.30.ffn_input",
+        "exact": 69,
+        "size": 2048,
+        "rms": 0.0269761574299026,
+        "max_abs": 0.1123046875
+      },
+      {
+        "name": "layer.30.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.30.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.004867529794281466,
+        "max_abs": 0.009765625
+      },
+      {
+        "name": "layer.30.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.005578486482926916,
+        "max_abs": 0.017820030450820923
+      },
+      {
+        "name": "layer.30.output",
+        "exact": 299,
+        "size": 8192,
+        "rms": 0.04278996338936362,
+        "max_abs": 0.53125
+      },
+      {
+        "name": "layer.31.attn_residual_input",
+        "exact": 299,
+        "size": 8192,
+        "rms": 0.04278996338936362,
+        "max_abs": 0.53125
+      },
+      {
+        "name": "layer.31.attn_input",
+        "exact": 59,
+        "size": 2048,
+        "rms": 0.00408766305272333,
+        "max_abs": 0.0625
+      },
+      {
+        "name": "layer.31.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0017627213438893114,
+        "max_abs": 0.018338322639465332
+      },
+      {
+        "name": "layer.31.ffn_residual_input",
+        "exact": 294,
+        "size": 8192,
+        "rms": 0.04278973833401671,
+        "max_abs": 0.53125
+      },
+      {
+        "name": "layer.31.ffn_input",
+        "exact": 103,
+        "size": 2048,
+        "rms": 0.024759172289132596,
+        "max_abs": 0.10546875
+      },
+      {
+        "name": "layer.31.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.31.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.004839514449449454,
+        "max_abs": 0.01171875
+      },
+      {
+        "name": "layer.31.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.03244367342859198,
+        "max_abs": 0.1268552839756012
+      },
+      {
+        "name": "layer.31.output",
+        "exact": 275,
+        "size": 8192,
+        "rms": 0.05333925198659042,
+        "max_abs": 0.53125
+      },
+      {
+        "name": "layer.32.attn_residual_input",
+        "exact": 275,
+        "size": 8192,
+        "rms": 0.05333925198659042,
+        "max_abs": 0.53125
+      },
+      {
+        "name": "layer.32.attn_input",
+        "exact": 76,
+        "size": 2048,
+        "rms": 0.01695985520001592,
+        "max_abs": 0.1484375
+      },
+      {
+        "name": "layer.32.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.002495903493365058,
+        "max_abs": 0.017840474843978882
+      },
+      {
+        "name": "layer.32.ffn_residual_input",
+        "exact": 260,
+        "size": 8192,
+        "rms": 0.05337829863046859,
+        "max_abs": 0.53125
+      },
+      {
+        "name": "layer.32.ffn_input",
+        "exact": 70,
+        "size": 2048,
+        "rms": 0.03891235517460172,
+        "max_abs": 0.15625
+      },
+      {
+        "name": "layer.32.ids",
+        "exact": 6,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.32.routing",
+        "exact": 1,
+        "size": 8,
+        "rms": 0.003959295590875697,
+        "max_abs": 0.009765625
+      },
+      {
+        "name": "layer.32.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.019699081202005045,
+        "max_abs": 0.0680827684700489
+      },
+      {
+        "name": "layer.32.output",
+        "exact": 248,
+        "size": 8192,
+        "rms": 0.05601538005206479,
+        "max_abs": 0.53125
+      },
+      {
+        "name": "layer.33.attn_residual_input",
+        "exact": 248,
+        "size": 8192,
+        "rms": 0.05601538005206479,
+        "max_abs": 0.53125
+      },
+      {
+        "name": "layer.33.attn_input",
+        "exact": 131,
+        "size": 2048,
+        "rms": 0.02688082298656694,
+        "max_abs": 0.125
+      },
+      {
+        "name": "layer.33.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.022088414118441455,
+        "max_abs": 0.27678680419921875
+      },
+      {
+        "name": "layer.33.ffn_residual_input",
+        "exact": 271,
+        "size": 8192,
+        "rms": 0.060148617322520505,
+        "max_abs": 0.75
+      },
+      {
+        "name": "layer.33.ffn_input",
+        "exact": 50,
+        "size": 2048,
+        "rms": 0.04115851393777912,
+        "max_abs": 0.18359375
+      },
+      {
+        "name": "layer.33.ids",
+        "exact": 7,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.33.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0033296342033656873,
+        "max_abs": 0.005859375
+      },
+      {
+        "name": "layer.33.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.021562934395244624,
+        "max_abs": 0.16053366661071777
+      },
+      {
+        "name": "layer.33.output",
+        "exact": 294,
+        "size": 8192,
+        "rms": 0.06363741831711238,
+        "max_abs": 0.75
+      },
+      {
+        "name": "layer.34.attn_residual_input",
+        "exact": 294,
+        "size": 8192,
+        "rms": 0.06363741831711238,
+        "max_abs": 0.75
+      },
+      {
+        "name": "layer.34.attn_input",
+        "exact": 80,
+        "size": 2048,
+        "rms": 0.021696490677255896,
+        "max_abs": 0.15234375
+      },
+      {
+        "name": "layer.34.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.001673340706424221,
+        "max_abs": 0.013547807931900024
+      },
+      {
+        "name": "layer.34.ffn_residual_input",
+        "exact": 276,
+        "size": 8192,
+        "rms": 0.06349982228251287,
+        "max_abs": 0.6875
+      },
+      {
+        "name": "layer.34.ffn_input",
+        "exact": 59,
+        "size": 2048,
+        "rms": 0.04045003650275886,
+        "max_abs": 0.1942138671875
+      },
+      {
+        "name": "layer.34.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.34.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0022040368756430406,
+        "max_abs": 0.00390625
+      },
+      {
+        "name": "layer.34.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.00846488937444985,
+        "max_abs": 0.02784290909767151
+      },
+      {
+        "name": "layer.34.output",
+        "exact": 281,
+        "size": 8192,
+        "rms": 0.06429734130643486,
+        "max_abs": 0.6875
+      },
+      {
+        "name": "layer.35.attn_residual_input",
+        "exact": 281,
+        "size": 8192,
+        "rms": 0.06429734130643486,
+        "max_abs": 0.6875
+      },
+      {
+        "name": "layer.35.attn_input",
+        "exact": 56,
+        "size": 2048,
+        "rms": 0.004037143848369948,
+        "max_abs": 0.046875
+      },
+      {
+        "name": "layer.35.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0018556806011651166,
+        "max_abs": 0.03495150804519653
+      },
+      {
+        "name": "layer.35.ffn_residual_input",
+        "exact": 287,
+        "size": 8192,
+        "rms": 0.06436938728165828,
+        "max_abs": 0.6875
+      },
+      {
+        "name": "layer.35.ffn_input",
+        "exact": 50,
+        "size": 2048,
+        "rms": 0.03646458658495173,
+        "max_abs": 0.1875
+      },
+      {
+        "name": "layer.35.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.35.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.00565226411269054,
+        "max_abs": 0.013671875
+      },
+      {
+        "name": "layer.35.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.010244441476052918,
+        "max_abs": 0.0434553325176239
+      },
+      {
+        "name": "layer.35.output",
+        "exact": 287,
+        "size": 8192,
+        "rms": 0.06561831626099018,
+        "max_abs": 0.6875
+      },
+      {
+        "name": "layer.36.attn_residual_input",
+        "exact": 287,
+        "size": 8192,
+        "rms": 0.06561831626099018,
+        "max_abs": 0.6875
+      },
+      {
+        "name": "layer.36.attn_input",
+        "exact": 46,
+        "size": 2048,
+        "rms": 0.021988881889034615,
+        "max_abs": 0.3125
+      },
+      {
+        "name": "layer.36.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.012866768297319331,
+        "max_abs": 0.17262935638427734
+      },
+      {
+        "name": "layer.36.ffn_residual_input",
+        "exact": 326,
+        "size": 8192,
+        "rms": 0.06933508049813333,
+        "max_abs": 1.125
+      },
+      {
+        "name": "layer.36.ffn_input",
+        "exact": 58,
+        "size": 2048,
+        "rms": 0.04170647097354183,
+        "max_abs": 0.15625
+      },
+      {
+        "name": "layer.36.ids",
+        "exact": 7,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.36.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.00331618108086087,
+        "max_abs": 0.0078125
+      },
+      {
+        "name": "layer.36.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.03236800856423291,
+        "max_abs": 0.10980783402919769
+      },
+      {
+        "name": "layer.36.output",
+        "exact": 316,
+        "size": 8192,
+        "rms": 0.08060825866502828,
+        "max_abs": 1.125
+      },
+      {
+        "name": "layer.37.attn_residual_input",
+        "exact": 316,
+        "size": 8192,
+        "rms": 0.08060825866502828,
+        "max_abs": 1.125
+      },
+      {
+        "name": "layer.37.attn_input",
+        "exact": 99,
+        "size": 2048,
+        "rms": 0.02450397750977592,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.37.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.0046067837487750235,
+        "max_abs": 0.024019479751586914
+      },
+      {
+        "name": "layer.37.ffn_residual_input",
+        "exact": 312,
+        "size": 8192,
+        "rms": 0.08092832968696573,
+        "max_abs": 1.15625
+      },
+      {
+        "name": "layer.37.ffn_input",
+        "exact": 42,
+        "size": 2048,
+        "rms": 0.057369806885031696,
+        "max_abs": 0.25
+      },
+      {
+        "name": "layer.37.ids",
+        "exact": 8,
+        "size": 8,
+        "common": 8
+      },
+      {
+        "name": "layer.37.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.004256737249551439,
+        "max_abs": 0.009765625
+      },
+      {
+        "name": "layer.37.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.021664653741692408,
+        "max_abs": 0.07558155059814453
+      },
+      {
+        "name": "layer.37.output",
+        "exact": 312,
+        "size": 8192,
+        "rms": 0.08564333358671432,
+        "max_abs": 1.09375
+      },
+      {
+        "name": "layer.38.attn_residual_input",
+        "exact": 312,
+        "size": 8192,
+        "rms": 0.08564333358671432,
+        "max_abs": 1.09375
+      },
+      {
+        "name": "layer.38.attn_input",
+        "exact": 73,
+        "size": 2048,
+        "rms": 0.025395981712192466,
+        "max_abs": 0.13671875
+      },
+      {
+        "name": "layer.38.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.008191631151024517,
+        "max_abs": 0.05357217788696289
+      },
+      {
+        "name": "layer.38.ffn_residual_input",
+        "exact": 281,
+        "size": 8192,
+        "rms": 0.08644931908041309,
+        "max_abs": 1.0625
+      },
+      {
+        "name": "layer.38.ffn_input",
+        "exact": 71,
+        "size": 2048,
+        "rms": 0.04157694907844023,
+        "max_abs": 0.1875
+      },
+      {
+        "name": "layer.38.ids",
+        "exact": 4,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.38.routing",
+        "exact": 0,
+        "size": 8,
+        "rms": 0.0060937421749749435,
+        "max_abs": 0.01171875
+      },
+      {
+        "name": "layer.38.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.028910488926882586,
+        "max_abs": 0.18738269805908203
+      },
+      {
+        "name": "layer.38.output",
+        "exact": 222,
+        "size": 8192,
+        "rms": 0.0958669647925376,
+        "max_abs": 1.125
+      },
+      {
+        "name": "layer.39.attn_residual_input",
+        "exact": 222,
+        "size": 8192,
+        "rms": 0.0958669647925376,
+        "max_abs": 1.125
+      },
+      {
+        "name": "layer.39.attn_input",
+        "exact": 33,
+        "size": 2048,
+        "rms": 0.020642593162235587,
+        "max_abs": 0.2734375
+      },
+      {
+        "name": "layer.39.attn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.009292739248272223,
+        "max_abs": 0.08291852474212646
+      },
+      {
+        "name": "layer.39.ffn_residual_input",
+        "exact": 234,
+        "size": 8192,
+        "rms": 0.09621749368695746,
+        "max_abs": 1.0625
+      },
+      {
+        "name": "layer.39.ffn_input",
+        "exact": 53,
+        "size": 2048,
+        "rms": 0.051840005488680126,
+        "max_abs": 0.28515625
+      },
+      {
+        "name": "layer.39.ids",
+        "exact": 7,
+        "size": 8,
+        "common": 7
+      },
+      {
+        "name": "layer.39.routing",
+        "exact": 4,
+        "size": 8,
+        "rms": 0.003150265600723618,
+        "max_abs": 0.0078125
+      },
+      {
+        "name": "layer.39.ffn_output",
+        "exact": 0,
+        "size": 2048,
+        "rms": 0.08743737005109546,
+        "max_abs": 0.671239972114563
+      },
+      {
+        "name": "layer.39.output",
+        "exact": 240,
+        "size": 8192,
+        "rms": 0.15062245059125934,
+        "max_abs": 1.5
+      },
+      {
+        "name": "hidden",
+        "exact": 58,
+        "size": 2048,
+        "rms": 0.13871604233255933,
+        "max_abs": 1.5
+      },
+      {
+        "name": "logits",
+        "exact": 0,
+        "size": 248320,
+        "rms": 0.1250663461353117,
+        "max_abs": 0.5284566879272461
+      }
+    ],
+    "greedy": 2
+  },
+  "results": []
+}

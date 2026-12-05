@@ -1,0 +1,49 @@
+{
+  "key": "3d8396c8be863cbb892d9e1f",
+  "kind": "embedding",
+  "parameters": {
+    "r": 16384,
+    "c": 2048,
+    "vocab": 248320
+  },
+  "selected": {
+    "implementation": "vocabulary.cuda.decode",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.00013360000401735307
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.vocabulary.kernel",
+      "parameters": {
+        "r": 16384,
+        "c": 2048,
+        "vocab": 248320
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.00013360000401735307,
+          0.00013113600015640257,
+          0.0001339839994907379
+        ],
+        "completed_seconds": [
+          0.00014790999999902965,
+          0.00014555999999910085,
+          0.0001498299999997954
+        ],
+        "median_gpu_seconds": 0.00013360000401735307,
+        "median_completed_seconds": 0.00014790999999902965,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00013360000401735307,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

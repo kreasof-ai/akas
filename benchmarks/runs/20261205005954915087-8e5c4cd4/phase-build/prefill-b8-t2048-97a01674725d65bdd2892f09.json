@@ -1,0 +1,49 @@
+{
+  "key": "97a01674725d65bdd2892f09",
+  "kind": "router",
+  "parameters": {
+    "r": 16384,
+    "experts": 256,
+    "top": 8
+  },
+  "selected": {
+    "implementation": "moe.cuda.decode",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.0001408800035715103
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 16384,
+        "experts": 256,
+        "top": 8
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0001419359967112541,
+          0.00014084799587726595,
+          0.0001408800035715103
+        ],
+        "completed_seconds": [
+          0.0001531949999673543,
+          0.00014909500001181186,
+          0.00014902999998867017
+        ],
+        "median_gpu_seconds": 0.0001408800035715103,
+        "median_completed_seconds": 0.00014909500001181186,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0001408800035715103,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

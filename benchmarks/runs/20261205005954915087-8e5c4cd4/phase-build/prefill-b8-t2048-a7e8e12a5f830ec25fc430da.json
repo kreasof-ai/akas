@@ -1,0 +1,47 @@
+{
+  "key": "a7e8e12a5f830ec25fc430da",
+  "kind": "gdn_conv",
+  "parameters": {
+    "slots": 8,
+    "chunk": 2048
+  },
+  "selected": {
+    "implementation": "gdn.cuda.prefill",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.0012509280443191528
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.gdn.kernel",
+      "parameters": {
+        "slots": 8,
+        "chunk": 2048
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0012576799988746642,
+          0.0012508479952812194,
+          0.0012509280443191528
+        ],
+        "completed_seconds": [
+          0.0012700099999847225,
+          0.001261879999987059,
+          0.0012612350000154038
+        ],
+        "median_gpu_seconds": 0.0012509280443191528,
+        "median_completed_seconds": 0.001261879999987059,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0012509280443191528,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

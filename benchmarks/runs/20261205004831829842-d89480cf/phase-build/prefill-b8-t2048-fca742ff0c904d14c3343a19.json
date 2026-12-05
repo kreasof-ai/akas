@@ -1,0 +1,47 @@
+{
+  "key": "fca742ff0c904d14c3343a19",
+  "kind": "round_bf16",
+  "parameters": {
+    "r": 16384,
+    "width": 8
+  },
+  "selected": {
+    "implementation": "qwen4.round_bf16",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      1.617599930614233e-05
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.kernel",
+      "parameters": {
+        "r": 16384,
+        "width": 8
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          1.660799980163574e-05,
+          1.617599930614233e-05,
+          1.539199985563755e-05
+        ],
+        "completed_seconds": [
+          2.4636000006239556e-05,
+          2.1401499992634854e-05,
+          2.0770499986610957e-05
+        ],
+        "median_gpu_seconds": 1.617599930614233e-05,
+        "median_completed_seconds": 2.1401499992634854e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 1.617599930614233e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
