@@ -1,13 +1,113 @@
 {
-  "schema": "akas.benchmark-run.v1",
-  "id": "20261205011940090662-e46631c3",
-  "started_at": "2026-12-05T01:19:40.090662Z",
-  "completed_at": "2026-12-05T01:26:41.346119Z",
-  "status": "failed",
+  "schema": "akas.matrix-campaign.v1",
+  "specification": {
+    "models": [
+      "qwen4-35b-a3b-fp8"
+    ],
+    "formats": [
+      "fp8"
+    ],
+    "backends": [
+      "cuda"
+    ],
+    "caches": [
+      "bfloat16"
+    ],
+    "workload": {
+      "schema": "akas.workload.v1",
+      "id": "concurrent-prefill-v1",
+      "description": "Concurrent autoregressive requests with medium prompts and 16-bit KV.",
+      "batches": [
+        1,
+        4,
+        16,
+        64,
+        256
+      ],
+      "prefix_tokens": [
+        2048
+      ],
+      "output_tokens": 128,
+      "kv_bits": 16,
+      "speculative_decoding": false,
+      "cached_prefix_tokens": 0,
+      "early_eos": false,
+      "sampling": {
+        "temperature": 0
+      },
+      "prefix_cache": false,
+      "cpu_offload": false,
+      "timing": "Prefill includes the first predicted token; decode measures the remaining 127 committed tokens. Streamed TTFT includes queueing and delivery.",
+      "metrics": [
+        "prefill_tokens_per_second",
+        "decode_tokens_per_second",
+        "ttft_seconds",
+        "inter_token_seconds",
+        "peak_vram_bytes"
+      ]
+    },
+    "baselines": [
+      {
+        "runtime": "vllm",
+        "provider": "cuda",
+        "weight_format": "fp8",
+        "mode": "ar"
+      },
+      {
+        "runtime": "sglang",
+        "provider": "cuda",
+        "weight_format": "fp8",
+        "mode": "ar"
+      }
+    ]
+  },
+  "models": {
+    "qwen4-35b-a3b-fp8": {
+      "schema": "akas.benchmark-model.v1",
+      "id": "qwen4-35b-a3b-fp8",
+      "model": "Qwen/Qwen4-35B-A3B-FP8",
+      "aliases": [
+        "qwen4"
+      ],
+      "modes": [
+        "ar"
+      ],
+      "weights": {
+        "fp8": {
+          "path": "build/checkpoints/qwen4-35b-a3b-fp8",
+          "source": {
+            "repo": "Qwen/Qwen4-35B-A3B-FP8",
+            "revision": "4d35041fcd017a5608bd83bb65388757919d029c"
+          }
+        }
+      },
+      "runtime_options": {
+        "vllm": {
+          "trust_remote_code": true,
+          "language_model_only": true,
+          "kv_cache_dtype": "nvfp4",
+          "max_num_batched_tokens": 8192,
+          "enable_flashinfer_autotune": false,
+          "attention_config": {
+            "indexer_kv_dtype": "fp8"
+          }
+        },
+        "sglang": {
+          "trust_remote_code": true,
+          "qsa_indexer_dtype": "fp8_e4m3",
+          "linear_attn_prefill_backend": "flashinfer",
+          "linear_attn_decode_backend": "flashinfer",
+          "mamba_ssm_dtype": "bfloat16",
+          "chunked_prefill_size": 8192,
+          "ple_offload_embedding": false
+        }
+      }
+    }
+  },
   "source": {
     "revision": null,
     "dirty": null,
-    "tree_sha256": "9190b9efba0375c04fc52ec70dcd3d6c666d8fc39d7a0df4b984c7c12920c7a2",
+    "tree_sha256": "f572c28b5e604d3283aa8c38eb0d319c95ca6be0eb5308e4cd967009045e9e25",
     "files": {
       "src/akas/__init__.py": "1569d3614ee277b90447daf275a734adfba0b07f4ae519e03cad5cc1454f2f57",
       "src/akas/__main__.py": "afaa46660428fe963d5eb4120d1170cfb3ee63af67bbc22a2b1ce2ae4304c422",
@@ -238,7 +338,7 @@
       "src/akas/ops/qwen4/cuda.py": "b57c661a02bfa643d7919d340d4518cc8d0d297cd556381f271e7defc2b26a9a",
       "src/akas/ops/qwen4/definition.py": "f994732e4bd5e6c72d813c5065029bcd0cff723b84c7784a07acdabefeaafb4e",
       "src/akas/ops/qwen4/kernel.py": "000d56423b3bcfa5149f91225f6282136d4dfc89be24965ccb12144508f7124f",
-      "src/akas/ops/qwen4/validation.py": "03e1731a3e930b8fec4601729bfce491d7c06a885e761b81e6efff231b385970",
+      "src/akas/ops/qwen4/validation.py": "6d8c38f2cf1597339ab738585737ba64b9f9e634758bb87df4fa354f3b0baa67",
       "src/akas/ops/qwen4/webgpu.py": "afb4a1330613a8b90f9bca181726c80b4ecbf164824eed37cdfcbaaadbcc42fe",
       "src/akas/ops/residual/__init__.py": "bded4d216f57b227232d1db21c0fcb86dbdda50162159e7fc891c9523c789fc2",
       "src/akas/ops/residual/cuda.py": "df72f86dcf45335564e6930462be366e75ca92b8785024d7f772348f99300cf1",
@@ -409,262 +509,54 @@
       "tools/vulkan_quality.py": "8f9d79e86515c8e92e9ec20d07b2703cb19719896e80a3e65a3d34688ba3e195",
       "tools/vulkan_tune.py": "7851139ff0aadc9b95e25468b78c51ec67f1d2869bf625a0b8971920967be266"
     },
-    "captured_at": "2026-12-05T01:19:40.090662Z",
+    "captured_at": "2026-12-05T01:10:55.502122Z",
     "changed_during_run": false
   },
-  "metadata": {
-    "protocol": "operation-search",
-    "seed_sha256": "d61beca1bab03a944c549573777dd5b85abe631f0957f68f92ef435f4bb06572",
-    "variant": "geometry"
-  },
-  "change": {
-    "kind": "diagnostic",
-    "description": null,
-    "parent_run": null
-  },
-  "dependencies": {
-    "akas": "0.1.0",
-    "tensor-workspace": "0.1.0",
-    "pip": "23.3.2",
-    "idna": "3.10",
-    "tokenizers": "0.23.3",
-    "typing_extensions": "4.13.2",
-    "sympy": "1.14.0",
-    "click": "8.5.1",
-    "h11": "0.16.0",
-    "nvidia-nvshmem-cu13": "3.7.2",
-    "psutil": "7.2.2",
-    "nvidia-cufile": "1.17.1.22",
-    "nvidia-nvjitlink": "13.5.37",
-    "tqdm": "4.70.1",
-    "yarl": "1.20.0",
-    "nvidia-cublas": "13.4.1.3",
-    "nvidia-cuda-cccl": "13.3.5.0.6",
-    "regex": "2026.12.2",
-    "propcache": "0.3.1",
-    "fsspec": "2026.9.0",
-    "hf-xet": "1.8.0",
-    "truststore": "0.10.5",
-    "nvidia-cufft": "12.2.0.57",
-    "z3-solver": "4.15.4.0",
-    "MarkupSafe": "3.0.4",
-    "nvidia-cusparse": "12.7.10.12",
-    "nvidia-cusolver": "12.2.0.11",
-    "networkx": "3.7",
-    "nvidia-nvtx": "13.2.86",
-    "ml_dtypes": "0.7.0",
-    "safetensors": "0.8.0",
-    "nvidia-cusparselt-cu13": "0.8.1",
-    "huggingface_hub": "2.6.0",
-    "cuda-bindings": "13.5.0",
-    "cuda-pathfinder": "1.9.1",
-    "attrs": "25.3.0",
-    "cuda-toolkit": "13.2.2",
-    "torch": "2.15.0",
-    "nvidia-cuda-nvrtc": "13.2.86",
-    "anyio": "4.16.0",
-    "nvidia-cuda-cupti": "13.2.86",
-    "torch_c_dlpack_ext": "0.1.5",
-    "mpmath": "1.3.0",
-    "multidict": "6.4.4",
-    "triton": "3.9.0",
-    "tilelang": "0.1.14",
-    "setuptools": "84.2.1",
-    "packaging": "26.4",
-    "numpy": "2.5.3",
-    "httpcore2": "2.18.0",
-    "aiohappyeyeballs": "2.6.1",
-    "Jinja2": "3.1.6",
-    "nvidia-cudnn-cu13": "9.26.0.51",
-    "frozenlist": "1.6.0",
-    "cloudpickle": "3.1.3",
-    "httpx2": "2.18.0",
-    "nvidia-cuda-runtime": "13.2.86",
-    "nvidia-nccl-cu13": "2.30.7",
-    "filelock": "4.3.3",
-    "aiosignal": "1.3.2",
-    "PyYAML": "6.0.4",
-    "apache-tvm-ffi": "0.1.12",
-    "aiohttp": "3.12.7",
-    "hyperframe": "6.1.0",
-    "protobuf": "6.31.1",
-    "grpclib": "0.4.8",
-    "hpack": "4.1.0",
-    "cbor2": "5.7.0",
-    "certifi": "2026.10.19",
-    "h2": "4.2.0"
-  },
-  "environment": {
-    "platform": "Linux-4.19.0-gvisor-x86_64-with-glibc2.39",
-    "python": "3.12.1",
-    "cpu_count": 24,
-    "packages": {
-      "tensor-workspace": {
-        "version": "0.1.0",
-        "record_sha256": "40555288d4bc44f370eb1f64ad4870eb2b551b3ce2ba96e5125c38dff5b12b9a",
-        "vcs": {
-          "vcs": "git",
-          "commit_id": "d854b5399e5124673fde931445c630d3e598ca76",
-          "requested_revision": "d854b5399e5124673fde931445c630d3e598ca76"
-        }
-      },
-      "tilelang": {
-        "version": "0.1.14",
-        "record_sha256": "696f0e32bc84cfc534f617251546014cdcfd75fbb6e39277a9cf6ac276a581b2",
-        "vcs": null
-      },
-      "apache-tvm-ffi": {
-        "version": "0.1.12",
-        "record_sha256": "7ab8921f0dc965147234768540f1e8ad4027fca320be3de06e8a1b023879dae4",
-        "vcs": null
-      },
-      "numpy": {
-        "version": "2.5.3",
-        "record_sha256": "795c900f90b40ab8b0b574bfd1f33b8511556b286c7676dffc98dd6b0474aba3",
-        "vcs": null
-      }
-    },
-    "nvidia_smi": "index, uuid, name, driver_version, memory.total [MiB], power.limit [W], clocks.max.sm [MHz], clocks.max.memory [MHz]\n0, GPU-0b266972-aedb-877a-5ba9-0fe08a8500e3, NVIDIA RTX PRO 6000 Blackwell Server Edition, 620.70.06, 97887 MiB, 600.00 W, 2430 MHz, 12481 MHz"
-  },
-  "workload": {
-    "id": "custom",
-    "shapes": []
-  },
-  "results": [],
-  "search": [],
-  "artifacts": [
+  "created_at": "2026-12-05T01:10:55.502122Z",
+  "updated_at": "2026-12-05T01:13:40.774670Z",
+  "status": "retained measurements",
+  "spent_seconds": 0,
+  "entries": [
     {
-      "path": "source.tar.gz",
-      "sha256": "8fa1c9ccd987d4c081ec4c82e129001b62bcb74eb4b820bea0ff12e0c48c6e08",
-      "bytes": 763784
-    },
-    {
-      "path": "dependencies/tensor/source.tar.gz",
-      "sha256": "115fb5452d9f72ff08f6c80d2f921692849cb45cf118cc4f1dd1d14edfc37d8e",
-      "bytes": 126087
-    },
-    {
-      "path": "probe.py",
-      "sha256": "54328827b7a9a8f8648b5be6b079ee7ef7e69fb1f09a88a00a0e9fbba297bdb1",
-      "bytes": 55921
-    },
-    {
-      "path": "report.json",
-      "sha256": "59fed7b55a952a23bc243749ed406121c0055156e1899971453c0cc39d7121f6",
-      "bytes": 190
+      "id": "qwen4-35b-a3b-fp8-fp8-cuda-bfloat16-ar",
+      "status": "unqualified",
+      "error": "Retained measurements; no qualified deployment imported"
     }
   ],
-  "dependency_sources": {
-    "tensor": {
-      "revision": null,
-      "dirty": null,
-      "tree_sha256": "5cb79738d67ac03ca545acd993dd7068f729ff78c13ac9ac2c140702f247e6dc",
-      "files": {
-        "tensor/__init__.py": "2a775ef3ea3cddfdeb050089aa2834b515d0582d34d2feb95ad13298ece14449",
-        "tensor/__main__.py": "7e43ce10990899c753dd28b40e46442d1ba328b5af8110599698f75d879875b9",
-        "tensor/artifacts/__init__.py": "8c145e5df6c4806bdbee5ef83caeeda6a2a207fe280b93eddf6f50fd36f7d1f6",
-        "tensor/artifacts/format.py": "55485e61154d8c629d74a25c5f2e3b8f2c478759e321262a7c368d9c59368273",
-        "tensor/artifacts/inspect.py": "43e055a6bd8dfed7c72c9f042f091104f772dedd1a4c9445760da7eb59e981ab",
-        "tensor/artifacts/portable.py": "00a44b234e5d6ba0141de4b5d7acd4ae3bc5bdeb98ca9100e39afede90eed81b",
-        "tensor/artifacts/webgpu.py": "18f54c17b883c4934d59290cdbacadd7998d1f95a60a8a8a77c8b5866f0d4817",
-        "tensor/cli/__init__.py": "34285fb039e9ae45aa909473e91db5188fd6180b76ced4f24f6328368972f4ef",
-        "tensor/cli/build.py": "91647d6d2244ca0a27641fdb92279332793a0119d2d9617f4a7a346ff3d2e317",
-        "tensor/cli/cache.py": "be07b5b28ab6f82067d9dec24de19b812a9e0bb2376aaaee15552f6bf717f78d",
-        "tensor/cli/doctor.py": "55694231fb025fadef1ed95f1901c0e3898ba709cb80d77e2a51b25c80d6a470",
-        "tensor/cli/inspect.py": "139a179e4813d6ad99cc8f930f3e2b98c3c71ac20604ca54027056af951e5b1a",
-        "tensor/cli/main.py": "9310232f2bf09e0763a9bd6f0717e87f2e4d2c8e087df70becac9bf1f8ab5d54",
-        "tensor/cli/modules.py": "7e60d6c23cc7811e18ba3a54f956bdfb89c0c6c43b1601bb765099cef22f0347",
-        "tensor/cli/parser.py": "5eddfc20dcb8680bba02c23c76e63e5925e7452b63e55c323cc84b6dbf0c95c8",
-        "tensor/cli/run.py": "6ffc15b16fef692da06193e1475b1f839c2f8f3d13a5e3d1b1791a50bfb6dfb5",
-        "tensor/compiler/__init__.py": "50ee2edf1feadd115b5c126f9027e432a3688686cfad312c832a9c5bb9243353",
-        "tensor/compiler/build.py": "74558ae9e5e76b69042e51c23edc33a1d3658c9401058ea86775ffddf94e4271",
-        "tensor/compiler/cache.py": "b2e5f19f5ba0c6a655f5ee787eac90da8d6d549ffce4cb00f06b541a6f9767b2",
-        "tensor/compiler/cpu.py": "5b546e26495cefbd72e0c9f4387a1491aca82f1f88926af5e8cb13b0518c8fe7",
-        "tensor/compiler/cuda/__init__.py": "a6447035eed643faf7a0812921d3f7805d806616240890db5cfe4327a2438684",
-        "tensor/compiler/cuda/build.py": "6d1e1a1463379b8557522402c4dd496762f51f588fd3b537b84ef828b4c31d65",
-        "tensor/compiler/cuda/lowering.py": "3a15d2ba350f72aba86041f1c7089ac5017f6baf5c5b476b696d51f1eeca34cc",
-        "tensor/compiler/cuda/matmul.py": "4faa1e800d384267981f9fc0770d1ddd6c9b8f7789da6491e0634a6a0b4afb5e",
-        "tensor/compiler/cuda/nvcc.py": "2c1d75a48a2caf088d4de938e3470ec94f384076d2da677afd66ed45f1e30451",
-        "tensor/compiler/cuda/nvrtc.py": "42d27956792d2d0bcb6aea85f0f605c2c828c1accaf324dfd4cce8fff13829ea",
-        "tensor/compiler/cuda/prelower.py": "4271bbe1e2f6911ffecdd78d9a105e3adb0035e06e1ea304d7a973961d585ebc",
-        "tensor/compiler/cuda/schedules.py": "b16b8ad9ecd61bc89fadcbc7b6c7c85cef16fc9373e0a87430c733bf0b3a42d1",
-        "tensor/compiler/cuda/tensor_map.py": "f188e01106d494dcce26a3c2a2832ffb1155074bf56f3712b2f637e5bd7fea8a",
-        "tensor/compiler/cuda/toolchain.py": "fea7f7894571da46c2862932ba0155be8b7ca708668e7e15a60b22499a270360",
-        "tensor/compiler/errors.py": "bf539e7e2a89f6bf5ef90f5afa41effbb7979c76f5f118e0afea391158f09ee6",
-        "tensor/compiler/frontend/__init__.py": "72bdca9f6e56a63d3109c65916af0e303c804ac43ad3b627aa71612178b60480",
-        "tensor/compiler/frontend/domain.py": "bcfeb731cc8c396feb37361ab9d3b11274446b08983156d7b56a5c379f4cea58",
-        "tensor/compiler/frontend/ir.py": "784ae896d34672980aa93e5d12bcded74679844320194f1d5a708c6bae5db55b",
-        "tensor/compiler/frontend/portable.py": "5337a4411ccf48b40b019e0d9be27748f6eed2e8745d665be4cbbafb88e8f175",
-        "tensor/compiler/frontend/signature.py": "86ad799fd3643c97f3c146f5f4323da36eca12cf14a984988e2eb22eb4bd554c",
-        "tensor/compiler/frontend/source.py": "14f0980e978d8f404f2bfeab5c0a5c80ce39f7cec608408e216854db775053bf",
-        "tensor/compiler/frontend/view.py": "59fe42dc05012da920ac9882efb304ba1de16599b8ea509591a1ff2483d3e028",
-        "tensor/compiler/inspect.py": "2f5c24f607a070fa16f257e2374baeb97bb83ecfb3aef4416e32ad340129c715",
-        "tensor/compiler/licenses.py": "b4177612330580e06853963a53ca729e1b5b5cd993fb21987cf583e165afbf99",
-        "tensor/compiler/search.py": "e8895d3cde26d7bcc1da75db2dbfadc4bdfd0e35b770298e0741bdcadd8ff354",
-        "tensor/compiler/tuning.py": "6d0031bfdafc335ff1259174f178aee0f525fdfbd6092803be6f05b1be3ad616",
-        "tensor/compiler/webgpu/__init__.py": "ce08795420245a279c24109abed5459f2505c0a2feb6ccdd00e8e059dc112e8c",
-        "tensor/compiler/webgpu/build.py": "221520a804b80fc973e648cd1c7eba6491ef38c166f37561d296cfcb18efc1bf",
-        "tensor/compiler/webgpu/identity.py": "f439b42d19902a4c876348981145278f32b7df04edb6f8166dada7f9fddf7a6f",
-        "tensor/compiler/webgpu/passes/__init__.py": "03dca1d30d8ff2a81a76ae24bbbd13b52aaaf9116cc350ddd4789b5f7ac7c812",
-        "tensor/compiler/webgpu/passes/barriers.py": "8d456b6af59ba0274a98643fd3015b131cb00d6ba5e7b0322e168e8beb9e1a7a",
-        "tensor/compiler/webgpu/passes/intrinsics.py": "bddb40b27b1338eac6e2dbbe0febbbd0d03cee039060d9a8cadd41450e6f1705",
-        "tensor/compiler/webgpu/passes/matmul.py": "40432ecf38664261d74793c1cf001d7b48ec3868e53ed52d4a441a6275eeae5c",
-        "tensor/compiler/webgpu/passes/unroll.py": "d64f840fc85428306547b5e6d49c95f3554573b712eee7e40b39c8710333de40",
-        "tensor/compiler/webgpu/schedules/__init__.py": "f889e33268acbe8d2b4167738327eb428cdcf26b815a43e7d385176ac0b66a11",
-        "tensor/compiler/webgpu/schedules/gemv.py": "1b73ea8bdc5187563f294964554af3dcd67feb36d4a01cdc46ea22940986fe51",
-        "tensor/compiler/webgpu/schedules/outer_product.py": "ddbeb4bc6e5a90fdf52135da80f093f8d8d5953604c249b07b452d88d82a3e13",
-        "tensor/compiler/webgpu/schedules/packed_integer.py": "fd5835cd4963529386282953a222a07c5aca213a6637c8239a699cea90fccdb9",
-        "tensor/compiler/webgpu/schedules/packed_outer_product.py": "3107e9c7cac059a140d74ff20e690f48e41dc0017926034406eedbafa5eedc2b",
-        "tensor/compiler/webgpu/schedules/partitioned.py": "7802f1a73e8da1e2874f81520ee6b3702006249616fad379d22b7b5dd38b257a",
-        "tensor/compiler/webgpu/schedules/register_matmul.py": "30f3b1d59c70679cb7bb7384cc9de8c72d0c9e3486eda15018f3d47245859198",
-        "tensor/compiler/webgpu/schedules/registers.py": "a36e2bf5d4d6ef87fe5cef38fdfaf0c1bdf429ab81697188ca0e1e12875acb60",
-        "tensor/compiler/webgpu/schedules/search_space.py": "c5bd41daa2447c65e3c0b16815c1ca64b57ef39b3bf0d34aadfeb4dbf9442418",
-        "tensor/diagnostics.py": "11621ee6d58fa67344eb935a8c9ad7480f086de46cd572db78b82c5c9568a7c7",
-        "tensor/include/tensor/abi.h": "8893db59b8dd15e421065f83393e7b38c334f2d5a4a6c38de40e60df7fe9edf8",
-        "tensor/modules/__init__.py": "9199ce5b52a11b51f67cf7bb89e923ce0f7ff67cd32f6553ef5d75fd373bec6e",
-        "tensor/modules/archive.py": "ff50f9a5c39a6d304c487825031d23c7b7d143af2b247bda8b26859ca585dd8c",
-        "tensor/modules/cache.py": "46a4d0cc394009dd643aa9efaa9f0cb1c34176757b9a262d7ba53819fc0efc6e",
-        "tensor/modules/content.py": "6dc78af7e29e4ceca217161f8af5a171288e0965d492fe969653398f8e358488",
-        "tensor/modules/errors.py": "e313dbd6b7e6b9c5a106b0a581a7f676a5e69ae04c815cfd25d3c6014313e788",
-        "tensor/modules/lock.py": "600c8e9e2529a5b131d6287ec7557e3ccccb8bc2439bf4e8625a4558353ee3b3",
-        "tensor/modules/manifest.py": "8e260ce8f4d40db7f5192f553633c8d874701f8c5d7d43a1fc71e55e835c8eae",
-        "tensor/modules/module.py": "f26d827ad3be95cc6905429927d6e59f5672a789191d74e3c9ca18ec65ce898f",
-        "tensor/modules/portfolio.py": "e76303d91e99c93ccae85efd4f4a3bf49bbc6f4d79f19a11a426af2caea37327",
-        "tensor/modules/project.py": "4462589f9df1a02f17bebdd69a75e9e6524ad17e86e8a8dba9d466c2f4578821",
-        "tensor/modules/registry.py": "8a3861f730dcc8aac51ac46518bfed8e64cd4fecd3b6e9ad146f92671efa1338",
-        "tensor/modules/resolver.py": "d5a2d70758ac8ae937cd712678316756c35fedf2a167b3be94f082583f9c4226",
-        "tensor/native/host.cpp": "e0e6c89a71761f128b5850fd1ef5e2f94c279ee3c44614c90f6f368145cd22b0",
-        "tensor/native/webgpu_plan.c": "2df79c492c5f70a98ff69c1ff10aa937baed9833beaa94ea23e79122f0724e99",
-        "tensor/providers/__init__.py": "b961d228183a6fbc99186d601f7df674614776ca7bb0c69044517472de06e838",
-        "tensor/providers/cpu.py": "b011cf2d33069f6d47996ef8ecb59b6a38acc8efb19831f2548382caeec426ab",
-        "tensor/providers/cuda/__init__.py": "2a881501c9e1b59965ffb357aba29c790624bc47f514baade40d9e8bb0083a2e",
-        "tensor/providers/cuda/device.py": "90a373574ccc0b25c5ca02e152d36fb848c9b379c7a6704175c5da840377f2d3",
-        "tensor/providers/cuda/driver.py": "442b17f2b791833f14f0f1b7ef3fc6715379cfbabc300d9780c1ce40cfaea7f7",
-        "tensor/providers/cuda/graph.py": "706022000603ba224a75be26919d60ba0abe4522c32577087745737435354cc5",
-        "tensor/providers/cuda/tensor_map.py": "06505f0c218dcb3aff1f2fad5ce3e9031816536571250c57ff831ba8a947b23d",
-        "tensor/providers/webgpu/__init__.py": "2ea698034ff8b88a0d8abe5c2e77c1b87c7a3953cbe22825dad6d28a737eed30",
-        "tensor/providers/webgpu/adapter.py": "5d7633664ba35f7cf72c8b318e6a657cd835af24bea86a31d79bcee604153123",
-        "tensor/providers/webgpu/buffer.py": "2c75173816a381c54e75c4aa6fe984c1be46ee62299d0275851bacba6068f8a4",
-        "tensor/providers/webgpu/device.py": "2537fedea37a1793060c137eed699857112e1e3b9cdcd6f163f7484e0fcfc2ce",
-        "tensor/providers/webgpu/plan.py": "602bd783cfb9e21152d7fefe5fd50b97555748052a48cd12ea3a0fd6c04755d7",
-        "tensor/runtime/__init__.py": "907de5e17e816f93af1595dbf52f409c12f0807063eff9eeaeceff8b1d028b49",
-        "tensor/runtime/abi.py": "149648d422ba914c6d985fef94606f394687f403623fb3b4d151b7c7921a3065",
-        "tensor/runtime/buffer.py": "e902158740d2f5f9345bcfd633c318ef6b75fcbd1e876caa0981c134aa81cda6",
-        "tensor/runtime/cuda_target.py": "bcdd63f712c4a26484a47aaa9310e2a16bae95dca2e8c499e56a80aad2167d3a",
-        "tensor/runtime/dlpack.py": "f7b58604aad8acbf844885b1538177b2321746845f5d8c8f26db1a223fe8d068",
-        "tensor/runtime/domain.py": "d8cd93f103c7f6e1d74ffc3056fa9259e436ff176621b6a5787c1b6a614f3ef8",
-        "tensor/runtime/dtypes.py": "e282e8ffd299945bf189417dc4e4e7a5b70e5f44463479d16f1eed6f82a89c57",
-        "tensor/runtime/errors.py": "d65d218f67d2f75600ff69642d4c3df703dfe580eec52637724d9da4456c2b67",
-        "tensor/runtime/event.py": "ecc801882643e1b2080dc01c9468c97caa4761c097267218add9d0563bd7c729",
-        "tensor/runtime/executable.py": "7ba116dd76055fa970b2174b7cbd8eaeb019c9abd2b98b683e39634dea196cf5",
-        "tensor/runtime/manual.py": "c2d8b9c337aeae22c56562a566dd02559682787f222bf25c6cbd75d83a58f515",
-        "tensor/runtime/session.py": "3bbd8f9fc331f88c9aeab7419899d7eefba1f0f823ef38f937a6de9a8ce31f3a",
-        "tensor/runtime/signature.py": "ea6bf76e97f56d43ea73d3de8526667fd19f92159e51520a1b24e0c90381598e",
-        "tensor/runtime/tensor_map.py": "079f3ce833b1a3022936697a2c55439491293d1501cdfe3c3e01a327174526e3",
-        "tensor/runtime/timing.py": "8c509eccd385ff78b7a5093be0538244677a6e237de46cb3e853b6803410377d"
+  "retained_run_ids": [
+    "20261205011055502122-02c99e6b"
+  ],
+  "baseline_lock": {
+    "schema": "akas.baseline-lock.v1",
+    "qualification_notes": [
+      "Both frozen baselines retain one measured repetition per shape. Their rates are timing evidence.",
+      "vLLM changed greedy IDs at concurrency 4, 16, 64 and 256 in the separate repeat run 20261204154526394254-b4de9473. SGLang repeat determinism is unverified.",
+      "vLLM used NVFP4 KV. SGLang selected `fp4_e4m3_block16` KV and used BF16 recurrent state. Both used FP8 QSA indices, and their greedy streams differ.",
+      "Untimed probes at the frozen runtime revisions disagreed on the BOS prediction: vLLM selected 2 and SGLang selected 3710. The FP64-expert oracle selected 3710 (cross-runtime run 20261205003550106642-96a3bd32)."
+    ],
+    "runs": {
+      "vllm": {
+        "run_id": "20261204160411286804-005c5762",
+        "sha256": "9f7dcba16a5b7b6fb38bf32bafb473efbd78e364d8d6cbd22806fef999dfc3d5",
+        "timing_only": true,
+        "artifact_checksums": {
+          "DAY0_CAVEAT.md": "8e53249d1d6bf47c1094c0b80420b81ea6dc5908312d465b05a7f0a4b7aa5739",
+          "report.json": "c0d3fdd79c2f458e28c009b72193a9bc7c6ed1fe7f69e945096d10d3f5d1fbec",
+          "vllm-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.json": "171d462f9fc2bc4f61824966cf68f33f9fe297e1e5d6d4b7e220be14d1d1612b"
+        }
       },
-      "captured_at": "2026-12-05T01:19:40.090662Z",
-      "changed_during_run": false
+      "sglang": {
+        "run_id": "20261204160923461675-fb889f0e",
+        "sha256": "2e2a0dcd55c3d7c04223f9acd1f4efbb7ee07bf8757e0591a632585b9d420b14",
+        "timing_only": true,
+        "artifact_checksums": {
+          "DAY0_CAVEAT.md": "fb008d7ad820909910aa723ad52a6041eddd2ee88d600ef4691a5e6647a3b525",
+          "report.json": "5c1badb85b8f6416efa732b35b314a00bd62ffd20018da3e949c5c819d611377",
+          "sglang-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.log": "33f336d99490d1af694989a197faad8db781471645181ef0fde108ecb2aa6fa5",
+          "sglang-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.json": "53d872845e08ecb0f240d678ae66d954d2d37d1c8f87e4d8175563811b804c69"
+        }
+      }
     }
-  }
+  },
+  "identity": "ac714660adac16745433138adb4e9d4ab84933caeb8c8a02966fc3aba64723b6"
 }
