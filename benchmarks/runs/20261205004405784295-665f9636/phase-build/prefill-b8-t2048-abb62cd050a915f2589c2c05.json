@@ -1,0 +1,51 @@
+{
+  "key": "abb62cd050a915f2589c2c05",
+  "kind": "group_rms",
+  "parameters": {
+    "r": 16384,
+    "groups": 4,
+    "width": 2048,
+    "eps": 1e-06
+  },
+  "selected": {
+    "implementation": "qwen4.group_rms",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.00035307200253009794
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.kernel",
+      "parameters": {
+        "r": 16384,
+        "groups": 4,
+        "width": 2048,
+        "eps": 1e-06
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.00035057599842548367,
+          0.00035307200253009794,
+          0.0003535360097885132
+        ],
+        "completed_seconds": [
+          0.00036345650000413343,
+          0.00036610100000444845,
+          0.0003665390000051616
+        ],
+        "median_gpu_seconds": 0.00035307200253009794,
+        "median_completed_seconds": 0.00036610100000444845,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00035307200253009794,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
