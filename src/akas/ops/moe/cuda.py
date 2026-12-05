@@ -1609,6 +1609,139 @@ def block_scaled_experts(spec, schedule):
     return compute
 
 
+def nvfp4_decode_experts(spec, schedule):
+    """Run one packed matrix-vector product per expert for single-token decode."""
+    import tilelang.language as T
+    from akas.ops.moe.definition import tile_layouts
+    from akas.quantization import get
+
+    p = {**spec.parameters, **schedule}
+    top, experts, columns, depth = (p[key] for key in ("top", "experts", "o", "k"))
+    routed = p.get("routed_input", False)
+    threads = p["threads"]
+    warps = threads // 32
+    codec = get("weights", "nvfp4").bind((experts, columns, depth), provider="cuda")
+    packed, scales = codec.storage.buffers[:2]
+    dot = codec.require("dot_float")
+    source = (1, top, depth) if routed else (1, depth)
+    tile_shape = (tile_layouts(p), (top + 3) // 4 + experts)
+    result = (1, top, columns)
+
+    @kernel
+    def compute(
+        x: Tensor(source, "bfloat16"),
+        w: Tensor(packed.shape, packed.dtype),
+        scale: Tensor(scales.shape, scales.dtype),
+        amax: Tensor((experts,), "float32"),
+        denominator: Tensor((1,), "float32"),
+        counts: Tensor((experts,), "int32"),
+        routes: Tensor((experts, 1), "int32"),
+        tile_experts: Tensor(tile_shape, "int32"),
+        tile_offsets: Tensor(tile_shape, "int32"),
+    ) -> Tensor(result, "float32"):
+        out = output(result, "float32")
+        with T.Kernel(T.ceildiv(columns, warps), top, threads=threads) as (
+            block,
+            group,
+        ):
+            # Layout zero uses four rows per tile. Decode has at most one.
+            expert = tile_experts[0, group]
+            start = tile_offsets[0, group] * 4
+            if expert >= 0 and start < counts[expert]:
+                rank = routes[expert, start]
+                tx = T.get_thread_binding()
+                col = block * warps + tx // 32
+                lane = tx % 32
+                flat = T.meta_var(buffer_view(x, ((top if routed else 1) * depth,)))
+                offset = rank * depth if routed else 0
+                total = T.alloc_var("float32")
+                total = 0
+                if col < columns:
+                    for tile in T.serial(T.ceildiv(depth, 256)):
+                        total = dot(
+                            (w, scale, amax, denominator),
+                            flat,
+                            offset,
+                            tile,
+                            lane,
+                            expert * columns + col,
+                            total,
+                        )
+                for step in T.unroll(5):
+                    total += T.shfl_down(total, 16 >> step)
+                if lane == 0 and col < columns:
+                    out[0, rank, col] = total
+        return out
+
+    return compute
+
+
+def nvfp4_tile_major_decode_experts(spec, schedule):
+    """Run packed GEMV over 64x64 tile-major NVFP4 expert weights."""
+    import tilelang.language as T
+    from akas.ops.moe.definition import tile_layouts
+    from akas.quantization.weights.nvfp4.cuda import bind_tile_major_decode
+
+    p = {**spec.parameters, **schedule}
+    top, experts, columns, depth = (p[key] for key in ("top", "experts", "o", "k"))
+    routed = p.get("routed_input", False)
+    threads = p["threads"]
+    warps = threads // 32
+    codec = bind_tile_major_decode((experts, columns, depth))
+    packed, scales = codec.storage.buffers[:2]
+    dot = codec.require("dot_float")
+    source = (1, top, depth) if routed else (1, depth)
+    tile_shape = (tile_layouts(p), (top + 3) // 4 + experts)
+    result = (1, top, columns)
+
+    @kernel
+    def compute(
+        x: Tensor(source, "bfloat16"),
+        w: Tensor(packed.shape, packed.dtype),
+        scale: Tensor(scales.shape, scales.dtype),
+        amax: Tensor((experts,), "float32"),
+        denominator: Tensor((1,), "float32"),
+        counts: Tensor((experts,), "int32"),
+        routes: Tensor((experts, 1), "int32"),
+        tile_experts: Tensor(tile_shape, "int32"),
+        tile_offsets: Tensor(tile_shape, "int32"),
+    ) -> Tensor(result, "float32"):
+        out = output(result, "float32")
+        with T.Kernel(T.ceildiv(columns, warps), top, threads=threads) as (
+            block,
+            group,
+        ):
+            expert = tile_experts[0, group]
+            start = tile_offsets[0, group] * 4
+            if expert >= 0 and start < counts[expert]:
+                rank = routes[expert, start]
+                tx = T.get_thread_binding()
+                col = block * warps + tx // 32
+                lane = tx % 32
+                flat = T.meta_var(buffer_view(x, ((top if routed else 1) * depth,)))
+                offset = rank * depth if routed else 0
+                total = T.alloc_var("float32")
+                total = 0
+                if col < columns:
+                    for tile in T.serial(T.ceildiv(depth, 256)):
+                        total = dot(
+                            (w, scale, amax, denominator),
+                            flat,
+                            offset,
+                            tile,
+                            lane,
+                            expert * columns + col,
+                            total,
+                        )
+                for step in T.unroll(5):
+                    total += T.shfl_down(total, 16 >> step)
+                if lane == 0 and col < columns:
+                    out[0, rank, col] = total
+        return out
+
+    return compute
+
+
 def fp8_expert_swiglu(spec: KernelSpec, schedule: Mapping[str, object]):
     """Pair the shared bucketed products and retain their quantized epilogue."""
     p = {**spec.parameters, **schedule}

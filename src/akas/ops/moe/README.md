@@ -162,6 +162,11 @@ varies the row tile, output-column tile and depth tile. A native FP8
 error at the model's reduction depths exceeds the operation's 0.003
 qualification floor, so only the lossless BF16 path is registered.
 
+For a single token and row-major NVFP4 weights, CUDA search also considers
+a packed GEMV. It uses the same compact route map and BF16-rounded
+coefficients with FP32 accumulation. Each warp processes one expert output
+column, which avoids padding a tensor-core row tile for a single route.
+
 ## How to extend
 
 Define route indices, counts, padding, tie handling and output accumulation

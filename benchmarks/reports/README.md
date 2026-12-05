@@ -4,6 +4,10 @@ Each report contains the full requested matrix, all available AKAS and baseline 
 
 | Started UTC | Workload | Source | Qualified AKAS | Qualified baselines | Report |
 | --- | --- | --- | ---: | ---: | --- |
+| 2026-12-05T08:43:26.322695Z | concurrent-prefill-v1 | `None` | 1/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/98eba0ab418b4cea933adc8c118d9005dd1a7ebf/benchmarks/reports/20261205T084326Z-ae1b049d4138/README.md) |
+| 2026-12-05T08:15:22.110632Z | concurrent-prefill-v1 | `None` | 1/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/3e3a48b658a4a781719a425c1d80579c5d4a0dab/benchmarks/reports/20261205T081522Z-07fa06a96392/README.md) |
+| 2026-12-05T01:10:55.502122Z | concurrent-prefill-v1 | `None` | 0/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/7a21967cb66082e1e8bd385c7c4658b333457dd9/benchmarks/reports/20261205T011055Z-ac714660adac/README.md) |
+| 2026-12-04T20:28:10.091371Z | concurrent-prefill-v1 | `None` | 0/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/b4383735aa1abde804aaa94b479dbe27dd3f0a7c/benchmarks/reports/20261204T202810Z-209e6a6aca2a/README.md) |
 | 2026-12-04T13:01:12.627651Z | single-user-long-context-v1 | `946a4e8f676297b56275cfa743d0db3d044179d4` | 1/1 | 1/3 | [full tables](https://github.com/kreasof-ai/akas/blob/24468a13c4e798dc098f40821750a689d7e3d715/benchmarks/reports/20261204T130112Z-956545abf2d4/README.md) |
 | 2026-11-20T14:49:56.732293Z | voice-enhancement-demo-v1 | `f0ae08c399aa772b3b6581da59e6eb5299935d31` | 0/1 | 0/1 | [full tables](https://github.com/kreasof-ai/akas/blob/3509655cbc7a2d69d909888bcb2e537e35673921/benchmarks/reports/20261120T144956Z-62830d583809/README.md) |
 | 2026-11-20T08:43:41.194215Z | asr-length-v1 | `d1c4d39f378e007e8dd87fd1d4a9a940733df847` | 0/1 | 0/1 | [full tables](https://github.com/kreasof-ai/akas/blob/415ff7dc9f59135e1fe0eb7674290b2a3fdeb94b/benchmarks/reports/20261120T084341Z-00a86639c319/README.md) |

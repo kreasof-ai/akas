@@ -1600,7 +1600,31 @@ for _contract in ("reference", "packed", "packed-baseline", "bf16", "block-fp8")
 OUTPUT_ARGUMENTS["block-fp8"]["expert_tiles"] = OutputABI(
     (1, 2), ("tile_experts", "tile_offsets")
 )
+OUTPUT_ARGUMENTS["block-fp8"]["fp8_expert_swiglu"] = OutputABI(
+    (-2, -1), ("out", "output_scales")
+)
 IMPLEMENTATIONS = (
+    Implementation(
+        "fp8_expert_swiglu",
+        "akas.ops.moe.cuda",
+        "block-fp8",
+        factory="fp8_expert_swiglu",
+        name="moe.cuda.fp8-swiglu:compact",
+        defaults=(
+            ("columns", 128),
+            ("activation_vector", 16),
+            ("threads", 256),
+            ("pair_layout", "separate"),
+        ),
+        accepts=lambda p: (
+            p.get("compact") and not p.get("routed_input") and p["o"] % 128 == 0
+        ),
+        space=(
+            ("stages", (2, 1, 3)),
+            ("pair_layout", ("separate", "wide")),
+            ("threads", (256, 128)),
+        ),
+    ),
     Implementation(
         "moe_groups",
         "akas.ops.moe.cuda",
@@ -1626,9 +1650,9 @@ IMPLEMENTATIONS = (
     ),
     Implementation(
         "moe_combine",
-        "akas.ops.moe.cuda",
+        "akas.ops.moe.kernel",
         "block-fp8",
-        factory="decode_moe_combine",
+        factory="decode_moe_combine_bf16",
         name="moe.cuda.decode",
     ),
     Implementation(
@@ -1662,6 +1686,7 @@ IMPLEMENTATIONS = (
             ("columns", (64, 32, 128)),
             ("threads", (128, 256)),
             ("stages", (2, 1, 3)),
+            ("activation_vector", (1, 16, 8)),
         ),
         semantic_keys=(
             "r",
@@ -2422,6 +2447,8 @@ IMPLEMENTATIONS += (
 OUTPUT_ARGUMENTS["reference"]["expert_pack"] = OutputABI(
     (-3, -2, -1), ("packed", "packed_scales", "expert_offsets")
 )
+for _kind in ("expert_tile_map", "expert_pack"):
+    OUTPUT_ARGUMENTS["block-fp8"][_kind] = OUTPUT_ARGUMENTS["reference"][_kind]
 
 
 OUTPUT_ARGUMENTS["reference"]["biased_softmax_router"] = OutputABI(
@@ -2451,6 +2478,12 @@ IMPLEMENTATIONS += (
 
 # TMA is an optional compiler schedule; model arithmetic and layouts are unchanged.
 from dataclasses import replace as _with_tma
+
+IMPLEMENTATIONS += tuple(
+    _with_tma(item, contract="block-fp8")
+    for item in IMPLEMENTATIONS
+    if item.contract == "reference" and item.kind in ("expert_tile_map", "expert_pack")
+)
 
 IMPLEMENTATIONS = tuple(
     _with_tma(item, space=(*item.space, ("tma", (False, True))))
@@ -2554,6 +2587,20 @@ IMPLEMENTATIONS += (
         "block_scaled_experts",
         "akas.ops.moe.cuda",
         "reference",
+        factory="nvfp4_decode_experts",
+        priority=9,
+        accepts=lambda p: (
+            p["r"] == 1
+            and p["encoding"] == "nvfp4"
+            and not p.get("weight_tile_major", False)
+        ),
+        defaults=(("threads", 128),),
+        space=(("threads", (128, 64, 256)),),
+    ),
+    Implementation(
+        "block_scaled_experts",
+        "akas.ops.moe.cuda",
+        "reference",
         factory="block_scaled_experts",
         name="moe.cuda.block-scaled-lane-mma",
         priority=9,
@@ -2572,5 +2619,22 @@ IMPLEMENTATIONS += (
             ("stages", (2, 1, 3, 0)),
             ("ldmatrix", (True, False)),
         ),
+    ),
+    Implementation(
+        "block_scaled_experts",
+        "akas.ops.moe.cuda",
+        "reference",
+        factory="nvfp4_tile_major_decode_experts",
+        priority=10,
+        targets=("sm_89",),
+        accepts=lambda p: (
+            p["r"] == 1
+            and p["encoding"] == "nvfp4"
+            and p.get("weight_tile_major", False)
+            and p["k"] % 64 == 0
+            and p["o"] % 64 == 0
+        ),
+        defaults=(("threads", 128),),
+        space=(("threads", (128, 64, 256)),),
     ),
 )

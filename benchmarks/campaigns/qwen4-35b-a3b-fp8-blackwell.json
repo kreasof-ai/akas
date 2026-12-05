@@ -1,0 +1,24 @@
+{
+  "schema": "akas.matrix-campaign.v1",
+  "models": ["qwen4-35b-a3b-fp8"],
+  "formats": ["fp8"],
+  "backends": ["cuda"],
+  "caches": ["bfloat16"],
+  "workload": "concurrent-prefill-v1",
+  "baseline_lock": "benchmarks/campaigns/qwen4-35b-a3b-fp8-blackwell.baseline-lock.json",
+  "configuration_budget": "4h",
+  "baselines": [
+    {
+      "runtime": "vllm",
+      "provider": "cuda",
+      "weight_format": "fp8",
+      "mode": "ar"
+    },
+    {
+      "runtime": "sglang",
+      "provider": "cuda",
+      "weight_format": "fp8",
+      "mode": "ar"
+    }
+  ]
+}

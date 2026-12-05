@@ -507,11 +507,12 @@ def validation(kind, p, signature):
         values["weights"][:] = np.abs(values["weights"])
         values["weights"][:] /= values["weights"].sum(axis=1, keepdims=True)
         expected = {name: value.copy() for name, value in values.items()}
-        total = np.sum(
-            rounded(values["experts"]) * values["weights"][:, :, None], axis=1
+        total = rounded(
+            np.sum(rounded(values["experts"]) * values["weights"][:, :, None], axis=1)
         )
-        expected["out"][:] = total + rounded(values["shared"]) / (
-            1 + np.exp(-rounded(values["gate"]))
+        shared_gate = rounded(1 / (1 + np.exp(-rounded(values["gate"]))))
+        expected["out"][:] = rounded(
+            total + rounded(rounded(values["shared"]) * shared_gate)
         )
     elif kind == "fp8_experts":
         k, o, experts = (p["k"], p["o"], p["experts"])

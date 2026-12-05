@@ -41,6 +41,24 @@ compilation, execution and performance.
 
 Convolution, preparation, scan, normalization, journals and restoration now live together in `kernel.py`. Both backend modules bind these functions; only existing CUDA cases are registered. `definition.lower` owns the snapshot/recompute policy.
 
+For CUDA Qwen4 prefill, the `gdn.chunk_size` policy factors token tiles in
+parallel and carries the recurrent matrix across them in FP32. The 32-token
+schedule uses the blocked triangular solve described by
+[FlashQLA's SM120 implementation](https://github.com/QwenLM/FlashQLA/blob/ba07c7820eb065a202a125c07a3595a246f62572/flash_qla/ops/gated_delta_rule/chunk/blackwell_sm120/kkt_solve.py).
+It keeps the tensor-core operands in FP16 and folds the log-decay differences
+into the tile factors. The mapped CUDA decode kernel reads and writes contiguous
+state vectors per warp; it accepts FP32 or BF16 state storage.
+
+Qwen4 can also store the recurrent matrix as UINT8 codes with one FP32 scale per
+value row across keys. The decode specialization dequantizes a state vector,
+applies the delta-rule update, and deterministically requantizes it with
+round-to-nearest. Prefill uses the same chunked factors as BF16, then
+`gdn_chunk_recurrent_int8` carries and requantizes the state instead of falling
+back to the serial scan. Both paths return the state codes and scales as mutated
+outputs; reset clears the scale buffer along with the codes. The independent
+validation reference quantizes the initial and final states and checks decoded
+values, scale buffers, and token outputs.
+
 ## How to extend
 
 Separate the mathematical recurrence from request mapping, logical dimensions and commit

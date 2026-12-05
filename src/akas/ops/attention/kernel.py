@@ -125,7 +125,7 @@ def merge_floating(spec: KernelSpec, schedule: Mapping[str, object]):
 
     r, h, kh, d, cap = (p[n] for n in ("r", "h", "kh", "d", "capacity"))
     if d != 64:
-        raise ValueError("floating attention requires 64-channel heads")
+        return merge_floating_wide(spec, schedule)
     splits = p.get("splits", 16)
     storage, read = cache_reader(p)
     controls = [("positions", r, "int32"), ("enabled", r, "int32")]
@@ -152,6 +152,52 @@ def merge_floating(spec: KernelSpec, schedule: Mapping[str, object]):
             T.reduce_sum(sums, normalizer, dim=0)
             for i, j in T.Parallel(splits, d):
                 products[i, j] = parts[(index * splits + i) * 66 + j] * T.exp(
+                    maxima[i] - maximum[0]
+                )
+            T.reduce_sum(products, result, dim=0)
+            for j in T.Parallel(d):
+                out[index * d + j] = T.if_then_else(
+                    enabled[index // h] != 0, result[j] / normalizer[0], 0
+                )
+        return out
+
+    return compute
+
+
+def merge_floating_wide(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Merge 128-channel floating attention partials."""
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, h, kh, d, cap = (p[n] for n in ("r", "h", "kh", "d", "capacity"))
+    if d != 128:
+        raise ValueError("wide floating attention requires 128-channel heads")
+    splits = p.get("splits", 16)
+    storage, read = cache_reader(p)
+
+    @kernel
+    def compute(
+        parts: Tensor(r * h * splits * (d + 2), "float32"),
+        enabled: Tensor(r, "int32"),
+    ) -> Tensor(r * h * d, "float32"):
+        out = output(r * h * d, "float32", position=1)
+        with T.Kernel(h * r, threads=128) as index:
+            maxima = T.alloc_fragment((splits,), "float32")
+            maximum = T.alloc_fragment((1,), "float32")
+            sums = T.alloc_fragment((splits,), "float32")
+            normalizer = T.alloc_fragment((1,), "float32")
+            products = T.alloc_fragment((splits, d), "float32")
+            result = T.alloc_fragment((d,), "float32")
+            for i in T.Parallel(splits):
+                maxima[i] = parts[(index * splits + i) * (d + 2) + d]
+            T.reduce_max(maxima, maximum, dim=0)
+            for i in T.Parallel(splits):
+                sums[i] = parts[(index * splits + i) * (d + 2) + d + 1] * T.exp(
+                    maxima[i] - maximum[0]
+                )
+            T.reduce_sum(sums, normalizer, dim=0)
+            for i, j in T.Parallel(splits, d):
+                products[i, j] = parts[(index * splits + i) * (d + 2) + j] * T.exp(
                     maxima[i] - maximum[0]
                 )
             T.reduce_sum(products, result, dim=0)
@@ -294,6 +340,150 @@ def tiled_partial_floating(spec: KernelSpec, schedule: Mapping[str, object]):
     return compute.with_attr("tirx.noalias", True)
 
 
+def partial_floating_wide(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Four-channel-per-lane decode partials for 128-wide attention heads."""
+    from akas.ops.attention.kernel import cache_reader
+
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, h, kh, d, cap = (p[n] for n in ("r", "h", "kh", "d", "capacity"))
+    splits = p.get("splits", 16)
+    storage, read = cache_reader(p)
+    if p["provider"] == "webgpu":
+
+        @T.macro
+        def shuffle(value, offset):
+            return T.call_extern(
+                "float32", "subgroupShuffleXor", value, T.uint32(offset)
+            )
+
+        @T.macro
+        def broadcast(value):
+            tx = T.get_thread_binding()
+            size = T.call_extern("uint32", "tensor_subgroup_size")
+            return T.call_extern(
+                "float32",
+                "subgroupShuffle",
+                value,
+                T.cast(tx % size // 32 * 32, "uint32"),
+            )
+    else:
+
+        @T.macro
+        def shuffle(value, offset):
+            return T.shfl_down(value, offset)
+
+        @T.macro
+        def broadcast(value):
+            return T.shfl_sync(value, 0)
+
+    @kernel
+    def compute(
+        q: Tensor((r, h * d), "float32"),
+        kc: Tensor(storage.values.shape, storage.values.dtype),
+        vc: Tensor(storage.values.shape, storage.values.dtype),
+        ks: Tensor(storage.metadata[0].shape, "float32"),
+        vs: Tensor(storage.metadata[0].shape, "float32"),
+        positions: Tensor(r, "int32"),
+        enabled: Tensor(r, "int32"),
+    ) -> Tensor(r * h * splits * (d + 2), "float32"):
+        out = output(r * h * splits * (d + 2), "float32", position=5)
+        with T.Kernel(h * r, splits, threads=128) as (index, split):
+            head, slot = (index % h, index // h)
+            tx = T.get_thread_binding()
+            lane, warp = (tx % 32, tx // 32)
+            length = T.if_then_else(
+                enabled[slot] != 0, T.min(positions[slot] + 1, cap), 0
+            )
+            span = T.ceildiv(length, splits)
+            begin, end = (split * span, T.min((split + 1) * span, length))
+            maxima = T.alloc_shared((4,), "float32")
+            sums = T.alloc_shared((4,), "float32")
+            values = T.alloc_shared((4, d), "float32")
+            maximum = T.alloc_var("float32")
+            normalizer = T.alloc_var("float32")
+            a0 = T.alloc_var("float32")
+            a1 = T.alloc_var("float32")
+            a2 = T.alloc_var("float32")
+            a3 = T.alloc_var("float32")
+            maximum, normalizer, a0, a1, a2, a3 = (
+                -T.infinity("float32"),
+                0,
+                0,
+                0,
+                0,
+                0,
+            )
+            q0 = q[slot, head * d + lane]
+            q1 = q[slot, head * d + lane + 32]
+            q2 = q[slot, head * d + lane + 64]
+            q3 = q[slot, head * d + lane + 96]
+            for offset in T.serial(T.ceildiv(T.max(end - begin - warp, 0), 4)):
+                token = begin + warp + offset * 4
+                score = T.alloc_var("float32")
+                score = (
+                    q0 * read(kc, ks, slot, head // (h // kh), token, lane)
+                    + q1 * read(kc, ks, slot, head // (h // kh), token, lane + 32)
+                    + q2 * read(kc, ks, slot, head // (h // kh), token, lane + 64)
+                    + q3 * read(kc, ks, slot, head // (h // kh), token, lane + 96)
+                )
+                for step in T.unroll(5):
+                    score = score + shuffle(score, 16 >> step)
+                score = broadcast(score) * (d ** (-0.5))
+                next_max = T.max(maximum, score)
+                correction, probability = (
+                    T.exp(maximum - next_max),
+                    T.exp(score - next_max),
+                )
+                a0 = a0 * correction + probability * read(
+                    vc, vs, slot, head // (h // kh), token, lane
+                )
+                a1 = a1 * correction + probability * read(
+                    vc, vs, slot, head // (h // kh), token, lane + 32
+                )
+                a2 = a2 * correction + probability * read(
+                    vc, vs, slot, head // (h // kh), token, lane + 64
+                )
+                a3 = a3 * correction + probability * read(
+                    vc, vs, slot, head // (h // kh), token, lane + 96
+                )
+                normalizer = normalizer * correction + probability
+                maximum = next_max
+            values[warp, lane], values[warp, lane + 32] = (a0, a1)
+            values[warp, lane + 64], values[warp, lane + 96] = (a2, a3)
+            if lane == 0:
+                maxima[warp], sums[warp] = (maximum, normalizer)
+            T.sync_threads()
+            if warp == 0:
+                merged_max = T.max(
+                    T.max(maxima[0], maxima[1]), T.max(maxima[2], maxima[3])
+                )
+                total = T.alloc_var("float32")
+                result0 = T.alloc_var("float32")
+                result1 = T.alloc_var("float32")
+                result2 = T.alloc_var("float32")
+                result3 = T.alloc_var("float32")
+                total, result0, result1, result2, result3 = (0, 0, 0, 0, 0)
+                for other in T.unroll(4):
+                    factor = T.if_then_else(
+                        end > begin, T.exp(maxima[other] - merged_max), 0
+                    )
+                    total = total + sums[other] * factor
+                    result0 = result0 + values[other, lane] * factor
+                    result1 = result1 + values[other, lane + 32] * factor
+                    result2 = result2 + values[other, lane + 64] * factor
+                    result3 = result3 + values[other, lane + 96] * factor
+                base = (index * splits + split) * (d + 2)
+                out[base + lane], out[base + lane + 32] = (result0, result1)
+                out[base + lane + 64], out[base + lane + 96] = (result2, result3)
+                if lane == 0:
+                    out[base + d], out[base + d + 1] = (merged_max, total)
+        return out
+
+    return compute
+
+
 def partial_floating(spec: KernelSpec, schedule: Mapping[str, object]):
     from akas.ops.attention.kernel import cache_reader
 
@@ -301,6 +491,8 @@ def partial_floating(spec: KernelSpec, schedule: Mapping[str, object]):
     import tilelang.language as T
 
     r, h, kh, d, cap = (p[n] for n in ("r", "h", "kh", "d", "capacity"))
+    if d == 128:
+        return partial_floating_wide(spec, schedule)
     if d != 64:
         raise ValueError("floating attention requires 64-channel heads")
     splits = p.get("splits", 16)
@@ -594,8 +786,8 @@ def attention(spec: KernelSpec, schedule: Mapping[str, object]):
     from akas.kernels.reductions import tree_reduce
 
     r, d = (p["r"], p["d"])
-    if d != 64:
-        raise ValueError("portable reference attention requires 64-channel heads")
+    if d % 2:
+        raise ValueError("portable reference attention requires even head channels")
     h, kh, cap = (p["h"], p["kh"], p["capacity"])
     chunk = p.get("chunk", 1)
     storage = cache_storage(p)
@@ -626,15 +818,15 @@ def attention(spec: KernelSpec, schedule: Mapping[str, object]):
                 * metadata[slot, head, position, 0]
             )
 
-    total = tree_reduce(64)
+    total = tree_reduce(d)
 
     @T.macro
     def attend(q, kc, vc, ks, vs, out, positions, enabled):
-        with T.Kernel(h * r, threads=64) as flat_block:
+        with T.Kernel(h * r, threads=d) as flat_block:
             head = flat_block % h
             row = flat_block // h
             tx = T.get_thread_binding()
-            scratch = T.alloc_shared((64,), "float32")
+            scratch = T.alloc_shared((d,), "float32")
             maximum = T.alloc_shared((1,), "float32")
             normalizer = T.alloc_shared((1,), "float32")
             factor = T.alloc_shared((1,), "float32")
@@ -706,8 +898,8 @@ def cache_write(spec: KernelSpec, schedule: Mapping[str, object]):
     import tilelang.language as T
 
     r, d = (p["r"], p["d"])
-    if d != 64:
-        raise ValueError("portable reference attention requires 64-channel heads")
+    if d % 2:
+        raise ValueError("portable reference attention requires even head channels")
     h, kh, cap = (p["h"], p["kh"], p["capacity"])
     chunk = p.get("chunk", 1)
     storage = cache_storage(p)
@@ -793,8 +985,8 @@ def precise_rope(spec: KernelSpec, schedule: Mapping[str, object], *, force=Fals
     import tilelang.language as T
 
     r, d = (p["r"], p["d"])
-    if d != 64:
-        raise ValueError("portable reference attention requires 64-channel heads")
+    if d % 2:
+        raise ValueError("portable reference attention requires even head channels")
     h, theta = (p["h"], p["theta"])
     precise = (
         force or p.get("position_limit", 0) > 8192 or p.get("provider") == "webgpu"
@@ -896,7 +1088,7 @@ def precise_rope(spec: KernelSpec, schedule: Mapping[str, object], *, force=Fals
         x: Tensor((r * h * d,), "float32"), positions: Tensor((r,), "int32")
     ) -> Tensor((r, h * d), "float32"):
         out = output((r, h * d), "float32", position=1)
-        with T.Kernel(h * r, threads=64) as flat_block:
+        with T.Kernel(h * r, threads=max(64, d)) as flat_block:
             head = flat_block % h
             row = flat_block // h
             tx = T.get_thread_binding()

@@ -102,8 +102,13 @@ def test_token_budget_bounds_prefill_while_decoding_and_reuses_slots():
     execute(control, 1)
     actual = [Request(prompt, limit) for prompt, limit in specifications]
     engine = FakeEngine(3)
-    scheduler = Scheduler(engine, lambda _: None, prefill_chunk=16,
-                          prefill_requests=3, prefill_token_budget=11)
+    scheduler = Scheduler(
+        engine,
+        lambda _: None,
+        prefill_chunk=16,
+        prefill_requests=3,
+        prefill_token_budget=11,
+    )
     for request in actual:
         scheduler.submit(request)
     active_decode_during_prefill = False
@@ -121,7 +126,9 @@ def test_token_budget_bounds_prefill_while_decoding_and_reuses_slots():
         raise AssertionError("bounded prefill did not drain")
     assert active_decode_during_prefill
     assert [r.output for r in actual] == [r.output for r in control]
-    assert scheduler.stats["prefill_tokens"] == sum(len(prompt) for prompt, _ in specifications)
+    assert scheduler.stats["prefill_tokens"] == sum(
+        len(prompt) for prompt, _ in specifications
+    )
     assert scheduler.stats["max_prefill_tokens_per_turn"] == 11
     assert not engine.state and len(engine.releases) == len(actual)
 
@@ -132,8 +139,14 @@ def test_prefill_budget_shrinks_while_decodes_remain_active():
     execute(control, 1)
     requests = [Request(prompt, limit) for prompt, limit in specifications]
     engine = FakeEngine(3)
-    scheduler = Scheduler(engine, lambda _: None, prefill_chunk=16, prefill_requests=3,
-                          prefill_token_budget=32, decode_prefill_token_budget=3)
+    scheduler = Scheduler(
+        engine,
+        lambda _: None,
+        prefill_chunk=16,
+        prefill_requests=3,
+        prefill_token_budget=32,
+        decode_prefill_token_budget=3,
+    )
     for request in requests:
         scheduler.submit(request)
     assert scheduler.turn()
@@ -146,7 +159,9 @@ def test_prefill_budget_shrinks_while_decodes_remain_active():
         if not ongoing:
             break
     assert scheduler.stats["max_prefill_tokens_with_decoding"] == 3
-    assert [request.output for request in requests] == [request.output for request in control]
+    assert [request.output for request in requests] == [
+        request.output for request in control
+    ]
     assert not engine.state
 
 
@@ -182,3 +197,36 @@ def test_multiple_verified_tokens_preserve_limits_and_refill():
         event["meta_info"]["completion_tokens"] == len(event["output_ids"])
         for _, event in events
     )
+
+
+def test_prefill_priority_holds_first_tokens_until_the_burst_is_ready():
+    specifications = [([i + 1] * 8, 4) for i in range(8)]
+    control = [Request(prompt, limit) for prompt, limit in specifications]
+    execute(control, 2)
+    requests = [Request(prompt, limit) for prompt, limit in specifications]
+    engine = FakeEngine(8)
+    events = []
+    scheduler = Scheduler(
+        engine,
+        events.extend,
+        prefill_chunk=4,
+        prefill_requests=2,
+        prefill_priority=True,
+    )
+    for request in requests:
+        scheduler.submit(request)
+    first_turns = {}
+    turn = 0
+    for turn in range(100):
+        if not scheduler.turn():
+            break
+        for request, event in events:
+            if event["meta_info"]["completion_tokens"] == 1:
+                first_turns.setdefault(id(request), turn)
+    assert [request.output for request in requests] == [
+        request.output for request in control
+    ]
+    # Four prefill waves are executed before any first token is published.
+    assert min(first_turns.values()) >= 3
+    assert len(first_turns) == len(requests)
+    assert not engine.state

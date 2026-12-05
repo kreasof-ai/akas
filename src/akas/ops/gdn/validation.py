@@ -109,7 +109,10 @@ def validation(kind, p, signature):
     slots, chunk = (p.get("slots", p.get("r", 1)), p.get("chunk", 1))
     rows = slots * chunk
     if "mapping" in values:
-        values["mapping"][:] = np.arange(slots)[::-1]
+        values["mapping"][:] = np.linspace(
+            0, p.get("pool", slots) - 1, slots, dtype="int32"
+        )[::-1]
+    if "mapping" in values and "lengths" in values:
         values["lengths"][:] = chunk
         if slots > 1:
             values["lengths"][-1] = max(0, chunk - 1)
@@ -121,7 +124,7 @@ def validation(kind, p, signature):
         values["lengths"][:] = chunk
         if slots > 1:
             values["lengths"][-1] = max(0, chunk - 1)
-    if kind in ("gdn_scan", "gdn_recurrent"):
+    if kind in ("gdn_scan", "gdn_recurrent", "gdn_mapped_recurrent"):
         decay = "g" if "g" in values else "log_decay"
         values[decay][:] = -np.abs(values[decay]) - 0.01
         values["beta"][:] = 1 / (1 + np.exp(-values["beta"]))
@@ -210,8 +213,8 @@ def validation(kind, p, signature):
         expected["g"][:] = -np.exp(values["A"]) * (
             np.maximum(a, 0) + np.log1p(np.exp(-np.abs(a)))
         )
-        expected["beta"][:] = 1 / (1 + np.exp(-b))
-    elif kind in ("gdn_scan", "gdn_recurrent"):
+        expected["beta"][:] = rounded(1 / (1 + np.exp(-b)))
+    elif kind in ("gdn_scan", "gdn_recurrent", "gdn_mapped_recurrent"):
         requests = values["mapping"] if "mapping" in values else np.arange(slots)
         matrices = values["state"][requests].astype("float64")
         lengths = (
@@ -240,6 +243,8 @@ def validation(kind, p, signature):
             if "checkpoints" in expected and token < expected["checkpoints"].shape[1]:
                 expected["checkpoints"][live, token] = m
         if p.get("commit", True):
+            if p.get("state_dtype") == "bfloat16":
+                matrices = decode_bfloat16(encode_bfloat16(matrices.astype("float32")))
             expected["state"][requests] = matrices
     elif kind == "gdn_norm":
         heads, d = values["x"].shape[1:]
@@ -272,10 +277,95 @@ VALIDATIONS = {
         "gdn_prepare",
         "gdn_scan",
         "gdn_recurrent",
+        "gdn_mapped_recurrent",
         "gdn_norm",
         "restore",
     )
 }
+
+
+def _chunk_factor_reference(values, p):
+    """Solve the tile systems in FP64 using dense linear algebra."""
+    import numpy as np
+
+    slots, chunk, heads, tile = (
+        p[name] for name in ("slots", "chunk", "heads", "tile")
+    )
+    blocks = (chunk + tile - 1) // tile
+    active = np.arange(blocks * tile)[None, :] < values["lengths"][:, None]
+    active[:, chunk:] = False
+
+    def tiled(name):
+        x = values[name].reshape(slots, chunk, heads, -1).astype("float64")
+        x = np.pad(x, ((0, 0), (0, blocks * tile - chunk), (0, 0), (0, 0)))
+        x *= active[:, :, None, None]
+        return x.transpose(0, 2, 1, 3).reshape(slots, heads, blocks, tile, -1)
+
+    q, k, v = (tiled(name) for name in ("q", "k", "v"))
+    prefix = tiled("g")[..., 0].cumsum(axis=-1)
+    beta = tiled("beta")
+    decay = np.exp(prefix)
+    interval = np.exp(np.minimum(prefix[..., :, None] - prefix[..., None, :], 0))
+    gram = k @ k.swapaxes(-2, -1)
+    lower = np.eye(tile) + np.tril(beta * interval * gram, k=-1)
+    return {
+        "incoming_key": np.linalg.solve(lower, beta * decay[..., None] * k).astype(
+            "float16"
+        ),
+        "delta_value": np.linalg.solve(lower, beta * v).astype("float16"),
+        "incoming_query": (decay[..., None] * q).astype("float16"),
+        "outgoing_key": (interval[..., -1, :, None] * k).astype("float16"),
+        "causal": np.tril(interval * (q @ k.swapaxes(-2, -1))).astype("float16"),
+        "decay": decay[..., -1].astype("float32"),
+    }
+
+
+def chunk_factors_validation(kind, p, signature):
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    values["lengths"][:] = p["chunk"]
+    if p["slots"] > 1:
+        values["lengths"][-1] = p["chunk"] // 2 + 1
+    values["g"][:] = -np.abs(values["g"])
+    values["beta"][:] = 1 / (1 + np.exp(-values["beta"]))
+    return ValidationCase(values, {**values, **_chunk_factor_reference(values, p)})
+
+
+def chunk_recurrent_validation(kind, p, signature):
+    from akas.validation import ValidationCase
+
+    slots, chunk, heads, key, value = (
+        p[name] for name in ("slots", "chunk", "heads", "key", "value")
+    )
+    scan_inputs = [
+        dict(name=name, shape=(slots * chunk, heads, width), dtype="float32")
+        for name, width in (("q", key), ("k", key), ("v", value))
+    ] + [
+        dict(name=name, shape=(slots * chunk, heads), dtype="float32")
+        for name in ("g", "beta")
+    ]
+    scan_inputs.extend(
+        row
+        for row in signature
+        if row["name"] in ("mapping", "lengths", "state", "out")
+    )
+    reference = validation("gdn_scan", p, scan_inputs)
+    values = {**reference.arguments, **_chunk_factor_reference(reference.arguments, p)}
+    arguments = {row["name"]: values[row["name"]] for row in signature}
+    return ValidationCase(
+        arguments,
+        {
+            **arguments,
+            "state": reference.expected["state"],
+            "out": reference.expected["out"],
+        },
+    )
+
+
+VALIDATIONS["gdn_chunk_factors"] = chunk_factors_validation
+VALIDATIONS["gdn_chunk_recurrent"] = chunk_recurrent_validation
 VALIDATIONS.update(
     {
         name: journal_validation
@@ -288,3 +378,154 @@ VALIDATIONS.update(
         )
     }
 )
+
+
+def int8_validation(kind, p, signature):
+    """Reference for GDN state stored as INT8 with per-value-row scales."""
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    slots, chunk = p.get("slots", p.get("r", 1)), p.get("chunk", 1)
+    heads, key, value = p["heads"], p["key"], p["value"]
+    if "mapping" in values:
+        values["mapping"][:] = np.linspace(
+            0, p.get("pool", slots) - 1, slots, dtype="int32"
+        )[::-1]
+    if "lengths" in values:
+        values["lengths"][:] = chunk
+        if slots > 1:
+            values["lengths"][-1] = max(0, chunk - 1)
+    if "active" in values:
+        values["active"][:] = 1
+        if slots > 1:
+            values["active"][-1] = 0
+    # Reset state is zero: code 127 and scale one.
+    values["state"][:] = 127
+    values["state_scales"][:] = 1.0
+    requests = values["mapping"] if "mapping" in values else np.arange(slots)
+    matrices = np.zeros((slots, heads, value, key), dtype=np.float64)
+    decay_name = "g" if "g" in values else "log_decay"
+    values[decay_name][:] = -np.abs(values[decay_name]) - 0.01
+    values["beta"][:] = 1 / (1 + np.exp(-values["beta"]))
+    lengths = (
+        values["lengths"]
+        if "lengths" in values
+        else np.where(values["active"][:slots] != 0, chunk, 0)
+    )
+    expected = {
+        name: value.copy() if name in {"state", "state_scales", "out"} else value
+        for name, value in values.items()
+    }
+    for token in range(chunk):
+        rows = np.arange(slots) * chunk + token
+        live = token < lengths
+        expected["out"][rows[~live]] = 0
+        if not np.any(live):
+            continue
+        active_rows = rows[live]
+        q = values["q"][active_rows].astype("float64")
+        k = values["k"][active_rows].astype("float64")
+        v = values["v"][active_rows].astype("float64")
+        decay = np.exp(values[decay_name][active_rows])[:, :, None, None]
+        m = matrices[live] * decay
+        prediction = np.einsum("bhvk,bhk->bhv", m, k)
+        delta = values["beta"][active_rows, :, None] * (v - prediction)
+        m += delta[:, :, :, None] * k[:, :, None, :]
+        expected["out"][active_rows] = np.einsum("bhvk,bhk->bhv", m, q)
+        matrices[live] = m
+    absmax = np.max(np.abs(matrices), axis=-1)
+    scales = np.maximum(absmax, 1e-12) / 127.0
+    codes = np.rint(matrices / scales[..., None]).clip(-127, 127)
+    touched = lengths > 0
+    expected["state"][requests[touched]] = (codes[touched] + 127).astype(np.uint8)
+    expected["state_scales"][requests[touched]] = scales[touched]
+
+    def compare_codes(actual, reference):
+        np.testing.assert_array_less(
+            np.abs(actual.astype("int16") - reference.astype("int16")), 2
+        )
+
+    return ValidationCase(values, expected, comparators={"state": compare_codes})
+
+
+VALIDATIONS["gdn_mapped_recurrent_int8"] = int8_validation
+VALIDATIONS["gdn_chunk_recurrent_int8"] = int8_validation
+
+
+def chunk_recurrent_int8_validation(kind, p, signature):
+    """Reference for the chunked prefill carry with quantized state."""
+    import numpy as np
+    from unittest.mock import patch
+
+    from akas.validation import ValidationCase
+
+    slots, chunk, heads, key, value = (
+        p[name] for name in ("slots", "chunk", "heads", "key", "value")
+    )
+    base_signature = [
+        dict(row, dtype="float32") if row["name"] == "state" else dict(row)
+        for row in signature
+        if row["name"] != "state_scales"
+    ]
+    scan_inputs = [
+        dict(name=name, shape=(slots * chunk, heads, width), dtype="float32")
+        for name, width in (("q", key), ("k", key), ("v", value))
+    ] + [
+        dict(name=name, shape=(slots * chunk, heads), dtype="float32")
+        for name in ("g", "beta")
+    ]
+    scan_inputs.extend(
+        row
+        for row in base_signature
+        if row["name"] in ("mapping", "lengths", "state", "out")
+    )
+    scan = validation("gdn_scan", p, scan_inputs)
+    initial = scan.arguments["state"]
+
+    def quantize(matrix):
+        absmax = np.max(np.abs(matrix), axis=-1)
+        scales = np.maximum(absmax, 1e-12) / 127.0
+        codes = (np.rint(matrix / scales[..., None]).clip(-127, 127) + 127).astype(
+            np.uint8
+        )
+        return codes, scales
+
+    codes, scales = quantize(initial)
+    dequantized = (codes.astype(np.float64) - 127.0) * scales[..., None]
+    values = dict(scan.arguments)
+
+    def sample(signature, *, seed=17):
+        result = {row["name"]: values[row["name"]] for row in signature}
+        if "state" in result:
+            result["state"] = dequantized
+        return result
+
+    with patch("akas.validation.sample_arguments", sample):
+        reference = validation("gdn_scan", p, scan_inputs)
+    factors = _chunk_factor_reference(reference.arguments, p)
+    values = {**reference.arguments, **factors}
+    final_codes, final_scales = quantize(reference.expected["state"])
+    arguments = {
+        row["name"]: values[row["name"]]
+        for row in signature
+        if row["name"] != "state_scales"
+    }
+    arguments["state"] = codes
+    arguments["state_scales"] = scales
+    expected = {
+        **arguments,
+        "state": final_codes,
+        "state_scales": final_scales,
+        "out": reference.expected["out"],
+    }
+
+    def compare_codes(actual, expected):
+        np.testing.assert_array_less(
+            np.abs(actual.astype("int16") - expected.astype("int16")), 2
+        )
+
+    return ValidationCase(arguments, expected, comparators={"state": compare_codes})
+
+
+VALIDATIONS["gdn_chunk_recurrent_int8"] = chunk_recurrent_int8_validation

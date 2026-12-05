@@ -1,0 +1,32 @@
+{
+  "schema": "akas.baseline-lock.v1",
+  "qualification_notes": [
+    "Both frozen baselines retain one measured repetition per shape. Their rates are timing evidence.",
+    "vLLM changed greedy IDs at concurrency 4, 16, 64 and 256 in the separate repeat run 20261204154526394254-b4de9473. SGLang repeat determinism is unverified.",
+    "vLLM used NVFP4 KV. SGLang selected `fp4_e4m3_block16` KV and used BF16 recurrent state. Both used FP8 QSA indices, and their greedy streams differ.",
+    "Untimed probes at the frozen runtime revisions disagreed on the BOS prediction: vLLM selected 2 and SGLang selected 3710. The FP64-expert oracle selected 3710 (cross-runtime run 20261205003550106642-96a3bd32)."
+  ],
+  "runs": {
+    "vllm": {
+      "run_id": "20261204160411286804-005c5762",
+      "sha256": "9f7dcba16a5b7b6fb38bf32bafb473efbd78e364d8d6cbd22806fef999dfc3d5",
+      "timing_only": true,
+      "artifact_checksums": {
+        "DAY0_CAVEAT.md": "8e53249d1d6bf47c1094c0b80420b81ea6dc5908312d465b05a7f0a4b7aa5739",
+        "report.json": "c0d3fdd79c2f458e28c009b72193a9bc7c6ed1fe7f69e945096d10d3f5d1fbec",
+        "vllm-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.json": "171d462f9fc2bc4f61824966cf68f33f9fe297e1e5d6d4b7e220be14d1d1612b"
+      }
+    },
+    "sglang": {
+      "run_id": "20261204160923461675-fb889f0e",
+      "sha256": "2e2a0dcd55c3d7c04223f9acd1f4efbb7ee07bf8757e0591a632585b9d420b14",
+      "timing_only": true,
+      "artifact_checksums": {
+        "DAY0_CAVEAT.md": "fb008d7ad820909910aa723ad52a6041eddd2ee88d600ef4691a5e6647a3b525",
+        "report.json": "5c1badb85b8f6416efa732b35b314a00bd62ffd20018da3e949c5c819d611377",
+        "sglang-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.log": "33f336d99490d1af694989a197faad8db781471645181ef0fde108ecb2aa6fa5",
+        "sglang-qwen4-35b-a3b-fp8-ar-cuda-fp8-optimized-streaming.json": "53d872845e08ecb0f240d678ae66d954d2d37d1c8f87e4d8175563811b804c69"
+      }
+    }
+  }
+}

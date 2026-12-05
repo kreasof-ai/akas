@@ -40,6 +40,14 @@ compilation, execution and performance.
 
 Shared preparation/cache/online/floating-decode functions are in `kernel.py`. CUDA decode, prefill, partial/merge and Hopper variants are together in `cuda.py`; subgroup score/value algorithms are in `webgpu.py`. The split/decoded-cache policy is `definition.lower`.
 
+For packed NVFP4 KV prefill, `quantized_nvfp4` decodes each token's E4M3 block
+scales once per K/V tile and reuses them across the 16-channel block. Packed
+E2M1 pairs are loaded once per byte, decoded into BF16 shared tiles, and consumed
+by tensor-core QK/PV. This avoids decoding the scale independently for every
+channel as the generic codec accessor does. The path is experimental: local SM89
+measurements improved on the generic packed decode but remained slower than
+BF16 KV, so it is not the default precision choice.
+
 CUDA floating prefill offers a tensor-core load pipeline for native FP16 KV.
 The model declares `unit_scales` only when its cache writer stores unit metadata;
 generic scaled caches keep their scaling computation. Query/key tile sizes,
@@ -63,6 +71,35 @@ policy. The policy updates the partial buffer and both producer and merger
 contracts together. Grouped decode shares each KV tile across query heads and
 updates online softmax per tile. Its value depends on the provider and shape;
 compatible implementations remain available for measured selection.
+
+CUDA SM89 grouped relative-bias decode can stage contiguous BF16 cache tiles
+with a bulk copy, including at batch one. The kernel uses indexed loads for
+tiles that wrap the cache or contain the current token. Single-request
+qualification populates the cache to exercise both paths.
+
+The batch-one full-context candidate initializes empty partitions directly
+with zero context, zero mass, and the masked maximum. The first partition
+still incorporates the attention sink. Live partitions use the same BF16
+cache loading and two-term value product as grouped relative-bias decode.
+
+The SM89 batch-one shared tile candidate stages keys for QK, then reloads
+the same shared allocation with values for the two PV products. The barrier
+between these phases protects key reads before threads overwrite the tile.
+Reusing the allocation saves one 64 × 128 BF16 tile per block. Cache wraps,
+the current token and inactive partitions use the same output contract.
+
+The SM89 tiled merge skips partitions whose rescaling factor is zero at the
+end of the buffer. It maps the same split residue classes to the original 128
+accumulation lanes and retains their FMA and final reduction order. Channel
+tiles bound each block's scratch, and a full-capacity merge uses the same ABI.
+
+The chunked CUDA relative-bias prefill candidate copies contiguous BF16 cache
+tiles into shared memory and bypasses relative-bias work for tiles that are fully
+visible and outside the bias range. Its default keeps the original 16-query,
+64-key tile order. Search can change the tile dimensions and group query heads
+with shared K/V. Larger query tiles reuse each cache load across more queries.
+Key tile width trades shared memory and occupancy against softmax updates.
+Schedules with different reduction layouts are qualified independently.
 
 CUDA's `mma_partial` shares a staged FP16 KV tile across a group of query heads
 and uses tensor-core QK/PV products. Queries and probabilities round to FP16;

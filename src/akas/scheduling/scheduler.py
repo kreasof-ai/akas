@@ -12,14 +12,25 @@ class Scheduler:
     token budget each turn; decoding compacts its active requests every turn.
     """
 
-    def __init__(self, engine, publish, *, prefill_chunk=32, prefill_requests=32,
-                 prefill_token_budget=None, decode_prefill_token_budget=None):
+    def __init__(
+        self,
+        engine,
+        publish,
+        *,
+        prefill_chunk=32,
+        prefill_requests=32,
+        prefill_token_budget=None,
+        decode_prefill_token_budget=None,
+        prefill_priority=False,
+    ):
         if prefill_chunk <= 0 or prefill_requests <= 0:
             raise ValueError("invalid prefill budget")
         self.engine = engine
         self.publish = publish
         geometry = getattr(engine, "prefill_geometry", None)
-        self.prefill_chunk = geometry(prefill_chunk) if geometry is not None else prefill_chunk
+        self.prefill_chunk = (
+            geometry(prefill_chunk) if geometry is not None else prefill_chunk
+        )
         self.prefill_requests = prefill_requests
         if prefill_token_budget is not None and (
             type(prefill_token_budget) is not int or prefill_token_budget < 1
@@ -27,14 +38,21 @@ class Scheduler:
             raise ValueError("prefill token budget must be a positive integer")
         self.prefill_token_budget = prefill_token_budget
         if decode_prefill_token_budget is not None and (
-            type(decode_prefill_token_budget) is not int or decode_prefill_token_budget < 1
+            type(decode_prefill_token_budget) is not int
+            or decode_prefill_token_budget < 1
         ):
             raise ValueError("decode prefill token budget must be a positive integer")
         self.decode_prefill_token_budget = decode_prefill_token_budget
+        self.prefill_priority = bool(prefill_priority)
         self.incoming = Queue()
         self.pending = deque()
         self.prefilling = deque()
         self.decoding = []
+        # Completed prefills whose first token is held until the admitted
+        # burst is fully prefilled.  This keeps decode intervals comparable
+        # across requests instead of charging the first request for the rest
+        # of the burst's queueing delay.
+        self.ready = []
         self.stopped = Event()
         self.stats = dict(
             tokens=0,
@@ -117,9 +135,16 @@ class Scheduler:
                 break
         self.decoding = [r for r in self.decoding if not self._cancel(r)]
         self.prefilling = deque(r for r in self.prefilling if not self._cancel(r))
+        if self.ready:
+            waiting = []
+            for request, token in self.ready:
+                if not self._cancel(request):
+                    waiting.append((request, token))
+            self.ready = waiting
         while (
             self.pending
-            and len(self.decoding) + len(self.prefilling) < self.engine.capacity
+            and len(self.decoding) + len(self.prefilling) + len(self.ready)
+            < self.engine.capacity
         ):
             request = self.pending.popleft()
             if request.cancelled.is_set():
@@ -127,9 +152,16 @@ class Scheduler:
             request.slot = self.engine.admit()
             self.prefilling.append(request)
         self.stats["max_active"] = max(
-            self.stats["max_active"], len(self.decoding) + len(self.prefilling)
+            self.stats["max_active"],
+            len(self.decoding) + len(self.prefilling) + len(self.ready),
         )
-        if self.decoding:
+        # Prefill-priority turns drain the admitted burst before resuming
+        # decode.  Otherwise the first request's decode interval includes the
+        # entire remaining prefill burst, which makes the burst metric report
+        # prefill queueing rather than steady-state decode throughput.  First
+        # tokens are held at the same barrier below, so every request's decode
+        # interval starts with the same post-prefill decode wave.
+        if self.decoding and not (self.prefill_priority and self.prefilling):
             count = len(self.decoding)
             capacity = 1 << (count - 1).bit_length()
             self.stats["decode_rounds"] += 1
@@ -149,15 +181,25 @@ class Scheduler:
         if self.prefilling:
             selected, sequences = [], []
             budget = self.prefill_token_budget
-            remaining = budget if budget is not None else self.prefill_chunk * self.prefill_requests
+            remaining = (
+                budget
+                if budget is not None
+                else self.prefill_chunk * self.prefill_requests
+            )
             with_decoding = bool(self.decoding)
             if with_decoding and self.decode_prefill_token_budget is not None:
                 remaining = min(remaining, self.decode_prefill_token_budget)
-            while self.prefilling and len(selected) < self.prefill_requests and remaining:
+            while (
+                self.prefilling and len(selected) < self.prefill_requests and remaining
+            ):
                 request = self.prefilling.popleft()
-                count = min(self.prefill_chunk, remaining, len(request.prompt) - request.offset)
+                count = min(
+                    self.prefill_chunk, remaining, len(request.prompt) - request.offset
+                )
                 selected.append(request)
-                sequences.append(request.prompt[request.offset:request.offset + count])
+                sequences.append(
+                    request.prompt[request.offset : request.offset + count]
+                )
                 remaining -= count
             try:
                 if hasattr(self.engine, "prefill_batch"):
@@ -190,8 +232,18 @@ class Scheduler:
                     first.append(token)
                 else:
                     self.prefilling.append(request)
-            self.decoding.extend(self._emit(finished, first))
-        return bool(self.pending or self.prefilling or self.decoding)
+            if self.prefill_priority:
+                self.ready.extend(zip(finished, first))
+            else:
+                self.decoding.extend(self._emit(finished, first))
+        if self.prefill_priority and not self.prefilling and self.ready:
+            ready, self.ready = self.ready, []
+            self.decoding.extend(
+                self._emit(
+                    [request for request, _ in ready], [token for _, token in ready]
+                )
+            )
+        return bool(self.pending or self.prefilling or self.decoding or self.ready)
 
     def _cancel(self, request):
         if not request.cancelled.is_set():

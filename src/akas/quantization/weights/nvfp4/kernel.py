@@ -1,6 +1,26 @@
 """Unpack low-nibble-first E2M1 and apply the two weight scales."""
 
 
+def unpack_gguf(blocks, *, scales):
+    """Convert GGML's 36-byte blocks to one native NVFP4 payload plane."""
+    import numpy as np
+
+    blocks = np.asarray(blocks, dtype="uint8")
+    if blocks.shape[-1] % 36:
+        raise ValueError("NVFP4 GGUF rows require whole 36-byte blocks")
+    blocks = blocks.reshape(*blocks.shape[:-1], -1, 36)
+    if scales:
+        scale = blocks[..., :4]
+        if np.any(scale >= 127):
+            raise ValueError("invalid unsigned E4M3 weight scale")
+        return np.ascontiguousarray(scale).reshape(*blocks.shape[:-2], -1)
+    split = blocks[..., 4:].reshape(*blocks.shape[:-1], 4, 8)
+    adjacent = np.empty((*split.shape[:-1], 8), dtype="uint8")
+    adjacent[..., :4] = (split[..., 0:8:2] & 15) | (split[..., 1:8:2] << 4)
+    adjacent[..., 4:] = (split[..., 0:8:2] >> 4) | (split[..., 1:8:2] & 240)
+    return adjacent.reshape(*blocks.shape[:-2], -1)
+
+
 def _tile_major(values, shape, width, *, grain):
     """Permute ``(experts*rows, width)`` row-major into grain-tile-major flat order.
 

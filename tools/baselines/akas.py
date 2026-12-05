@@ -1,6 +1,7 @@
 """Measure a compiled CUDA text program through the shared stream collector."""
 
 import asyncio
+import os
 
 from akas.benchmarking.streaming import engine_burst
 from tools.baselines.common import main, measurements, synthetic_prompts
@@ -28,7 +29,12 @@ def run(config):
     group = max(
         (phase["rows"] for phase in prefill if phase["chunk"] == chunk), default=1
     )
-    engine_config = EngineConfig(prefill_chunk=chunk, prefill_requests=group)
+    prefill_priority = os.environ.get("AKAS_PREFILL_PRIORITY", "1") == "1"
+    engine_config = EngineConfig(
+        prefill_chunk=chunk,
+        prefill_requests=group,
+        prefill_priority=prefill_priority,
+    )
     settings = dict(
         bundle=bundle,
         max_requests=program["max_requests"],

@@ -1,5 +1,10 @@
 """Shared TileLang computations for moe."""
 
+from collections.abc import Mapping
+
+from akas.kernels.kernel import Tensor, kernel, output
+from akas.kernels.spec import KernelSpec
+
 
 def tile_capacity(rows, top, experts, block_m):
     """Bound nonempty expert tiles by both route count and partition overhead."""
@@ -543,6 +548,62 @@ def routed_expert_sum(spec, schedule):
                             value = T.cast(x[row, rank, col], "bfloat16")
                             total += T.cast(value, "float32")
                     out[row, col] = T.cast(T.cast(total, "bfloat16"), "float32")
+        return out
+
+    return compute
+
+
+def decode_moe_combine_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, top, c = (p["r"], p["top"], p["c"])
+    expert_dtype = p.get("expert_dtype", "float32")
+
+    @kernel
+    def compute(
+        experts: Tensor((r, top, c), expert_dtype),
+        weights: Tensor((r, top), "float32"),
+        shared: Tensor((r, c), "float32"),
+        gate: Tensor((r, 1), "float32"),
+    ) -> Tensor((r, c), "float32"):
+        out = output((r, c), "float32")
+        with T.Kernel(r, T.ceildiv(c, 256), threads=256) as (b, tile):
+            for j in T.Parallel(256):
+                col = tile * 256 + j
+                if col < c:
+                    total = T.alloc_var("float32")
+                    total = 0
+                    for rank in T.serial(top):
+                        total += (
+                            T.cast(T.cast(experts[b, rank, col], "bfloat16"), "float32")
+                            * weights[b, rank]
+                        )
+                    expert_total = T.cast(total, "bfloat16")
+                    shared_value = T.cast(T.cast(shared[b, col], "bfloat16"), "float32")
+                    shared_gate = T.cast(
+                        T.cast(
+                            1
+                            / (
+                                1
+                                + T.exp(
+                                    -T.cast(T.cast(gate[b, 0], "bfloat16"), "float32")
+                                )
+                            ),
+                            "bfloat16",
+                        ),
+                        "float32",
+                    )
+                    shared_product = T.cast(
+                        T.cast(shared_value, "bfloat16")
+                        * T.cast(shared_gate, "float32"),
+                        "bfloat16",
+                    )
+                    out[b, col] = T.cast(
+                        T.cast(expert_total, "float32")
+                        + T.cast(shared_product, "float32"),
+                        "bfloat16",
+                    )
         return out
 
     return compute

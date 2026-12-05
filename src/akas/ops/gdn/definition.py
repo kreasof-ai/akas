@@ -141,6 +141,10 @@ def fp8_prefill_gdn(ctx, block):
 
 
 def search_policies(graph, commit, *, provider, target):
+    if provider == "cuda" and any(
+        call.kind in ("qwen4_gdn_scan", "qwen4_gdn_scan_int8") for call in graph.calls
+    ):
+        return [{"chunk_size": size} for size in (32, 64)]
     if (
         graph.contract == "block-fp8"
         and commit is not None
@@ -153,12 +157,101 @@ def search_policies(graph, commit, *, provider, target):
     return []
 
 
+def _chunk_prefill(graph, tile):
+    """Replace mapped AR scans with a tile solve and an ordered state carry."""
+    calls = []
+    factors = {}
+    recorder = graph.record_pass()
+    for call in graph.calls:
+        if call.kind not in ("qwen4_gdn_scan", "qwen4_gdn_scan_int8"):
+            calls.append(call)
+            continue
+        int8 = call.kind == "qwen4_gdn_scan_int8"
+        p = {**call.parameters, "tile": tile}
+        slots, heads, chunk, key, value = (
+            p[name] for name in ("slots", "heads", "chunk", "key", "value")
+        )
+        blocks = slots, heads, (chunk + tile - 1) // tile
+        if not call.bindings:
+            names = (
+                ("q", "k", "v", "g", "beta", "mapping", "lengths", "state", "out")
+                if not int8
+                else (
+                    "q",
+                    "k",
+                    "v",
+                    "g",
+                    "beta",
+                    "mapping",
+                    "lengths",
+                    "state",
+                    "state_scales",
+                    "out",
+                )
+            )
+            bindings = dict(zip(names, call.arguments, strict=True))
+        else:
+            bindings = call.bindings
+        args = {name: graph.buffer_at(buffer) for name, buffer in bindings.items()}
+        # Every layer has the same geometry and consumes its own factors before
+        # the next layer writes them.
+        if not factors:
+            factors = {
+                name: graph.buffer(
+                    "gdn.factor." + name, (*blocks, tile, width), "float16"
+                )
+                for name, width in (
+                    ("incoming_key", key),
+                    ("delta_value", value),
+                    ("incoming_query", key),
+                    ("outgoing_key", key),
+                    ("causal", tile),
+                )
+            }
+            factors["decay"] = graph.buffer("gdn.factor.decay", blocks, "float32")
+        recorder(
+            "gdn_chunk_factors",
+            p,
+            **{name: args[name] for name in ("q", "k", "v", "g", "beta", "lengths")},
+            **factors,
+        )
+        recurrent = "gdn_chunk_recurrent_int8" if int8 else "gdn_chunk_recurrent"
+        state_args = (
+            {
+                name: args[name]
+                for name in ("mapping", "lengths", "state", "state_scales", "out")
+            }
+            if int8
+            else {name: args[name] for name in ("mapping", "lengths", "state", "out")}
+        )
+        recorder(
+            recurrent,
+            p,
+            **factors,
+            **state_args,
+            label=call.label,
+        )
+        calls.extend(recorder.take_calls())
+    graph.calls = calls
+
+
 def lower(graph, commit, settings, *, provider, target):
     from dataclasses import replace
     from akas.ops.gdn.definition import journal_prefixes
 
-    if set(settings) - {"commit"}:
+    if set(settings) - {"commit", "chunk_size"}:
         raise ValueError("unknown recurrent policy key")
+    if "chunk_size" in settings:
+        tile = settings["chunk_size"]
+        if (
+            provider != "cuda"
+            or graph.contract != "block-fp8"
+            or tile not in (16, 32, 64)
+        ):
+            raise ValueError(
+                "chunked GDN requires CUDA block-FP8 and 16, 32 or 64 tokens per tile"
+            )
+        _chunk_prefill(graph, tile)
     mode = settings.get("commit", "snapshots")
     if mode not in ("snapshots", "recompute"):
         raise ValueError("recurrent commit must be snapshots or recompute")
@@ -481,6 +574,25 @@ OUTPUT_ARGUMENTS = {
         "gdn_prepare": OutputABI((5, 6, 7, 8, 9), ("q", "k", "v", "g", "beta")),
         "gdn_scan": _native_scan_outputs,
         "gdn_recurrent": OutputABI((6, 7), ("state", "out")),
+        "gdn_mapped_recurrent": OutputABI((6, 8), ("state", "out")),
+        "gdn_mapped_recurrent_int8": OutputABI(
+            (6, 7, 9), ("state", "state_scales", "out")
+        ),
+        "gdn_chunk_factors": OutputABI(
+            (6, 7, 8, 9, 10, 11),
+            (
+                "incoming_key",
+                "delta_value",
+                "incoming_query",
+                "outgoing_key",
+                "causal",
+                "decay",
+            ),
+        ),
+        "gdn_chunk_recurrent": OutputABI((-2, -1), ("state", "out")),
+        "gdn_chunk_recurrent_int8": OutputABI(
+            (-3, -2, -1), ("state", "state_scales", "out")
+        ),
         "gdn_norm": OutputABI((-1,), ("out",)),
         "restore": OutputABI((1,), ("state",)),
     },
@@ -569,10 +681,28 @@ IMPLEMENTATIONS = (
         name="gdn.cuda.decode",
     ),
     Implementation(
-        "gdn_prepare",
-        "akas.ops.gdn.kernel",
+        "gdn_mapped_recurrent",
+        "akas.ops.gdn.cuda",
         "block-fp8",
-        factory="decode_prepare",
+        phase="decode",
+        factory="vector_recurrent",
+        space=(("rows_per_warp", (4, 2, 8)), ("warps", (4, 8, 2))),
+        name="gdn.cuda.decode:vector-recurrent",
+    ),
+    Implementation(
+        "gdn_mapped_recurrent_int8",
+        "akas.ops.gdn.cuda",
+        "block-fp8",
+        phase="decode",
+        factory="vector_recurrent_int8",
+        space=(("rows_per_warp", (4, 2, 8)), ("warps", (4, 8, 2))),
+        name="gdn.cuda.decode:vector-recurrent-int8",
+    ),
+    Implementation(
+        "gdn_prepare",
+        "akas.ops.gdn.cuda",
+        "block-fp8",
+        factory="decode_prepare_bf16",
         name="gdn.cuda.decode",
     ),
     Implementation(
@@ -590,6 +720,53 @@ IMPLEMENTATIONS = (
         required=("slots", "chunk"),
         factory="prefill_conv",
         name="gdn.cuda.prefill",
+    ),
+    Implementation(
+        "gdn_conv",
+        "akas.ops.gdn.cuda",
+        "block-fp8",
+        phase="prefill",
+        priority=5,
+        required=("slots", "chunk"),
+        accepts=lambda p: p["chunk"] >= 32 and not p.get("full_checkpoints"),
+        space=(("tokens", (16, 8, 32)),),
+        factory="tiled_prefill_conv",
+        name="gdn.cuda.prefill:tiled-conv",
+    ),
+    Implementation(
+        "gdn_chunk_factors",
+        "akas.ops.gdn.cuda",
+        "block-fp8",
+        phase="prefill",
+        factory="chunk_factors",
+        space=(("threads", (128, 64, 256)), ("blocked_inverse", (True, False))),
+        name="gdn.cuda.prefill:chunk-factors",
+    ),
+    Implementation(
+        "gdn_chunk_recurrent",
+        "akas.ops.gdn.cuda",
+        "block-fp8",
+        phase="prefill",
+        factory="chunk_recurrent",
+        space=(
+            ("value_tile", (32, 16, 64)),
+            ("threads", (128, 64, 256)),
+            ("stages", (1, 2)),
+        ),
+        name="gdn.cuda.prefill:chunk-recurrent",
+    ),
+    Implementation(
+        "gdn_chunk_recurrent_int8",
+        "akas.ops.gdn.cuda",
+        "block-fp8",
+        phase="prefill",
+        factory="chunk_recurrent_int8",
+        space=(
+            ("value_tile", (32, 16, 64)),
+            ("threads", (128, 64, 256)),
+            ("stages", (1, 2)),
+        ),
+        name="gdn.cuda.prefill:chunk-recurrent-int8",
     ),
     Implementation(
         "gdn_scan",

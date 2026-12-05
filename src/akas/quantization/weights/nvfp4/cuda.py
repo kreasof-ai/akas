@@ -215,3 +215,70 @@ def bind(shape, *, tile_major=False):
             lookup=(BufferSpec((128, 8), "uint16"), prepare),
         ),
     )
+
+
+def bind_tile_major_decode(shape):
+    """Read one packed row-vector product from 64x64 tile-major NVFP4 storage."""
+    import tilelang.language as T
+
+    from akas.quantization.formats import Codec
+
+    fallback = portable(shape)
+    experts, rows, depth = shape
+    row_blocks, depth_blocks = rows // 64, depth // 64
+
+    @T.macro
+    def dot_float(encoded, x, offset, tile, lane, row, previous):
+        words = T.meta_var(
+            T.Tensor(
+                (experts * row_blocks * depth_blocks * 512,), "uint32", encoded[0].data
+            )
+        )
+        scales = T.meta_var(
+            T.Tensor(
+                (experts * row_blocks * depth_blocks * 256,), "uint8", encoded[1].data
+            )
+        )
+        channel = (tile * 32 + lane) * 8
+        safe_channel = T.min(channel, depth - 8)
+        expert = row // rows
+        output_row = row % rows
+        unit = (expert * row_blocks + output_row // 64) * depth_blocks + (
+            safe_channel // 64
+        )
+        packed = words[unit * 512 + (output_row % 64) * 8 + (safe_channel % 64) // 8]
+        scale = T.cast(
+            T.reinterpret(
+                "float8_e4m3fn",
+                scales[unit * 256 + (output_row % 64) * 4 + (safe_channel % 64) // 16],
+            ),
+            "float32",
+        )
+        outer = encoded[2][expert] / encoded[3][0]
+        acc = T.alloc_var("float32")
+        acc = previous
+        if channel < depth:
+            for i in T.unroll(8):
+                nibble = T.cast((packed >> (4 * i)) & 15, "int32")
+                magnitude = (
+                    T.cast(
+                        (T.uint32(0xC8643210) >> (4 * (nibble & 7))) & 15,
+                        "float32",
+                    )
+                    * 0.5
+                )
+                signed_value = T.if_then_else(nibble < 8, magnitude, -magnitude)
+                coefficient = T.cast(
+                    T.cast((signed_value * scale) * outer, "bfloat16"), "float32"
+                )
+                acc = T.ieee_fmaf(
+                    T.cast(x[offset + channel + i], "float32"), coefficient, acc
+                )
+        return acc
+
+    return Codec(
+        fallback.storage,
+        fallback.read,
+        fallback.require("read_tile"),
+        dot_float=dot_float,
+    )

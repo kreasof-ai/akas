@@ -15,6 +15,7 @@ def hybrid_state_specs(
     zero_cache=False,
     flat=False,
     provider=None,
+    recurrent_dtype="float32",
 ):
     """Describe persistent state; the request owns prefix and slot resets."""
     quantized = is_quantized(kv_dtype)
@@ -30,8 +31,19 @@ def hybrid_state_specs(
                 (capacity, config.value_heads, config.value_dim, config.key_dim),
                 (capacity, width, getattr(config, "conv_width", 4) - 1),
             )
-            for shape in shapes:
-                values.append(BufferSpec(shape, "float32", zero=zero_recurrent))
+            if recurrent_dtype == "int8":
+                values.append(BufferSpec(shapes[0], "uint8", zero=zero_recurrent))
+                values.append(BufferSpec(shapes[1], "float32", zero=zero_recurrent))
+                values.append(
+                    BufferSpec(
+                        (capacity, config.value_heads, config.value_dim),
+                        "float32",
+                        zero=zero_recurrent,
+                    )
+                )
+            else:
+                for shape in shapes:
+                    values.append(BufferSpec(shape, "float32", zero=zero_recurrent))
         elif kind == "conv":
             shape = (capacity, (config.conv - 1) * config.width)
             if flat:

@@ -222,13 +222,14 @@ def canonical_validation(kind, p, signature):
         values["positions"][:] = np.minimum(
             cap - 1, np.arange(r) % chunk + max(0, cap - chunk)
         )
+    nvfp4 = p.get("kv_dtype") == "nvfp4"
     quantized = p["kv_dtype"] not in ("float16", "float32")
     rng = np.random.default_rng(29)
     for name in ("kc", "vc"):
         if name not in values:
             continue
         if quantized:
-            byte_shape = (*values[name].shape[:-1], d)
+            byte_shape = values[name].shape if nvfp4 else (*values[name].shape[:-1], d)
             total = int(np.prod(byte_shape))
             period = 1048573
             if total <= period:
@@ -247,9 +248,12 @@ def canonical_validation(kind, p, signature):
             values[name][:] = values[name].astype("float16")
     for name in ("ks", "vs"):
         if name in values:
-            values[name][:] = (
-                1 if p.get("unit_scales", False) else np.abs(values[name]) + 0.01
-            )
+            if nvfp4:
+                values[name][:] = 32  # E4M3 0.125, a realistic cache scale
+            else:
+                values[name][:] = (
+                    1 if p.get("unit_scales", False) else np.abs(values[name]) + 0.01
+                )
     if kind == "attention_merge":
         parts = values["parts"].reshape(r, h, splits, d + 2)
         parts[:, :, :, -1] = np.abs(parts[:, :, :, -1]) + 1
@@ -279,7 +283,14 @@ def canonical_validation(kind, p, signature):
             blocks = (d + 127) // 128
             for source, cache, scales in (("keys", "kc", "ks"), ("values", "vc", "vs")):
                 src = values[source][live].reshape(-1, kh, d)
-                if quantized:
+                if nvfp4:
+                    from akas.quantization.kv.nvfp4.validation import encode
+
+                    for index, (slot, position) in enumerate(zip(slots_idx, pos_idx)):
+                        encoded, factors = encode(src[index])
+                        expected[cache][slot, :, position] = encoded
+                        expected[scales][slot, :, position] = factors
+                elif quantized:
                     encoded = np.empty((live.size, kh, d), dtype="uint8")
                     for block in range(blocks):
                         b0, b1 = (block * 128, min(d, (block + 1) * 128))
@@ -307,6 +318,12 @@ def canonical_validation(kind, p, signature):
         key = (cache, slot)
         if key not in decoded_cache:
             data = values[cache][slot]
+            factors = values[scales][slot]
+            if nvfp4:
+                from akas.quantization.kv.nvfp4.validation import decode
+
+                decoded_cache[key] = decode(data, factors).astype(compute_dtype)
+                return decoded_cache[key][:, :end]
             if quantized:
                 bits = (
                     data.view("uint8").reshape(kh, cap, d)
@@ -314,13 +331,12 @@ def canonical_validation(kind, p, signature):
                     else data
                 )
                 data = decode_storage(bits)
-            factors = values[scales][slot]
-            scales = (
+            factors = (
                 factors
                 if factors.shape[-1] == 1
                 else np.repeat(factors, 128, axis=-1)[..., :d]
             )
-            decoded_cache[key] = data.astype(compute_dtype) * scales
+            decoded_cache[key] = data.astype(compute_dtype) * factors
         return decoded_cache[key][:, :end]
 
     queries = values["q"].reshape(r, h, d).astype(compute_dtype)
@@ -575,8 +591,9 @@ def mapped_validation(kind, p, signature, *, mapping=None):
             values["lengths"][-1] = max(1, chunk - 1)
     if "ks" in values:
         rng = np.random.default_rng(29)
+        nvfp4 = p.get("kv_dtype") == "nvfp4"
         for name in ("kc", "vc"):
-            byte_shape = (*values[name].shape[:-1], d)
+            byte_shape = values[name].shape if nvfp4 else (*values[name].shape[:-1], d)
             period = 1048573
             tile = rng.integers(0, 72, period, dtype="uint8")
             tile |= rng.integers(0, 2, period, dtype="uint8") << 7
@@ -587,7 +604,10 @@ def mapped_validation(kind, p, signature, *, mapping=None):
                 else bits
             )
         for name in ("ks", "vs"):
-            values[name][:] = 0.125
+            if nvfp4:
+                values[name][:] = 32  # E4M3 0.125, a realistic cache scale
+            else:
+                values[name][:] = 0.125
     written_names = (
         (("q", "kc", "vc", "ks", "vs") if "ks" in values else ("q", "kc", "vc"))
         if kind == "attention_qkv"
@@ -644,6 +664,13 @@ def mapped_validation(kind, p, signature, *, mapping=None):
                         (k_out[idx], "kc", "ks"),
                         (v_out[idx], "vc", "vs"),
                     ):
+                        if p.get("kv_dtype") == "nvfp4":
+                            from akas.quantization.kv.nvfp4.validation import encode
+
+                            encoded, factors = encode(source)
+                            expected[cache][r_slot, :, p_pos] = encoded
+                            expected[metadata][r_slot, :, p_pos] = factors
+                            continue
                         encoded = np.empty((kh, d), dtype="uint8")
                         for block in range(d // 128):
                             part = source[:, block * 128 : (block + 1) * 128]
@@ -675,24 +702,34 @@ def mapped_validation(kind, p, signature, *, mapping=None):
             keys_all = values["kc"][request, :, :max_len]
             vals_all = values["vc"][request, :, :max_len]
             if keys_all.dtype in (np.uint8, np.uint32):
-                k_bits = (
-                    keys_all.view("uint8").reshape(kh, max_len, d)
-                    if keys_all.dtype == np.uint32
-                    else keys_all
-                )
-                v_bits = (
-                    vals_all.view("uint8").reshape(kh, max_len, d)
-                    if vals_all.dtype == np.uint32
-                    else vals_all
-                )
-                keys_all = rounded(
-                    decode_storage(k_bits)
-                    * np.repeat(values["ks"][request, :, :max_len], 128, axis=-1)
-                )
-                vals_all = rounded(
-                    decode_storage(v_bits)
-                    * np.repeat(values["vs"][request, :, :max_len], 128, axis=-1)
-                )
+                if p.get("kv_dtype") == "nvfp4":
+                    from akas.quantization.kv.nvfp4.validation import decode
+
+                    keys_all = rounded(
+                        decode(keys_all, values["ks"][request, :, :max_len])
+                    )
+                    vals_all = rounded(
+                        decode(vals_all, values["vs"][request, :, :max_len])
+                    )
+                else:
+                    k_bits = (
+                        keys_all.view("uint8").reshape(kh, max_len, d)
+                        if keys_all.dtype == np.uint32
+                        else keys_all
+                    )
+                    v_bits = (
+                        vals_all.view("uint8").reshape(kh, max_len, d)
+                        if vals_all.dtype == np.uint32
+                        else vals_all
+                    )
+                    keys_all = rounded(
+                        decode_storage(k_bits)
+                        * np.repeat(values["ks"][request, :, :max_len], 128, axis=-1)
+                    )
+                    vals_all = rounded(
+                        decode_storage(v_bits)
+                        * np.repeat(values["vs"][request, :, :max_len], 128, axis=-1)
+                    )
             keys_all, vals_all = (
                 keys_all.astype("float64"),
                 vals_all.astype("float64"),
@@ -746,9 +783,8 @@ def mapped_validation(kind, p, signature, *, mapping=None):
     if kind == "attention_qkv" and "ks" in expected:
 
         def check_kc(actual, reference):
-            act_u8 = actual.view("uint8").reshape(expected["kc"].shape[:-1] + (d,))
-            ref_u8 = reference.view("uint8").reshape(expected["kc"].shape[:-1] + (d,))
-            diff = np.abs(act_u8.astype("int16") - ref_u8.astype("int16"))
+            act_u8 = actual.view("uint8").reshape(expected["kc"].shape[:-1] + (-1,))
+            ref_u8 = reference.view("uint8").reshape(expected["kc"].shape[:-1] + (-1,))
             mask = np.zeros(act_u8.shape[:-1], dtype=bool)
             live_rows = np.flatnonzero(values["active"][:rows])
             if live_rows.size:
@@ -759,7 +795,13 @@ def mapped_validation(kind, p, signature, *, mapping=None):
                 ] = True
             np.testing.assert_array_equal(act_u8[~mask], ref_u8[~mask])
             if np.any(mask):
-                np.testing.assert_array_less(diff[mask], 4)
+                if nvfp4:
+                    _check_nvfp4_payload(act_u8[mask], ref_u8[mask])
+                else:
+                    diff = np.abs(
+                        act_u8[mask].astype("int16") - ref_u8[mask].astype("int16")
+                    )
+                    np.testing.assert_array_less(diff, 4)
 
         comparators["kc"] = check_kc
     if kind == "attention":
@@ -783,6 +825,96 @@ def mapped_validation(kind, p, signature, *, mapping=None):
     )
 
 
+def _split_projection_comparator(values, p, rounded, *, query, chunk):
+    """Check BF16 rounding ties without changing the downstream tolerance."""
+    import numpy as np
+    from akas.validation import ValidationCase
+
+    rtol, atol = ValidationCase.rtol, ValidationCase.atol
+    depth = values["w"].size
+    if not query:
+        slots = values["kc"].shape[0]
+        cache_rows = np.full((slots, p["capacity"]), -1, dtype="int32")
+        active = np.flatnonzero(values["active"])
+        cache_rows[active // chunk, values["positions"][active]] = active
+
+    def compare(actual, expected):
+        actual_flat, expected_flat = actual.reshape(-1), expected.reshape(-1)
+        for start in range(0, actual.size, 4_194_304):
+            stop = start + 4_194_304
+            mismatches = ~np.isclose(
+                actual_flat[start:stop], expected_flat[start:stop], rtol=rtol, atol=atol
+            )
+            for flat in start + np.flatnonzero(mismatches):
+                index = np.unravel_index(flat, actual.shape)
+                if query:
+                    row, head, channel = index
+                else:
+                    slot, head, position, channel = index
+                    row = cache_rows[slot, position]
+                if row >= 0 and values["active"][row]:
+                    offset = head * depth * (2 if query else 1)
+                    source = rounded(
+                        values["projection"][row, offset : offset + depth]
+                    ).astype("float64")
+                    lanes = (
+                        [channel, (channel + 32) % 64] if channel < 64 else [channel]
+                    )
+                    exact = (
+                        source[lanes]
+                        / np.sqrt(np.mean(source * source) + p["eps"])
+                        * (1 + values["w"][lanes].astype("float64"))
+                    )
+                    # Bound FP32 tree-reduction, inverse square root and products
+                    # before rounding either of the rotary operands to BF16.
+                    error = np.finfo(np.float32).eps * (depth.bit_length() + 8)
+                    neighbors = rounded(
+                        exact[:, None] * (1 + error * np.array([-1, 1]))
+                    )
+                    if np.any(neighbors[:, 0] != neighbors[:, 1]):
+                        alternatives = neighbors[0]
+                        if channel < 64:
+                            angle = values["positions"][row] * p["theta"] ** (
+                                -2 * (channel % 32) / 64
+                            )
+                            sine = np.sin(angle) * (-1 if channel < 32 else 1)
+                            alternatives = rounded(
+                                alternatives[:, None] * np.cos(angle)
+                                + neighbors[1][None, :] * sine
+                            )
+                        if np.isclose(
+                            actual_flat[flat], alternatives, rtol=rtol, atol=atol
+                        ).any():
+                            continue
+                raise AssertionError(
+                    f"split attention projection differs at {index}: "
+                    f"{actual_flat[flat]} != {expected_flat[flat]}"
+                )
+
+    return compare
+
+
+def _check_nvfp4_payload(actual, reference):
+    """Allow one E2M1 magnitude step per nibble for fused FP32 projections.
+
+    Q/K normalization and rotary rounding can move a value across one
+    quantization boundary relative to the independent NumPy oracle.  Signs and
+    the other code must still agree exactly; raw byte distances are not a valid
+    substitute because a one-step high-nibble difference has distance 16.
+    """
+    import numpy as np
+
+    actual = np.asarray(actual, dtype=np.uint8)
+    reference = np.asarray(reference, dtype=np.uint8)
+    np.testing.assert_array_equal(actual & 0x88, reference & 0x88)
+    for shift in (0, 4):
+        difference = np.abs(
+            ((actual >> shift) & 7).astype("int16")
+            - ((reference >> shift) & 7).astype("int16")
+        )
+        np.testing.assert_array_less(difference, 2)
+
+
 def split_validation(kind, p, signature):
     """Split projection preparation and partitioned BF16/FP8 attention."""
     import numpy as np
@@ -801,7 +933,11 @@ def split_validation(kind, p, signature):
         if rows > 1:
             values["active"][-1] = 0
     if "positions" in values:
-        values["positions"][:] = np.minimum(np.arange(rows) * 7, p["capacity"] - 1)
+        if kind == "attention_kv" and chunk > 1:
+            starts = np.linspace(0, p["capacity"] - chunk, rows // chunk, dtype="int32")
+            values["positions"][:] = (starts[:, None] + np.arange(chunk)).reshape(-1)
+        else:
+            values["positions"][:] = np.minimum(np.arange(rows) * 7, p["capacity"] - 1)
     if "stats" in values:
         values["stats"][..., 1] = np.abs(values["stats"][..., 1]) + 1
     rng = np.random.default_rng(41)
@@ -815,6 +951,7 @@ def split_validation(kind, p, signature):
         if name in values:
             values[name][:] = 0.125
     expected = {name: value.copy() for name, value in values.items()}
+    comparators = {}
     if kind in ("attention_q", "attention_kv"):
         d = values["w"].size
         query = kind == "attention_q"
@@ -826,12 +963,13 @@ def split_validation(kind, p, signature):
                         expected["q"][row, head] = 0
                     continue
                 offset = head * d * (2 if query else 1)
-                x = rounded(values["projection"][row, offset : offset + d]).astype(
-                    "float64"
+                x = rounded(values["projection"][row, offset : offset + d])
+                # The projection rounds the FP32 normalization result to BF16
+                # before applying RoPE. Preserve that rounding boundary near ties.
+                inverse_rms = np.float32(1) / np.sqrt(
+                    np.mean(x * x) + np.float32(p["eps"])
                 )
-                normalized = rounded(
-                    x / np.sqrt(np.mean(x * x) + p["eps"]) * (1 + values["w"])
-                )
+                normalized = rounded(x * inverse_rms * (1 + values["w"]))
                 angle = values["positions"][row] * p["theta"] ** (
                     -2 * np.arange(32) / 64
                 )
@@ -849,7 +987,13 @@ def split_validation(kind, p, signature):
                     (out, "kc", "ks"),
                     (channels, "vc", "vs"),
                 ):
-                    if values[cache].dtype == np.uint8:
+                    if p.get("kv_dtype") == "nvfp4":
+                        from akas.quantization.kv.nvfp4.validation import encode
+
+                        encoded, factors = encode(source)
+                        expected[cache][slot, head, position] = encoded
+                        expected[metadata][slot, head, position] = factors
+                    elif values[cache].dtype == np.uint8:
                         for block in range(d // 128):
                             part = source[block * 128 : (block + 1) * 128]
                             scale = np.maximum(
@@ -861,6 +1005,22 @@ def split_validation(kind, p, signature):
                             ] = encode_storage(part / scale)
                     else:
                         expected[cache][slot, head, position] = source
+        output = "q" if query else "kc"
+        if values[output].dtype.kind == "f":
+            comparators[output] = _split_projection_comparator(
+                values, p, rounded, query=query, chunk=chunk
+            )
+        if p.get("kv_dtype") == "nvfp4":
+
+            def quantized_scales(actual, reference):
+                np.testing.assert_array_less(
+                    np.abs(actual.astype("int16") - reference.astype("int16")), 4
+                )
+
+            comparators["kc"] = _check_nvfp4_payload
+            comparators["vc"] = _check_nvfp4_payload
+            comparators["ks"] = quantized_scales
+            comparators["vs"] = quantized_scales
     elif kind == "attention_partial":
         heads, d = values["q"].shape[1:]
         kh, splits = (values["kc"].shape[1], p.get("splits", 16))
@@ -883,20 +1043,36 @@ def split_validation(kind, p, signature):
                             for name in ("kc", "vc")
                         ]
                         if keys.dtype == np.uint8:
-                            keys = decode_storage(keys) * np.repeat(
-                                values["ks"][
-                                    row, cache_head, tile : min(tile + 64, end)
-                                ],
-                                128,
-                                axis=1,
-                            )
-                            vals = decode_storage(vals) * np.repeat(
-                                values["vs"][
-                                    row, cache_head, tile : min(tile + 64, end)
-                                ],
-                                128,
-                                axis=1,
-                            )
+                            if p.get("kv_dtype") == "nvfp4":
+                                from akas.quantization.kv.nvfp4.validation import decode
+
+                                keys = decode(
+                                    keys,
+                                    values["ks"][
+                                        row, cache_head, tile : min(tile + 64, end)
+                                    ],
+                                )
+                                vals = decode(
+                                    vals,
+                                    values["vs"][
+                                        row, cache_head, tile : min(tile + 64, end)
+                                    ],
+                                )
+                            else:
+                                keys = decode_storage(keys) * np.repeat(
+                                    values["ks"][
+                                        row, cache_head, tile : min(tile + 64, end)
+                                    ],
+                                    128,
+                                    axis=1,
+                                )
+                                vals = decode_storage(vals) * np.repeat(
+                                    values["vs"][
+                                        row, cache_head, tile : min(tile + 64, end)
+                                    ],
+                                    128,
+                                    axis=1,
+                                )
                         scores = (
                             rounded(keys).astype("float64")
                             @ values["q"][row, head].astype("float64")
@@ -933,7 +1109,7 @@ def split_validation(kind, p, signature):
                 )
     else:
         raise ValueError(f"missing split attention reference: {kind}")
-    return ValidationCase(values, expected)
+    return ValidationCase(values, expected, comparators=comparators)
 
 
 def validation(kind, parameters, signature):
@@ -976,8 +1152,21 @@ def validation(kind, parameters, signature):
                 if name != "mapping"
             }
 
+        nvfp4 = parameters.get("kv_dtype") == "nvfp4"
+        rtol, atol = (0.05, 0.05) if nvfp4 else (case.rtol, case.atol)
+        comparators = dict(case.comparators)
+        if nvfp4:
+
+            def compare_output(actual, reference):
+                np.testing.assert_allclose(actual, reference, rtol=rtol, atol=atol)
+
+            comparators["out"] = compare_output
         return ValidationCase(
-            restore(case.arguments), restore(case.expected), case.rtol, case.atol
+            restore(case.arguments),
+            restore(case.expected),
+            rtol,
+            atol,
+            comparators,
         )
     return canonical_validation(kind, parameters, signature)
 
@@ -1715,6 +1904,10 @@ def relative_cache_validation(kind, p, signature):
     )
     slots = rows // chunk
     bases = np.arange(slots) * max(capacity // 2, 1)
+    if kind == "relative_decode_grouped" and rows == 1:
+        # Exercise contiguous cached tiles, the current token, and ring wrap
+        # at the local window size. Large caches also retain inactive tiles.
+        bases[0] = min(capacity, 4096) + p["tile"] // 2
     values["positions"][:] = (bases[:, None] + np.arange(chunk)).reshape(-1)
     values["enabled"][:] = 1
     if slots > 1:
@@ -1782,8 +1975,33 @@ def relative_cache_validation(kind, p, signature):
                 out[row, head, split, :depth] = probabilities @ vectors
                 out[row, head, split, depth] = peak
                 out[row, head, split, depth + 1] = np.exp(all_logits - peak).sum()
+    expected = {**values, "out": out.reshape(-1)}
+
+    def compare(actual, expected_out):
+        actual = actual.reshape(rows, h, splits, depth + 2)
+        expected_out = expected_out.reshape(rows, h, splits, depth + 2)
+        # Empty splits carry only the sentinel max/denominator. Their value
+        # payload is dead storage and is not read by the merge.
+        np.testing.assert_allclose(
+            actual[..., depth:],
+            expected_out[..., depth:],
+            rtol=2e-5,
+            atol=2e-5,
+        )
+        live = expected_out[..., depth] > -1e29
+        np.testing.assert_allclose(
+            actual[..., :depth][live],
+            expected_out[..., :depth][live],
+            rtol=2e-5,
+            atol=2e-5,
+        )
+
     return ValidationCase(
-        values, {**values, "out": out.reshape(-1)}, atol=2e-5, rtol=2e-5
+        values,
+        expected,
+        atol=2e-5,
+        rtol=2e-5,
+        comparators={"out": compare},
     )
 
 
@@ -1812,27 +2030,40 @@ def relative_prefill_validation(kind, p, signature):
     relative = values["relative"].reshape(r, heads, p["relative_dim"]).astype("float64")
     sinks = bf16(values["sinks"])
     out = np.zeros((r, heads, depth), dtype="float32")
-    for row in np.flatnonzero(values["enabled"]):
-        slot = row // chunk
-        position = values["positions"][row]
-        live = np.arange(max(0, position + 1 - cap), position + 1)
-        cached = live[live < bases[slot]] % cap
-        fresh = live[live >= bases[slot]] - bases[slot] + slot * chunk
-        distances = position - live
-        relative_mask = distances < p["extent"]
+    for slot, base in enumerate(bases):
+        start = slot * chunk
+        rows = np.flatnonzero(values["enabled"][start : start + chunk]) + start
+        if not rows.size:
+            continue
+        positions = values["positions"][rows]
+        live = np.arange(max(0, positions.min() + 1 - cap), positions.max() + 1)
+        cached = live[live < base] % cap
+        fresh = live[live >= base] - base + start
         for head in range(heads):
             kh = head // (heads // kv_heads)
             keys = np.concatenate(
                 (values["kc"][slot, kh, cached], current_k[fresh, kh])
-            )
-            vec = np.concatenate((values["vc"][slot, kh, cached], current_v[fresh, kh]))
-            logits = keys @ query[row, head] / np.sqrt(depth)
-            logits[relative_mask] += (
-                relative[row, head] @ values["weights"][:, distances[relative_mask]]
-            )
-            peak = max(logits.max(), sinks[row, head])
-            prob = np.exp(logits - peak)
-            out[row, head] = prob @ vec / (prob.sum() + np.exp(sinks[row, head] - peak))
+            ).astype("float64")
+            vectors = np.concatenate(
+                (values["vc"][slot, kh, cached], current_v[fresh, kh])
+            ).astype("float64")
+            # Share cache gathers across queries, with bounded score workspace.
+            for first in range(0, rows.size, 32):
+                batch = rows[first : first + 32]
+                distances = positions[first : first + 32, None] - live
+                valid = (distances >= 0) & (distances < cap)
+                logits = query[batch, head] @ keys.T / np.sqrt(depth)
+                bias = relative[batch, head] @ values["weights"]
+                row_index, key_index = np.nonzero(valid & (distances < p["extent"]))
+                logits[row_index, key_index] += bias[
+                    row_index, distances[row_index, key_index]
+                ]
+                logits[~valid] = -np.inf
+                sink = sinks[batch, head]
+                peak = np.maximum(logits.max(axis=1), sink)
+                prob = np.exp(logits - peak[:, None])
+                denominator = prob.sum(axis=1) + np.exp(sink - peak)
+                out[batch, head] = (prob @ vectors) / denominator[:, None]
     return ValidationCase(
         values, {**values, "out": out.reshape(values["q"].shape)}, atol=2e-4, rtol=0.008
     )

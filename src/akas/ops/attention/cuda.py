@@ -3397,6 +3397,210 @@ def kv_quantized(spec: KernelSpec, schedule: Mapping[str, object]):
     return compute
 
 
+def quantized_nvfp4(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Prefill attention with packed NVFP4 K/V and tile-reused scales."""
+    from akas.quantization.kv import get
+    from akas.quantization.kv.nvfp4.kernel import macros
+
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    _, e2m1_decode, _ = macros()
+    codec = get("nvfp4").bind(
+        (p.get("pool", p.get("slots", p.get("r", 1))), 2, p["capacity"], 256),
+        provider="cuda",
+    )
+    payload, scales = codec.storage.buffers
+    slots, chunk = (p["slots"], p["chunk"])
+    rows = slots * chunk
+    d, cap = 256, p["capacity"]
+    qrows, kvrows = (p.get("query_rows", 64), p.get("key_rows", 32))
+    token_rows = qrows // 8
+    policy = T.GemmWarpPolicy.FullRow if qrows >= 128 else T.GemmWarpPolicy.Square
+
+    @kernel
+    def compute(
+        q: Tensor((rows, 16, d), "bfloat16"),
+        kc: Tensor(payload.shape, payload.dtype),
+        vc: Tensor(payload.shape, payload.dtype),
+        ks: Tensor(scales.shape, scales.dtype),
+        vs: Tensor(scales.shape, scales.dtype),
+        projection: Tensor((rows, 8192), "float32"),
+        positions: Tensor((slots,), "int32"),
+        lengths: Tensor((slots,), "int32"),
+    ) -> Tensor((rows, 4096), "bfloat16"):
+        out = output((rows, 4096), "bfloat16")
+        with T.Kernel(slots, 2, T.ceildiv(chunk, token_rows), threads=256) as (
+            slot,
+            head,
+            tile,
+        ):
+            if tile * token_rows < lengths[slot]:
+                query = T.alloc_shared((qrows, d), "bfloat16")
+                key = T.alloc_shared((kvrows, d), "bfloat16")
+                value = T.alloc_shared((kvrows, d), "bfloat16")
+                key_scales = T.alloc_shared((kvrows, d // 16), "float32")
+                value_scales = T.alloc_shared((kvrows, d // 16), "float32")
+                prob = T.alloc_shared((qrows, kvrows), "bfloat16")
+                scores = T.alloc_fragment((qrows, kvrows), "float32")
+                result = T.alloc_fragment((qrows, d), "float32")
+                maximum = T.alloc_fragment((qrows,), "float32")
+                previous = T.alloc_fragment((qrows,), "float32")
+                factor = T.alloc_fragment((qrows,), "float32")
+                normalizer = T.alloc_fragment((qrows,), "float32")
+                total = T.alloc_fragment((qrows,), "float32")
+                T.clear(result)
+                T.clear(normalizer)
+                T.fill(maximum, -T.infinity("float32"))
+                for i, j in T.Parallel(qrows, d):
+                    local = tile * token_rows + i // 8
+                    query[i, j] = T.if_then_else(
+                        local < lengths[slot],
+                        q[
+                            slot * chunk + T.min(local, chunk - 1),
+                            head * 8 + i % 8,
+                            j,
+                        ],
+                        0,
+                    )
+                count = positions[slot] + T.min(
+                    lengths[slot], tile * token_rows + token_rows
+                )
+                for step in T.serial(T.ceildiv(count, kvrows)):
+                    start = step * kvrows
+                    for i, block in T.Parallel(kvrows, d // 16):
+                        index = start + i
+                        valid = index < count
+                        key_scales[i, block] = T.if_then_else(
+                            valid,
+                            T.call_extern(
+                                "float32",
+                                "tensor_decode_e4m3",
+                                T.cast(
+                                    ks[
+                                        slot,
+                                        head,
+                                        T.min(index, cap - 1),
+                                        block,
+                                    ],
+                                    "uint32",
+                                ),
+                            ),
+                            0,
+                        )
+                        value_scales[i, block] = T.if_then_else(
+                            valid,
+                            T.call_extern(
+                                "float32",
+                                "tensor_decode_e4m3",
+                                T.cast(
+                                    vs[
+                                        slot,
+                                        head,
+                                        T.min(index, cap - 1),
+                                        block,
+                                    ],
+                                    "uint32",
+                                ),
+                            ),
+                            0,
+                        )
+                    T.sync_threads()
+                    for i, block, pair in T.Parallel(kvrows, d // 16, 8):
+                        index = start + i
+                        valid = index < count
+                        key_byte = T.cast(
+                            kc[
+                                slot,
+                                head,
+                                T.min(index, cap - 1),
+                                block * 8 + pair,
+                            ],
+                            "int32",
+                        )
+                        value_byte = T.cast(
+                            vc[
+                                slot,
+                                head,
+                                T.min(index, cap - 1),
+                                block * 8 + pair,
+                            ],
+                            "int32",
+                        )
+                        key[i, block * 16 + pair * 2] = T.if_then_else(
+                            valid,
+                            e2m1_decode(key_byte & 15) * key_scales[i, block],
+                            0,
+                        )
+                        key[i, block * 16 + pair * 2 + 1] = T.if_then_else(
+                            valid,
+                            e2m1_decode((key_byte >> 4) & 15) * key_scales[i, block],
+                            0,
+                        )
+                        value[i, block * 16 + pair * 2] = T.if_then_else(
+                            valid,
+                            e2m1_decode(value_byte & 15) * value_scales[i, block],
+                            0,
+                        )
+                        value[i, block * 16 + pair * 2 + 1] = T.if_then_else(
+                            valid,
+                            e2m1_decode((value_byte >> 4) & 15)
+                            * value_scales[i, block],
+                            0,
+                        )
+                    T.sync_threads()
+                    T.gemm(
+                        query,
+                        key,
+                        scores,
+                        transpose_B=True,
+                        clear_accum=True,
+                        policy=policy,
+                    )
+                    T.copy(maximum, previous)
+                    for i, j in T.Parallel(qrows, kvrows):
+                        valid = (
+                            step * kvrows + j
+                            <= positions[slot] + tile * token_rows + i // 8
+                        ) & (step * kvrows + j < count)
+                        scores[i, j] = T.if_then_else(
+                            valid, scores[i, j] / 16, -T.infinity("float32")
+                        )
+                    T.reduce_max(scores, maximum, dim=1, clear=False)
+                    for i in T.Parallel(qrows):
+                        factor[i] = T.exp(previous[i] - maximum[i])
+                    for i, j in T.Parallel(qrows, kvrows):
+                        scores[i, j] = T.exp(scores[i, j] - maximum[i])
+                    T.reduce_sum(scores, total, dim=1)
+                    for i in T.Parallel(qrows):
+                        normalizer[i] = normalizer[i] * factor[i] + total[i]
+                    for i, j in T.Parallel(qrows, d):
+                        result[i, j] *= factor[i]
+                    T.copy(scores, prob)
+                    T.gemm(prob, value, result, policy=policy)
+                for i, j in T.Parallel(qrows, d):
+                    local = tile * token_rows + i // 8
+                    if local < lengths[slot]:
+                        row = slot * chunk + local
+                        gate = T.cast(
+                            T.cast(
+                                projection[row, (head * 8 + i % 8) * 512 + d + j],
+                                "bfloat16",
+                            ),
+                            "float32",
+                        )
+                        normalized = T.cast(
+                            T.cast(result[i, j] / normalizer[i], "bfloat16"),
+                            "float32",
+                        )
+                        out[row, (head * 8 + i % 8) * d + j] = normalized / (
+                            1 + T.exp(-gate)
+                        )
+        return out
+
+    return compute
+
+
 def qkv_mapped_fp8(spec: KernelSpec, schedule: Mapping[str, object]):
     from akas.quantization.kv import get
 
@@ -4028,6 +4232,73 @@ def window_grouped(spec, schedule):
     return compute
 
 
+def window_merge_streamed(spec, schedule):
+    """Bound scratch by column tiles while retaining the split reduction order."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, heads, depth, splits = (p[name] for name in ("r", "h", "d", "splits"))
+    columns = p.get("columns", 16)
+    threads = 128
+    split_layout = T.Fragment((threads, columns), forward_fn=lambda i, j: (i, j))
+    stride = depth + 2
+    parts_shape = (rows * heads * splits * stride,)
+    out_shape = (rows * heads * depth,)
+
+    @kernel
+    def compute(
+        parts: Tensor(parts_shape, "float32"),
+        enabled: Tensor((rows,), "int32"),
+    ) -> Tensor(out_shape, "float32"):
+        out = output(out_shape, "float32", position=1)
+        with T.Kernel(rows * heads, depth // columns, threads=threads) as (head, tile):
+            if enabled[head // heads] != 0:
+                begin = head * splits * stride
+                maxima = T.alloc_fragment((splits,), "float32")
+                maximum = T.alloc_fragment((1,), "float32")
+                sums = T.alloc_fragment((splits,), "float32")
+                normalizer = T.alloc_fragment((1,), "float32")
+                live = T.alloc_fragment((splits,), "int32")
+                stop = T.alloc_fragment((1,), "int32")
+                factors = T.alloc_shared((splits,), "float32")
+                subtotal = T.alloc_fragment((threads, columns), "float32")
+                result = T.alloc_fragment((columns,), "float32")
+                T.annotate_layout({subtotal: split_layout})
+                for i in T.Parallel(splits):
+                    maxima[i] = parts[begin + i * stride + depth]
+                T.reduce_max(maxima, maximum, dim=0)
+                for i in T.Parallel(splits):
+                    factor = T.exp(maxima[i] - maximum[0])
+                    factors[i] = factor
+                    sums[i] = parts[begin + i * stride + depth + 1] * factor
+                    live[i] = T.if_then_else(factor != 0, i + 1, 0)
+                T.reduce_max(live, stop, dim=0)
+                T.reduce_sum(sums, normalizer, dim=0)
+                T.sync_threads()
+                T.clear(subtotal)
+                for step in T.serial(T.ceildiv(stop[0], threads)):
+                    for lane, j in T.Parallel(threads, columns):
+                        i = step * threads + lane
+                        if i < stop[0]:
+                            subtotal[lane, j] = T.call_extern(
+                                "float32",
+                                "__fmaf_rn",
+                                parts[begin + i * stride + tile * columns + j],
+                                factors[i],
+                                subtotal[lane, j],
+                            )
+                T.reduce_sum(subtotal, result, dim=0)
+                for j in T.Parallel(columns):
+                    column = tile * columns + j
+                    out[head * depth + column] = result[j] / T.max(normalizer[0], 1e-30)
+            else:
+                for j in T.Parallel(columns):
+                    out[head * depth + tile * columns + j] = 0.0
+        return out
+
+    return compute
+
+
 def relative_prefill_attention(spec, schedule):
     """Tile causal relative-bias attention over multiple queries per head."""
     import tilelang.language as T
@@ -4153,6 +4424,174 @@ def relative_prefill_attention(spec, schedule):
     return compute
 
 
+def relative_prefill_contiguous(spec, schedule):
+    """Reuse contiguous cache tiles across the query heads of a KV head."""
+    import tilelang.language as T
+
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, chunk, heads, kv_heads, depth, capacity = (
+        p[name] for name in ("r", "chunk", "h", "kh", "d", "capacity")
+    )
+    relative_dim, extent = p["relative_dim"], p["extent"]
+    slots = rows // chunk
+    heads_per_kv = heads // kv_heads
+    group = heads_per_kv if p.get("reuse_kv", False) else 1
+    query_rows = p.get("query_rows", 16)
+    key_rows = p.get("key_rows", 64)
+    queries = query_rows * (1 << (group - 1).bit_length())
+    cache_shape = (slots, kv_heads, capacity, depth)
+    q_shape = (rows, heads * depth)
+    kv_shape = (rows, kv_heads * depth)
+    scale = depth**-0.5
+
+    @kernel
+    def compute(
+        q: Tensor(q_shape, "float32"),
+        k: Tensor(kv_shape, "float32"),
+        v: Tensor(kv_shape, "float32"),
+        kc: Tensor(cache_shape, "bfloat16"),
+        vc: Tensor(cache_shape, "bfloat16"),
+        relative: Tensor((rows, heads * relative_dim), "float32"),
+        weights: Tensor((relative_dim, extent), "bfloat16"),
+        sinks: Tensor((rows, heads), "float32"),
+        positions: Tensor((rows,), "int32"),
+        enabled: Tensor((rows,), "int32"),
+    ) -> Tensor(q_shape, "float32"):
+        out = output(q_shape, "float32")
+        with T.Kernel(
+            T.ceildiv(chunk, query_rows), heads // group, slots, threads=128
+        ) as (
+            block,
+            head_group,
+            slot,
+        ):
+            qstart = block * query_rows
+            first_row = slot * chunk + qstart
+            past = positions[slot * chunk]
+            first = positions[first_row]
+            last = positions[slot * chunk + T.min(qstart + query_rows - 1, chunk - 1)]
+            earliest = T.max(0, past + qstart + 1 - capacity)
+            head_base = head_group * group
+            kv_head = head_base // heads_per_kv
+            query = T.alloc_shared((queries, depth), "bfloat16")
+            keys = T.alloc_shared((key_rows, depth), "bfloat16")
+            values = T.alloc_shared((key_rows, depth), "bfloat16")
+            probability = T.alloc_shared((queries, key_rows), "bfloat16")
+            scores = T.alloc_fragment((queries, key_rows), "float32")
+            result = T.alloc_fragment((queries, depth), "float32")
+            maximum = T.alloc_fragment((queries,), "float32")
+            previous = T.alloc_fragment((queries,), "float32")
+            rescale = T.alloc_fragment((queries,), "float32")
+            denominator = T.alloc_fragment((queries,), "float32")
+            total = T.alloc_fragment((queries,), "float32")
+
+            for i, d in T.Parallel(queries, depth):
+                offset = qstart + i % query_rows
+                row = slot * chunk + T.min(offset, chunk - 1)
+                head = head_base + T.min(i // query_rows, group - 1)
+                query[i, d] = T.if_then_else(
+                    i < group * query_rows and offset < chunk,
+                    q[row, head * depth + d],
+                    0.0,
+                )
+            for i in T.Parallel(queries):
+                row = slot * chunk + T.min(qstart + i % query_rows, chunk - 1)
+                head = head_base + T.min(i // query_rows, group - 1)
+                maximum[i] = T.cast(T.cast(sinks[row, head], "bfloat16"), "float32")
+                denominator[i] = 1
+            T.clear(result)
+
+            if enabled[first_row] != 0:
+                for step in T.serial(T.ceildiv(last + 1 - earliest, key_rows)):
+                    start = earliest + step * key_rows
+                    cached = start % capacity
+                    if (
+                        start + key_rows <= T.min(past, last + 1)
+                        and cached + key_rows <= capacity
+                    ):
+                        T.copy(kc[slot, kv_head, cached : cached + key_rows, :], keys)
+                        T.copy(vc[slot, kv_head, cached : cached + key_rows, :], values)
+                    else:
+                        for j, d in T.Parallel(key_rows, depth):
+                            position = start + j
+                            if position > last:
+                                keys[j, d] = 0
+                                values[j, d] = 0
+                            elif position < past:
+                                keys[j, d] = kc[slot, kv_head, position % capacity, d]
+                                values[j, d] = vc[slot, kv_head, position % capacity, d]
+                            else:
+                                source = slot * chunk + position - past
+                                keys[j, d] = k[source, kv_head * depth + d]
+                                values[j, d] = v[source, kv_head * depth + d]
+                    T.gemm(query, keys, scores, transpose_B=True, clear_accum=True)
+                    T.copy(maximum, previous)
+                    if (
+                        start >= last + 1 - capacity
+                        and start + key_rows <= first + 1 - extent
+                    ):
+                        # Every key is visible and beyond the relative-bias range.
+                        for i, j in T.Parallel(queries, key_rows):
+                            offset = qstart + i % query_rows
+                            row = slot * chunk + T.min(offset, chunk - 1)
+                            scores[i, j] = T.if_then_else(
+                                i < group * query_rows
+                                and offset < chunk
+                                and enabled[row] != 0,
+                                scores[i, j] * scale + 0.0,
+                                -1e30,
+                            )
+                    else:
+                        for i, j in T.Parallel(queries, key_rows):
+                            offset = qstart + i % query_rows
+                            row = slot * chunk + T.min(offset, chunk - 1)
+                            head = head_base + T.min(i // query_rows, group - 1)
+                            distance = positions[row] - start - j
+                            if (
+                                i < group * query_rows
+                                and offset < chunk
+                                and enabled[row] != 0
+                                and 0 <= distance
+                                and distance < capacity
+                            ):
+                                bias = T.alloc_var("float32")
+                                bias = 0
+                                if distance < extent:
+                                    for d in T.unroll(relative_dim):
+                                        bias += relative[
+                                            row, head * relative_dim + d
+                                        ] * T.cast(weights[d, distance], "float32")
+                                scores[i, j] = scores[i, j] * scale + bias
+                            else:
+                                scores[i, j] = -1e30
+                    T.reduce_max(scores, maximum, dim=1, clear=False)
+                    for i in T.Parallel(queries):
+                        rescale[i] = T.exp(previous[i] - maximum[i])
+                    for i, j in T.Parallel(queries, key_rows):
+                        scores[i, j] = T.exp(scores[i, j] - maximum[i])
+                    T.reduce_sum(scores, total, dim=1)
+                    for i in T.Parallel(queries):
+                        denominator[i] = denominator[i] * rescale[i] + total[i]
+                    for i, d in T.Parallel(queries, depth):
+                        result[i, d] *= rescale[i]
+                    T.copy(scores, probability)
+                    T.gemm(probability, values, result)
+
+            for i, d in T.Parallel(queries, depth):
+                offset = qstart + i % query_rows
+                if i < group * query_rows and offset < chunk:
+                    row = slot * chunk + offset
+                    head = head_base + i // query_rows
+                    out[row, head * depth + d] = T.if_then_else(
+                        enabled[row] != 0, result[i, d] / denominator[i], 0.0
+                    )
+        return out
+
+    return compute
+
+
 def relative_decode_grouped(spec, schedule):
     """Share one BF16 cache tile across a group of query heads in decode."""
     import tilelang.language as T
@@ -4269,6 +4708,256 @@ def relative_decode_grouped(spec, schedule):
                     out[base + depth + 1] = denominator[i] + T.if_then_else(
                         split == 0, T.exp(sink - maximum[i]), 0.0
                     )
+        return out
+
+    return compute
+
+
+def relative_decode_live_splits(spec, schedule):
+    """Initialize empty key partitions without running their attention products."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, heads, kv_heads, depth, capacity = (
+        p[name] for name in ("r", "h", "kh", "d", "capacity")
+    )
+    relative_dim, extent, tile, splits = (
+        p[name] for name in ("relative_dim", "extent", "tile", "splits")
+    )
+    group = heads // kv_heads
+    queries = ((group + 15) // 16) * 16
+    cache = (rows, kv_heads, capacity, depth)
+    partials = (rows * heads * splits * (depth + 2),)
+
+    @kernel
+    def compute(
+        q: Tensor((rows, heads * depth), "float32"),
+        k: Tensor((rows, kv_heads * depth), "float32"),
+        v: Tensor((rows, kv_heads * depth), "float32"),
+        kc: Tensor(cache, "bfloat16"),
+        vc: Tensor(cache, "bfloat16"),
+        relative: Tensor((rows, heads * relative_dim), "float32"),
+        weights: Tensor((relative_dim, extent), "bfloat16"),
+        sinks: Tensor((rows, heads), "float32"),
+        positions: Tensor((rows,), "int32"),
+        enabled: Tensor((rows,), "int32"),
+    ) -> Tensor(partials, "float32"):
+        out = output(partials, "float32")
+        with T.Kernel(kv_heads, splits, rows, threads=128) as (kv_head, split, row):
+            current = positions[row]
+            start = T.max(current + 1 - capacity, 0) + split * tile
+            cache_start = start % capacity
+            if enabled[row] == 0 or (split != 0 and start > current):
+                for i in T.Parallel(group):
+                    head = kv_head * group + i
+                    base = ((row * heads + head) * splits + split) * (depth + 2)
+                    out[base + depth] = -1e30
+                    out[base + depth + 1] = 0.0
+            else:
+                query = T.alloc_shared((queries, depth), "bfloat16")
+                keys = T.alloc_shared((tile, depth), "bfloat16")
+                values = T.alloc_shared((tile, depth), "bfloat16")
+                probabilities = T.alloc_shared((queries, tile), "bfloat16")
+                scores = T.alloc_fragment((queries, tile), "float32")
+                result = T.alloc_fragment((queries, depth), "float32")
+                maximum = T.alloc_fragment((queries,), "float32")
+                denominator = T.alloc_fragment((queries,), "float32")
+
+                for i, d in T.Parallel(queries, depth):
+                    head = kv_head * group + T.min(i, group - 1)
+                    query[i, d] = T.if_then_else(
+                        i < group, q[row, head * depth + d], 0.0
+                    )
+                if (
+                    enabled[row] != 0
+                    and start + tile <= current
+                    and cache_start + tile <= capacity
+                ):
+                    T.copy(kc[row, kv_head, cache_start : cache_start + tile, :], keys)
+                    T.copy(
+                        vc[row, kv_head, cache_start : cache_start + tile, :], values
+                    )
+                else:
+                    for j, d in T.Parallel(tile, depth):
+                        position = start + j
+                        if enabled[row] == 0 or position > current:
+                            keys[j, d] = 0
+                            values[j, d] = 0
+                        elif position == current:
+                            keys[j, d] = k[row, kv_head * depth + d]
+                            values[j, d] = v[row, kv_head * depth + d]
+                        else:
+                            keys[j, d] = kc[row, kv_head, position % capacity, d]
+                            values[j, d] = vc[row, kv_head, position % capacity, d]
+                T.gemm(query, keys, scores, transpose_B=True, clear_accum=True)
+                for i, j in T.Parallel(queries, tile):
+                    head = kv_head * group + T.min(i, group - 1)
+                    distance = current - start - j
+                    if enabled[row] != 0 and i < group and distance >= 0:
+                        bias = T.alloc_var("float32")
+                        bias = 0
+                        if distance < extent:
+                            for d in T.unroll(relative_dim):
+                                bias += relative[row, head * relative_dim + d] * T.cast(
+                                    weights[d, distance], "float32"
+                                )
+                        scores[i, j] = scores[i, j] * depth**-0.5 + bias
+                    else:
+                        scores[i, j] = -1e30
+                for i in T.Parallel(queries):
+                    head = kv_head * group + T.min(i, group - 1)
+                    sink = T.cast(T.cast(sinks[row, head], "bfloat16"), "float32")
+                    maximum[i] = T.if_then_else(split == 0 and i < group, sink, -1e30)
+                T.reduce_max(scores, maximum, dim=1, clear=False)
+                for i, j in T.Parallel(queries, tile):
+                    scores[i, j] = T.if_then_else(
+                        scores[i, j] > -1e29, T.exp(scores[i, j] - maximum[i]), 0.0
+                    )
+                T.reduce_sum(scores, denominator, dim=1)
+                T.copy(scores, probabilities)
+                T.gemm(probabilities, values, result, clear_accum=True)
+                for i, j in T.Parallel(queries, tile):
+                    high = T.cast(T.cast(scores[i, j], "bfloat16"), "float32")
+                    probabilities[i, j] = scores[i, j] - high
+                T.gemm(probabilities, values, result)
+                for i, d in T.Parallel(queries, depth):
+                    if i < group:
+                        head = kv_head * group + i
+                        base = ((row * heads + head) * splits + split) * (depth + 2)
+                        out[base + d] = result[i, d]
+                for i in T.Parallel(queries):
+                    if i < group:
+                        head = kv_head * group + i
+                        base = ((row * heads + head) * splits + split) * (depth + 2)
+                        sink = T.cast(T.cast(sinks[row, head], "bfloat16"), "float32")
+                        out[base + depth] = maximum[i]
+                        out[base + depth + 1] = denominator[i] + T.if_then_else(
+                            split == 0, T.exp(sink - maximum[i]), 0.0
+                        )
+        return out
+
+    return compute
+
+
+def relative_decode_reuse_cache_tile(spec, schedule):
+    """Keep one shared tile live across the key and value products."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, heads, kv_heads, depth, capacity = (
+        p[name] for name in ("r", "h", "kh", "d", "capacity")
+    )
+    relative_dim, extent, tile, splits = (
+        p[name] for name in ("relative_dim", "extent", "tile", "splits")
+    )
+    group = heads // kv_heads
+    queries = ((group + 15) // 16) * 16
+    cache = (rows, kv_heads, capacity, depth)
+    partials = (rows * heads * splits * (depth + 2),)
+
+    @T.macro
+    def load_tile(destination, stored, incoming, row, kv_head, start, current, active):
+        cache_start = start % capacity
+        if active != 0 and start + tile <= current and cache_start + tile <= capacity:
+            T.copy(
+                stored[row, kv_head, cache_start : cache_start + tile, :], destination
+            )
+        else:
+            for j, d in T.Parallel(tile, depth):
+                position = start + j
+                if active == 0 or position > current:
+                    destination[j, d] = 0
+                elif position == current:
+                    destination[j, d] = incoming[row, kv_head * depth + d]
+                else:
+                    destination[j, d] = stored[row, kv_head, position % capacity, d]
+
+    @kernel
+    def compute(
+        q: Tensor((rows, heads * depth), "float32"),
+        k: Tensor((rows, kv_heads * depth), "float32"),
+        v: Tensor((rows, kv_heads * depth), "float32"),
+        kc: Tensor(cache, "bfloat16"),
+        vc: Tensor(cache, "bfloat16"),
+        relative: Tensor((rows, heads * relative_dim), "float32"),
+        weights: Tensor((relative_dim, extent), "bfloat16"),
+        sinks: Tensor((rows, heads), "float32"),
+        positions: Tensor((rows,), "int32"),
+        enabled: Tensor((rows,), "int32"),
+    ) -> Tensor(partials, "float32"):
+        out = output(partials, "float32")
+        with T.Kernel(kv_heads, splits, rows, threads=128) as (kv_head, split, row):
+            current = positions[row]
+            active = enabled[row]
+            start = T.max(current + 1 - capacity, 0) + split * tile
+            if active == 0 or (split != 0 and start > current):
+                for i in T.Parallel(group):
+                    head = kv_head * group + i
+                    base = ((row * heads + head) * splits + split) * (depth + 2)
+                    out[base + depth] = -1e30
+                    out[base + depth + 1] = 0.0
+            else:
+                query = T.alloc_shared((queries, depth), "bfloat16")
+                cache_tile = T.alloc_shared((tile, depth), "bfloat16")
+                probabilities = T.alloc_shared((queries, tile), "bfloat16")
+                scores = T.alloc_fragment((queries, tile), "float32")
+                result = T.alloc_fragment((queries, depth), "float32")
+                maximum = T.alloc_fragment((queries,), "float32")
+                denominator = T.alloc_fragment((queries,), "float32")
+
+                for i, d in T.Parallel(queries, depth):
+                    head = kv_head * group + T.min(i, group - 1)
+                    query[i, d] = T.if_then_else(
+                        i < group, q[row, head * depth + d], 0.0
+                    )
+                load_tile(cache_tile, kc, k, row, kv_head, start, current, active)
+                T.gemm(query, cache_tile, scores, transpose_B=True, clear_accum=True)
+                for i, j in T.Parallel(queries, tile):
+                    head = kv_head * group + T.min(i, group - 1)
+                    distance = current - start - j
+                    if active != 0 and i < group and distance >= 0:
+                        bias = T.alloc_var("float32")
+                        bias = 0
+                        if distance < extent:
+                            for d in T.unroll(relative_dim):
+                                bias += relative[row, head * relative_dim + d] * T.cast(
+                                    weights[d, distance], "float32"
+                                )
+                        scores[i, j] = scores[i, j] * depth**-0.5 + bias
+                    else:
+                        scores[i, j] = -1e30
+                for i in T.Parallel(queries):
+                    head = kv_head * group + T.min(i, group - 1)
+                    sink = T.cast(T.cast(sinks[row, head], "bfloat16"), "float32")
+                    maximum[i] = T.if_then_else(split == 0 and i < group, sink, -1e30)
+                T.reduce_max(scores, maximum, dim=1, clear=False)
+                for i, j in T.Parallel(queries, tile):
+                    scores[i, j] = T.if_then_else(
+                        scores[i, j] > -1e29, T.exp(scores[i, j] - maximum[i]), 0.0
+                    )
+                T.reduce_sum(scores, denominator, dim=1)
+                T.sync_threads()
+                load_tile(cache_tile, vc, v, row, kv_head, start, current, active)
+                T.copy(scores, probabilities)
+                T.gemm(probabilities, cache_tile, result, clear_accum=True)
+                for i, j in T.Parallel(queries, tile):
+                    high = T.cast(T.cast(scores[i, j], "bfloat16"), "float32")
+                    probabilities[i, j] = scores[i, j] - high
+                T.gemm(probabilities, cache_tile, result)
+                for i, d in T.Parallel(queries, depth):
+                    if i < group:
+                        head = kv_head * group + i
+                        base = ((row * heads + head) * splits + split) * (depth + 2)
+                        out[base + d] = result[i, d]
+                for i in T.Parallel(queries):
+                    if i < group:
+                        head = kv_head * group + i
+                        base = ((row * heads + head) * splits + split) * (depth + 2)
+                        sink = T.cast(T.cast(sinks[row, head], "bfloat16"), "float32")
+                        out[base + depth] = maximum[i]
+                        out[base + depth + 1] = denominator[i] + T.if_then_else(
+                            split == 0, T.exp(sink - maximum[i]), 0.0
+                        )
         return out
 
     return compute

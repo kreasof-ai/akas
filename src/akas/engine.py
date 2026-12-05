@@ -28,6 +28,7 @@ class Engine:
             prefill_requests=self.config.prefill_requests,
             prefill_token_budget=self.config.prefill_token_budget,
             decode_prefill_token_budget=self.config.decode_prefill_token_budget,
+            prefill_priority=self.config.prefill_priority,
         )
 
     @classmethod

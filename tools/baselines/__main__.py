@@ -46,23 +46,31 @@ def select_weight_format(model, runtime, requested=None):
         selected = native[0]
     if selected not in model["weights"]:
         raise ValueError(f"model does not declare {selected} weights")
-    if runtime != "llama" and selected not in NATIVE_FORMATS:
+    if runtime in ("vllm", "sglang") and selected not in NATIVE_FORMATS:
         raise ValueError("native baselines require safetensors weights")
     return selected
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("runtime", choices=("vllm", "sglang", "llama", "akas", "inworld"))
+    parser.add_argument(
+        "runtime", choices=("vllm", "sglang", "llama", "akas", "inworld")
+    )
     parser.add_argument("model", help="ID or alias from benchmarks/models")
     parser.add_argument("--models", type=Path, default=Path("benchmarks/models"))
     parser.add_argument("--mtp", action="store_true")
     parser.add_argument("--provider", choices=("cpu", "cuda", "vulkan"), default="cuda")
-    parser.add_argument("--format", choices=(*NATIVE_FORMATS, "f32", "q4_0", "q4_k_m", "q8_0"))
-    parser.add_argument("--binary", type=Path, help="override the speech runtime executable")
+    parser.add_argument(
+        "--format", choices=(*NATIVE_FORMATS, "f32", "q4_0", "q4_k_m", "q8_0")
+    )
+    parser.add_argument(
+        "--binary", type=Path, help="override the speech runtime executable"
+    )
     parser.add_argument("--bundle", type=Path, help="compiled AKAS program bundle")
     parser.add_argument(
-        "--runtime-source", type=Path, help="local vLLM or SGLang Python package overlay"
+        "--runtime-source",
+        type=Path,
+        help="local vLLM or SGLang Python package overlay",
     )
     parser.add_argument("--reference-run", help="frozen llama.cpp Vulkan speech run")
     parser.add_argument("--history", type=Path, default=Path("benchmarks"))
@@ -77,7 +85,16 @@ def main():
         help="optional workload JSON; defaults to standard-v1 for optimized runs",
     )
     parser.add_argument("--repeats", type=int, default=None)
-    parser.add_argument("--streaming", action="store_true", help="measure concurrent token arrival times")
+    parser.add_argument(
+        "--streaming",
+        action="store_true",
+        help="measure concurrent token arrival times",
+    )
+    parser.add_argument(
+        "--model-throughput-qualified",
+        action="store_true",
+        help="mark this timing run as covered by separate full-model qualification evidence",
+    )
     args = parser.parse_args()
     if (
         args.seconds <= 0
@@ -87,16 +104,17 @@ def main():
         parser.error("a positive deadline and compatible provider are required")
     if args.runtime == "llama" and args.mtp:
         parser.error("the llama.cpp probe currently measures AR")
-    if args.streaming and args.runtime == "llama":
-        parser.error("streamed native timing currently supports vLLM and SGLang")
     worker_env = os.environ.copy()
     runtime_sources = {}
     if args.runtime_source is not None:
         source = args.runtime_source.resolve()
-        if args.runtime not in ("vllm", "sglang") or not (
-            source / args.runtime / "__init__.py"
-        ).is_file():
-            parser.error("--runtime-source must contain the selected vLLM or SGLang package")
+        if (
+            args.runtime not in ("vllm", "sglang")
+            or not (source / args.runtime / "__init__.py").is_file()
+        ):
+            parser.error(
+                "--runtime-source must contain the selected vLLM or SGLang package"
+            )
         runtime_sources[args.runtime] = source
         python_paths = [str(source)]
         if worker_env.get("PYTHONPATH"):
@@ -111,10 +129,15 @@ def main():
             or args.streaming
             or args.binary is not None
             or (args.runtime == "inworld" and args.provider != "cpu")
-            or (args.runtime == "akas" and (args.provider != "vulkan" or args.bundle is None))
+            or (
+                args.runtime == "akas"
+                and (args.provider != "vulkan" or args.bundle is None)
+            )
         ):
             parser.error("voice enhancement uses upstream CPU or AKAS Vulkan")
-        if args.runtime == "inworld" and (args.bundle is not None or args.reference_run):
+        if args.runtime == "inworld" and (
+            args.bundle is not None or args.reference_run
+        ):
             parser.error("--bundle and --reference-run apply to AKAS enhancement")
         from tools.baselines.enhancement import run
 
@@ -146,12 +169,17 @@ def main():
         return
     native_text = args.runtime == "akas"
     if native_text and (
-        args.bundle is None or not args.streaming or not args.optimized
-        or args.provider != "cuda" or args.mtp
+        args.bundle is None
+        or not args.streaming
+        or not args.optimized
+        or args.provider != "cuda"
+        or args.mtp
     ):
         parser.error("AKAS text requires CUDA, --bundle, --optimized and --streaming")
     if (
-        args.provider == "cpu" or args.binary is not None or args.reference_run
+        args.provider == "cpu"
+        or args.binary is not None
+        or args.reference_run
         or (args.bundle is not None and not native_text)
     ):
         parser.error("the selected backend or options require a speech model")
@@ -226,22 +254,25 @@ def main():
             ],
             output_tokens=requested["output_tokens"],
         )
-    if args.runtime == "llama":
+    if args.runtime == "llama" or (native_text and checkpoint.is_file()):
         from akas.checkpoints.gguf import GGUF
 
-        config["vocab"] = len(GGUF(checkpoint).metadata["tokenizer.ggml.tokens"])
+        gguf = GGUF(checkpoint)
+        config["vocab"] = len(gguf.metadata["tokenizer.ggml.tokens"])
+    else:
+        hf_config = json.loads((checkpoint / "config.json").read_text())
+        text_config = hf_config.get("text_config", hf_config)
+        config["vocab"] = text_config.get(
+            "unpadded_vocab_size", text_config["vocab_size"]
+        )
+    if args.runtime == "llama":
+        runtime_sources["llama"] = work / "llama.cpp"
         config.update(
             binary=str(work / f"llama.cpp/build-{args.provider}/bin/llama-server"),
             runtime_revision=subprocess.check_output(
                 ["git", "-C", str(work / "llama.cpp"), "rev-parse", "HEAD"], text=True
             ).strip(),
         )
-    else:
-        hf_config = json.loads(
-            (checkpoint / "config.json").read_text()
-        )
-        text_config = hf_config.get("text_config", hf_config)
-        config["vocab"] = text_config.get("unpadded_vocab_size", text_config["vocab_size"])
     if native_text:
         from akas.artifacts.read import read_program
         from tensor.runtime.cuda_target import matches_device
@@ -252,8 +283,12 @@ def main():
             program["target"], "sm_" + capability.replace(".", "")
         ):
             parser.error("AKAS bundle must target this CUDA GPU")
-        if program["model_options"].get("kv_dtype") not in ("float16", "bfloat16"):
-            parser.error("AKAS text measurements require 16-bit KV")
+        if program["model_options"].get("kv_dtype") not in (
+            "float16",
+            "bfloat16",
+            "nvfp4",
+        ):
+            parser.error("AKAS text measurements require a supported KV format")
     metadata = dict(
         runtime=args.runtime,
         model=model["model"],
@@ -265,9 +300,19 @@ def main():
         device=dict(
             name=gpu_name, uuid=gpu_uuid, driver=driver, memory_mib=int(memory_mib)
         ),
-        purpose="comparison" if native_text else "baseline" if args.optimized else "preflight",
+        purpose="comparison"
+        if native_text
+        else "baseline"
+        if args.optimized
+        else "preflight",
         command=command,
-        protocol="client-stream-burst-v1" if native_text else "baseline-stream-burst-v1" if args.streaming else "baseline-burst-v3" if args.optimized else "baseline-preflight-v1",
+        protocol="client-stream-burst-v1"
+        if native_text
+        else "baseline-stream-burst-v1"
+        if args.streaming
+        else "baseline-burst-v3"
+        if args.optimized
+        else "baseline-preflight-v1",
         checkpoint=str(checkpoint),
         checkpoint_sha256=checkpoint_digest(checkpoint),
         checkpoint_source=weight["source"],
@@ -282,6 +327,8 @@ def main():
                 "VK_ICD_FILENAMES",
                 "LD_LIBRARY_PATH",
                 "CUDA_VISIBLE_DEVICES",
+                "VLLM_BATCH_INVARIANT",
+                "VLLM_USE_BREAKABLE_CUDAGRAPH",
             )
         },
         warmup=1,
@@ -297,11 +344,13 @@ def main():
     if native_text:
         metadata.update(
             kv_dtype=program["model_options"]["kv_dtype"],
-            model_throughput_qualified=False,
+            model_throughput_qualified=bool(args.model_throughput_qualified),
         )
+    if args.runtime == "llama":
+        metadata["runtime_binary_sha256"] = digest(config["binary"])
     if runtime_sources:
         metadata["runtime_source"] = str(runtime_sources[args.runtime])
-    if args.runtime != "llama":
+    if args.runtime not in ("llama", "akas"):
         frozen = subprocess.check_output(
             [
                 str(python),
@@ -397,7 +446,7 @@ def main():
                     correctness=dict(
                         output_count=row.get("output_count", row["status"] == "passed"),
                         deterministic=row.get("deterministic"),
-                        full_model_reference=False,
+                        full_model_reference=bool(args.model_throughput_qualified),
                     ),
                 )
             )

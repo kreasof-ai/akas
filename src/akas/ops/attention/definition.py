@@ -159,7 +159,9 @@ def floating_attention(plan, p, q, kc, vc, ks, vs, out, positions, active):
     if p.get("optimized") and p.get("chunk", 1) == 1:
         p = {**p, "splits": 16}
         parts = plan.buffer(
-            out.name + ".parts", (p["r"] * p["h"] * p["splits"] * 66,), "float32"
+            out.name + ".parts",
+            (p["r"] * p["h"] * p["splits"] * (p["d"] + 2),),
+            "float32",
         )
         plan("attention_partial", p, q, kc, vc, ks, vs, parts, positions, active)
         plan("attention_merge", p, parts, out, active)
@@ -766,6 +768,17 @@ IMPLEMENTATIONS = (
         name="attention.cuda.quantized",
     ),
     Implementation(
+        "attention",
+        "akas.ops.attention.cuda",
+        "block-fp8",
+        phase="prefill",
+        priority=35,
+        accepts=lambda p: p.get("kv_dtype") == "nvfp4",
+        factory="quantized_nvfp4",
+        space=(("query_rows", (32, 64, 128)), ("key_rows", (32, 64))),
+        name="attention.cuda.quantized:nvfp4",
+    ),
+    Implementation(
         "attention_kv",
         "akas.ops.attention.cuda",
         "block-fp8",
@@ -1035,7 +1048,7 @@ IMPLEMENTATIONS = (
         "reference",
         priority=30,
         defaults=(("prefill_precision", "float16"),),
-        accepts=lambda p: p.get("optimized", False),
+        accepts=lambda p: p.get("optimized", False) and p["d"] == 64,
         factory="floating",
         name="attention.cuda.floating",
     ),
@@ -1193,6 +1206,7 @@ IMPLEMENTATIONS += (
             and p.get("chunk", 1) > 1
             and p.get("unit_scales", False)
             and p["kv_dtype"] == "float16"
+            and p["d"] == 64
         ),
         factory="floating",
         name="attention.cuda.pipelined",
@@ -1842,6 +1856,21 @@ for _kind, _abi in (
         Implementation(_kind, "akas.ops.attention.kernel", "reference", factory=_kind),
     )
 
+IMPLEMENTATIONS += (
+    Implementation(
+        "window_merge",
+        "akas.ops.attention.cuda",
+        "reference",
+        factory="window_merge_streamed",
+        targets=("sm_89",),
+        priority=9,
+        required=("d", "splits"),
+        accepts=lambda p: p["d"] == 128 and p["splits"] >= 256,
+        defaults=(("columns", 16),),
+        space=(("columns", (16, 8, 32)),),
+    ),
+)
+
 OUTPUT_ARGUMENTS["reference"]["relative_prefill_attention"] = OutputABI((-1,), ("out",))
 VALIDATIONS["relative_prefill_attention"] = relative_prefill_validation
 OUTPUT_ARGUMENTS["reference"]["relative_decode_grouped"] = OutputABI((-1,), ("out",))
@@ -1852,7 +1881,31 @@ IMPLEMENTATIONS += (
         "akas.ops.attention.cuda",
         "reference",
         factory="relative_prefill_attention",
-        space=(("query_rows", (16, 32)), ("key_rows", (64, 32))),
+        space=(
+            ("query_rows", (16, 32, 64, 128)),
+            ("key_rows", (64, 32, 128, 16)),
+        ),
+    ),
+    Implementation(
+        "relative_prefill_attention",
+        "akas.ops.attention.cuda",
+        "reference",
+        factory="relative_prefill_contiguous",
+        targets=("sm_89",),
+        priority=9,
+        required=("chunk", "h", "kh", "d"),
+        accepts=lambda p: (
+            p["chunk"] >= 512
+            and p["h"] % p["kh"] == 0
+            and 1 <= p["h"] // p["kh"] <= 4
+            and p["d"] % 32 == 0
+        ),
+        defaults=(("reuse_kv", False), ("query_rows", 16), ("key_rows", 64)),
+        space=(
+            ("reuse_kv", (False, True)),
+            ("query_rows", (16, 32, 64, 128)),
+            ("key_rows", (64, 32, 128, 16)),
+        ),
     ),
     Implementation(
         "relative_decode_grouped",
@@ -1872,6 +1925,44 @@ IMPLEMENTATIONS += (
         defaults=(("bulk_cache", True),),
         accepts=lambda p: (
             p["r"] >= 64 or (p["r"] >= 16 and p["capacity"] > p["extent"])
+        ),
+    ),
+    Implementation(
+        "relative_decode_grouped",
+        "akas.ops.attention.cuda",
+        "reference",
+        factory="relative_decode_grouped",
+        name="attention.cuda.relative_decode_single_contiguous",
+        targets=("sm_89",),
+        priority=9,
+        required=("r",),
+        defaults=(("bulk_cache", True),),
+        accepts=lambda p: p["r"] == 1,
+    ),
+    Implementation(
+        "relative_decode_grouped",
+        "akas.ops.attention.cuda",
+        "reference",
+        factory="relative_decode_live_splits",
+        targets=("sm_89",),
+        priority=9,
+        required=("r", "capacity", "extent"),
+        accepts=lambda p: p["r"] == 1 and p["capacity"] > p["extent"],
+    ),
+    Implementation(
+        "relative_decode_grouped",
+        "akas.ops.attention.cuda",
+        "reference",
+        factory="relative_decode_reuse_cache_tile",
+        targets=("sm_89",),
+        priority=8,
+        required=("r", "h", "kh", "d", "tile"),
+        accepts=lambda p: (
+            p["r"] == 1
+            and p["d"] == 128
+            and p["tile"] == 64
+            and p["h"] % p["kh"] == 0
+            and 1 <= p["h"] // p["kh"] <= 4
         ),
     ),
 )

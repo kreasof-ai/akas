@@ -411,7 +411,19 @@ def _plot_native_stream(data, baseline, plt, output):
         plt.close(fig)
 
 
-def plot(report=None, output=None, *, native_baseline=None):
+def plot(
+    report=None,
+    output=None,
+    *,
+    native_baseline=None,
+    title=None,
+    subtitle=None,
+    footer=None,
+    hashsalt=None,
+    akas_label=None,
+    vllm_label=None,
+    sglang_label=None,
+):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -425,11 +437,14 @@ def plot(report=None, output=None, *, native_baseline=None):
             "font.family": "DejaVu Sans",
             "font.size": 11,
             "svg.fonttype": "path",
-            "svg.hashsalt": "akas-speech-stream-showcase"
-            if native_baseline is not None
-            else "akas-speech-showcase"
-            if speech
-            else "akas-lfm25-fp8-showcase",
+            "svg.hashsalt": hashsalt
+            or (
+                "akas-speech-stream-showcase"
+                if native_baseline is not None
+                else "akas-speech-showcase"
+                if speech
+                else "akas-lfm25-fp8-showcase"
+            ),
         }
     )
     output = output or ROOT / "build/throughput.svg"
@@ -439,9 +454,9 @@ def plot(report=None, output=None, *, native_baseline=None):
         return _plot_speech(data, plt, output)
     fig, axes = plt.subplots(1, 2, figsize=(13, 6.2))
     series = (
-        ("akas", "AKAS · FP16 KV", "#2563eb", "o", "-"),
-        ("vllm", "vLLM · BF16 KV", "#ea580c", "s", "--"),
-        ("sglang", "SGLang · BF16 KV", "#0d9488", "^", ":"),
+        ("akas", akas_label or "AKAS · FP16 KV", "#2563eb", "o", "-"),
+        ("vllm", vllm_label or "vLLM · BF16 KV", "#ea580c", "s", "--"),
+        ("sglang", sglang_label or "SGLang · BF16 KV", "#0d9488", "^", ":"),
     )
     phases = (
         ("prefill_tok_s", "prefill_tokens_per_second", "Prefill"),
@@ -482,7 +497,7 @@ def plot(report=None, output=None, *, native_baseline=None):
     gpu_label = "NVIDIA H200" if is_h200 else "NVIDIA L40S"
     date_label = "November 3, 2026" if is_h200 else "November 1, 2026"
     fig.suptitle(
-        f"LFM2.5-24B-A2B-FP8 on {gpu_label}",
+        title or f"LFM2.5-24B-A2B-FP8 on {gpu_label}",
         x=0.07,
         y=0.97,
         ha="left",
@@ -493,7 +508,8 @@ def plot(report=None, output=None, *, native_baseline=None):
     fig.text(
         0.07,
         0.895,
-        f"Block-scaled FP8 weights  ·  CUDA  ·  2,048 prompt × 128 output tokens  ·  {date_label}",
+        subtitle
+        or f"Block-scaled FP8 weights  ·  CUDA  ·  2,048 prompt × 128 output tokens  ·  {date_label}",
         fontsize=11,
         color="#475569",
     )
@@ -510,9 +526,12 @@ def plot(report=None, output=None, *, native_baseline=None):
     fig.text(
         0.07,
         0.045,
-        "16-bit KV · Median and observed range of 3 repetitions after 1 warmup · client-stream-burst-v1\n"
-        "Identical checkpoint and synthetic input IDs. Prefill rate is total prompt tokens divided by maximum TTFT; "
-        "decode counts the remaining 127 tokens.",
+        footer
+        or (
+            "16-bit KV · Median and observed range of 3 repetitions after 1 warmup · client-stream-burst-v1\n"
+            "Identical checkpoint and synthetic input IDs. Prefill rate is total prompt tokens divided by maximum TTFT; "
+            "decode counts the remaining 127 tokens."
+        ),
         fontsize=9,
         color="#475569",
         linespacing=1.5,
@@ -533,11 +552,25 @@ def main():
     parser.add_argument(
         "--native-baseline", type=Path, help="paired Zyphra speech report"
     )
+    parser.add_argument("--title", help="plot title for language-model reports")
+    parser.add_argument("--subtitle", help="plot subtitle for language-model reports")
+    parser.add_argument("--footer", help="plot footer for language-model reports")
+    parser.add_argument("--hashsalt", help="deterministic SVG hash salt")
+    parser.add_argument("--akas-label", help="AKAS legend label")
+    parser.add_argument("--vllm-label", help="vLLM legend label")
+    parser.add_argument("--sglang-label", help="SGLang legend label")
     args = parser.parse_args()
     out = plot(
         args.report_opt or args.report,
         args.output_opt or args.output,
         native_baseline=args.native_baseline,
+        title=args.title,
+        subtitle=args.subtitle,
+        footer=args.footer,
+        hashsalt=args.hashsalt,
+        akas_label=args.akas_label,
+        vllm_label=args.vllm_label,
+        sglang_label=args.sglang_label,
     )
     print(out)
 

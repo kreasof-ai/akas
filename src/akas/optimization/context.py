@@ -139,6 +139,7 @@ class Context:
             "float16",
             "bfloat16",
             "fp8",
+            "nvfp4",
         ):
             raise ValueError("invalid generation mode or cache precision")
         if self.mode == "vision":
