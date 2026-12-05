@@ -1,0 +1,53 @@
+{
+  "metadata": {
+    "protocol": "qwen4-tma-prefill-exact-phase-abi",
+    "program_sha256": "0235d22ece9372a8a3f6738591bf16d2739004abf5ed4d56155ce4ef80600e98",
+    "checks": [
+      {
+        "parameters": {
+          "r": 2048,
+          "k": 2048,
+          "o": 8192
+        },
+        "compiled": true,
+        "abi_equal": true,
+        "seed_hash": "8edcaee1849a59d865f040461fd3e0372d9ebe5d32d5c2bca3229164b5f8ccb7",
+        "candidate_hash": "b1b19c3b431a5e512a1a5a867f45d10dec10c24f96cb12cf8611821ae66f40cf"
+      },
+      {
+        "parameters": {
+          "r": 2048,
+          "k": 4096,
+          "o": 2048
+        },
+        "compiled": true,
+        "abi_equal": true,
+        "seed_hash": "47a140aefe25dc625965e516b22c4dffdc7f1a1a81b4563e83e73f00ac37e757",
+        "candidate_hash": "7508c3dfbefe7bc378ad661d35615f78711ca152f3623f44a0419cadd3d8471e"
+      },
+      {
+        "parameters": {
+          "r": 8192,
+          "k": 2048,
+          "o": 8192
+        },
+        "compiled": true,
+        "abi_equal": true,
+        "seed_hash": "900e95dcb220b25293b7c78a71bb8af95f22350a2128baf7c4303691c5b38815",
+        "candidate_hash": "638f752616bf5dca6e94382caaaac8b746973b3bb3b60738744d5444aad4223f"
+      },
+      {
+        "parameters": {
+          "r": 8192,
+          "k": 4096,
+          "o": 2048
+        },
+        "compiled": true,
+        "abi_equal": true,
+        "seed_hash": "c66782ed903068dbc8563e7fd5ea9c67774dda4eb49658d5376e4d6550037bbe",
+        "candidate_hash": "36020537847788a26b2449374949f074f70c71584b38dfaef562e27bbcb11f9a"
+      }
+    ]
+  },
+  "results": []
+}

@@ -1,0 +1,53 @@
+{
+  "key": "216a2fb08c7d48581657ea6f",
+  "kind": "expert_pack",
+  "parameters": {
+    "r": 8192,
+    "top": 8,
+    "experts": 256,
+    "max_block_m": 64,
+    "k": 2048
+  },
+  "selected": {
+    "implementation": "moe.cuda.pack:reference",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      8.804799988865853e-05
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 8192,
+        "top": 8,
+        "experts": 256,
+        "max_block_m": 64,
+        "k": 2048
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          9.012799710035324e-05,
+          8.799999952316284e-05,
+          8.804799988865853e-05
+        ],
+        "completed_seconds": [
+          0.00010190499999396252,
+          9.768999999693051e-05,
+          9.676999999896907e-05
+        ],
+        "median_gpu_seconds": 8.804799988865853e-05,
+        "median_completed_seconds": 9.768999999693051e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 8.804799988865853e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

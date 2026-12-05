@@ -1,0 +1,51 @@
+{
+  "key": "6bb4bee063cf1edeef3098a6",
+  "kind": "expert_tile_map",
+  "parameters": {
+    "r": 8192,
+    "top": 8,
+    "experts": 256,
+    "max_block_m": 64
+  },
+  "selected": {
+    "implementation": "moe.cuda.parallel_tile_map",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      3.8368001580238344e-05
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.moe.cuda",
+      "parameters": {
+        "r": 8192,
+        "top": 8,
+        "experts": 256,
+        "max_block_m": 64
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          3.879999928176403e-05,
+          3.763200156390667e-05,
+          3.8368001580238344e-05
+        ],
+        "completed_seconds": [
+          4.950999999664418e-05,
+          4.434500000627395e-05,
+          4.4565000010265976e-05
+        ],
+        "median_gpu_seconds": 3.8368001580238344e-05,
+        "median_completed_seconds": 4.4565000010265976e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 3.8368001580238344e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
