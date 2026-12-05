@@ -1,0 +1,37 @@
+{
+  "device_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "checkpoint": "/__modal/volumes/vo-zU0Zv7yPlScMsxuFL4f7LB/qwen4-35b-a3b-fp8",
+  "mode": "ar",
+  "provider": "cuda",
+  "output_tokens": 128,
+  "shapes": [
+    [
+      1,
+      2048
+    ],
+    [
+      4,
+      2048
+    ],
+    [
+      16,
+      2048
+    ],
+    [
+      64,
+      2048
+    ],
+    [
+      256,
+      2048
+    ]
+  ],
+  "runtime_options": {},
+  "optimized": true,
+  "streaming": true,
+  "warmup": 1,
+  "repeats": 2,
+  "deadline_seconds": 540,
+  "vocab": 248320,
+  "bundle": "/__modal/volumes/vo-zU0Zv7yPlScMsxuFL4f7LB/qwen4-program-hyper-retuned"
+}
