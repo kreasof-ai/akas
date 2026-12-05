@@ -1,0 +1,92 @@
+{
+  "key": "4bd836e641e757fd5ea3e773",
+  "kind": "attention",
+  "parameters": {
+    "slots": 1,
+    "chunk": 2048,
+    "capacity": 2176,
+    "kv_dtype": "nvfp4"
+  },
+  "selected": {
+    "implementation": "attention.cuda.quantized",
+    "schedule": {},
+    "score": 0.9960615947917434,
+    "measurements": [
+      0.0030956000089645387
+    ],
+    "trials": 2
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.attention.cuda",
+      "parameters": {
+        "slots": 1,
+        "chunk": 2048,
+        "capacity": 2176,
+        "kv_dtype": "nvfp4"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0031103519201278688,
+          0.003098304033279419,
+          0.0031078399419784547
+        ],
+        "completed_seconds": [
+          0.003126659999995951,
+          0.003113854999998722,
+          0.0031244100000016317
+        ],
+        "median_gpu_seconds": 0.0031078399419784547,
+        "median_completed_seconds": 0.0031244100000016317,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0031078399419784547,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.attention.cuda",
+      "parameters": {
+        "slots": 1,
+        "chunk": 2048,
+        "capacity": 2176,
+        "kv_dtype": "nvfp4"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0031000319719314577,
+          0.0030927519798278806,
+          0.0030956000089645387
+        ],
+        "completed_seconds": [
+          0.003115680000000509,
+          0.0031081399999983716,
+          0.0031097049999999626
+        ],
+        "median_gpu_seconds": 0.0030956000089645387,
+        "median_completed_seconds": 0.0031097049999999626,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0030956000089645387,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.attention.cuda",
+      "parameters": {
+        "slots": 1,
+        "chunk": 2048,
+        "capacity": 2176,
+        "kv_dtype": "nvfp4"
+      },
+      "status": "rejected",
+      "reason": "candidate changes named operation bindings"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "phase": "decode",
+  "rows": 64,
+  "chunk": 1,
+  "path": "retuned-decode-b64-t1/phase.json",
+  "sha256": "68cfa67611d09714914639e2925676d512424427fa18d75c31ae592b5f74d14b",
+  "inputs": {
+    "tokens": "tokens",
+    "mapping": "mapping",
+    "lengths": "active",
+    "head_active": "active"
+  },
+  "prediction": "prediction",
+  "feedback": true,
+  "features": {
+    "hidden": "normal",
+    "logits": "logits"
+  }
+}
