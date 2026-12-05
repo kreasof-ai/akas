@@ -1,0 +1,157 @@
+{
+  "key": "818c2e2291e2edf8178f8493",
+  "kind": "hyper_update_norm",
+  "parameters": {
+    "injection_width": 288,
+    "injection_offset": 256,
+    "r": 2048,
+    "width": 2048,
+    "count": 4,
+    "eps": 1e-06
+  },
+  "selected": {
+    "implementation": "qwen4.hyper-update-norm",
+    "schedule": {
+      "threads": 256
+    },
+    "score": 1.0,
+    "measurements": [
+      7.800000160932541e-05
+    ],
+    "trials": 3
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "injection_width": 288,
+        "injection_offset": 256,
+        "r": 2048,
+        "width": 2048,
+        "count": 4,
+        "eps": 1e-06,
+        "threads": 256
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          7.90559984743595e-05,
+          7.800000160932541e-05,
+          7.769599929451941e-05
+        ],
+        "completed_seconds": [
+          9.34299999997279e-05,
+          9.166999999621339e-05,
+          9.068000000667098e-05
+        ],
+        "median_gpu_seconds": 7.800000160932541e-05,
+        "median_completed_seconds": 9.166999999621339e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 7.800000160932541e-05,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "injection_width": 288,
+        "injection_offset": 256,
+        "r": 2048,
+        "width": 2048,
+        "count": 4,
+        "eps": 1e-06,
+        "threads": 256
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          8.327999711036682e-05,
+          8.244799822568894e-05,
+          7.911999896168708e-05
+        ],
+        "completed_seconds": [
+          9.845000000296977e-05,
+          9.720500000298671e-05,
+          0.00010231000000260337
+        ],
+        "median_gpu_seconds": 8.244799822568894e-05,
+        "median_completed_seconds": 9.845000000296977e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 8.244799822568894e-05,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "injection_width": 288,
+        "injection_offset": 256,
+        "r": 2048,
+        "width": 2048,
+        "count": 4,
+        "eps": 1e-06,
+        "threads": 128
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          8.715200051665305e-05,
+          8.654399961233139e-05,
+          8.403199911117553e-05
+        ],
+        "completed_seconds": [
+          0.00010230499999863696,
+          0.0001090549999958057,
+          9.976499999453381e-05
+        ],
+        "median_gpu_seconds": 8.654399961233139e-05,
+        "median_completed_seconds": 0.00010230499999863696,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 8.654399961233139e-05,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "injection_width": 288,
+        "injection_offset": 256,
+        "r": 2048,
+        "width": 2048,
+        "count": 4,
+        "eps": 1e-06,
+        "threads": 64
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          8.724799752235412e-05,
+          7.753600180149078e-05,
+          8.603199943900109e-05
+        ],
+        "completed_seconds": [
+          0.00010441500000268888,
+          9.196999999971922e-05,
+          0.00010103499999303267
+        ],
+        "median_gpu_seconds": 8.603199943900109e-05,
+        "median_completed_seconds": 0.00010103499999303267,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 8.603199943900109e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

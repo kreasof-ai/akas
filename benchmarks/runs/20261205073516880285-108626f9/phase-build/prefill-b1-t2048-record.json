@@ -1,0 +1,19 @@
+{
+  "phase": "prefill",
+  "rows": 1,
+  "chunk": 2048,
+  "path": "retuned-prefill-b1-t2048/phase.json",
+  "sha256": "d73eeaae542e0395f741287c801ad79de9df2964400f3bbbfa647a26d2e66f1a",
+  "inputs": {
+    "tokens": "tokens",
+    "mapping": "mapping",
+    "lengths": "lengths",
+    "head_active": "head_active"
+  },
+  "prediction": "prediction",
+  "feedback": false,
+  "features": {
+    "hidden": "normal",
+    "logits": "logits"
+  }
+}

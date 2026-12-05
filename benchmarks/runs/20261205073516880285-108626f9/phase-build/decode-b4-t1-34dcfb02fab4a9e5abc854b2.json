@@ -1,0 +1,51 @@
+{
+  "key": "34dcfb02fab4a9e5abc854b2",
+  "kind": "qwen4_gdn_norm",
+  "parameters": {
+    "r": 4,
+    "heads": 32,
+    "d": 128,
+    "eps": 1e-06
+  },
+  "selected": {
+    "implementation": "qwen4.qwen4_gdn_norm",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      6.031999830156564e-06
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.kernel",
+      "parameters": {
+        "r": 4,
+        "heads": 32,
+        "d": 128,
+        "eps": 1e-06
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          7.0720000658184286e-06,
+          6.031999830156564e-06,
+          5.71200018748641e-06
+        ],
+        "completed_seconds": [
+          1.6860000016549748e-05,
+          1.4335000031451273e-05,
+          1.3795000000982327e-05
+        ],
+        "median_gpu_seconds": 6.031999830156564e-06,
+        "median_completed_seconds": 1.4335000031451273e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 6.031999830156564e-06,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

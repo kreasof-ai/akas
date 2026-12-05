@@ -1,0 +1,208 @@
+{
+  "key": "54421b2b2cdd703868ac3373",
+  "kind": "hyper_project_mix",
+  "parameters": {
+    "r": 8192,
+    "width": 2048,
+    "count": 4,
+    "k": 256
+  },
+  "selected": {
+    "implementation": "qwen4.hyper-project-mix",
+    "schedule": {
+      "tile": [
+        32,
+        32,
+        64
+      ],
+      "stages": 1
+    },
+    "score": 0.5997691094116844,
+    "measurements": [
+      0.0004572159945964813
+    ],
+    "trials": 4
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "r": 8192,
+        "width": 2048,
+        "count": 4,
+        "k": 256,
+        "tile": [
+          32,
+          32,
+          64
+        ],
+        "stages": 2
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0007641600072383881,
+          0.0007610719799995423,
+          0.0007623200118541718
+        ],
+        "completed_seconds": [
+          0.000787509500000283,
+          0.0007770244999960596,
+          0.0007777639999986263
+        ],
+        "median_gpu_seconds": 0.0007623200118541718,
+        "median_completed_seconds": 0.0007777639999986263,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0007623200118541718,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "r": 8192,
+        "width": 2048,
+        "count": 4,
+        "k": 256,
+        "tile": [
+          32,
+          32,
+          64
+        ],
+        "stages": 2
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0007632320225238801,
+          0.0007603040039539337,
+          0.0007653440237045288
+        ],
+        "completed_seconds": [
+          0.0007784650000033366,
+          0.0007769400000015025,
+          0.0007800744999926223
+        ],
+        "median_gpu_seconds": 0.0007632320225238801,
+        "median_completed_seconds": 0.0007784650000033366,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0007632320225238801,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "r": 8192,
+        "width": 2048,
+        "count": 4,
+        "k": 256,
+        "tile": [
+          16,
+          32,
+          64
+        ],
+        "stages": 2
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0008983200192451478,
+          0.0008960639834403991,
+          0.0008930560052394867
+        ],
+        "completed_seconds": [
+          0.000914109500001814,
+          0.0009109499999979676,
+          0.0009069690000060859
+        ],
+        "median_gpu_seconds": 0.0008960639834403991,
+        "median_completed_seconds": 0.0009109499999979676,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0008960639834403991,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "r": 8192,
+        "width": 2048,
+        "count": 4,
+        "k": 256,
+        "tile": [
+          32,
+          32,
+          64
+        ],
+        "stages": 1
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0004572159945964813,
+          0.00045547199249267576,
+          0.00045999999344348904
+        ],
+        "completed_seconds": [
+          0.0004710549999984437,
+          0.0004696600000002604,
+          0.00047431000000131007
+        ],
+        "median_gpu_seconds": 0.0004572159945964813,
+        "median_completed_seconds": 0.0004710549999984437,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0004572159945964813,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "r": 8192,
+        "width": 2048,
+        "count": 4,
+        "k": 256,
+        "tile": [
+          16,
+          32,
+          64
+        ],
+        "stages": 1
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.000489327996969223,
+          0.0004861599951982498,
+          0.000485615998506546
+        ],
+        "completed_seconds": [
+          0.0005049040000031368,
+          0.0005007550000044603,
+          0.0004995445000020027
+        ],
+        "median_gpu_seconds": 0.0004861599951982498,
+        "median_completed_seconds": 0.0005007550000044603,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.0004861599951982498,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
