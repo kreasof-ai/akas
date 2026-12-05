@@ -1,0 +1,17 @@
+{
+  "metadata": {
+    "protocol": "qwen4-lossless-bf16-panel-bitwise",
+    "target": "sm_89",
+    "checks": [
+      {
+        "rows": 1,
+        "bitwise": true
+      },
+      {
+        "rows": 4,
+        "bitwise": true
+      }
+    ]
+  },
+  "results": []
+}

@@ -1,0 +1,23 @@
+{
+  "metadata": {
+    "protocol": "qwen4-bos-final-mixer-rounding",
+    "oracle_trace": "20261204235901370488-38af5863",
+    "checks": [
+      {
+        "rounding": "eager-bf16",
+        "greedy": 3710,
+        "margin_3710_minus_2": 0.3125,
+        "rms": 5.238859375822358e-05,
+        "hidden_rms": 0.0
+      },
+      {
+        "rounding": "fused-fp32",
+        "greedy": 3710,
+        "margin_3710_minus_2": 0.25,
+        "rms": 0.014459882862865925,
+        "hidden_rms": 0.012160019017755985
+      }
+    ]
+  },
+  "results": []
+}
