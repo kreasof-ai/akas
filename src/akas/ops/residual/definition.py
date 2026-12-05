@@ -73,7 +73,12 @@ IMPLEMENTATIONS += tuple(
     for kind in ("attention_residual", "scaled_residual")
 )
 
-for _kind in ("normalized_block_mix", "message_blend"):
+for _kind in (
+    "normalized_block_mix",
+    "message_blend",
+    "weighted_block_mix",
+    "gated_state",
+):
     OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((-1,), ("out",))
     VALIDATIONS[_kind] = block_mix_validation
     IMPLEMENTATIONS += (

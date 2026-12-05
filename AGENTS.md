@@ -88,6 +88,8 @@ Never mix timing scopes or compute cross-protocol speedups:
 2. **`native-token-phase-v1` / `native-token-step-v2`**: Synchronized `Executor` phase timings (`akas bench`), excluding HTTP/scheduler queues.
 3. **Isolated Kernel / Sequence Diagnostics**: `tools.cuda_profile` (`measure_cuda_sequence` or `--captured` CUPTI) and `tensor.compiler.tuning.measure_cuda` (with `cuda_working_set` to prevent unrealistic hot-L2 small-batch winners).
 
+**Comparison validity:** A comparison is valid only within the three canonical report tables: **prefill tok/s**, **decode tok/s**, and **complete-burst output tok/s**. Any number outside those three tables is invalid for comparison. Ad-hoc probes, native `Session.decode_steps()` timings, different prompt sets, and other diagnostics must never be substituted for or compared against canonical table entries. Canonical implementations live in `src/akas/benchmarking/streaming.py` (`phase_metrics`, `stream_burst`), `tools/baselines/common.py` (wall-clock burst accounting), and `tools/campaign_report.py` (the three report tables); transport adapters are in `tools/baselines/{akas,vllm,sglang,llama}.py`.
+
 ### C. What "Qualified" Means (Removing `†`)
 A profile in `benchmarks/reports/` carries `†` (`unqualified`) until all required checks pass on the **exact measured program binary**:
 - **Operation Qualification:** Every operation instance in the compiled phases passes its independent `validation.py` reference check.

@@ -92,6 +92,10 @@ class FP8ActivationCache:
             self.valid.add(name)
         return self.quantized[name]
 
+    def storage(self, name):
+        """Return the storage used when a producer writes FP8 directly."""
+        return self.quantized[name]
+
     def invalidate(self, buffer):
         self.valid.difference_update(
             name for name in tuple(self.valid) if self.sources[name] is buffer

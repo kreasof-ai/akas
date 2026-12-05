@@ -257,6 +257,59 @@ def block_mix_rms(spec, schedule):
     return compute
 
 
+def gated_state(spec, schedule):
+    """Update a recurrent state with a learned gate and candidate."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, width = (p[n] for n in ("r", "c"))
+
+    @kernel
+    def compute(
+        state: Tensor((rows, width), "float32"),
+        gate: Tensor((rows, width), "float32"),
+        candidate: Tensor((rows, width), "float32"),
+    ) -> Tensor((rows, width), "float32"):
+        out = output((rows, width), "float32")
+        with T.Kernel(rows, T.ceildiv(width, 128), threads=128) as (row, tile):
+            for lane in T.Parallel(128):
+                column = tile * 128 + lane
+                if column < width:
+                    out[row, column] = candidate[row, column] + gate[row, column] * (
+                        state[row, column] - candidate[row, column]
+                    )
+        return out
+
+    return compute
+
+
+def weighted_block_mix(spec, schedule):
+    """Combine residual blocks with one scalar coefficient per block."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, blocks, width = (p[n] for n in ("r", "blocks", "c"))
+
+    @kernel
+    def compute(
+        x: Tensor((rows, blocks, width), "float32"),
+        weights: Tensor((blocks,), "float32"),
+    ) -> Tensor((rows, width), "float32"):
+        out = output((rows, width), "float32")
+        with T.Kernel(rows, T.ceildiv(width, 128), threads=128) as (row, tile):
+            for lane in T.Parallel(128):
+                column = tile * 128 + lane
+                if column < width:
+                    total = T.alloc_var("float32")
+                    total = 0
+                    for block in T.serial(blocks):
+                        total += x[row, block, column] * weights[block]
+                    out[row, column] = total
+        return out
+
+    return compute
+
+
 def message_blend(spec, schedule):
     """Apply separate bounded forget and gain gates to two residual streams."""
     import tilelang.language as T

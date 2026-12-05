@@ -35,6 +35,8 @@ def layout(shape, *, encoding, layout="raw"):
 
 def webgpu_layout(shape, *, encoding, layout="raw"):
     validate_layout(shape, encoding=encoding, layout=layout)
+    if encoding == 8 and layout == "planar":
+        raise ValueError("planar Q8_0 requires CUDA")
     from math import prod
     from akas.memory.state import BufferSpec
     from akas.quantization.formats import Storage
@@ -88,7 +90,14 @@ IMPLEMENTATIONS = tuple(
 
 def validate_layout(shape, *, encoding, layout="raw"):
     """Physical permutations keep source encoding and allocation size explicit."""
+    if encoding == 40:
+        raise ValueError(
+            "GGML NVFP4 must be unpacked before binding the native NVFP4 codec"
+        )
     if layout not in ("raw", "planar"):
         raise ValueError("GGML weight layout must be raw or planar")
-    if layout == "planar" and (encoding != 2 or shape[-1] % 256):
-        raise ValueError("planar Q4_0 requires channels divisible by 256")
+    if layout == "planar" and not (
+        (encoding == 2 and shape[-1] % 256 == 0)
+        or (encoding == 8 and shape[-1] % 32 == 0)
+    ):
+        raise ValueError("planar storage requires aligned Q4_0 or Q8_0 rows")

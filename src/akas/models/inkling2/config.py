@@ -38,6 +38,68 @@ class Inkling2MiniConfig:
     logit_cap: float
 
     @classmethod
+    def from_gguf(cls, metadata):
+        if metadata.get("general.architecture") != "inkling2_loop":
+            raise ValueError("requires a mainline Inkling 2 loop GGUF")
+        prefix = "inkling2_loop."
+
+        def get(key):
+            return metadata[prefix + key]
+
+        layers = get("block_count")
+        heads = get("attention.head_count")
+        kv_heads = get("attention.head_count_kv")
+        local = get("attention.sliding_window_pattern")
+        head_dim = get("attention.key_length")
+        if (
+            metadata.get(prefix + "loop.varying", False)
+            or len(local) != layers
+            or any(type(flag) is not bool for flag in local)
+            or any(
+                len(counts) != layers or len(set(counts)) != 1
+                for counts in (heads, kv_heads)
+            )
+            or any(
+                get("attention." + key) != head_dim
+                for key in ("key_length_swa", "value_length", "value_length_swa")
+            )
+        ):
+            raise ValueError("unsupported Inkling 2 Mini GGUF text configuration")
+
+        return cls(
+            width=get("embedding_length"),
+            layers=layers,
+            vocab=get("vocab_size_unpadded"),
+            padded_vocab=get("vocab_size"),
+            heads=heads[0],
+            kv_heads=kv_heads[0],
+            head_dim=head_dim,
+            relative_dim=get("attention.relative_length"),
+            relative_extent=get("attention.relative_extent"),
+            local_layers=tuple(i for i, flag in enumerate(local) if flag),
+            window=get("attention.sliding_window"),
+            taps=get("shortconv.l_cache"),
+            block_size=get("attn_res.block_size"),
+            experts=get("expert_count"),
+            expert_width=get("expert_feed_forward_length"),
+            top_k=get("expert_used_count"),
+            loop_start=get("loop.start"),
+            loop_end=get("loop.end"),
+            passes=get("loop.count"),
+            gate_rank=get("loop.gate_rank"),
+            max_context=get("context_length"),
+            epsilon=get("attention.layer_norm_rms_epsilon"),
+            qk_clip=get("attention.qk_clip"),
+            relative_clip=get("attention.relative_clip"),
+            log_floor=get("attention.log_scale_floor"),
+            log_alpha=get("attention.log_scale_alpha"),
+            route_scale=get("expert_weights_scale"),
+            gate_cap=get("activation.situ_beta"),
+            up_cap=get("activation.situ_linear_beta"),
+            logit_cap=get("final_logit_softcapping"),
+        )
+
+    @classmethod
     def from_huggingface(cls, data):
         if data.get("model_type") != "inkling2_loop":
             raise ValueError("requires an Inkling 2 loop checkpoint")

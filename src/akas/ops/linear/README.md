@@ -47,6 +47,15 @@ with at most 256 outputs and depth at least 128. CUDA keeps its measured warp
 implementation as the default; the shared alternative remains selectable.
 Changing the reduction geometry needs numerical and model qualification.
 
+CUDA search can select a warp reduction for single-row BF16 projections over
+raw or planar Q8_0 weights. Each warp owns an output column and accumulates the same
+FP16-rounded operands in FP32. The warp reduction avoids the shared staging
+barriers of the general projection while keeping the same packed weight ABI.
+On SM89, the planar word candidate loads four aligned bytes per lane. Its
+strided schedule shuffles the words to retain the accumulation order of the
+scalar warp schedule. The contiguous schedule gives each lane neighboring
+coefficients and requires its own numerical qualification.
+
 Packed CUDA prefill also exposes 128-row and 256-column tiles to tuning. These
 retain FP16 operands and F32 accumulation; larger tiles trade more register and
 shared-memory use for greater input and weight reuse. Small or narrow matrices

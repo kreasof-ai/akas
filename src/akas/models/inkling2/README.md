@@ -57,3 +57,50 @@ For single-request benchmarking, use `geometries` of `[[1,1],[1,2048]]` and
 `max_requests` of `1` in the compile configuration. This runs the prompt in one
 pass with wider expert tiles. Decode shares each BF16 cache tile across its
 query heads.
+
+## Unsloth GGUF text benchmark
+
+The loader also accepts the `Mainline_Support` Inkling 2 Mini GGUF layout.
+The benchmark declaration pins Unsloth's UD-Q4_K_M file and its SHA-256.
+Stage the file at `build/checkpoints/inkling-2-mini-gguf/q4_k_m.gguf`.
+AKAS keeps the GGML projections packed and repacks the NVFP4 experts into
+its native layout with their per-expert scales intact.
+
+The optional `expanded_prefill_q8` model setting materializes the attention
+query and output Q8_0 coefficients as FP16 for prefill chunks of 512 tokens or
+more. Those GEMMs already stage coefficients as FP16, so expansion moves that
+conversion to upload. Decode uses the packed projections. This setting adds
+648 MiB of resident weights for the pinned UD-Q4_K_M checkpoint.
+
+The optional `q8_weight_layout="planar"` model setting aligns the signed
+coefficients of packed Q8_0 projections, including the vocabulary projection.
+It preserves the original coefficients and scale bits at the same resident
+size. Prefill and decode share the representation for projections that stay
+packed.
+
+Use a mainline llama.cpp CUDA build with the Inkling loop scale fix (b12611
+or later). Place its checkout and server executable under
+`build/baselines/llama.cpp` and `build/baselines/llama.cpp/build-cuda/bin`.
+The L4 model declaration uses a 64-token llama.cpp microbatch to fit the
+131,072-token context with full GPU offload.
+
+```sh
+uv run --no-sync python -m tools.baselines llama inkling-2-mini \
+  --format q4_k_m --optimized --streaming --workload single-user-long-context-v1 \
+  --seconds 3600 --history build/inkling-2-mini/evidence
+
+uv run --no-sync akas optimize \
+  --model build/checkpoints/inkling-2-mini-gguf/q4_k_m.gguf \
+  --workload single-user-long-context-v1 --backend cuda --mode ar --budget 40m \
+  --out build/inkling-2-mini/optimize --history build/inkling-2-mini/evidence
+```
+
+Use the selected program bundle with `tools.baselines akas inkling-2-mini`
+and the same format, workload, and repetition count. For both runs,
+client token-arrival timing includes submission through the first token
+in prefill and uses the remaining 127 tokens for decode. llama.cpp
+receives requests over localhost HTTP and AKAS runs its in-process scheduler.
+The runner checks all streamed token IDs. A llama.cpp server that suppresses
+token ID events while UTF-8 text is incomplete needs a server build that
+exposes IDs independently of text. The run retains the server source and
+executable checksum.

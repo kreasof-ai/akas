@@ -2,6 +2,7 @@
 
 import ctypes as ct
 import mmap
+from math import prod
 from types import MappingProxyType
 import numpy as np
 from akas.checkpoints.safetensors import upload_bits
@@ -12,6 +13,7 @@ DTYPES = {
     "F16": "float16",
     "F8_E4M3": "uint8",
     "U8": "uint8",
+    "I64": "int64",
 }
 
 
@@ -114,8 +116,10 @@ def upload_packed(device, checkpoint, *, layouts=None, placements=None, arena=Fa
 
 def convert_storage(raw, source_dtype, target_dtype):
     """Convert explicitly requested numeric storage; native uploads keep bytes."""
-    if target_dtype not in ("float16", "float32"):
-        raise ValueError("numeric weight conversion requires float16 or float32")
+    if target_dtype not in ("float16", "float32", "bfloat16"):
+        raise ValueError(
+            "numeric weight conversion requires float16, float32 or bfloat16"
+        )
     if source_dtype == "F8_E4M3":
         from akas.quantization.host import decode_storage
 
@@ -130,6 +134,12 @@ def convert_storage(raw, source_dtype, target_dtype):
         values = raw.view(DTYPES[source_dtype])
     else:
         raise ValueError(f"unsupported numeric source storage {source_dtype!r}")
+    if target_dtype == "bfloat16":
+        from tensor.runtime.dtypes import encode_bfloat16
+
+        return np.ascontiguousarray(encode_bfloat16(values.astype("float32"))).view(
+            "uint8"
+        )
     return np.ascontiguousarray(values.astype(target_dtype)).view("uint8")
 
 
@@ -153,18 +163,46 @@ def upload_shards(
         dtype = tensors[name].dtype
         if group_dtypes.setdefault(group, dtype) != dtype:
             raise ValueError("grouped weight storage has inconsistent source dtypes")
-        source_width = 2 if dtype in ("BF16", "F16") else 4 if dtype == "F32" else 1
+        source_width = (
+            8
+            if dtype == "I64"
+            else 2
+            if dtype in ("BF16", "F16")
+            else 4
+            if dtype == "F32"
+            else 1
+        )
         if group in conversions and (
-            conversions[group] not in ("float16", "float32") or offset % source_width
+            conversions[group] not in ("float16", "float32", "bfloat16")
+            or offset % source_width
         ):
             raise ValueError("invalid numeric weight conversion or group offset")
     buffers = {}
     try:
+        payload, widths = {}, {}
+        for name in wanted:
+            group, _, shape = layouts[name]
+            dtype = tensors[name].dtype
+            widths[group] = (
+                8
+                if dtype == "I64"
+                else 2
+                if dtype in ("BF16", "F16")
+                else 4
+                if dtype == "F32"
+                else 1
+            )
+            payload[group] = payload.get(group, 0) + tensors[name].nbytes
         for name in wanted:
             group, _, shape = layouts[name]
             if group not in buffers:
-                buffers[group] = device.empty(
-                    shape, conversions.get(group, DTYPES[tensors[name].dtype])
+                dtype = conversions.get(group, DTYPES[tensors[name].dtype])
+                padded = (
+                    group not in conversions
+                    and payload[group] < prod(shape) * widths[group]
+                )
+                buffers[group] = (
+                    device.zeros(shape, dtype) if padded else device.empty(shape, dtype)
                 )
         for shard in sorted({tensors[name].shard for name in wanted}):
             with (
@@ -202,17 +240,20 @@ def upload_shards(
                                 view.copy(), info.dtype, conversions[group]
                             )
                             source_width = (
-                                2
+                                8
+                                if info.dtype == "I64"
+                                else 2
                                 if info.dtype in ("BF16", "F16")
                                 else 4
                                 if info.dtype == "F32"
                                 else 1
                             )
-                            destination_offset = (
-                                offset
-                                // source_width
-                                * np.dtype(conversions[group]).itemsize
+                            target_width = (
+                                2
+                                if conversions[group] == "bfloat16"
+                                else np.dtype(conversions[group]).itemsize
                             )
+                            destination_offset = offset // source_width * target_width
                         device._check()
                         device.driver.call(
                             "cuMemcpyHtoD_v2",

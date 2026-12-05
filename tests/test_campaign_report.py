@@ -8,7 +8,14 @@ import shutil
 import pytest
 
 from akas.benchmarking.provenance import digest, write
-from tools.campaign_report import check, export, read, render, speculative_baselines, validate
+from tools.campaign_report import (
+    check,
+    export,
+    read,
+    render,
+    speculative_baselines,
+    validate,
+)
 
 
 def test_enhancement_report_pairs_only_the_identical_short_cpu_case(tmp_path):
@@ -19,23 +26,44 @@ def test_enhancement_report_pairs_only_the_identical_short_cpu_case(tmp_path):
         cases = workload["clips"]
         results = []
         for case, wall in zip(cases, seconds, strict=True):
-            summary = dict(wall_seconds=wall, audio_seconds=3, real_time_factor=wall / 3)
-            sample = dict(
-                **summary, voice_sha256="waveform",
-                voice_wav="audio/voice.wav", background_wav="audio/background.wav",
+            summary = dict(
+                wall_seconds=wall, audio_seconds=3, real_time_factor=wall / 3
             )
-            results.append(dict(
-                status="ok", case=case, samples=[sample] * 3, summary=summary,
-                correctness=dict(deterministic=True, full_model_reference="golden" in case),
-            ))
+            sample = dict(
+                **summary,
+                voice_sha256="waveform",
+                voice_wav="audio/voice.wav",
+                background_wav="audio/background.wav",
+            )
+            results.append(
+                dict(
+                    status="ok",
+                    case=case,
+                    samples=[sample] * 3,
+                    summary=summary,
+                    correctness=dict(
+                        deterministic=True, full_model_reference="golden" in case
+                    ),
+                )
+            )
         return dict(
-            id=runtime, kind="akas" if runtime == "akas" else "baseline",
-            status="passed", run_id=runtime, report_sha256="report",
+            id=runtime,
+            kind="akas" if runtime == "akas" else "baseline",
+            status="passed",
+            run_id=runtime,
+            report_sha256="report",
             metadata=dict(
-                runtime=runtime, provider=provider, protocol=workload["protocol"],
+                runtime=runtime,
+                provider=provider,
+                protocol=workload["protocol"],
                 speech_workload=dict(definition=workload),
-                warmup=1, repeats=3, weight_format="f32", weight_dtype="float32",
-                checkpoint_sha256="weights", model="Voice Isolator", device=dict(name=provider),
+                warmup=1,
+                repeats=3,
+                weight_format="f32",
+                weight_dtype="float32",
+                checkpoint_sha256="weights",
+                model="Voice Isolator",
+                device=dict(name=provider),
             ),
             measurements=results,
         )
@@ -58,7 +86,10 @@ def test_enhancement_report_pairs_only_the_identical_short_cpu_case(tmp_path):
 
 
 def test_native_stream_baseline_export_preserves_dependency_provenance(tmp_path):
-    from tools.campaign_report import NATIVE_STREAM_SCHEMA, export_native_stream_baseline
+    from tools.campaign_report import (
+        NATIVE_STREAM_SCHEMA,
+        export_native_stream_baseline,
+    )
     from akas.benchmarking.workload import load
 
     workload = load("speech-concurrent-v1")
@@ -94,7 +125,9 @@ def test_native_stream_baseline_export_preserves_dependency_provenance(tmp_path)
             source=dict(revision="upstream"),
             metadata=metadata,
             results=[result],
-            artifacts=[dict(path="report.json", sha256=digest(directory / "report.json"))],
+            artifacts=[
+                dict(path="report.json", sha256=digest(directory / "report.json"))
+            ],
         ),
     )
     out = export_native_stream_baseline(["native"], tmp_path / "benchmarks", None)
@@ -108,10 +141,15 @@ def test_native_stream_baseline_export_preserves_dependency_provenance(tmp_path)
 def test_streamed_native_measurements_preserve_latency_and_failed_qualification():
     from tools.campaign_report import measurement
 
-    row = dict(case=dict(batch=4, prompt=2048, generated=128), status="ok",
-               correctness=dict(full_model_reference=False),
-               samples=[dict(ttft_seconds=.3, tpot_seconds=.02, output_tokens_per_second=212)],
-               serving=dict(samples=[dict(ttft_ms=999, tpot_ms=999)]))
+    row = dict(
+        case=dict(batch=4, prompt=2048, generated=128),
+        status="ok",
+        correctness=dict(full_model_reference=False),
+        samples=[
+            dict(ttft_seconds=0.3, tpot_seconds=0.02, output_tokens_per_second=212)
+        ],
+        serving=dict(samples=[dict(ttft_ms=999, tpot_ms=999)]),
+    )
     result = measurement(row, "akas", True, "diagnostic", "client-stream-burst-v1")
     assert result["ttft_ms"] == 300
     assert result["tpot_ms"] == 20
@@ -120,17 +158,23 @@ def test_streamed_native_measurements_preserve_latency_and_failed_qualification(
 
 
 def test_retained_run_export_keeps_original_evidence_and_no_deployment(
-        campaign_evidence, monkeypatch, tmp_path):
+    campaign_evidence, monkeypatch, tmp_path
+):
     import tools.campaign_report as reporting
 
     campaign, history, _ = campaign_evidence
     model = dict(model="example/toy", modes=["ar"], weights={"bf16": {}})
     write(tmp_path / "benchmarks/models/toy.json", model)
-    monkeypatch.setattr(reporting, "__file__", str(tmp_path / "tools/campaign_report.py"))
+    monkeypatch.setattr(
+        reporting, "__file__", str(tmp_path / "tools/campaign_report.py")
+    )
     original = (history / "runs/winner/run.json").read_bytes()
-    out = reporting.export_runs(["winner"], model_id="toy",
-                                workload_id=read(campaign)["specification"]["workload"],
-                                history=history)
+    out = reporting.export_runs(
+        ["winner"],
+        model_id="toy",
+        workload_id=read(campaign)["specification"]["workload"],
+        history=history,
+    )
     data = read(out / "report.json")
     native = next(p for p in data["profiles"] if p["kind"] == "akas")
     assert native["qualifying_status"] == "unqualified"
@@ -140,33 +184,73 @@ def test_retained_run_export_keeps_original_evidence_and_no_deployment(
     reporting.check(history)
 
 
-@pytest.mark.parametrize("corruption", [None, "counter", "prompt", "coverage", "workload"])
+@pytest.mark.parametrize(
+    "corruption", [None, "counter", "prompt", "coverage", "workload"]
+)
 def test_speculative_baseline_preserves_verified_acceptance(tmp_path, corruption):
     from akas.benchmarking.workload import prompt_digest
 
     path = tmp_path / "runs/upstream"
     prompt_hash = prompt_digest([[1, 2]])
-    case = dict(id="example", token_ids=[1, 2], prefix_tokens=2,
-                prompt_sha256=prompt_hash, category="math", split="heldout")
+    case = dict(
+        id="example",
+        token_ids=[1, 2],
+        prefix_tokens=2,
+        prompt_sha256=prompt_hash,
+        category="math",
+        split="heldout",
+    )
     workload_path = path / "benchmark/text-workload.json"
-    write(workload_path, dict(tokenizer_checkpoint_sha256="target", output_tokens=3,
-                             cases=[case]))
-    sample = dict(proposed=4, accepted=2, acceptance=0.5, output_ids=[3, 4, 5],
-                  prefill_tokens_per_second=100, decode_tokens_per_second=50,
-                  counters=dict(spec_decode_num_draft_tokens_total=4,
-                                spec_decode_num_accepted_tokens_total=2,
-                                spec_decode_num_drafts_total=1))
-    row = dict(text_case=case, status="ok", prompt_sha256=prompt_hash,
-               case=dict(prompt=2, generated=3), output_ids=[[3, 4, 5]], output_text="answer",
-               samples=[sample])
-    data = dict(id="upstream", status="passed", started_at="start", completed_at="end",
-                source=dict(revision="test"),
-                metadata=dict(checkpoint_sha256="target", text_workload_sha256=digest(workload_path),
-                              repeats=1, warmup=1, runtime="llama.cpp", runtime_revision="upstream-sha",
-                              confidence_threshold=0.5, draft_weight_dtype="float16",
-                              kv_dtype="float16", draft_kv_dtype="float16", qualification="test"),
-                results=[row], artifacts=[dict(path="benchmark/text-workload.json",
-                                              sha256=digest(workload_path))])
+    write(
+        workload_path,
+        dict(tokenizer_checkpoint_sha256="target", output_tokens=3, cases=[case]),
+    )
+    sample = dict(
+        proposed=4,
+        accepted=2,
+        acceptance=0.5,
+        output_ids=[3, 4, 5],
+        prefill_tokens_per_second=100,
+        decode_tokens_per_second=50,
+        counters=dict(
+            spec_decode_num_draft_tokens_total=4,
+            spec_decode_num_accepted_tokens_total=2,
+            spec_decode_num_drafts_total=1,
+        ),
+    )
+    row = dict(
+        text_case=case,
+        status="ok",
+        prompt_sha256=prompt_hash,
+        case=dict(prompt=2, generated=3),
+        output_ids=[[3, 4, 5]],
+        output_text="answer",
+        samples=[sample],
+    )
+    data = dict(
+        id="upstream",
+        status="passed",
+        started_at="start",
+        completed_at="end",
+        source=dict(revision="test"),
+        metadata=dict(
+            checkpoint_sha256="target",
+            text_workload_sha256=digest(workload_path),
+            repeats=1,
+            warmup=1,
+            runtime="llama.cpp",
+            runtime_revision="upstream-sha",
+            confidence_threshold=0.5,
+            draft_weight_dtype="float16",
+            kv_dtype="float16",
+            draft_kv_dtype="float16",
+            qualification="test",
+        ),
+        results=[row],
+        artifacts=[
+            dict(path="benchmark/text-workload.json", sha256=digest(workload_path))
+        ],
+    )
     if corruption == "counter":
         sample["counters"]["spec_decode_num_accepted_tokens_total"] = 3
     elif corruption == "prompt":
@@ -176,7 +260,9 @@ def test_speculative_baseline_preserves_verified_acceptance(tmp_path, corruption
     elif corruption == "workload":
         workload_path.write_text("{}")
     write(path / "report.json", dict(results=data["results"]))
-    data["artifacts"].append(dict(path="report.json", sha256=digest(path / "report.json")))
+    data["artifacts"].append(
+        dict(path="report.json", sha256=digest(path / "report.json"))
+    )
     write(path / "run.json", data)
     evidence = dict(reference=dict(checkpoint_sha256="target"))
     state = dict(speculative_baseline_runs=["upstream"])
@@ -389,11 +475,23 @@ def test_explicit_baseline_lock_overrides_newer_index_entries(campaign_evidence)
     campaign, history, _ = campaign_evidence
     state = read(campaign)
     baseline = history / "runs/base-old/run.json"
-    state["baseline_lock"] = dict(schema="akas.baseline-lock.v1", runs=dict(
-        vllm=dict(run_id="base-old", sha256=digest(baseline))))
+    state["baseline_lock"] = dict(
+        schema="akas.baseline-lock.v1",
+        runs=dict(
+            vllm=dict(run_id="base-old", sha256=digest(baseline), timing_only=True)
+        ),
+        qualification_notes=["Only one measured repetition was retained."],
+    )
     write(campaign, state)
     result = collect(campaign, history)
-    assert next(p for p in result["profiles"] if p["runtime"] == "vllm")["selected_run_id"] == "base-old"
+    profile = next(p for p in result["profiles"] if p["runtime"] == "vllm")
+    assert profile["selected_run_id"] == "base-old"
+    assert profile["qualifying_status"] == "unqualified"
+    assert all(row["qualification"] == "unqualified" for row in profile["measurements"])
+    assert profile["measurements"][0]["burst_output_tok_s"] is not None
+    assert (
+        result["qualification_notes"] == state["baseline_lock"]["qualification_notes"]
+    )
     baseline.write_text(baseline.read_text() + "\n")
     with pytest.raises(ValueError, match="frozen baseline checksum mismatch"):
         collect(campaign, history)
@@ -488,6 +586,7 @@ def test_archive_check_is_read_only_and_independent_of_build(campaign_evidence):
 def test_archived_report_preserves_original_pages_and_pins_evidence(campaign_evidence):
     from akas.benchmarking import archive
     from tools.benchmark_archive import publish, prune, check as check_archive
+
     campaign, history, build = campaign_evidence
     repo = history.parent
     archive.git(repo, "init", "-q")
@@ -515,9 +614,13 @@ def test_archived_report_preserves_original_pages_and_pins_evidence(campaign_evi
     identity = out.name
     data = check_archive(history, objects=True)
     assert len(data["reports"]) == 1
-    assert archive.read_file(history, "reports", identity, "originals/README.md") == original
+    assert (
+        archive.read_file(history, "reports", identity, "originals/README.md")
+        == original
+    )
     assert b"https://github.com/example/archive/blob/" in archive.read_file(
-        history, "reports", identity, "README.md")
+        history, "reports", identity, "README.md"
+    )
     # Local originals intentionally differ from the navigable archived pages.
     prune(history)
     page = archive.read_file(history, "reports", identity, "README.md").decode()

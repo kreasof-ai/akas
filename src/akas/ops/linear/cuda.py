@@ -541,6 +541,81 @@ def linear_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
     return compute
 
 
+def gemv_linear_bf16_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Decode GEMV with the following BF16 cast folded into its store."""
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r = p.get("r", 1)
+    k, o, cols = (p["k"], p["o"], p.get("columns", 16))
+
+    @kernel
+    def compute(x: Tensor((r, k), "bfloat16"), w: Tensor((o, k), "bfloat16")) -> Tensor(
+        (r, o), "bfloat16"
+    ):
+        out = output((r, o), "bfloat16")
+        with T.Kernel(T.ceildiv(o, cols), r, threads=256) as (block, row):
+            sums = T.alloc_fragment((cols, 32), "float32")
+            total = T.alloc_fragment((cols,), "float32")
+            T.clear(sums)
+            for tile in T.serial(T.ceildiv(k, 32)):
+                for i, j in T.Parallel(cols, 32):
+                    if (block * cols + i < o) & (tile * 32 + j < k):
+                        sums[i, j] = T.ieee_fmaf(
+                            T.cast(x[row, tile * 32 + j], "float32"),
+                            T.cast(w[block * cols + i, tile * 32 + j], "float32"),
+                            sums[i, j],
+                        )
+            T.reduce_sum(sums, total, dim=1)
+            for i in T.Parallel(cols):
+                if block * cols + i < o:
+                    out[row, block * cols + i] = total[i]
+        return out
+
+    return compute
+
+
+def linear_bf16_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
+    """BF16 projection with the following cast folded into its output store."""
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r = p.get("r", 1)
+    k, o = (p["k"], p["o"])
+    m, n, bk = (p.get("m", 16), p.get("n", 64), p.get("bk", 64))
+
+    @kernel
+    def compute(x: Tensor((r, k), "bfloat16"), w: Tensor((o, k), "bfloat16")) -> Tensor(
+        (r, o), "bfloat16"
+    ):
+        out = output((r, o), "bfloat16")
+        with T.Kernel(T.ceildiv(o, n), T.ceildiv(r, m), threads=128) as (bx, by):
+            a = T.alloc_shared((m, bk), "bfloat16")
+            b = T.alloc_shared((n, bk), "bfloat16")
+            acc = T.alloc_fragment((m, n), "float32")
+            T.clear(acc)
+            for tile in T.Pipelined(T.ceildiv(k, bk), num_stages=p.get("stages", 2)):
+                for i, j in T.Parallel(m, bk):
+                    a[i, j] = T.if_then_else(
+                        (by * m + i < r) & (tile * bk + j < k),
+                        x[T.min(by * m + i, r - 1), T.min(tile * bk + j, k - 1)],
+                        0,
+                    )
+                for i, j in T.Parallel(n, bk):
+                    b[i, j] = T.if_then_else(
+                        (bx * n + i < o) & (tile * bk + j < k),
+                        w[T.min(bx * n + i, o - 1), T.min(tile * bk + j, k - 1)],
+                        0,
+                    )
+                T.gemm(a, b, acc, transpose_B=True)
+            for i, j in T.Parallel(m, n):
+                if (by * m + i < r) & (bx * n + j < o):
+                    out[by * m + i, bx * n + j] = acc[i, j]
+        return out
+
+    return compute
+
+
 def _packed(p, paired=False, add_residual=False):
     """FP16 tensor-core operands, FP32 accumulation, and paired FFN tiles."""
     import tilelang.language as T
@@ -687,6 +762,147 @@ def _native_bf16(p):
     return compute
 
 
+def native_bf16_tiled(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Tensor-core BF16 projection with an explicitly scheduled output tile."""
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, k, o = (p["r"], p["k"], p["o"])
+    m, n, depth = (p.get("m", 16), p.get("n", 32), p.get("depth", 64))
+    stages, threads = (p.get("stages", 2), p.get("threads", 128))
+    if (
+        m not in (16, 32, 64, 128)
+        or n not in (32, 64, 128)
+        or depth not in (32, 64, 128)
+        or k % depth
+        or threads not in (128, 256)
+        or type(stages) is not int
+        or stages < 1
+    ):
+        raise ValueError("invalid tiled BF16 projection schedule")
+
+    @kernel
+    def compute(x: Tensor((r, k), "bfloat16"), w: Tensor((o, k), "bfloat16")) -> Tensor(
+        (r, o), "float32"
+    ):
+        out = output((r, o), "float32")
+        with T.Kernel(T.ceildiv(o, n), T.ceildiv(r, m), threads=threads) as (bx, by):
+            lhs = T.alloc_shared((m, depth), "bfloat16")
+            rhs = T.alloc_shared((n, depth), "bfloat16")
+            accum = T.alloc_fragment((m, n), "float32")
+            T.clear(accum)
+            for tile in T.Pipelined(k // depth, num_stages=stages):
+                for i, j in T.Parallel(m, depth):
+                    lhs[i, j] = T.if_then_else(
+                        by * m + i < r,
+                        x[T.min(by * m + i, r - 1), tile * depth + j],
+                        0,
+                    )
+                for i, j in T.Parallel(n, depth):
+                    rhs[i, j] = T.if_then_else(
+                        bx * n + i < o,
+                        w[T.min(bx * n + i, o - 1), tile * depth + j],
+                        0,
+                    )
+                T.gemm(lhs, rhs, accum, transpose_B=True)
+            for i, j in T.Parallel(m, n):
+                if (by * m + i < r) & (bx * n + j < o):
+                    out[by * m + i, bx * n + j] = accum[i, j]
+        return out
+
+    return compute
+
+
+def streamed_bf16(spec, schedule):
+    """Stage vectorized BF16 panels asynchronously for tensor-core projections."""
+    import tilelang.language as T
+
+    rows, depth, columns = (spec.parameters[name] for name in ("r", "k", "o"))
+    m, n, k = schedule.get("tile", (64, 64, 64))
+    stages = schedule.get("stages", 3)
+    threads = schedule.get("threads", 128)
+    if depth % k or m // 16 * (n // 8) < threads // 32:
+        raise ValueError("unsupported BF16 panel geometry")
+
+    @kernel
+    def compute(
+        x: Tensor((rows, depth), "bfloat16"),
+        w: Tensor((columns, depth), "bfloat16"),
+    ) -> Tensor((rows, columns), "float32"):
+        out = output((rows, columns), "float32")
+        with T.Kernel(T.ceildiv(columns, n), T.ceildiv(rows, m), threads=threads) as (
+            column,
+            row,
+        ):
+            T.use_swizzle(8)
+            lhs = T.alloc_shared((m, k), "bfloat16")
+            rhs = T.alloc_shared((n, k), "bfloat16")
+            accumulator = T.alloc_fragment((m, n), "float32")
+            T.clear(accumulator)
+            for block in T.Pipelined(depth // k, num_stages=stages):
+                T.copy(x[row * m : row * m + m, block * k : block * k + k], lhs)
+                T.copy(w[column * n : column * n + n, block * k : block * k + k], rhs)
+                T.gemm(lhs, rhs, accumulator, transpose_B=True)
+            T.copy(accumulator, out[row * m : row * m + m, column * n : column * n + n])
+        return out
+
+    return compute
+
+
+def skinny_bf16(spec, schedule):
+    """Give even a one-column projection a full block per output."""
+    import tilelang.language as T
+
+    rows, depth, columns = (spec.parameters[name] for name in ("r", "k", "o"))
+    threads = schedule.get("threads", 128)
+    vector = schedule.get("vector", 8)
+    if depth % (threads * vector):
+        raise ValueError("skinny projection requires complete thread vectors")
+
+    @kernel
+    def compute(
+        x: Tensor((rows, depth), "bfloat16"),
+        w: Tensor((columns, depth), "bfloat16"),
+    ) -> Tensor((rows, columns), "float32"):
+        out = output((rows, columns), "float32")
+        with T.Kernel(columns, rows, threads=threads) as (column, row):
+            thread = T.get_thread_binding()
+            sums = T.alloc_local((vector,), "float32")
+            activations = T.alloc_local((vector,), "bfloat16")
+            weights = T.alloc_local((vector,), "bfloat16")
+            for j in T.unroll(vector):
+                sums[j] = 0
+            for tile in T.serial(depth // (threads * vector)):
+                offset = (tile * threads + thread) * vector
+                for j in T.vectorized(vector):
+                    activations[j] = x[row, offset + j]
+                    weights[j] = w[column, offset + j]
+                for j in T.unroll(vector):
+                    sums[j] = T.ieee_fmaf(
+                        T.cast(activations[j], "float32"),
+                        T.cast(weights[j], "float32"),
+                        sums[j],
+                    )
+            shared = T.alloc_shared((threads // 32,), "float32")
+            total = T.alloc_var("float32")
+            total = 0
+            for j in T.unroll(vector):
+                total += sums[j]
+            for shift in T.unroll(5):
+                total += T.shfl_down(total, 16 >> shift)
+            if thread % 32 == 0:
+                shared[thread // 32] = total
+            T.sync_threads()
+            if thread == 0:
+                total = 0
+                for warp in T.unroll(threads // 32):
+                    total += shared[warp]
+                out[row, column] = total
+        return out
+
+    return compute
+
+
 def gemv_linear_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
     p = {**spec.parameters, **schedule}
     import tilelang.language as T
@@ -717,6 +933,62 @@ def gemv_linear_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
             for i in T.Parallel(cols):
                 if block * cols + i < o:
                     out[row, block * cols + i] = total[i]
+        return out
+
+    return compute
+
+
+def vector_gemv_bf16(spec, schedule):
+    """Load a weight vector once per warp and reuse it across decode rows."""
+    import tilelang.language as T
+
+    rows, depth, columns = (spec.parameters[name] for name in ("r", "k", "o"))
+    threads = schedule.get("threads", 128)
+    vector = schedule.get("vector", 4)
+    if threads not in (64, 128, 256) or vector not in (4, 8) or depth % (32 * vector):
+        raise ValueError("unsupported vector BF16 GEMV schedule")
+    warps = threads // 32
+    step = 32 * vector
+
+    @kernel
+    def compute(
+        x: Tensor((rows, depth), "bfloat16"),
+        w: Tensor((columns, depth), "bfloat16"),
+    ) -> Tensor((rows, columns), "float32"):
+        out = output((rows, columns), "float32")
+        with T.Kernel(T.ceildiv(columns, warps), threads=threads) as tile:
+            thread = T.get_thread_binding()
+            lane = thread % 32
+            column = tile * warps + thread // 32
+            if column < columns:
+                weights = T.alloc_local((vector,), "bfloat16")
+                activations = T.alloc_local((vector,), "bfloat16")
+                acc = T.alloc_local((rows, vector), "float32")
+                for row in T.unroll(rows):
+                    for j in T.unroll(vector):
+                        acc[row, j] = 0
+                for block in T.serial(depth // step):
+                    offset = block * step + lane * vector
+                    for j in T.vectorized(vector):
+                        weights[j] = w[column, offset + j]
+                    for row in T.unroll(rows):
+                        for j in T.vectorized(vector):
+                            activations[j] = x[row, offset + j]
+                        for j in T.unroll(vector):
+                            acc[row, j] = T.ieee_fmaf(
+                                T.cast(activations[j], "float32"),
+                                T.cast(weights[j], "float32"),
+                                acc[row, j],
+                            )
+                for row in T.unroll(rows):
+                    total = T.alloc_var("float32")
+                    total = 0
+                    for j in T.unroll(vector):
+                        total += acc[row, j]
+                    for shift in T.unroll(5):
+                        total += T.shfl_down(total, 16 >> shift)
+                    if lane == 0:
+                        out[row, column] = total
         return out
 
     return compute
@@ -1466,6 +1738,156 @@ def projection(spec, schedule):
     return projection(spec, schedule, provider="cuda")
 
 
+def warp_projection(spec, schedule):
+    """Keep one Q8_0 output row per warp and reduce without CTA barriers."""
+    import tilelang.language as T
+    from akas.quantization.weights import bind_parts
+
+    p = {**spec.parameters, **schedule}
+    depth, columns = p["k"], p["o"]
+    threads = p["threads"]
+    warps = threads // 32
+    codec = bind_parts(p["weight_parts"], depth, provider="cuda")
+    storage, read = codec.storage.values, codec.read
+
+    @kernel
+    def compute(
+        x: Tensor((1, depth), p["input_dtype"]),
+        w: Tensor(storage.shape, storage.dtype),
+    ) -> Tensor((1, columns), "float32"):
+        out = output((1, columns), "float32")
+        with T.Kernel(T.ceildiv(columns, warps), threads=threads) as block:
+            tx = T.get_thread_binding()
+            lane = tx % 32
+            row = block * warps + tx // 32
+            total = T.alloc_var("float32")
+            total = 0
+            if row < columns:
+                for tile in T.serial(depth // 32):
+                    column = tile * 32 + lane
+                    activation = T.cast(T.cast(x[0, column], "float16"), "float32")
+                    coefficient = T.cast(
+                        T.cast(read((w,), row, column), "float16"), "float32"
+                    )
+                    total += activation * coefficient
+            for step in T.unroll(5):
+                total += T.shfl_down(total, 16 >> step)
+            if lane == 0 and row < columns:
+                out[0, row] = total
+        return out
+
+    return compute
+
+
+def warp_word_projection(spec, schedule):
+    """Fetch four signed coefficients per lane from aligned planar Q8_0 weights."""
+    import tilelang.language as T
+    from akas.quantization.weights import bind_parts
+    from akas.quantization.weights.ggml.cuda import planar_q8_words
+
+    p = {**spec.parameters, **schedule}
+    depth, columns, threads = (p[name] for name in ("k", "o", "threads"))
+    warps = threads // 32
+    strided = p["strided"]
+    storage = bind_parts(p["weight_parts"], depth, provider="cuda").storage.values
+    packed_word, coefficient = planar_q8_words((columns, depth))
+
+    @kernel
+    def compute(
+        x: Tensor((1, depth), p["input_dtype"]),
+        w: Tensor(storage.shape, storage.dtype),
+    ) -> Tensor((1, columns), "float32"):
+        out = output((1, columns), "float32")
+        with T.Kernel(T.ceildiv(columns, warps), threads=threads) as block:
+            tx = T.get_thread_binding()
+            lane = tx % 32
+            row = block * warps + tx // 32
+            total = T.alloc_var("float32")
+            total = 0
+            if row < columns:
+                for tile in T.serial(depth // 128):
+                    first = tile * 128
+                    word = packed_word(w, row, first + lane * 4)
+                    for part in T.unroll(4):
+                        if strided:
+                            column = first + part * 32 + lane
+                            packed = T.shfl_sync(word, part * 8 + lane // 4)
+                        else:
+                            column = first + lane * 4 + part
+                            packed = word
+                        activation = T.cast(T.cast(x[0, column], "float16"), "float32")
+                        total += activation * coefficient(w, row, column, packed)
+            for step in T.unroll(5):
+                total += T.shfl_down(total, 16 >> step)
+            if lane == 0 and row < columns:
+                out[0, row] = total
+        return out
+
+    return compute
+
+
+def warp_word_projection_mlp(spec, schedule):
+    """Preload independent Q8 words to overlap memory latency in decode."""
+    import tilelang.language as T
+    from akas.quantization.weights import bind_parts
+    from akas.quantization.weights.ggml.cuda import planar_q8_words
+
+    p = {**spec.parameters, **schedule}
+    depth, columns, threads = (p[name] for name in ("k", "o", "threads"))
+    warps = threads // 32
+    strided = p["strided"]
+    unroll = p["unroll"]
+    tiles = depth // 128
+    storage = bind_parts(p["weight_parts"], depth, provider="cuda").storage.values
+    packed_word, coefficient = planar_q8_words((columns, depth))
+
+    @kernel
+    def compute(
+        x: Tensor((1, depth), p["input_dtype"]),
+        w: Tensor(storage.shape, storage.dtype),
+    ) -> Tensor((1, columns), "float32"):
+        out = output((1, columns), "float32")
+        with T.Kernel(T.ceildiv(columns, warps), threads=threads) as block:
+            tx = T.get_thread_binding()
+            lane = tx % 32
+            row = block * warps + tx // 32
+            total = T.alloc_var("float32")
+            total = 0
+            words = T.alloc_local((unroll,), "uint32")
+            if row < columns:
+                for chunk in T.serial(T.ceildiv(tiles, unroll)):
+                    for slot in T.unroll(unroll):
+                        tile = chunk * unroll + slot
+                        if tile < tiles:
+                            words[slot] = packed_word(w, row, tile * 128 + lane * 4)
+                    for slot in T.unroll(unroll):
+                        tile = chunk * unroll + slot
+                        if tile < tiles:
+                            first = tile * 128
+                            for part in T.unroll(4):
+                                if strided:
+                                    column = first + part * 32 + lane
+                                    packed = T.shfl_sync(
+                                        words[slot], part * 8 + lane // 4
+                                    )
+                                else:
+                                    column = first + lane * 4 + part
+                                    packed = words[slot]
+                                activation = T.cast(
+                                    T.cast(x[0, column], "float16"), "float32"
+                                )
+                                total += activation * coefficient(
+                                    w, row, column, packed
+                                )
+            for step in T.unroll(5):
+                total += T.shfl_down(total, 16 >> step)
+            if lane == 0 and row < columns:
+                out[0, row] = total
+        return out
+
+    return compute
+
+
 def short_packed_linear(spec, schedule):
     """Larger K tiles amortize GGML coefficient decoding for short prefill."""
     p = {**spec.parameters, **schedule}
@@ -1794,3 +2216,99 @@ def _q4_q8(p, *, packed_output):
 
 
 _mma = mma_projection
+
+
+def nf12_projection(spec, schedule):
+    """Decode NF12 weights into shared tiles and multiply in BF16."""
+    import tilelang.language as T
+
+    from akas.quantization.weights import bind_parts
+
+    p = {**spec.parameters, **schedule}
+    rows, depth, columns = p["r"], p["k"], p["o"]
+    codec = bind_parts(p["weight_parts"], depth, provider="cuda")
+    read = codec.read
+    packed, escapes, bases = codec.storage.buffers
+    dtype = p.get("input_dtype", "bfloat16")
+    if rows == 1:
+        warps = 4
+
+        @kernel
+        def compute(
+            x: Tensor((1, depth), dtype),
+            w: Tensor(packed.shape, packed.dtype),
+            escape_values: Tensor(escapes.shape, escapes.dtype),
+            exp_base: Tensor(bases.shape, bases.dtype),
+        ) -> Tensor((1, columns), "float32"):
+            out = output((1, columns), "float32")
+            with T.Kernel(T.ceildiv(columns, warps), threads=128) as block:
+                from akas.quantization.weights.nf12.kernel import CUDA_SOURCE
+
+                T.import_source(CUDA_SOURCE)
+                tx = T.get_thread_binding()
+                lane = tx % 32
+                column = block * warps + tx // 32
+                total = T.alloc_var("float32")
+                total = 0
+                if column < columns:
+                    for k in T.serial(T.ceildiv(depth, 32)):
+                        channel = k * 32 + lane
+                        if channel < depth:
+                            total += read(
+                                (w, escape_values, exp_base), column, channel
+                            ) * T.cast(x[0, channel], "float32")
+                for step in T.unroll(5):
+                    total += T.shfl_down(total, 16 >> step)
+                if lane == 0 and column < columns:
+                    out[0, column] = total
+            return out
+
+        return compute
+
+    bm = p.get("block_m", 16)
+    bn = p.get("block_n", 64)
+    bk = p.get("block_k", 32)
+
+    @kernel
+    def compute(
+        x: Tensor((rows, depth), dtype),
+        w: Tensor(packed.shape, packed.dtype),
+        escape_values: Tensor(escapes.shape, escapes.dtype),
+        exp_base: Tensor(bases.shape, bases.dtype),
+    ) -> Tensor((rows, columns), "float32"):
+        out = output((rows, columns), "float32")
+        with T.Kernel(T.ceildiv(columns, bn), T.ceildiv(rows, bm), threads=128) as (
+            bx,
+            by,
+        ):
+            from akas.quantization.weights.nf12.kernel import CUDA_SOURCE
+
+            T.import_source(CUDA_SOURCE)
+            lhs = T.alloc_shared((bm, bk), "bfloat16")
+            rhs = T.alloc_shared((bn, bk), "bfloat16")
+            accum = T.alloc_fragment((bm, bn), "float32")
+            T.clear(accum)
+            for tile in T.serial(T.ceildiv(depth, bk)):
+                for i, j in T.Parallel(bm, bk):
+                    r = by * bm + i
+                    k = tile * bk + j
+                    if (r < rows) & (k < depth):
+                        lhs[i, j] = x[r, k]
+                    else:
+                        lhs[i, j] = 0
+                for i, j in T.Parallel(bn, bk):
+                    c = bx * bn + i
+                    k = tile * bk + j
+                    if (c < columns) & (k < depth):
+                        rhs[i, j] = read((w, escape_values, exp_base), c, k)
+                    else:
+                        rhs[i, j] = 0
+                T.sync_threads()
+                T.gemm(lhs, rhs, accum, transpose_B=True)
+                T.sync_threads()
+            for i, j in T.Parallel(bm, bn):
+                if by * bm + i < rows and bx * bn + j < columns:
+                    out[by * bm + i, bx * bn + j] = accum[i, j]
+        return out
+
+    return compute

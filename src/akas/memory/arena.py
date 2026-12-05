@@ -15,6 +15,24 @@ class UploadArena:
         self.offset, self.references, self.sealed = 0, 0, False
 
     def empty(self, shape, dtype, *, zero=False):
+        result = self.borrow(self.offset, shape, dtype)
+        try:
+            if zero:
+                self.device.driver.call(
+                    "cuMemsetD8Async",
+                    result.pointer,
+                    0,
+                    result.nbytes,
+                    self.device.stream,
+                )
+        except BaseException:
+            result.release()
+            raise
+        self.offset += (result.nbytes + 255) // 256 * 256
+        return result
+
+    def borrow(self, offset, shape, dtype):
+        """Bind a logical buffer at an aligned byte offset into the arena."""
         from tensor.runtime.buffer import Buffer
         from tensor.runtime.dtypes import dtype as normalize_dtype
         from math import prod
@@ -23,7 +41,9 @@ class UploadArena:
             raise RuntimeError("weight arena upload is closed")
         dtype = normalize_dtype(dtype)
         nbytes = prod(shape) * dtype.itemsize
-        if self.offset + nbytes > self.capacity:
+        if type(offset) is not int or offset < 0 or offset % 256:
+            raise ValueError("CUDA arena offsets must be aligned to 256 bytes")
+        if offset + nbytes > self.capacity:
             raise ValueError("weight arena capacity exceeded")
         arena = self
 
@@ -40,26 +60,13 @@ class UploadArena:
 
         result = Buffer(
             self.device,
-            self.root.pointer + self.offset,
+            self.root.pointer + offset,
             tuple(shape),
             dtype,
             owner=Lease(),
         )
         result._base = self.root
         self.device._buffers.add(result)
-        try:
-            if zero:
-                self.device.driver.call(
-                    "cuMemsetD8Async",
-                    result.pointer,
-                    0,
-                    result.nbytes,
-                    self.device.stream,
-                )
-        except BaseException:
-            result.release()
-            raise
-        self.offset += (nbytes + 255) // 256 * 256
         return result
 
     def upload(self, values):

@@ -17,6 +17,8 @@ def load(
     """Open a paired draft from deployment data, checking supplied identities."""
     from pathlib import Path
     from akas.benchmarking.provenance import digest as checksum
+    from akas.checkpoints.gguf import GGUF
+    from akas.models.dspark.inkling import InklingDSparkDraft
     from akas.models.dspark.model import DSparkDraft
 
     if (
@@ -29,7 +31,11 @@ def load(
         and checksum(Path(bundle) / "program.json") != program_sha256
     ):
         raise ValueError("draft program manifest has changed")
-    draft = DSparkDraft(
+    sidecar = GGUF(checkpoint)
+    draft_type = (
+        InklingDSparkDraft if "joint_proj.weight" in sidecar.tensors else DSparkDraft
+    )
+    draft = draft_type(
         checkpoint,
         bundle,
         target.device,
@@ -93,6 +99,7 @@ class DSparkProposer:
                 "draft needs a matching context geometry for every target phase"
             )
         self._views = {}
+        self._anchor_indices = {}
         self.closed = False
 
     def admit(self, slot):
@@ -119,23 +126,42 @@ class DSparkProposer:
             )
         if not np.array_equal(self.draft.positions[slots], starts):
             raise ValueError("draft context is not aligned with the target prefix")
-        frame = self.draft.batches.select(teacher.rows, teacher.chunk, phase="context")
+        needed = max(map(len, sequences))
+        geometry = teacher.chunk
+        if teacher.rows == 1:
+            choices = sorted(
+                record["chunk"]
+                for record in self.draft.batches.records
+                if record["phase"] == "context"
+                and record["rows"] == teacher.rows
+                and needed <= record["chunk"] <= teacher.chunk
+            )
+            if choices:
+                geometry = choices[0]
+        frame = self.draft.batches.select(teacher.rows, geometry, phase="context")
         if frame.rows != teacher.rows:
             raise ValueError(
                 "target and draft feature rows must have matching geometry"
             )
-        count, width = teacher.rows * teacher.chunk, self.config.width
+        count, width = teacher.rows * geometry, self.config.width
         destination = self._matrix(
             frame.feature("hidden_input"), (count, self.config.feature_width)
         )
-        sources = [
-            self._matrix(teacher.feature(name), (count, width)) for name in self.layers
-        ]
+        sources = []
+        for name in self.layers:
+            source = self._matrix(
+                teacher.feature(name), (teacher.rows * teacher.chunk, width)
+            )
+            if geometry != teacher.chunk:
+                # Batch-one repair accepts a prefix of the verification window.
+                # Prefix views avoid a host round-trip for the common short accept.
+                source = source.prefix((count, width))
+            sources.append(source)
         # Copies are ordered on the same device queue as both model forwards.
         for index, source in enumerate(sources):
             destination.copy_columns_from(source, offset=index * width)
         self.draft.run_batch(
-            slots, sequences, chunk=teacher.chunk, phase="context", read=False
+            slots, sequences, chunk=geometry, phase="context", read=False
         )
 
     def prefill(self, requests, sequences, predictions, *, target, chunk):
@@ -148,6 +174,36 @@ class DSparkProposer:
             list(map(len, sequences)), dtype="int32"
         )
         self._context(requests, sequences, teacher, starts)
+        for request, sequence in zip(requests, sequences):
+            actual = (len(sequence) - 1) % chunk + 1
+            self._anchor_indices[request.slot] = actual - 1
+
+    def _inkling_features(self, requests, target):
+        """Read the accepted target anchor rows for the next draft round."""
+        teacher = target.last_frame
+        width = self.config.width
+        single = teacher.rows == 1
+        arrays = []
+        for name in self.layers:
+            source = teacher.feature(name)
+            if single:
+                local = self._anchor_indices[requests[0].slot]
+                source = source.prefix((local + 1, width))
+            arrays.append(
+                source.to_numpy().reshape(-1, width)
+                if single
+                else source.to_numpy().reshape(teacher.rows * teacher.chunk, width)
+            )
+        values = []
+        for row, request in enumerate(requests):
+            local = self._anchor_indices[request.slot]
+            index = row * teacher.chunk + local
+            if local < 0 or index >= arrays[0].shape[0]:
+                raise ValueError("Inkling DSpark anchor is outside the target frame")
+            values.append(
+                np.concatenate([layer[local if single else index] for layer in arrays])
+            )
+        return np.stack(values).reshape(-1)
 
     def propose(self, requests, limits, *, target):
         self._check_target(target)
@@ -173,21 +229,54 @@ class DSparkProposer:
         frame.prepare(slots, sequences, self.draft.positions)
         values = np.zeros(frame.rows, dtype="int32")
         values[: len(anchors)] = anchors
-        frame.write(frame.features["anchor_input"], values)
+        if getattr(self.config, "variant", None) == "inkling":
+            from akas.memory.transfer import write_many
+
+            features = self._inkling_features(requests, target)
+            write_many(
+                frame.forward.device,
+                (
+                    (frame.buffers[frame.features["anchor_input"]], values),
+                    (frame.buffers[frame.features["target_features"]], features),
+                ),
+            )
+        else:
+            frame.write(frame.features["anchor_input"], values)
         frame.forward.run()
         self.draft.last_frame = frame
         tokens = frame.feature("tokens").to_numpy().reshape(frame.rows, frame.chunk)
-        confidence = (
-            frame.feature("confidence").to_numpy().reshape(frame.rows, frame.chunk)
-        )
+        if (
+            "tokens" in frame.features
+            and frame.features.get("confidence") == frame.features["tokens"]
+        ):
+            confidence = tokens
+        else:
+            confidence = (
+                frame.feature("confidence").to_numpy().reshape(frame.rows, frame.chunk)
+            )
         if not np.all(np.isfinite(confidence[: len(slots)])):
             raise ValueError("draft produced nonfinite confidence")
         proposals = []
+        inkling = getattr(self.config, "variant", None) == "inkling"
         for row, limit in enumerate(limits):
             count = 0
-            while count < limit and confidence[row, count] >= self.confidence_threshold:
-                count += 1
-            proposals.append(tokens[row, :count].astype(int).tolist())
+            if inkling:
+                # Inkling DSpark is bonus-anchor: slot 0 is the target's next
+                # logit, while slots 1..block-1 are the actual draft tokens.
+                while (
+                    count < limit
+                    and count + 1 < frame.chunk
+                    and confidence[row, count + 1] >= self.confidence_threshold
+                ):
+                    count += 1
+                proposals.append(tokens[row, 1 : 1 + count].astype(int).tolist())
+            else:
+                while (
+                    count < limit
+                    and confidence[row, count] >= self.confidence_threshold
+                ):
+                    count += 1
+                proposals.append(tokens[row, :count].astype(int).tolist())
         # Proposal writes speculative KV but does not advance logical positions.
         return proposals
 
@@ -195,6 +284,10 @@ class DSparkProposer:
         self._check_target(target)
         teacher = target.batches.select(len(requests), chunk, phase="verify")
         self._context(requests, outputs, teacher, positions)
+        for request, output in zip(requests, outputs):
+            if not output:
+                raise ValueError("Inkling DSpark repair needs an accepted token")
+            self._anchor_indices[request.slot] = len(output) - 1
 
     def close(self):
         if self.closed:

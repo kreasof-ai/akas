@@ -16,17 +16,28 @@ def compose(
     kv_dtype="bfloat16",
     reuse_residual_banks=True,
     weight_layout="row-major",
+    expanded_prefill_q8=False,
+    q8_weight_layout="raw",
+    auxiliary_layers=(),
 ):
     from math import prod
     from akas.graph import Graph
+    from akas.ops.linear.definition import project as encoded_projection
+    from akas.ops.vocabulary.definition import embed
+    from akas.quantization.weights import Weight
 
     config = checkpoint.config
     if provider != "cuda" or kv_dtype != "bfloat16":
         raise ValueError("Inkling 2 Mini text requires CUDA and BF16 KV")
     if weight_layout not in ("row-major", "tile-major"):
         raise ValueError("Inkling 2 Mini weight layout must be row-major or tile-major")
-    if phase not in (None, "decode", "prefill"):
+    if q8_weight_layout not in ("raw", "planar"):
+        raise ValueError("Inkling 2 Mini Q8_0 projection layout must be raw or planar")
+    if phase not in (None, "decode", "prefill", "verify"):
         raise ValueError("Inkling 2 Mini supports autoregressive text phases")
+    auxiliary_layers = tuple(auxiliary_layers)
+    if any(type(i) is not int or not 0 <= i < 48 for i in auxiliary_layers):
+        raise ValueError("invalid Inkling auxiliary layer")
     if (
         not 1 <= rows <= max_requests
         or not 1 <= chunk <= max_context <= config.max_context
@@ -54,6 +65,10 @@ def compose(
     def weight(name):
         return checkpoint.graph_weight(graph, name)
 
+    projection_weight = getattr(checkpoint, "projection_weight", None)
+    if q8_weight_layout != "raw" and projection_weight is None:
+        raise ValueError("planar Q8_0 projections require an Inkling GGUF checkpoint")
+
     def cast(x, name):
         if x.dtype == "bfloat16":
             return x
@@ -61,13 +76,36 @@ def compose(
         graph("mtp_cast", dict(r=x.shape[0], c=x.shape[1]), x, out)
         return out
 
-    def linear(x, name, dest, *, output_role="scratch"):
-        w = weight(name)
+    def linear(x, name, dest, *, output_role="scratch", output_dtype="float32"):
+        w = (
+            weight(name)
+            if projection_weight is None
+            else projection_weight(
+                graph,
+                name,
+                expanded=expanded_prefill_q8 and chunk >= 512,
+                layout=q8_weight_layout,
+            )
+        )
+        if isinstance(w, Weight):
+            if output_dtype != "float32":
+                raise ValueError("encoded projections produce float32 outputs")
+            return encoded_projection(
+                graph,
+                cast(x, dest + ".cast"),
+                w,
+                width=width,
+                name=dest,
+                role=output_role,
+            )
         inputs, columns = x.shape[1], w.shape[0]
-        out = graph.buffer(dest, (x.shape[0], columns), "float32", role=output_role)
+        out = graph.buffer(dest, (x.shape[0], columns), output_dtype, role=output_role)
+        parameters = dict(r=x.shape[0], k=inputs, o=columns)
+        if output_dtype != "float32":
+            parameters["output_dtype"] = output_dtype
         graph(
             "bf16_linear",
-            dict(r=x.shape[0], k=inputs, o=columns),
+            parameters,
             cast(x, dest + ".cast"),
             w,
             out,
@@ -118,6 +156,7 @@ def compose(
         return out
 
     banks = {}
+    journals = []
 
     def bank(sources, name):
         result = sources[0]
@@ -196,7 +235,10 @@ def compose(
         left = head_norm(x, 1, width, dest + ".dest_norm")
         right = head_norm(message, 1, width, dest + ".message_norm")
         rank = linear(
-            join(left, right, dest + ".pair"), control + "down_weight", dest + ".rank"
+            join(left, right, dest + ".pair"),
+            control + "down_weight",
+            dest + ".rank",
+            output_dtype="bfloat16",
         )
         forget = linear(rank, control + "forget_weight", dest + ".forget")
         gain = linear(rank, control + "gain_weight", dest + ".gain")
@@ -220,23 +262,46 @@ def compose(
             role="state",
         )
         out = graph.buffer(name, x.shape, "float32")
-        graph(
-            "dynamic_residual_short_conv" if dynamic else "residual_short_conv",
-            dict(
-                r=rows,
-                chunk=chunk,
-                c=channels,
-                taps=config.taps,
-                groups=groups,
-                dynamic=dynamic,
-            ),
-            x,
-            w if dynamic else w.view((channels, config.taps)),
-            *((dynamic_w,) if dynamic else ()),
-            state,
-            lengths,
-            out,
+        parameters = dict(
+            r=rows,
+            chunk=chunk,
+            c=channels,
+            taps=config.taps,
+            groups=groups,
+            dynamic=dynamic,
         )
+        if phase == "verify":
+            journal = graph.buffer(
+                name + ".journal",
+                (rows, chunk + 1, config.taps - 1, channels),
+                "float32",
+                role="journal",
+            )
+            graph(
+                "dynamic_residual_short_conv_verify"
+                if dynamic
+                else "residual_short_conv_verify",
+                parameters,
+                x,
+                w if dynamic else w.view((channels, config.taps)),
+                *((dynamic_w,) if dynamic else ()),
+                state,
+                lengths,
+                out,
+                journal,
+            )
+            journals.append((parameters, state, journal))
+        else:
+            graph(
+                "dynamic_residual_short_conv" if dynamic else "residual_short_conv",
+                parameters,
+                x,
+                w if dynamic else w.view((channels, config.taps)),
+                *((dynamic_w,) if dynamic else ()),
+                state,
+                lengths,
+                out,
+            )
         return out
 
     def attention(inputs, source, dest, local):
@@ -319,10 +384,10 @@ def compose(
             )
         graph("commit_relative_cache", p, k, v, kc, vc, row_positions, row_active)
         gate = linear(qx, source + "gate_attn.weight", dest + ".gate")
-        gated = graph.buffer(dest + ".gated", attended.shape, "float32")
+        gated = graph.buffer(dest + ".gated", attended.shape, "bfloat16")
         flat = (count * h * d,)
         graph(
-            "head_gate",
+            "head_gate_bf16",
             dict(r=count, h=h * d, d=1),
             attended.view(flat),
             gate.view(flat),
@@ -362,6 +427,26 @@ def compose(
         def project(input_, part, columns, depth, routed):
             name = source + f"experts.{part}_weight"
             encoding = checkpoint.expert_format(name)
+            out = graph.buffer(dest + "." + part, (count, top, columns), "float32")
+            if encoding == "ggml":
+                packed = weight(name)
+                graph(
+                    "quantized_experts",
+                    dict(
+                        **tile_params,
+                        o=columns,
+                        k=depth,
+                        routed_input=routed,
+                        input_dtype=input_.dtype,
+                        tile_map=count > 1,
+                        weight_parts=packed.parts,
+                    ),
+                    input_,
+                    *packed.buffers,
+                    *((ids, counts) if count == 1 else (counts, routes, *tiles)),
+                    out,
+                )
+                return out
             suffixes = (
                 ("_scale", "_amax", "_outer_scale_denominator")
                 if encoding == "nvfp4"
@@ -376,7 +461,6 @@ def compose(
             )
             if encoding == "nvfp4" and weight_layout == "tile-major":
                 moe_params["weight_tile_major"] = True
-            out = graph.buffer(dest + "." + part, (count, top, columns), "float32")
             graph(
                 "block_scaled_experts",
                 moe_params,
@@ -413,17 +497,30 @@ def compose(
         return out
 
     embedded = graph.buffer("embedding", (count, width), "float32")
-    graph(
-        "embedding",
-        dict(r=count, c=width, v=config.padded_vocab, weight_dtype="bfloat16"),
-        tokens,
-        weight("embed.weight").view((config.padded_vocab * width,)),
-        embedded.view((count * width,)),
-    )
+    embedding = weight("embed.weight")
+    if isinstance(embedding, Weight):
+        embed(
+            graph,
+            tokens,
+            embedding,
+            embedded,
+            rows=count,
+            width=width,
+            vocab=config.padded_vocab,
+        )
+    else:
+        graph(
+            "embedding",
+            dict(r=count, c=width, v=config.padded_vocab, weight_dtype="bfloat16"),
+            tokens,
+            embedding.view((config.padded_vocab * width,)),
+            embedded.view((count * width,)),
+        )
     partial = norm(embedded, "embed_norm.weight", "embed_norm", dtype="float32")
     blocks = ()
     prelude = previous = None
-    for layer, pass_index in config.visits():
+    feature_buffers = {}
+    for visit, (layer, pass_index) in enumerate(config.visits()):
         source, dest = f"layers.{layer}.", f"layer.{layer}.pass.{pass_index}"
         if layer == config.loop_start:
             if pass_index == 0:
@@ -497,6 +594,8 @@ def compose(
         mixed = moe(inp, source + "mlp.", dest + ".mlp")
         mixed = conv(mixed, source + "mlp_sconv", dest + ".mlp_sconv")
         partial = add(residual, mixed, dest + ".output")
+        if visit in auxiliary_layers and visit != 47:
+            feature_buffers[visit] = partial.name
 
     final = mix(
         bank((*blocks, partial), "output_bank"),
@@ -504,7 +603,13 @@ def compose(
         0,
         "output_mix",
     )
-    if chunk > 1:
+    if 47 in auxiliary_layers:
+        # Sidecar id 48 is the final norm output, not the last block's input.
+        final_hidden = norm(
+            final, "norm.weight", "output_norm_features", dtype="float32"
+        )
+        feature_buffers[47] = final_hidden.name
+    if chunk > 1 and phase != "verify":
         last = graph.buffer("last_hidden", (rows, width), "float32")
         graph(
             "chunk_last",
@@ -514,24 +619,37 @@ def compose(
             lengths,
         )
         final = last
+    output_rows = count if phase == "verify" else rows
     hidden = norm(final, "norm.weight", "output_norm")
     raw_logits = linear(hidden, "unembed.weight", "raw_logits")
-    logits = graph.buffer("logits", (rows * config.vocab,), "float32", role="output")
+    logits = graph.buffer(
+        "logits", (output_rows * config.vocab,), "float32", role="output"
+    )
     graph(
         "logit_softcap",
-        dict(r=rows, c=config.vocab, cap=config.logit_cap),
-        raw_logits.view((rows * config.vocab,)),
+        dict(r=output_rows, c=config.vocab, cap=config.logit_cap),
+        raw_logits.view((output_rows * config.vocab,)),
         logits,
     )
-    sampled = graph.buffer("sampled", (rows,), "int32", role="output")
-    graph("argmax", dict(r=rows, c=config.vocab), logits, sampled, lengths)
-    graph("advance", dict(r=rows, chunk=chunk), positions, lengths)
+    sampled = graph.buffer("sampled", (output_rows,), "int32", role="output")
+    graph(
+        "argmax",
+        dict(r=output_rows, c=config.vocab),
+        logits,
+        sampled,
+        row_active if phase == "verify" else lengths,
+    )
+    if phase != "verify":
+        graph("advance", dict(r=rows, chunk=chunk), positions, lengths)
 
+    features = dict(logits="logits")
+    features.update({f"layer.{visit}": name for visit, name in feature_buffers.items()})
     graph.resize_state_rows(max_requests)
     graph.buffer("mapping", (rows,), "int32", role="input")
     graph.bind_requests(
         inputs=dict(tokens="tokens", mapping="mapping", lengths="active"),
-        features=dict(logits="logits"),
+        features=features,
+        prefill_features=tuple(f"layer.{visit}" for visit in feature_buffers),
         prediction="sampled",
         reset=[
             name
@@ -539,11 +657,35 @@ def compose(
             if name == "positions" or name.endswith(".conv_state")
         ],
     )
-    return Composition(graph)
+    if phase != "verify":
+        return Composition(graph)
+
+    from copy import deepcopy
+
+    # The commit graph starts from the same declarations but only runs state
+    # restoration and advancement after a verification round.
+    commit = deepcopy(graph)
+    commit.calls, commit.request = [], None
+    for parameters, state, journal in journals:
+        commit(
+            "residual_short_conv_commit",
+            parameters,
+            journal,
+            commit.buffers["active"],
+            state,
+        )
+    commit(
+        "advance",
+        dict(r=rows, chunk=chunk),
+        commit.buffers["positions"],
+        commit.buffers["active"],
+    )
+    return Composition(graph, commit)
 
 
 class Inkling2Mini(Definition):
     checkpoint_type = Inkling2MiniCheckpoint
-    checkpoint_architectures = ("inkling2_loop_text",)
+    checkpoint_architectures = ("inkling2_loop_text", "inkling2_loop")
     model_defaults = {"kv_dtype": "bfloat16"}
     optimization_chunks = (2048, 128, 256, 64, 32, 1)
+    optimization_space = (("weight_layout", ("tile-major",)),)

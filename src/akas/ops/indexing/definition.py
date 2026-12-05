@@ -43,9 +43,21 @@ IMPLEMENTATIONS += tuple(
         provider=provider,
         factory=kind,
         name="indexing." + kind,
+        accepts=(lambda p: "output_dtype" not in p) if kind == "concatenate" else None,
     )
     for provider in ("cuda", "webgpu")
     for kind in ("select_token", "concatenate", "replace_token")
+)
+IMPLEMENTATIONS += (
+    Implementation(
+        "concatenate",
+        "akas.ops.indexing.cuda",
+        "reference",
+        factory="concatenate_bf16",
+        priority=9,
+        accepts=lambda p: p.get("output_dtype") == "bfloat16",
+        semantic_keys=("r", "left", "right", "output_dtype"),
+    ),
 )
 from akas.ops.indexing.validation import interleave_validation
 
@@ -62,4 +74,37 @@ IMPLEMENTATIONS += tuple(
         factory="interleave_rows",
     )
     for provider in ("cuda", "webgpu")
+)
+
+OUTPUT_ARGUMENTS["reference"]["slice_columns"] = OutputABI((-1,), ("out",))
+VALIDATIONS["slice_columns"] = feature_validation
+IMPLEMENTATIONS += (
+    Implementation(
+        "slice_columns",
+        "akas.ops.indexing.kernel",
+        "reference",
+        factory="slice_columns",
+    ),
+)
+
+OUTPUT_ARGUMENTS["reference"]["slice_rows"] = OutputABI((-1,), ("out",))
+VALIDATIONS["slice_rows"] = feature_validation
+IMPLEMENTATIONS += (
+    Implementation(
+        "slice_rows",
+        "akas.ops.indexing.kernel",
+        "reference",
+        factory="slice_rows",
+    ),
+)
+
+OUTPUT_ARGUMENTS["reference"]["zeros"] = OutputABI((-1,), ("out",))
+VALIDATIONS["zeros"] = feature_validation
+IMPLEMENTATIONS += (
+    Implementation(
+        "zeros",
+        "akas.ops.indexing.kernel",
+        "reference",
+        factory="zeros",
+    ),
 )

@@ -75,7 +75,17 @@ def block_mix_validation(kind, p, signature):
     from akas.validation import ValidationCase, sample_arguments
 
     values = sample_arguments(signature)
-    if kind == "message_blend":
+    if kind == "weighted_block_mix":
+        out = np.einsum(
+            "rbc,b->rc",
+            values["x"].astype("float64"),
+            values["weights"].astype("float64"),
+        )
+    elif kind == "gated_state":
+        out = values["candidate"] + values["gate"] * (
+            values["state"] - values["candidate"]
+        )
+    elif kind == "message_blend":
         out = (1 - np.tanh(values["forget"])) * values["x"] + np.tanh(
             values["gain"]
         ) * values["message"]

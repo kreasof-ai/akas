@@ -111,10 +111,15 @@ class DSparkDraftCheckpoint:
 class DraftWeights:
     def __init__(self, graph, checkpoint, *, provider):
         self.checkpoint = checkpoint
+        sources = getattr(checkpoint, "shared_sources", {})
+        shared_infos = getattr(checkpoint, "shared_infos", {})
         self.infos = {
             **{"draft." + n: info for n, info in checkpoint.gguf.tensors.items()},
             **{
-                "target." + n: checkpoint.target_checkpoint.gguf.tensors[n]
+                "target." + n: shared_infos.get(
+                    n,
+                    checkpoint.target_checkpoint.gguf.tensors[sources.get(n, n)],
+                )
                 for n in set(checkpoint.shared.values())
             },
         }
@@ -136,7 +141,12 @@ class DraftWeights:
         return self.buffers[self.name(name)]
 
     def parameters(self, name):
-        return dict(ggml=True, type=self.infos[self.name(name)].type)
+        result = dict(ggml=True, type=self.infos[self.name(name)].type)
+        target_name = self.checkpoint.shared.get(name)
+        layout = getattr(self.checkpoint, "shared_layouts", {}).get(target_name, "raw")
+        if layout != "raw":
+            result["weight_options"] = {"layout": layout}
+        return result
 
     def matrix(self, name):
         key = self.name(name)

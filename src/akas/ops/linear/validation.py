@@ -3,6 +3,7 @@
 
 def projection_validation(kind, p, signature):
     from akas.validation import ValidationCase, sample_arguments
+    from akas.quantization.weights.ggml.kernel import repack_host
     from akas.quantization.weights.ggml.validation import sample_weight
     from akas.quantization.host import restore_order
 
@@ -11,9 +12,14 @@ def projection_validation(kind, p, signature):
     weights = []
     for index, part in enumerate(p["weight_parts"]):
         name = "w" if index == 0 else f"weight{index}"
-        decoded = sample_weight(
-            values[name], part["options"]["encoding"], seed=31 + index
-        ).reshape(part["rows"], depth)
+        options = part["options"]
+        encoding = options["encoding"]
+        decoded = sample_weight(values[name], encoding, seed=31 + index).reshape(
+            part["rows"], depth
+        )
+        if options.get("layout") == "planar":
+            raw = values[name].view("uint8").reshape(-1)
+            raw[:] = repack_host(raw, encoding=encoding)
         decoded = restore_order(decoded, 0, part.get("row_order"))
         decoded = restore_order(decoded, 1, part.get("column_order"))
         weights.append(decoded)

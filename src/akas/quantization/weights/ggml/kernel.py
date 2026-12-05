@@ -178,6 +178,13 @@ def decode_host(data, kind):
     if kind == 30:
         return (raw.view("<u2").astype("uint32") << 16).view("float32")
     x = raw.reshape(-1, width)
+    if kind == 40:
+        from akas.quantization.weights.nvfp4.kernel import unpack_gguf
+        from akas.quantization.weights.nvfp4.validation import decode_rows
+
+        return decode_rows(
+            unpack_gguf(x, scales=False), unpack_gguf(x, scales=True), 1, 1
+        ).reshape(-1)
     if kind == 3:
         d = x[:, :2].copy().view("<f2").astype(np.float32)
         minimum = x[:, 2:4].copy().view("<f2").astype(np.float32)
@@ -323,8 +330,8 @@ def q5_decoder(depth, *, packed_words=False):
     return read_weight_q5
 
 
-def repack_host(data, *, source="raw", target="planar"):
-    """Reversibly separate Q4_0 payloads and scales without changing a bit.
+def repack_host(data, *, source="raw", target="planar", encoding=2):
+    """Reversibly separate GGML payloads and scales without changing a bit.
 
     The returned contiguous array has the original byte count. Source storage
     is borrowed and never modified; at most one tensor-sized destination lives
@@ -332,23 +339,27 @@ def repack_host(data, *, source="raw", target="planar"):
     """
     import numpy as np
 
+    if encoding not in (2, 8):
+        raise ValueError("planar conversion requires Q4_0 or Q8_0")
     if source not in ("raw", "planar") or target not in ("raw", "planar"):
-        raise ValueError("Q4_0 layout must be raw or planar")
+        raise ValueError("GGML layout must be raw or planar")
+    _, _, size = ENCODINGS[encoding]
+    payload = size - 2
     raw = np.ascontiguousarray(data).view("uint8").reshape(-1)
-    if not raw.size or raw.size % 18:
-        raise ValueError("Q4_0 layout conversion requires whole 18-byte blocks")
+    if not raw.size or raw.size % size:
+        raise ValueError("GGML layout conversion requires whole blocks")
     if source == target:
         return raw
-    count = raw.size // 18
+    plane = raw.size // size * payload
     result = np.empty_like(raw)
     if source == "raw":
-        blocks = raw.reshape(count, 18)
-        result[: count * 16].reshape(count, 16)[:] = blocks[:, 2:]
-        result[count * 16 :].reshape(count, 2)[:] = blocks[:, :2]
+        blocks = raw.reshape(-1, size)
+        result[:plane].reshape(-1, payload)[:] = blocks[:, 2:]
+        result[plane:].reshape(-1, 2)[:] = blocks[:, :2]
     else:
-        blocks = result.reshape(count, 18)
-        blocks[:, 2:] = raw[: count * 16].reshape(count, 16)
-        blocks[:, :2] = raw[count * 16 :].reshape(count, 2)
+        blocks = result.reshape(-1, size)
+        blocks[:, 2:] = raw[:plane].reshape(-1, payload)
+        blocks[:, :2] = raw[plane:].reshape(-1, 2)
     return result
 
 

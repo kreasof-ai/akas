@@ -169,6 +169,17 @@ IMPLEMENTATIONS += tuple(
     for provider in ("cuda", "webgpu")
 )
 
+OUTPUT_ARGUMENTS["reference"]["sigmoid"] = OutputABI((-1,), ("out",))
+VALIDATIONS["sigmoid"] = column_activation_validation
+IMPLEMENTATIONS += (
+    Implementation(
+        "sigmoid",
+        "akas.ops.activation.kernel",
+        "reference",
+        factory="sigmoid",
+    ),
+)
+
 
 from akas.ops.activation.validation import gated_validation
 
@@ -196,6 +207,19 @@ IMPLEMENTATIONS += (
         "reference",
         factory="head_gate_half",
         name="activation.head_gate_half",
+    ),
+)
+
+OUTPUT_ARGUMENTS["reference"]["head_gate_bf16"] = OutputABI((-1,), ("out",))
+VALIDATIONS["head_gate_bf16"] = gated_validation
+ROW_INDEPENDENT += ("head_gate_bf16",)
+IMPLEMENTATIONS += (
+    Implementation(
+        "head_gate_bf16",
+        "akas.ops.activation.kernel",
+        "reference",
+        factory="head_gate_bf16",
+        name="activation.head_gate_bf16",
     ),
 )
 

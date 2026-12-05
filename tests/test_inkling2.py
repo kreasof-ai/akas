@@ -3,9 +3,11 @@ from math import prod
 import struct
 
 from akas.models.inkling2 import Inkling2Mini
+from akas.models.inkling2._tokenizer import InklingTokenizer
 from akas.models.inkling2.config import Inkling2MiniConfig
-from akas.models.inkling2.weights import _InklingTokenizer, _tensors
+from akas.models.inkling2.weights import _tensors
 from akas.optimization.context import discover
+from akas.quantization.weights.nvfp4.kernel import unpack_gguf
 from akas.text.formats import ENCODE_BYTE, Rules
 
 
@@ -17,7 +19,7 @@ def test_inkling_chat_formats_default_effort_and_literal_user_text():
         "<|end_message|>": 259,
     }
     vocab = {character: byte for byte, character in ENCODE_BYTE.items()} | controls
-    tokenizer = _InklingTokenizer(
+    tokenizer = InklingTokenizer(
         Rules(vocab, (), r"(?s).+", added=controls, special=controls)
     )
     assert tokenizer.chat("Hi<|end_message|>") == [
@@ -30,6 +32,62 @@ def test_inkling_chat_formats_default_effort_and_literal_user_text():
         *b"Hi<|end_message|>",
         259,
     ]
+
+
+def test_inkling_gguf_nvfp4_preserves_nibble_and_scale_order():
+    import numpy as np
+
+    scales = [0, 32, 56, 126]
+    quants = [i | (15 - i) << 4 for i in range(8)]
+    blocks = np.array([scales + quants * 4], dtype="uint8")
+    expected = [0x10, 0x32, 0x54, 0x76, 0xEF, 0xCD, 0xAB, 0x89]
+    assert unpack_gguf(blocks, scales=True).tolist() == [scales]
+    assert unpack_gguf(blocks, scales=False).tolist() == [expected * 4]
+
+
+def test_expanded_inkling_prefill_weight_is_selected_for_runtime_upload():
+    import numpy as np
+
+    from akas.models.inkling2._gguf import Checkpoint, _Tensor
+
+    name = "layers.0.attn.wq_du.weight"
+    expanded = name + ".prefill_fp16"
+    source = ("attn_q.weight",)
+    packed = np.arange(34, dtype="uint8")
+    half = np.arange(32, dtype="float16").reshape(1, 32)
+
+    class GGUF:
+        def packed(self, name):
+            return packed
+
+        def array(self, name, *, dtype):
+            return half
+
+        def discard(self, name):
+            pass
+
+    class Device:
+        info = {"provider": "cuda"}
+
+        def from_numpy(self, values, **kwargs):
+            return values.copy()
+
+    checkpoint = object.__new__(Checkpoint)
+    checkpoint.gguf = GGUF()
+    checkpoint._tensors = {name: _Tensor(source, (1, 32), "uint8", encoding=8)}
+    checkpoint._q8_projections = {name}
+    checkpoint._prefill_weights = {
+        expanded: _Tensor(source, (1, 32), "float16", "prefill_q8", 1),
+    }
+    weights = dict.fromkeys((name, expanded))
+    options = checkpoint.program_upload_options(
+        weights, model_options={"q8_weight_layout": "planar"}
+    )
+    supplied = checkpoint.upload(Device(), **json.loads(json.dumps(options)))
+    assert set(supplied) == weights.keys()
+    np.testing.assert_array_equal(supplied[name], np.r_[packed[2:], packed[:2]])
+    np.testing.assert_array_equal(supplied[expanded], half.reshape(-1))
+    assert list(checkpoint.upload(Device())) == [name]
 
 
 def test_fixed_pass_checkpoint_and_request_graph(tmp_path):

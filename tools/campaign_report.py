@@ -26,11 +26,20 @@ VISION_SCHEMA = "akas.vision-campaign-report.v1"
 SPEECH_SCHEMA = "akas.speech-report.v1"
 NATIVE_STREAM_SCHEMA = "akas.native-stream-baseline-report.v1"
 STREAM_COMPARISON_SCHEMA = "akas.native-stream-comparison-report.v1"
-STREAM_COMPARISON_FILES = frozenset(("README.md", "measurements.csv", "campaign.json", "report.json"))
-SPEECH_FILES = frozenset((
-    "README.md", "COMPARISON.md", "AKAS.md", "BASELINES.md",
-    "measurements.csv", "campaign.json", "report.json",
-))
+STREAM_COMPARISON_FILES = frozenset(
+    ("README.md", "measurements.csv", "campaign.json", "report.json")
+)
+SPEECH_FILES = frozenset(
+    (
+        "README.md",
+        "COMPARISON.md",
+        "AKAS.md",
+        "BASELINES.md",
+        "measurements.csv",
+        "campaign.json",
+        "report.json",
+    )
+)
 REPORT_FILES = frozenset(
     (
         "README.md",
@@ -112,12 +121,17 @@ def measurement(row, kind, qualified, run_id, protocol=None):
         else None,
         engine_output_tok_s=median(engine, "output_tokens_per_second"),
         burst_output_tok_s=median(
-            serving if kind == "akas" and not streamed else samples, "output_tokens_per_second"
+            serving if kind == "akas" and not streamed else samples,
+            "output_tokens_per_second",
         ),
-        ttft_ms=median(samples, "ttft_seconds", 1000) if streamed else median(serving, "ttft_ms")
+        ttft_ms=median(samples, "ttft_seconds", 1000)
+        if streamed
+        else median(serving, "ttft_ms")
         if kind == "akas"
         else median(samples, "ttft_seconds", 1000),
-        tpot_ms=median(samples, "tpot_seconds", 1000) if streamed else median(serving, "tpot_ms")
+        tpot_ms=median(samples, "tpot_seconds", 1000)
+        if streamed
+        else median(serving, "tpot_ms")
         if kind == "akas"
         else median(samples, "tpot_seconds", 1000),
     )
@@ -145,8 +159,10 @@ def record(history, run_id):
     for item in data.get("artifacts", []):
         if (
             item["path"] == "report.json"
-            and hashlib.sha256(archive.read_file(
-                history, "runs", run_id, item["path"])).hexdigest() != item["sha256"]
+            and hashlib.sha256(
+                archive.read_file(history, "runs", run_id, item["path"])
+            ).hexdigest()
+            != item["sha256"]
         ):
             raise ValueError("benchmark report checksum mismatch: " + run_id)
     return data
@@ -359,8 +375,11 @@ def precision_comparisons(state, history, evidence):
 def text_comparisons(state, history, evidence):
     """Keep each real example separate from synthetic shape measurements."""
     groups = []
-    expected = {item.get("checkpoint_sha256") for item in evidence.values()
-                if item.get("checkpoint_sha256")}
+    expected = {
+        item.get("checkpoint_sha256")
+        for item in evidence.values()
+        if item.get("checkpoint_sha256")
+    }
     for run_id in state.get("text_workload_runs", []):
         data = record(history, run_id)
         if not data or data["status"] != "passed" or not data.get("completed_at"):
@@ -368,11 +387,22 @@ def text_comparisons(state, history, evidence):
         meta = data["metadata"]
         if meta.get("checkpoint_sha256") not in expected:
             raise ValueError("text comparison checkpoint differs from campaign")
-        artifact = next((a for a in data["artifacts"]
-                         if a["path"] == "benchmark/text-workload.json"), None)
-        path = archive.directory(history, "runs", run_id) / "benchmark/text-workload.json"
-        if (not artifact or digest(path) != artifact["sha256"] or
-            artifact["sha256"] != meta.get("text_workload_sha256")):
+        artifact = next(
+            (
+                a
+                for a in data["artifacts"]
+                if a["path"] == "benchmark/text-workload.json"
+            ),
+            None,
+        )
+        path = (
+            archive.directory(history, "runs", run_id) / "benchmark/text-workload.json"
+        )
+        if (
+            not artifact
+            or digest(path) != artifact["sha256"]
+            or artifact["sha256"] != meta.get("text_workload_sha256")
+        ):
             raise ValueError("text workload checksum mismatch")
         workload = read(path)
         if workload.get("tokenizer_checkpoint_sha256") != meta["checkpoint_sha256"]:
@@ -384,14 +414,19 @@ def text_comparisons(state, history, evidence):
             item = row.get("text_case", {})
             case = cases.get(item.get("id"))
             ar = row.get("ar", {})
-            if (not case or case["id"] in seen or
-                case["split"] != meta.get("dataset_split") or
-                prompt_digest([case["token_ids"]]) != case["prompt_sha256"] or
-                any(candidate.get("prompt_sha256") != case["prompt_sha256"]
-                    for candidate in (row, ar)) or
-                row["case"] != ar.get("case") or
-                row["case"]["prompt"] != case["prefix_tokens"] or
-                row["case"]["generated"] != workload["output_tokens"]):
+            if (
+                not case
+                or case["id"] in seen
+                or case["split"] != meta.get("dataset_split")
+                or prompt_digest([case["token_ids"]]) != case["prompt_sha256"]
+                or any(
+                    candidate.get("prompt_sha256") != case["prompt_sha256"]
+                    for candidate in (row, ar)
+                )
+                or row["case"] != ar.get("case")
+                or row["case"]["prompt"] != case["prefix_tokens"]
+                or row["case"]["generated"] != workload["output_tokens"]
+            ):
                 raise ValueError("text comparison inputs or split differ")
             seen.add(case["id"])
             stats = row["native_speculation"]
@@ -400,44 +435,90 @@ def text_comparisons(state, history, evidence):
             rate = row["summary"]["decode_tokens_per_second"]["median"]
             ar_prefill = ar["summary"]["prefill_tokens_per_second"]["median"]
             prefill = row["summary"]["prefill_tokens_per_second"]["median"]
-            if (rounds < 1 or not 0 <= stats["accepted"] <= proposed or
-                stats["emitted"] != row["decode_tokens"] or
-                any(not math.isfinite(value) or value <= 0
-                    for value in (rate, ar_rate, prefill, ar_prefill))):
+            if (
+                rounds < 1
+                or not 0 <= stats["accepted"] <= proposed
+                or stats["emitted"] != row["decode_tokens"]
+                or any(
+                    not math.isfinite(value) or value <= 0
+                    for value in (rate, ar_rate, prefill, ar_prefill)
+                )
+            ):
                 raise ValueError("invalid text comparison accounting")
             actual, reference = row["output_ids"], row["ar_output_ids"]
-            if (len(actual) != 1 or len(reference) != 1 or
-                any(len(ids) != workload["output_tokens"] for ids in (*actual, *reference))):
+            if (
+                len(actual) != 1
+                or len(reference) != 1
+                or any(
+                    len(ids) != workload["output_tokens"]
+                    for ids in (*actual, *reference)
+                )
+            ):
                 raise ValueError("incomplete real-text outputs")
-            agreement = dict(exact=actual == reference, common_prefix_tokens=next(
-                (i for i, (a, b) in enumerate(zip(actual[0], reference[0])) if a != b),
-                workload["output_tokens"]))
+            agreement = dict(
+                exact=actual == reference,
+                common_prefix_tokens=next(
+                    (
+                        i
+                        for i, (a, b) in enumerate(zip(actual[0], reference[0]))
+                        if a != b
+                    ),
+                    workload["output_tokens"],
+                ),
+            )
             if agreement != row["output_agreement"]:
                 raise ValueError("text output agreement differs from retained tokens")
-            selected.append(dict(
-                id=case["id"], category=case["category"], split=case["split"],
-                source=case["source"], example_id=case["example_id"],
-                prefix_tokens=case["prefix_tokens"], prompt_sha256=case["prompt_sha256"],
-                preprocessing=case["preprocessing"], ar_decode_tps=ar_rate,
-                ar_prefill_tps=ar_prefill, speculative_prefill_tps=prefill,
-                speculative_decode_tps=rate, decode_speedup=rate / ar_rate,
-                accepted=stats["accepted"], proposed=proposed, emitted=stats["emitted"],
-                request_rounds=rounds, tokens_per_round=stats["emitted"] / rounds,
-                acceptance=stats["accepted"] / proposed if proposed else 0,
-                output_agreement=agreement,
-                output_ids=row["output_ids"], ar_output_ids=row["ar_output_ids"],
-                output_text=row["output_text"], ar_output_text=row["ar_output_text"],
-                warmup=row["warmup"], repeats=row["repeats"]))
-        if seen != {key for key, value in cases.items()
-                    if value["split"] == meta.get("dataset_split")}:
+            selected.append(
+                dict(
+                    id=case["id"],
+                    category=case["category"],
+                    split=case["split"],
+                    source=case["source"],
+                    example_id=case["example_id"],
+                    prefix_tokens=case["prefix_tokens"],
+                    prompt_sha256=case["prompt_sha256"],
+                    preprocessing=case["preprocessing"],
+                    ar_decode_tps=ar_rate,
+                    ar_prefill_tps=ar_prefill,
+                    speculative_prefill_tps=prefill,
+                    speculative_decode_tps=rate,
+                    decode_speedup=rate / ar_rate,
+                    accepted=stats["accepted"],
+                    proposed=proposed,
+                    emitted=stats["emitted"],
+                    request_rounds=rounds,
+                    tokens_per_round=stats["emitted"] / rounds,
+                    acceptance=stats["accepted"] / proposed if proposed else 0,
+                    output_agreement=agreement,
+                    output_ids=row["output_ids"],
+                    ar_output_ids=row["ar_output_ids"],
+                    output_text=row["output_text"],
+                    ar_output_text=row["ar_output_text"],
+                    warmup=row["warmup"],
+                    repeats=row["repeats"],
+                )
+            )
+        if seen != {
+            key
+            for key, value in cases.items()
+            if value["split"] == meta.get("dataset_split")
+        }:
             raise ValueError("incomplete text workload split")
-        groups.append(dict(run_id=run_id, confidence_threshold=meta["confidence_threshold"],
-                           variant=meta.get("variant"),
-                           draft_weight_dtype=meta.get("draft_weight_dtype"),
-                           split=meta["dataset_split"], kv_dtype=meta["kv_dtype"],
-                           draft_kv_dtype=meta["draft_kv_dtype"], sources=workload["sources"],
-                           ar_reference_run_id=meta.get("ar_reference_run_id", run_id),
-                           qualification=meta["qualification"], cases=selected))
+        groups.append(
+            dict(
+                run_id=run_id,
+                confidence_threshold=meta["confidence_threshold"],
+                variant=meta.get("variant"),
+                draft_weight_dtype=meta.get("draft_weight_dtype"),
+                split=meta["dataset_split"],
+                kv_dtype=meta["kv_dtype"],
+                draft_kv_dtype=meta["draft_kv_dtype"],
+                sources=workload["sources"],
+                ar_reference_run_id=meta.get("ar_reference_run_id", run_id),
+                qualification=meta["qualification"],
+                cases=selected,
+            )
+        )
         evidence[run_id] = metadata_for(data)
     return groups
 
@@ -445,8 +526,11 @@ def text_comparisons(state, history, evidence):
 def speculative_baselines(state, history, evidence):
     """Retain upstream acceptance counters separately from native AR comparisons."""
     groups = []
-    expected = {item.get("checkpoint_sha256") for item in evidence.values()
-                if item.get("checkpoint_sha256")}
+    expected = {
+        item.get("checkpoint_sha256")
+        for item in evidence.values()
+        if item.get("checkpoint_sha256")
+    }
     for run_id in state.get("speculative_baseline_runs", []):
         data = record(history, run_id)
         if not data or data["status"] != "passed" or not data.get("completed_at"):
@@ -454,11 +538,22 @@ def speculative_baselines(state, history, evidence):
         meta = data["metadata"]
         if meta.get("checkpoint_sha256") not in expected:
             raise ValueError("speculative baseline checkpoint differs from campaign")
-        artifact = next((a for a in data["artifacts"]
-                         if a["path"] == "benchmark/text-workload.json"), None)
-        path = archive.directory(history, "runs", run_id) / "benchmark/text-workload.json"
-        if (not artifact or digest(path) != artifact["sha256"] or
-            artifact["sha256"] != meta.get("text_workload_sha256")):
+        artifact = next(
+            (
+                a
+                for a in data["artifacts"]
+                if a["path"] == "benchmark/text-workload.json"
+            ),
+            None,
+        )
+        path = (
+            archive.directory(history, "runs", run_id) / "benchmark/text-workload.json"
+        )
+        if (
+            not artifact
+            or digest(path) != artifact["sha256"]
+            or artifact["sha256"] != meta.get("text_workload_sha256")
+        ):
             raise ValueError("speculative baseline workload checksum mismatch")
         workload = read(path)
         if workload.get("tokenizer_checkpoint_sha256") != meta["checkpoint_sha256"]:
@@ -467,13 +562,17 @@ def speculative_baselines(state, history, evidence):
         selected, seen = [], set()
         for row in data["results"]:
             case = cases.get(row.get("text_case", {}).get("id"))
-            if (not case or case["id"] in seen or row["status"] != "ok" or
-                prompt_digest([case["token_ids"]]) != case["prompt_sha256"] or
-                row.get("prompt_sha256") != case["prompt_sha256"] or
-                row["case"]["prompt"] != case["prefix_tokens"] or
-                row["case"]["generated"] != workload["output_tokens"] or
-                len(row["output_ids"]) != 1 or
-                len(row["output_ids"][0]) != workload["output_tokens"]):
+            if (
+                not case
+                or case["id"] in seen
+                or row["status"] != "ok"
+                or prompt_digest([case["token_ids"]]) != case["prompt_sha256"]
+                or row.get("prompt_sha256") != case["prompt_sha256"]
+                or row["case"]["prompt"] != case["prefix_tokens"]
+                or row["case"]["generated"] != workload["output_tokens"]
+                or len(row["output_ids"]) != 1
+                or len(row["output_ids"][0]) != workload["output_tokens"]
+            ):
                 raise ValueError("speculative baseline inputs or outputs differ")
             seen.add(case["id"])
             samples = row["samples"]
@@ -482,33 +581,59 @@ def speculative_baselines(state, history, evidence):
             for sample in samples:
                 proposed, accepted = sample["proposed"], sample["accepted"]
                 counters = sample["counters"]
-                if (proposed < 1 or not 0 <= accepted <= proposed or
-                    not math.isclose(sample["acceptance"], accepted / proposed) or
-                    counters["spec_decode_num_draft_tokens_total"] != proposed or
-                    counters["spec_decode_num_accepted_tokens_total"] != accepted or
-                    counters["spec_decode_num_drafts_total"] < 1 or
-                    len(sample["output_ids"]) != workload["output_tokens"] or
-                    any(not math.isfinite(sample[key]) or sample[key] <= 0
-                        for key in ("prefill_tokens_per_second", "decode_tokens_per_second"))):
+                if (
+                    proposed < 1
+                    or not 0 <= accepted <= proposed
+                    or not math.isclose(sample["acceptance"], accepted / proposed)
+                    or counters["spec_decode_num_draft_tokens_total"] != proposed
+                    or counters["spec_decode_num_accepted_tokens_total"] != accepted
+                    or counters["spec_decode_num_drafts_total"] < 1
+                    or len(sample["output_ids"]) != workload["output_tokens"]
+                    or any(
+                        not math.isfinite(sample[key]) or sample[key] <= 0
+                        for key in (
+                            "prefill_tokens_per_second",
+                            "decode_tokens_per_second",
+                        )
+                    )
+                ):
                     raise ValueError("invalid speculative baseline accounting")
-            selected.append(dict(
-                id=case["id"], category=case["category"], split=case["split"],
-                prefix_tokens=case["prefix_tokens"], prompt_sha256=case["prompt_sha256"],
-                accepted=sum(s["accepted"] for s in samples),
-                proposed=sum(s["proposed"] for s in samples),
-                acceptance=sum(s["accepted"] for s in samples) / sum(s["proposed"] for s in samples),
-                prefill_tps=median(samples, "prefill_tokens_per_second"),
-                decode_tps=median(samples, "decode_tokens_per_second"),
-                output_ids=row["output_ids"], output_text=row["output_text"], samples=samples))
+            selected.append(
+                dict(
+                    id=case["id"],
+                    category=case["category"],
+                    split=case["split"],
+                    prefix_tokens=case["prefix_tokens"],
+                    prompt_sha256=case["prompt_sha256"],
+                    accepted=sum(s["accepted"] for s in samples),
+                    proposed=sum(s["proposed"] for s in samples),
+                    acceptance=sum(s["accepted"] for s in samples)
+                    / sum(s["proposed"] for s in samples),
+                    prefill_tps=median(samples, "prefill_tokens_per_second"),
+                    decode_tps=median(samples, "decode_tokens_per_second"),
+                    output_ids=row["output_ids"],
+                    output_text=row["output_text"],
+                    samples=samples,
+                )
+            )
         if seen != set(cases):
             raise ValueError("incomplete speculative baseline prompt coverage")
-        groups.append(dict(run_id=run_id, runtime=meta["runtime"],
-                           runtime_revision=meta["runtime_revision"],
-                           confidence_threshold=meta["confidence_threshold"],
-                           draft_weight_dtype=meta["draft_weight_dtype"],
-                           kv_dtype=meta["kv_dtype"], draft_kv_dtype=meta["draft_kv_dtype"],
-                           output_tokens=workload["output_tokens"], warmup=meta["warmup"],
-                           repeats=meta["repeats"], qualification=meta["qualification"], cases=selected))
+        groups.append(
+            dict(
+                run_id=run_id,
+                runtime=meta["runtime"],
+                runtime_revision=meta["runtime_revision"],
+                confidence_threshold=meta["confidence_threshold"],
+                draft_weight_dtype=meta["draft_weight_dtype"],
+                kv_dtype=meta["kv_dtype"],
+                draft_kv_dtype=meta["draft_kv_dtype"],
+                output_tokens=workload["output_tokens"],
+                warmup=meta["warmup"],
+                repeats=meta["repeats"],
+                qualification=meta["qualification"],
+                cases=selected,
+            )
+        )
         evidence[run_id] = metadata_for(data)
     return groups
 
@@ -573,7 +698,9 @@ def collect(campaign, history):
                     measurement(
                         r,
                         "akas",
-                        data["status"] == "passed" and data["metadata"].get("model_throughput_qualified") is not False,
+                        data["status"] == "passed"
+                        and data["metadata"].get("model_throughput_qualified")
+                        is not False,
                         run_id,
                         data["metadata"].get("protocol"),
                     )
@@ -598,8 +725,12 @@ def collect(campaign, history):
             )
         winner = entry.get("winner") or child.get("winner") or {}
         selected = saved.get(winner.get("run_id"))
-        if (selected and selected[0]["status"] == "passed" and entry.get("deployment")
-                and selected[0]["metadata"].get("model_throughput_qualified") is not False):
+        if (
+            selected
+            and selected[0]["status"] == "passed"
+            and entry.get("deployment")
+            and selected[0]["metadata"].get("model_throughput_qualified") is not False
+        ):
             data, job, rows = selected
             if data["source"]["tree_sha256"] != state["source"]["tree_sha256"]:
                 raise ValueError("winner source differs from campaign: " + entry["id"])
@@ -651,8 +782,13 @@ def collect(campaign, history):
             if partial:
                 profile["qualifying_status"] = "unqualified"
                 profile["kv_dtype"] = next(
-                    (data["metadata"].get("kv_dtype") for data, _, _ in reversed(tuple(saved.values()))
-                     if data["metadata"].get("kv_dtype")), profile["kv_dtype"])
+                    (
+                        data["metadata"].get("kv_dtype")
+                        for data, _, _ in reversed(tuple(saved.values()))
+                        if data["metadata"].get("kv_dtype")
+                    ),
+                    profile["kv_dtype"],
+                )
         profiles.append(profile)
     # Freeze baseline selection to measurements completed before this campaign began.
     index_path = history / "index.json"
@@ -686,7 +822,8 @@ def collect(campaign, history):
             candidate
             and candidate.get("completed_at")
             and candidate["status"] != "running"
-            and candidate["metadata"].get("protocol") in ("baseline-burst-v3", "baseline-stream-burst-v1")
+            and candidate["metadata"].get("protocol")
+            in ("baseline-burst-v3", "baseline-stream-burst-v1")
             and (candidate.get("completed_at") or candidate["started_at"])
             <= state["created_at"]
         ):
@@ -703,26 +840,60 @@ def collect(campaign, history):
                 raise ValueError("frozen baseline checksum mismatch: " + run_id)
             candidate = record(history, run_id)
             meta = candidate["metadata"]
-            shapes = {(r["case"]["batch"], r["case"]["prompt"], r["case"]["generated"])
-                      for r in candidate["results"]}
-            if (meta["runtime"] != runtime or shapes != expected_shapes
-                    or not candidate.get("completed_at")
-                    or candidate["completed_at"] > state["created_at"]):
-                raise ValueError("frozen baseline is incompatible with campaign: " + run_id)
+            shapes = {
+                (r["case"]["batch"], r["case"]["prompt"], r["case"]["generated"])
+                for r in candidate["results"]
+            }
+            if (
+                meta["runtime"] != runtime
+                or shapes != expected_shapes
+                or not candidate.get("completed_at")
+                or candidate["completed_at"] > state["created_at"]
+            ):
+                raise ValueError(
+                    "frozen baseline is incompatible with campaign: " + run_id
+                )
             for name, checksum in entry.get("artifact_checksums", {}).items():
-                if hashlib.sha256(archive.read_file(history, "runs", run_id, name)).hexdigest() != checksum:
-                    raise ValueError("frozen baseline artifact checksum mismatch: " + run_id + "/" + name)
-            selected[meta["model"], runtime, meta["provider"], meta["weight_format"], meta["mode"]] = run_id
+                if (
+                    hashlib.sha256(
+                        archive.read_file(history, "runs", run_id, name)
+                    ).hexdigest()
+                    != checksum
+                ):
+                    raise ValueError(
+                        "frozen baseline artifact checksum mismatch: "
+                        + run_id
+                        + "/"
+                        + name
+                    )
+            selected[
+                meta["model"],
+                runtime,
+                meta["provider"],
+                meta["weight_format"],
+                meta["mode"],
+            ] = run_id
     for model_id, model in state["models"].items():
         for runtime, provider, weight, mode in baseline_combinations(state, model):
             key = (model["model"], runtime, provider, weight, mode)
             data = record(history, selected[key]) if key in selected else None
             if data and (
-                data["metadata"].get("protocol") not in ("baseline-burst-v3", "baseline-stream-burst-v1")
+                data["metadata"].get("protocol")
+                not in ("baseline-burst-v3", "baseline-stream-burst-v1")
                 or (data.get("completed_at") or data["started_at"])
                 > state["created_at"]
             ):
                 data = None
+            locked_run = locked["runs"].get(runtime, {}) if locked is not None else {}
+            timing_only = locked_run.get("timing_only") is True
+            qualified = bool(data and data["status"] == "passed" and not timing_only)
+            metadata = data["metadata"] if data else {}
+            configuration = metadata.get("configuration")
+            effective_kv = (
+                configuration.get("kv_cache_dtype")
+                if isinstance(configuration, dict)
+                else None
+            )
             profile_id = "baseline-" + "-".join(
                 (model_id, runtime, provider, weight, mode)
             )
@@ -737,22 +908,29 @@ def collect(campaign, history):
                 cache_request="default",
                 mode=mode,
                 status=data["status"] if data else "not_measured",
-                error=data["metadata"].get("error")
-                if data
-                else "No matching full-workload baseline before campaign start",
+                error=(
+                    "No matching full-workload baseline before campaign start"
+                    if not data
+                    else metadata.get("error")
+                    or (
+                        "Frozen timing-only baseline; correctness qualification is incomplete"
+                        if timing_only
+                        else None
+                    )
+                ),
                 selected_run_id=data["id"] if data else None,
                 recipe=None,
-                qualifying_status="passed"
-                if data and data["status"] == "passed"
-                else "unqualified"
-                if data
-                else "not_measured",
-                kv_dtype=data["metadata"].get("kv_dtype") if data else None,
-                peak_device_bytes=data["metadata"].get("sampled_peak_device_bytes")
-                if data
-                else None,
+                qualifying_status=(
+                    "passed" if qualified else "unqualified" if data else "not_measured"
+                ),
+                kv_dtype=(
+                    effective_kv
+                    if effective_kv not in (None, "auto")
+                    else metadata.get("kv_dtype")
+                ),
+                peak_device_bytes=metadata.get("sampled_peak_device_bytes"),
                 measurements=[
-                    measurement(r, "baseline", data["status"] == "passed", data["id"])
+                    measurement(r, "baseline", qualified, data["id"])
                     for r in data["results"]
                 ]
                 if data
@@ -761,7 +939,7 @@ def collect(campaign, history):
             if data:
                 evidence[data["id"]] = metadata_for(data)
             profiles.append(profile)
-    return dict(
+    report = dict(
         schema=SCHEMA,
         generated_at=datetime.now(timezone.utc).isoformat(),
         campaign=state,
@@ -775,14 +953,20 @@ def collect(campaign, history):
         text_comparisons=text_comparisons(state, history, evidence),
         speculative_baselines=speculative_baselines(state, history, evidence),
     )
+    if locked and locked.get("qualification_notes"):
+        report["qualification_notes"] = locked["qualification_notes"]
+    return report
 
 
 def text(path, content):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(content.rstrip() + "\n" if path.suffix == ".md" else content,
-                         encoding="utf-8", newline="\n")
+    temporary.write_text(
+        content.rstrip() + "\n" if path.suffix == ".md" else content,
+        encoding="utf-8",
+        newline="\n",
+    )
     temporary.replace(path)
 
 
@@ -840,17 +1024,25 @@ def table_rows(profiles):
 
 
 def render(data, out, history):
-    if data.get("schema")==VISION_SCHEMA:
-        return render_vision(data,Path(out).resolve(),Path(history).resolve())
+    if data.get("schema") == VISION_SCHEMA:
+        return render_vision(data, Path(out).resolve(), Path(history).resolve())
     if data.get("schema") == STREAM_COMPARISON_SCHEMA:
-        return render_native_stream_comparison(data, Path(out).resolve(), Path(history).resolve())
+        return render_native_stream_comparison(
+            data, Path(out).resolve(), Path(history).resolve()
+        )
     if data.get("schema") == NATIVE_STREAM_SCHEMA:
-        return render_native_stream_baseline(data, Path(out).resolve(), Path(history).resolve())
+        return render_native_stream_baseline(
+            data, Path(out).resolve(), Path(history).resolve()
+        )
     if data.get("schema") == SPEECH_SCHEMA:
         if data["workload"].get("protocol") == transcription.PROTOCOL:
-            return render_transcription(data, Path(out).resolve(), Path(history).resolve())
+            return render_transcription(
+                data, Path(out).resolve(), Path(history).resolve()
+            )
         if data["workload"].get("protocol") == enhancement.PROTOCOL:
-            return render_enhancement(data, Path(out).resolve(), Path(history).resolve())
+            return render_enhancement(
+                data, Path(out).resolve(), Path(history).resolve()
+            )
         return render_speech(data, Path(out).resolve(), Path(history).resolve())
     validate(data)
     out = Path(out).resolve()
@@ -892,18 +1084,28 @@ def render(data, out, history):
         write(out / "PARITY.json", acceptance)
         lines.insert(
             lines.index(notes),
-            ("Decode median criterion: **" if data.get("measurement_notes")
-             and acceptance.get("phases") == ["decode"] else "Both-phase median criterion: **")
+            (
+                "Decode median criterion: **"
+                if data.get("measurement_notes")
+                and acceptance.get("phases") == ["decode"]
+                else "Both-phase median criterion: **"
+            )
             + ("passed" if acceptance["passed"] else "failed")
             + "**. [Per-prefix acceptance results](PARITY.json).\n",
         )
     if data.get("prefill_observations"):
-        prefill = ["## Prefill observations", "",
-            "One completed-wall observation per prefix, including first-use phase setup where encountered. These are not warmed medians or repeated prefill benchmarks. The maximum-prefix AKAS observation comes from the original retained prefill producer; only decode gates acceptance.", "",
+        prefill = [
+            "## Prefill observations",
+            "",
+            "One completed-wall observation per prefix, including first-use phase setup where encountered. These are not warmed medians or repeated prefill benchmarks. The maximum-prefix AKAS observation comes from the original retained prefill producer; only decode gates acceptance.",
+            "",
             "| Prefix tokens | AKAS observed prefill tok/s | llama.cpp observed prefill tok/s | Samples per runtime |",
-            "| ---: | ---: | ---: | ---: |"]
+            "| ---: | ---: | ---: | ---: |",
+        ]
         for row in data["prefill_observations"]:
-            prefill.append(f"| {row['prefix']:,} | {row['akas']['tokens_per_second']:,.2f} | {row['baseline']['tokens_per_second']:,.2f} | 1 |")
+            prefill.append(
+                f"| {row['prefix']:,} | {row['akas']['tokens_per_second']:,.2f} | {row['baseline']['tokens_per_second']:,.2f} | 1 |"
+            )
         prefill.append("")
         position = lines.index("## Hardware and measurement provenance")
         lines[position:position] = prefill
@@ -1037,50 +1239,77 @@ def render(data, out, history):
                 f"{row['top1_agreement']:.1%} | {row['mean_kl_f16_to_candidate']:.6f} |"
             )
     if data.get("text_comparisons"):
-        lines += ["", "## Real-text speculative decoding", "",
-                  "Matched real prompts distinguish draft acceptance from synthetic shape tests. "
-                  "Calibration and held-out examples are separate. Long cases with one sample are diagnostic measurements. "
-                  "All rates are tokens/second for one request generating 128 tokens with EOS disabled.",
-                  "", "AR uses device token feedback. Speculative decode includes proposal, verification, commit, repair and coordinator readbacks. "
-                  "Warmup and repetition counts are recorded per run; single-sample sweeps are diagnostic. "
-                  "Dataset revisions, example IDs, prompt hashes, crop recipes, full methodology and both outputs remain in report.json and the checksummed workload artifacts."]
+        lines += [
+            "",
+            "## Real-text speculative decoding",
+            "",
+            "Matched real prompts distinguish draft acceptance from synthetic shape tests. "
+            "Calibration and held-out examples are separate. Long cases with one sample are diagnostic measurements. "
+            "All rates are tokens/second for one request generating 128 tokens with EOS disabled.",
+            "",
+            "AR uses device token feedback. Speculative decode includes proposal, verification, commit, repair and coordinator readbacks. "
+            "Warmup and repetition counts are recorded per run; single-sample sweeps are diagnostic. "
+            "Dataset revisions, example IDs, prompt hashes, crop recipes, full methodology and both outputs remain in report.json and the checksummed workload artifacts.",
+        ]
     for comparison in data.get("text_comparisons", []):
         variant = f"; {comparison['variant']}" if comparison.get("variant") else ""
-        draft_weights = (f"Draft weights: `{comparison['draft_weight_dtype']}`. "
-                         if comparison.get("draft_weight_dtype") else "")
-        lines += ["", f"### {comparison['split']}; confidence {comparison['confidence_threshold']}{variant}", "",
-                  draft_weights + f"Target/draft KV: `{comparison['kv_dtype']}` / `{comparison['draft_kv_dtype']}`. "
-                  f"Evidence: {evidence_link(comparison['run_id'], out, history)}; "
-                  f"AR reference: {evidence_link(comparison.get('ar_reference_run_id', comparison['run_id']), out, history)}.", "",
-                  "| Example | Category | Prefix | AR prefill | Speculative prefill | AR decode | Speculative decode | Decode speedup | Acceptance | Tokens/round | Exact output | Common prefix |",
-                  "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |"]
+        draft_weights = (
+            f"Draft weights: `{comparison['draft_weight_dtype']}`. "
+            if comparison.get("draft_weight_dtype")
+            else ""
+        )
+        lines += [
+            "",
+            f"### {comparison['split']}; confidence {comparison['confidence_threshold']}{variant}",
+            "",
+            draft_weights
+            + f"Target/draft KV: `{comparison['kv_dtype']}` / `{comparison['draft_kv_dtype']}`. "
+            f"Evidence: {evidence_link(comparison['run_id'], out, history)}; "
+            f"AR reference: {evidence_link(comparison.get('ar_reference_run_id', comparison['run_id']), out, history)}.",
+            "",
+            "| Example | Category | Prefix | AR prefill | Speculative prefill | AR decode | Speculative decode | Decode speedup | Acceptance | Tokens/round | Exact output | Common prefix |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |",
+        ]
         for row in comparison["cases"]:
             agreement = row["output_agreement"]
-            lines.append(f"| {clean(row['id'])} | {row['category']} | {row['prefix_tokens']} | "
-                         f"{row['ar_prefill_tps']:.2f} | {row['speculative_prefill_tps']:.2f} | "
-                         f"{row['ar_decode_tps']:.2f} | {row['speculative_decode_tps']:.2f} | "
-                         f"{row['decode_speedup']:.3f}x | {row['acceptance']:.1%} | "
-                         f"{row['tokens_per_round']:.2f} | {'yes' if agreement['exact'] else 'no'} | {agreement['common_prefix_tokens']} |")
+            lines.append(
+                f"| {clean(row['id'])} | {row['category']} | {row['prefix_tokens']} | "
+                f"{row['ar_prefill_tps']:.2f} | {row['speculative_prefill_tps']:.2f} | "
+                f"{row['ar_decode_tps']:.2f} | {row['speculative_decode_tps']:.2f} | "
+                f"{row['decode_speedup']:.3f}x | {row['acceptance']:.1%} | "
+                f"{row['tokens_per_round']:.2f} | {'yes' if agreement['exact'] else 'no'} | {agreement['common_prefix_tokens']} |"
+            )
     if data.get("speculative_baselines"):
-        lines += ["", "## Upstream speculative acceptance", "",
-                  "These runs use the same pinned real-text token IDs and target checkpoint as the native tests. "
-                  "Acceptance is accepted draft tokens divided by proposed draft tokens, pooled over measured samples. "
-                  "It excludes the target bonus token and depends on confidence filtering. "
-                  "Prefill and decode rates use llama.cpp's reported server timing boundaries; cross-runtime speedups are not calculated. "
-                  "Different target arithmetic can change generated text and subsequent acceptance. "
-                  "Full outputs, per-sample counters, commands, checkpoint hashes and upstream source revision are retained in the linked evidence."]
+        lines += [
+            "",
+            "## Upstream speculative acceptance",
+            "",
+            "These runs use the same pinned real-text token IDs and target checkpoint as the native tests. "
+            "Acceptance is accepted draft tokens divided by proposed draft tokens, pooled over measured samples. "
+            "It excludes the target bonus token and depends on confidence filtering. "
+            "Prefill and decode rates use llama.cpp's reported server timing boundaries; cross-runtime speedups are not calculated. "
+            "Different target arithmetic can change generated text and subsequent acceptance. "
+            "Full outputs, per-sample counters, commands, checkpoint hashes and upstream source revision are retained in the linked evidence.",
+        ]
     for baseline in data.get("speculative_baselines", []):
-        lines += ["", f"### {baseline['runtime']}; draft {baseline['draft_weight_dtype']}; confidence {baseline['confidence_threshold']}", "",
-                  f"Target/draft KV: `{baseline['kv_dtype']}` / `{baseline['draft_kv_dtype']}`. "
-                  f"Output tokens: {baseline['output_tokens']}; warmups: {baseline['warmup']}; repetitions: {baseline['repeats']}. "
-                  f"Upstream revision: `{baseline['runtime_revision']}`. "
-                  f"Evidence: {evidence_link(baseline['run_id'], out, history)}.", "",
-                  "| Example | Split | Category | Prefix | Accepted / proposed | Acceptance | Prefill tok/s | Decode tok/s |",
-                  "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |"]
+        lines += [
+            "",
+            f"### {baseline['runtime']}; draft {baseline['draft_weight_dtype']}; confidence {baseline['confidence_threshold']}",
+            "",
+            f"Target/draft KV: `{baseline['kv_dtype']}` / `{baseline['draft_kv_dtype']}`. "
+            f"Output tokens: {baseline['output_tokens']}; warmups: {baseline['warmup']}; repetitions: {baseline['repeats']}. "
+            f"Upstream revision: `{baseline['runtime_revision']}`. "
+            f"Evidence: {evidence_link(baseline['run_id'], out, history)}.",
+            "",
+            "| Example | Split | Category | Prefix | Accepted / proposed | Acceptance | Prefill tok/s | Decode tok/s |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
         for row in baseline["cases"]:
-            lines.append(f"| {clean(row['id'])} | {row['split']} | {row['category']} | {row['prefix_tokens']} | "
-                         f"{row['accepted']} / {row['proposed']} | {row['acceptance']:.1%} | "
-                         f"{row['prefill_tps']:.2f} | {row['decode_tps']:.2f} |")
+            lines.append(
+                f"| {clean(row['id'])} | {row['split']} | {row['category']} | {row['prefix_tokens']} | "
+                f"{row['accepted']} / {row['proposed']} | {row['acceptance']:.1%} | "
+                f"{row['prefill_tps']:.2f} | {row['decode_tps']:.2f} |"
+            )
     text(out / "README.md", "\n".join(lines) + "\n")
     for kind, profiles, filename in [
         ("akas", akas, "AKAS.md"),
@@ -1240,7 +1469,8 @@ def render(data, out, history):
             configurations={
                 key: {
                     **value,
-                    "record": archive.link(history, "runs", value["run_id"], "run.json") or os.path.relpath(
+                    "record": archive.link(history, "runs", value["run_id"], "run.json")
+                    or os.path.relpath(
                         Path(history) / "runs" / value["run_id"] / "run.json", out
                     ),
                 }
@@ -1264,26 +1494,32 @@ def comparisons(data, out, history, notes):
         "Every shape is shown for prefill, decode and complete-burst output throughput. Phase columns display each runtime's reported timing boundary, labeled by its protocol. They do not calculate cross-protocol speedups. Each column links to its full profile and retained settings. † marks an incomplete correctness qualification or a failed correctness check; the reason is stated below. Timing samples are retained. Missing values are not replaced by zero.",
         "",
     ]
-    if data.get('qualification_notes'):
-        lines += ['Qualification notes:', '']
-        lines += ['- '+note for note in data['qualification_notes']]
-        lines.append('')
+    if data.get("qualification_notes"):
+        lines += ["Qualification notes:", ""]
+        lines += ["- " + note for note in data["qualification_notes"]]
+        lines.append("")
     profiles = data["profiles"]
     spec = data["campaign"]["specification"]
     requested = data["workload"]
 
     def transport_label(profile):
-        run_id = profile.get('selected_run_id') or next(
-            (row.get('run_id') for row in profile['measurements'] if row.get('run_id')), None)
-        meta = data.get('evidence', {}).get(run_id, {}).get('metadata', {})
-        transport = str(meta.get('transport', '')).lower()
-        if 'http' in transport:
-            return 'HTTP/SSE'
-        if 'gpu' in transport and 'phase' in transport:
-            return 'CUDA events'
-        if meta.get('protocol') == 'client-stream-burst-v1':
-            return 'native engine token stream'
-        return 'reported transport'
+        run_id = profile.get("selected_run_id") or next(
+            (row.get("run_id") for row in profile["measurements"] if row.get("run_id")),
+            None,
+        )
+        meta = data.get("evidence", {}).get(run_id, {}).get("metadata", {})
+        transport = str(meta.get("transport", "")).lower()
+        if "http" in transport:
+            return "HTTP/SSE"
+        if "gpu" in transport and "phase" in transport:
+            return "CUDA events"
+        if meta.get("protocol") == "client-stream-burst-v1" or (
+            meta.get("protocol") == "baseline-stream-burst-v1"
+            and profile["runtime"] in ("vllm", "sglang")
+        ):
+            return "native engine token stream"
+        return "reported transport"
+
     for model_id, model in data["campaign"]["models"].items():
         for weight in spec["formats"]:
             for mode in model["modes"]:
@@ -1325,7 +1561,9 @@ def comparisons(data, out, history, notes):
                                     if r.get("phase_protocol")
                                 ),
                                 "unmeasured",
-                            ) + ' / ' + transport_label(p)
+                            )
+                            + " / "
+                            + transport_label(p)
                         )
                         labels.append(
                             f"[{p['runtime']} {p['provider']} {p['cache_request']} / {boundary}]({'AKAS.md' if p['kind'] == 'akas' else 'BASELINES.md'}#{p['id']})"
@@ -1349,62 +1587,100 @@ def comparisons(data, out, history, notes):
                             cells.append(cell)
                         lines.append(f"| {b} | {prefix} | " + " | ".join(cells) + " |")
                     lines.append("")
-    if data.get('efficiency_estimates'):
-        efficiency = data['efficiency_estimates']
-        lines += ['## Utilization estimates and targets', '', efficiency['notes'], '',
-                  '| C | vLLM MFU / MBU | SGLang MFU / MBU | AKAS MFU / MBU |',
-                  '| ---: | ---: | ---: | ---: |']
-        for batch in requested['batches']:
+    if data.get("efficiency_estimates"):
+        efficiency = data["efficiency_estimates"]
+        lines += [
+            "## Utilization estimates and targets",
+            "",
+            efficiency["notes"],
+            "",
+            "| C | vLLM MFU / MBU | SGLang MFU / MBU | AKAS MFU / MBU |",
+            "| ---: | ---: | ---: | ---: |",
+        ]
+        for batch in requested["batches"]:
             cells = []
-            for runtime in ('vllm','sglang','akas'):
-                row = next((r for r in efficiency['rows'] if r['runtime']==runtime and r['concurrency']==batch), None)
-                cells.append(f"{row['prefill_mfu_percent']:.1f}% / {row['decode_mbu_percent']:.1f}%" if row else '—')
-            lines.append(f"| {batch} | " + ' | '.join(cells) + ' |')
-        lines += ['', efficiency['target_status'], '']
+            for runtime in ("vllm", "sglang", "akas"):
+                row = next(
+                    (
+                        r
+                        for r in efficiency["rows"]
+                        if r["runtime"] == runtime and r["concurrency"] == batch
+                    ),
+                    None,
+                )
+                cells.append(
+                    f"{row['prefill_mfu_percent']:.1f}% / {row['decode_mbu_percent']:.1f}%"
+                    if row
+                    else "—"
+                )
+            lines.append(f"| {batch} | " + " | ".join(cells) + " |")
+        lines += ["", efficiency["target_status"], ""]
     if data.get("calibration"):
         pilot = data["calibration"]
-        lines += ["## Native prefill tuning pilots", "",
-                  f"Reference: {evidence_link(pilot['reference_run_id'], out, history)}; "
-                  f"selected pilot: {evidence_link(pilot['selected_run_id'], out, history)}. "
-                  f"Chunks: {pilot['before_chunk']} → {pilot['after_chunk']}. "
-                  f"Each uses {pilot['warmup']} warmup and {pilot['repeats']} retained repetitions. "
-                  "These calibration prefixes use identical weights, inputs, cache precision and native timing protocol. "
-                  "The speedup below compares native prefill within AKAS; it does not compare runtimes.", "",
-                  "| Prefix | Before prefill | After prefill | Prefill speedup | Before decode | After decode | Exact output IDs |",
-                  "| ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+        lines += [
+            "## Native prefill tuning pilots",
+            "",
+            f"Reference: {evidence_link(pilot['reference_run_id'], out, history)}; "
+            f"selected pilot: {evidence_link(pilot['selected_run_id'], out, history)}. "
+            f"Chunks: {pilot['before_chunk']} → {pilot['after_chunk']}. "
+            f"Each uses {pilot['warmup']} warmup and {pilot['repeats']} retained repetitions. "
+            "These calibration prefixes use identical weights, inputs, cache precision and native timing protocol. "
+            "The speedup below compares native prefill within AKAS; it does not compare runtimes.",
+            "",
+            "| Prefix | Before prefill | After prefill | Prefill speedup | Before decode | After decode | Exact output IDs |",
+            "| ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+        ]
         for row in pilot["cases"]:
-            lines.append(f"| {row['prefix']} | {fmt(row['before_prefill'])} | {fmt(row['after_prefill'])} | "
-                         f"{row['prefill_speedup']:.3f}x | {fmt(row['before_decode'])} | {fmt(row['after_decode'])} | "
-                         f"{'yes' if row['exact_output'] else 'no'} |")
+            lines.append(
+                f"| {row['prefix']} | {fmt(row['before_prefill'])} | {fmt(row['after_prefill'])} | "
+                f"{row['prefill_speedup']:.3f}x | {fmt(row['before_decode'])} | {fmt(row['after_decode'])} | "
+                f"{'yes' if row['exact_output'] else 'no'} |"
+            )
         lines.append("")
     if data.get("tuning_evidence"):
         tuning = data["tuning_evidence"]
-        lines += ["## Tuning evidence", "",
-                  f"{evidence_link(tuning['run_id'], out, history)}: {clean(tuning['scope'])}", ""]
+        lines += [
+            "## Tuning evidence",
+            "",
+            f"{evidence_link(tuning['run_id'], out, history)}: {clean(tuning['scope'])}",
+            "",
+        ]
     if data.get("retuning"):
         tuned = data["retuning"]
-        lines += ["## Previous AKAS sweep", "",
-                  f"Previous: {evidence_link(tuned['reference_run_id'], out, history)}; "
-                  f"selected: {evidence_link(tuned['selected_run_id'], out, history)}. "
-                  "Weights, input IDs, cache precision, shape, repetition counts and native timing protocol match. "
-                  "These ratios compare AKAS with its own previous sweep, not with another runtime.", "",
-                  "| Prefix | Before prefill | After prefill | Prefill ratio | Before decode | After decode | Decode ratio | Exact output IDs |",
-                  "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+        lines += [
+            "## Previous AKAS sweep",
+            "",
+            f"Previous: {evidence_link(tuned['reference_run_id'], out, history)}; "
+            f"selected: {evidence_link(tuned['selected_run_id'], out, history)}. "
+            "Weights, input IDs, cache precision, shape, repetition counts and native timing protocol match. "
+            "These ratios compare AKAS with its own previous sweep, not with another runtime.",
+            "",
+            "| Prefix | Before prefill | After prefill | Prefill ratio | Before decode | After decode | Decode ratio | Exact output IDs |",
+            "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+        ]
         for row in tuned["cases"]:
-            lines.append(f"| {row['prefix']} | {fmt(row['before_prefill'])} | {fmt(row['after_prefill'])} | "
-                         f"{row['after_prefill'] / row['before_prefill']:.3f}x | {fmt(row['before_decode'])} | "
-                         f"{fmt(row['after_decode'])} | {row['after_decode'] / row['before_decode']:.3f}x | "
-                         f"{'yes' if row['exact_output'] else 'no'} |")
+            lines.append(
+                f"| {row['prefix']} | {fmt(row['before_prefill'])} | {fmt(row['after_prefill'])} | "
+                f"{row['after_prefill'] / row['before_prefill']:.3f}x | {fmt(row['before_decode'])} | "
+                f"{fmt(row['after_decode'])} | {row['after_decode'] / row['before_decode']:.3f}x | "
+                f"{'yes' if row['exact_output'] else 'no'} |"
+            )
         lines.append("")
     if data.get("output_comparisons"):
-        lines += ["## Greedy output agreement", "",
-                  "The untimed AKAS greedy pass is compared with the first retained llama.cpp response. "
-                  "Both use the same input IDs, checkpoint and cache precision. Different arithmetic can "
-                  "change the trajectory; agreement is not a corpus accuracy score.", "",
-                  "| Prefix | Output tokens | Exact IDs | Common prefix tokens |",
-                  "| ---: | ---: | --- | ---: |"]
+        lines += [
+            "## Greedy output agreement",
+            "",
+            "The untimed AKAS greedy pass is compared with the first retained llama.cpp response. "
+            "Both use the same input IDs, checkpoint and cache precision. Different arithmetic can "
+            "change the trajectory; agreement is not a corpus accuracy score.",
+            "",
+            "| Prefix | Output tokens | Exact IDs | Common prefix tokens |",
+            "| ---: | ---: | --- | ---: |",
+        ]
         for row in data["output_comparisons"]:
-            lines.append(f"| {row['prefix']} | {row['output']} | {'yes' if row['exact'] else 'no'} | {row['common_prefix_tokens']} |")
+            lines.append(
+                f"| {row['prefix']} | {row['output']} | {'yes' if row['exact'] else 'no'} | {row['common_prefix_tokens']} |"
+            )
         lines.append("")
     text(out / "COMPARISON.md", "\n".join(lines) + "\n")
 
@@ -1421,14 +1697,20 @@ def index(history):
         "| --- | --- | --- | ---: | ---: | --- |",
     ]
     archived = archive.catalog(history)
-    entries = {identity: (entry["summary"], archive.url(archived, entry, "README.md"))
-               for identity, entry in archived["reports"].items()}
+    entries = {
+        identity: (entry["summary"], archive.url(archived, entry, "README.md"))
+        for identity, entry in archived["reports"].items()
+    }
     from tools.benchmark_archive import report_summary
+
     for path in reports.glob("*/report.json"):
         if path.parent.name in entries:
             continue
         data = read(path)
-        entries[path.parent.name] = (report_summary(data), path.parent.name + "/README.md")
+        entries[path.parent.name] = (
+            report_summary(data),
+            path.parent.name + "/README.md",
+        )
     for identity in sorted(entries, reverse=True):
         summary, target = entries[identity]
         lines.append(
@@ -1439,73 +1721,132 @@ def index(history):
 
 def collect_vision(campaign, history):
     """Retain all requested configurations and only attest sealed full-model runs."""
-    state=read(campaign)
-    requested=workload(state["specification"]["workload"])
-    profiles=[]
+    state = read(campaign)
+    requested = workload(state["specification"]["workload"])
+    profiles = []
     for entry in state["entries"]:
-        winner=entry.get("winner") or {}
-        run_id=winner.get("run_id")
-        observed=record(history,run_id) if run_id else None
-        valid=bool(observed and observed["status"]=="passed" and entry.get("status")=="complete"
-                   and observed["metadata"].get("qualified") and observed["metadata"].get("protocol")==VISION_PROTOCOL
-                   and observed["metadata"].get("vision_workload",{}).get("definition")==requested
-                   and observed.get("source",{}).get("tree_sha256")==state["source"]["tree_sha256"]
-                   and [row["case"] for row in observed["results"]]==requested["cases"]
-                   and all(row["status"]=="ok" and len(row["samples"])==requested["repeats"]
-                           and row["checks"] and all(check["close"] and check["deterministic"] for check in row["checks"].values())
-                           for row in observed["results"]))
-        profiles.append(dict(id=entry["id"],kind="akas",status=entry.get("status","pending"),
-                             qualifying_status="passed" if valid else "unqualified",
-                             run_id=run_id,metadata=observed["metadata"] if observed else {},
-                             rows=observed["results"] if observed else [],
-                             error=winner.get("error") or entry.get("error")))
-    return dict(schema=VISION_SCHEMA,campaign=state,workload=requested,profiles=profiles)
+        winner = entry.get("winner") or {}
+        run_id = winner.get("run_id")
+        observed = record(history, run_id) if run_id else None
+        valid = bool(
+            observed
+            and observed["status"] == "passed"
+            and entry.get("status") == "complete"
+            and observed["metadata"].get("qualified")
+            and observed["metadata"].get("protocol") == VISION_PROTOCOL
+            and observed["metadata"].get("vision_workload", {}).get("definition")
+            == requested
+            and observed.get("source", {}).get("tree_sha256")
+            == state["source"]["tree_sha256"]
+            and [row["case"] for row in observed["results"]] == requested["cases"]
+            and all(
+                row["status"] == "ok"
+                and len(row["samples"]) == requested["repeats"]
+                and row["checks"]
+                and all(
+                    check["close"] and check["deterministic"]
+                    for check in row["checks"].values()
+                )
+                for row in observed["results"]
+            )
+        )
+        profiles.append(
+            dict(
+                id=entry["id"],
+                kind="akas",
+                status=entry.get("status", "pending"),
+                qualifying_status="passed" if valid else "unqualified",
+                run_id=run_id,
+                metadata=observed["metadata"] if observed else {},
+                rows=observed["results"] if observed else [],
+                error=winner.get("error") or entry.get("error"),
+            )
+        )
+    return dict(
+        schema=VISION_SCHEMA, campaign=state, workload=requested, profiles=profiles
+    )
 
 
-def render_vision(data,out,history):
+def render_vision(data, out, history):
     """Canonical image-forward report; no token-phase rates or cross-device speedups."""
-    out.mkdir(parents=True,exist_ok=True)
-    state=data["campaign"]
-    profiles=data["profiles"]
-    if [p["id"] for p in profiles]!=[e["id"] for e in state["entries"]]:
+    out.mkdir(parents=True, exist_ok=True)
+    state = data["campaign"]
+    profiles = data["profiles"]
+    if [p["id"] for p in profiles] != [e["id"] for e in state["entries"]]:
         raise ValueError("vision report does not cover the requested matrix")
-    data["workload"]=workload(data["workload"])
-    lines=["# Image forward optimization","",
-           "Synchronized full forward includes input upload and raw output readback. Numerical checks compare the exact compiled binary with independent upstream FP32 output on the fixed normalized RGB fixtures; this is not COCO AP measurement.","",
-           f"Workload: `{data['workload']['id']}`. Qualified configurations: **{sum(p['qualifying_status']=='passed' for p in profiles)}/{len(profiles)}**.","",
-           "| Configuration | Case | Median ms | Maximum abs. error | Qualification | Run |",
-           "| --- | --- | ---: | ---: | --- | --- |"]
-    fields=("configuration","case","status","qualified","median_ms","max_abs","rms","run_id")
-    csv_buffer=io.StringIO()
-    writer=csv.DictWriter(csv_buffer,fieldnames=fields,lineterminator="\n")
+    data["workload"] = workload(data["workload"])
+    lines = [
+        "# Image forward optimization",
+        "",
+        "Synchronized full forward includes input upload and raw output readback. Numerical checks compare the exact compiled binary with independent upstream FP32 output on the fixed normalized RGB fixtures; this is not COCO AP measurement.",
+        "",
+        f"Workload: `{data['workload']['id']}`. Qualified configurations: **{sum(p['qualifying_status'] == 'passed' for p in profiles)}/{len(profiles)}**.",
+        "",
+        "| Configuration | Case | Median ms | Maximum abs. error | Qualification | Run |",
+        "| --- | --- | ---: | ---: | --- | --- |",
+    ]
+    fields = (
+        "configuration",
+        "case",
+        "status",
+        "qualified",
+        "median_ms",
+        "max_abs",
+        "rms",
+        "run_id",
+    )
+    csv_buffer = io.StringIO()
+    writer = csv.DictWriter(csv_buffer, fieldnames=fields, lineterminator="\n")
     writer.writeheader()
-    errors=[]
+    errors = []
     for p in profiles:
-        for row in p["rows"] or [dict(case={"id":"—"},status=p["status"])]:
-            checks=row.get("checks",{})
-            error=max((c["max_abs"] for c in checks.values()),default=None)
-            rms=max((c["rms"] for c in checks.values()),default=None)
-            median_ms=row.get("median_ms")
-            writer.writerow(dict(configuration=p["id"],case=row["case"]["id"],status=row["status"],qualified=p["qualifying_status"],median_ms=median_ms,max_abs=error,rms=rms,run_id=p["run_id"]))
-            label=f"{median_ms:.3f}" if median_ms is not None else "—"
-            error_label=f"{error:.5g}" if error is not None else "—"
-            run=f"[{p['run_id']}](../../runs/{p['run_id']}/report.json)" if p["run_id"] else "—"
-            lines.append(f"| {p['id']} | {row['case']['id']} | {label} | {error_label} | {p['qualifying_status']} | {run} |")
+        for row in p["rows"] or [dict(case={"id": "—"}, status=p["status"])]:
+            checks = row.get("checks", {})
+            error = max((c["max_abs"] for c in checks.values()), default=None)
+            rms = max((c["rms"] for c in checks.values()), default=None)
+            median_ms = row.get("median_ms")
+            writer.writerow(
+                dict(
+                    configuration=p["id"],
+                    case=row["case"]["id"],
+                    status=row["status"],
+                    qualified=p["qualifying_status"],
+                    median_ms=median_ms,
+                    max_abs=error,
+                    rms=rms,
+                    run_id=p["run_id"],
+                )
+            )
+            label = f"{median_ms:.3f}" if median_ms is not None else "—"
+            error_label = f"{error:.5g}" if error is not None else "—"
+            run = (
+                f"[{p['run_id']}](../../runs/{p['run_id']}/report.json)"
+                if p["run_id"]
+                else "—"
+            )
+            lines.append(
+                f"| {p['id']} | {row['case']['id']} | {label} | {error_label} | {p['qualifying_status']} | {run} |"
+            )
         if p.get("error"):
-            errors.append(f"- {p['id']}: {str(p['error']).replace(chr(10),' ')}")
+            errors.append(f"- {p['id']}: {str(p['error']).replace(chr(10), ' ')}")
     if errors:
         lines.extend(("", "## Unqualified configurations", "", *errors))
-    (out/"README.md").write_bytes(("\n".join(lines)+"\n").encode("utf-8"))
-    (out/"measurements.csv").write_bytes(csv_buffer.getvalue().encode("utf-8"))
-    write(out/"campaign.json",state)
-    write(out/"report.json",data)
+    (out / "README.md").write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+    (out / "measurements.csv").write_bytes(csv_buffer.getvalue().encode("utf-8"))
+    write(out / "campaign.json", state)
+    write(out / "report.json", data)
     index(history)
     return out
 
 
 def export(campaign, *, history="benchmarks", out=None):
-    state=read(campaign)
-    data = collect_vision(campaign,history) if workload(state["specification"]["workload"]).get("protocol")==VISION_PROTOCOL else collect(campaign, history)
+    state = read(campaign)
+    data = (
+        collect_vision(campaign, history)
+        if workload(state["specification"]["workload"]).get("protocol")
+        == VISION_PROTOCOL
+        else collect(campaign, history)
+    )
     destination = Path(out) if out else report_directory(data["campaign"], history)
     render(data, destination, history)
     return destination
@@ -1530,7 +1871,10 @@ def export_native_stream_baseline(run_ids, history, out):
         ):
             raise ValueError("invalid native stream baseline metadata: " + data["id"])
         workload = meta["speech_workload"]["definition"]
-        if workload["request"]["max_tokens"] != 384 or workload["request"]["stream_decode"] != "prefix":
+        if (
+            workload["request"]["max_tokens"] != 384
+            or workload["request"]["stream_decode"] != "prefix"
+        ):
             raise ValueError("native stream baseline protocol differs")
         for row in data["results"]:
             if (
@@ -1540,7 +1884,9 @@ def export_native_stream_baseline(run_ids, history, out):
                 or len(row["results"]) != row["requests"]
                 or not all(item["ok"] for item in row["results"])
             ):
-                raise ValueError("invalid native stream baseline measurement: " + data["id"])
+                raise ValueError(
+                    "invalid native stream baseline measurement: " + data["id"]
+                )
     identity = hashlib.sha256("\n".join(run_ids).encode()).hexdigest()
     state = dict(
         identity=identity,
@@ -1572,7 +1918,12 @@ def attach_native_stream_codec(report, qualification_run_id, compact_run_id, his
         raise ValueError("not a native stream baseline report")
     qualification = record(history, qualification_run_id)
     integration = record(history, compact_run_id)
-    if not qualification or qualification["status"] != "passed" or not integration or integration["status"] != "passed":
+    if (
+        not qualification
+        or qualification["status"] != "passed"
+        or not integration
+        or integration["status"] != "passed"
+    ):
         raise ValueError("compact codec evidence must be sealed and passed")
     if not qualification["metadata"].get("checks") or not all(
         check["bitwise"] for check in qualification["metadata"]["checks"]
@@ -1609,7 +1960,9 @@ def render_native_stream_baseline(data, out, history):
         raise ValueError("invalid native stream baseline schema")
     out.mkdir(parents=True, exist_ok=True)
     state = data["campaign"]
-    measurements = sorted(data["measurements"], key=lambda row: row["case"]["concurrency"])
+    measurements = sorted(
+        data["measurements"], key=lambda row: row["case"]["concurrency"]
+    )
     workload = data["workload"]
     prompt = workload["utterances"][0]["text"]
     if len(prompt.encode()) != 177 or len(prompt.split()) != 30:
@@ -1699,7 +2052,11 @@ def render_native_stream_baseline(data, out, history):
     text(
         out / "COMPARISON.md",
         "# Native baseline concurrency comparison\n\n"
-        + "\n".join(line for line in lines if line.startswith("| ") or line.startswith("# Native")),
+        + "\n".join(
+            line
+            for line in lines
+            if line.startswith("| ") or line.startswith("# Native")
+        ),
     )
     text(
         out / "AKAS.md",
@@ -1735,58 +2092,97 @@ def render_native_stream_baseline(data, out, history):
     return out
 
 
-def export_native_stream_comparison(akas_run, native_report, correctness_run, figure_run, history, out=None):
+def export_native_stream_comparison(
+    akas_run, native_report, correctness_run, figure_run, history, out=None
+):
     """Export the matched BF16 streaming comparison from sealed archive records."""
     from tools.plot_comparison import _native_stream_points
 
-    akas, correctness, figure = (record(history, run) for run in (akas_run, correctness_run, figure_run))
-    if any(run is None or run["status"] != "passed" for run in (akas, correctness, figure)):
+    akas, correctness, figure = (
+        record(history, run) for run in (akas_run, correctness_run, figure_run)
+    )
+    if any(
+        run is None or run["status"] != "passed" for run in (akas, correctness, figure)
+    ):
         raise ValueError("streaming comparison requires three sealed, passed runs")
     native_raw = archive.read_file(history, "reports", native_report, "report.json")
     native = json.loads(native_raw)
     for key in ("akas", "native", "correctness"):
         source = figure["metadata"]["inputs"][key]
         raw = archive.read_file(history, source["kind"], source["id"], "report.json")
-        if source["id"] != {"akas": akas_run, "native": native_report, "correctness": correctness_run}[key] or (
-            hashlib.sha256(raw).hexdigest() != source["sha256"]
-        ):
+        if source["id"] != {
+            "akas": akas_run,
+            "native": native_report,
+            "correctness": correctness_run,
+        }[key] or (hashlib.sha256(raw).hexdigest() != source["sha256"]):
             raise ValueError(f"figure inputs do not match the comparison: {key}")
     if (
         akas["metadata"]["program_sha256"] != correctness["metadata"]["program_sha256"]
         or akas["source"]["tree_sha256"] != correctness["source"]["tree_sha256"]
     ):
-        raise ValueError("correctness evidence belongs to a different program or source tree")
-    points = _native_stream_points({
-        "schema": "akas.benchmark.v1", "metadata": akas["metadata"], "results": akas["results"],
-    }, native)
+        raise ValueError(
+            "correctness evidence belongs to a different program or source tree"
+        )
+    points = _native_stream_points(
+        {
+            "schema": "akas.benchmark.v1",
+            "metadata": akas["metadata"],
+            "results": akas["results"],
+        },
+        native,
+    )
     rows = []
     for count, a, n in points:
         row = {"concurrency": count}
         for label, value in (("akas", a), ("native", n)):
-            row.update({
-                f"{label}_completed": value["completed"],
-                f"{label}_wall_s": value["wall_s"],
-                f"{label}_audio_s_per_s": value["audio_seconds_per_second"],
-                f"{label}_ttfa_p50_ms": 1000 * value["ttfa_s"]["p50"],
-                f"{label}_peak_gpu_gib": value["gpu_memory_peak"]["memory_used_mib"] / 1024,
-            })
-        row["throughput_speedup"] = row["akas_audio_s_per_s"] / row["native_audio_s_per_s"]
+            row.update(
+                {
+                    f"{label}_completed": value["completed"],
+                    f"{label}_wall_s": value["wall_s"],
+                    f"{label}_audio_s_per_s": value["audio_seconds_per_second"],
+                    f"{label}_ttfa_p50_ms": 1000 * value["ttfa_s"]["p50"],
+                    f"{label}_peak_gpu_gib": value["gpu_memory_peak"]["memory_used_mib"]
+                    / 1024,
+                }
+            )
+        row["throughput_speedup"] = (
+            row["akas_audio_s_per_s"] / row["native_audio_s_per_s"]
+        )
         rows.append(row)
     checks = correctness["metadata"]["checks"]
-    replay_shapes = {r["case"]["batch"] for r in correctness["results"] if r["slot_reuse_bitwise"]}
+    replay_shapes = {
+        r["case"]["batch"] for r in correctness["results"] if r["slot_reuse_bitwise"]
+    }
     if not checks or replay_shapes != {row["concurrency"] for row in rows}:
-        raise ValueError("streaming correctness evidence does not cover the measured matrix")
+        raise ValueError(
+            "streaming correctness evidence does not cover the measured matrix"
+        )
     state = dict(
-        identity=hashlib.sha256("\n".join((akas_run, native_report, correctness_run, figure_run)).encode()).hexdigest(),
-        created_at=akas["started_at"], updated_at=figure["completed_at"],
-        akas_run=akas_run, native_report=native_report, correctness_run=correctness_run, figure_run=figure_run,
-        source={"revision": akas["source"]["revision"], "tree_sha256": akas["source"]["tree_sha256"]},
+        identity=hashlib.sha256(
+            "\n".join((akas_run, native_report, correctness_run, figure_run)).encode()
+        ).hexdigest(),
+        created_at=akas["started_at"],
+        updated_at=figure["completed_at"],
+        akas_run=akas_run,
+        native_report=native_report,
+        correctness_run=correctness_run,
+        figure_run=figure_run,
+        source={
+            "revision": akas["source"]["revision"],
+            "tree_sha256": akas["source"]["tree_sha256"],
+        },
     )
     data = dict(
-        schema=STREAM_COMPARISON_SCHEMA, campaign=state, workload=native["workload"], measurements=rows,
-        correctness=dict(codec_checks=len(checks), max_rms=max(c["rms"] for c in checks),
-                         max_abs=max(c["max_abs"] for c in checks),
-                         replays=sum(r["completed"] for r in correctness["results"])),
+        schema=STREAM_COMPARISON_SCHEMA,
+        campaign=state,
+        workload=native["workload"],
+        measurements=rows,
+        correctness=dict(
+            codec_checks=len(checks),
+            max_rms=max(c["rms"] for c in checks),
+            max_abs=max(c["max_abs"] for c in checks),
+            replays=sum(r["completed"] for r in correctness["results"]),
+        ),
         program_sha256=akas["metadata"]["program_sha256"],
     )
     return render(data, Path(out) if out else report_directory(state, history), history)
@@ -1794,12 +2190,28 @@ def export_native_stream_comparison(akas_run, native_report, correctness_run, fi
 
 def render_native_stream_comparison(data, out, history):
     out.mkdir(parents=True, exist_ok=True)
-    state, rows, correctness = (data[key] for key in ("campaign", "measurements", "correctness"))
+    state, rows, correctness = (
+        data[key] for key in ("campaign", "measurements", "correctness")
+    )
     native = archive.link(history, "reports", state["native_report"], "README.md")
     native = native or f"../{state['native_report']}/README.md"
-    akas = evidence_link(state["akas_run"], out, history, name="report.json", label="AKAS measurements")
-    checks = evidence_link(state["correctness_run"], out, history, name="report.json", label="Correctness probes")
-    plot = evidence_link(state["figure_run"], out, history, name="figures/throughput.svg", label="Three-panel figure")
+    akas = evidence_link(
+        state["akas_run"], out, history, name="report.json", label="AKAS measurements"
+    )
+    checks = evidence_link(
+        state["correctness_run"],
+        out,
+        history,
+        name="report.json",
+        label="Correctness probes",
+    )
+    plot = evidence_link(
+        state["figure_run"],
+        out,
+        history,
+        name="figures/throughput.svg",
+        label="Three-panel figure",
+    )
     best = max(rows, key=lambda row: row["native_audio_s_per_s"])
     largest = max(rows, key=lambda row: row["concurrency"])
     ratio = largest["akas_audio_s_per_s"] / best["native_audio_s_per_s"]
@@ -1822,27 +2234,29 @@ def render_native_stream_comparison(data, out, history):
             f"{row['native_audio_s_per_s']:.2f} | {row['throughput_speedup']:.2f}× | "
             f"{row['akas_ttfa_p50_ms']:.0f}/{row['native_ttfa_p50_ms']:.0f} |"
         )
-    lines.extend((
-        "",
-        "Throughput is aggregate generated audio duration divided by burst wall time. "
-        "TTFA is client time to first audio. Compilation and model loading are excluded.",
-        "",
-        f"AKAS at C{largest['concurrency']} delivered **{ratio:.2f}×** Zyphra's best measured throughput "
-        f"(C{best['concurrency']}). Zyphra's C256 prefill budget serialized admission into waves; "
-        "the matched C256 speedup includes the effect of that scheduling limit.",
-        "",
-        "## Correctness and provenance",
-        "",
-        f"The measured CUDA bundle passed {correctness['codec_checks']} codec probes against Zyphra's "
-        f"`ISTFTStream` (worst RMS {correctness['max_rms']:.2e}, max absolute {correctness['max_abs']:.2e}). "
-        f"Greedy and seeded sampled requests reproduced token rows and PCM bitwise on slot reuse across "
-        f"{correctness['replays']} replayed utterances. These are workload checks, not independent "
-        "end-to-end equivalence or an intelligibility assessment.",
-        "",
-        f"CUDA bundle SHA-256: `{data['program_sha256']}`. The linked run bundles preserve source snapshots, "
-        "dependency revisions, and phase manifests. The compact codec checkpoint is not part of the archive.",
-        "",
-    ))
+    lines.extend(
+        (
+            "",
+            "Throughput is aggregate generated audio duration divided by burst wall time. "
+            "TTFA is client time to first audio. Compilation and model loading are excluded.",
+            "",
+            f"AKAS at C{largest['concurrency']} delivered **{ratio:.2f}×** Zyphra's best measured throughput "
+            f"(C{best['concurrency']}). Zyphra's C256 prefill budget serialized admission into waves; "
+            "the matched C256 speedup includes the effect of that scheduling limit.",
+            "",
+            "## Correctness and provenance",
+            "",
+            f"The measured CUDA bundle passed {correctness['codec_checks']} codec probes against Zyphra's "
+            f"`ISTFTStream` (worst RMS {correctness['max_rms']:.2e}, max absolute {correctness['max_abs']:.2e}). "
+            f"Greedy and seeded sampled requests reproduced token rows and PCM bitwise on slot reuse across "
+            f"{correctness['replays']} replayed utterances. These are workload checks, not independent "
+            "end-to-end equivalence or an intelligibility assessment.",
+            "",
+            f"CUDA bundle SHA-256: `{data['program_sha256']}`. The linked run bundles preserve source snapshots, "
+            "dependency revisions, and phase manifests. The compact codec checkpoint is not part of the archive.",
+            "",
+        )
+    )
     text(out / "README.md", "\n".join(lines))
     csv_file(out / "measurements.csv", rows, tuple(rows[0]))
     write(out / "report.json", data)
@@ -1860,7 +2274,10 @@ def enhancement_memory(history, run_id, native):
     checksum = hashlib.sha256(raw).hexdigest()
     evidence = json.loads(raw)["metadata"]
     if (
-        checksum != next(a["sha256"] for a in retained["artifacts"] if a["path"] == "report.json")
+        checksum
+        != next(
+            a["sha256"] for a in retained["artifacts"] if a["path"] == "report.json"
+        )
         or evidence != retained["metadata"]
         or not evidence.get("checks")
         or not all(check["bitwise"] for check in evidence["checks"])
@@ -1883,7 +2300,9 @@ def enhancement_memory(history, run_id, native):
             or (shared and model["buffer_bytes"] != measured["buffer_bytes"])
             or not sample["gpu_samples"]
         ):
-            raise ValueError("enhancement memory profile differs from the measured program")
+            raise ValueError(
+                "enhancement memory profile differs from the measured program"
+            )
         rows[label] = dict(
             dedicated_gpu_bytes=sample["dedicated_gpu_bytes"],
             host_working_set_bytes=sample["host_working_set_bytes"],
@@ -1893,8 +2312,9 @@ def enhancement_memory(history, run_id, native):
     return dict(run_id=run_id, report_sha256=checksum, profiles=rows)
 
 
-def export_speech(native, model, workload_id, history, out, baseline_lock=None, *,
-                  memory_run=None):
+def export_speech(
+    native, model, workload_id, history, out, baseline_lock=None, *, memory_run=None
+):
     from akas.benchmarking.workload import load
 
     metadata = native["metadata"]
@@ -1914,7 +2334,10 @@ def export_speech(native, model, workload_id, history, out, baseline_lock=None, 
         raise ValueError("the frozen speech baseline is unavailable")
     if workload["protocol"] == enhancement.PROTOCOL and reference:
         raw, _ = enhancement.reference_report(
-            history, reference["run_id"], workload, metadata["checkpoint_sha256"],
+            history,
+            reference["run_id"],
+            workload,
+            metadata["checkpoint_sha256"],
             golden_only=True,
         )
         if hashlib.sha256(raw).hexdigest() != reference["report_sha256"]:
@@ -1922,7 +2345,9 @@ def export_speech(native, model, workload_id, history, out, baseline_lock=None, 
     cpu = None
     if baseline_lock is not None:
         if workload["protocol"] == transcription.PROTOCOL:
-            raise ValueError("ASR export uses the Vulkan reference frozen in the AKAS run")
+            raise ValueError(
+                "ASR export uses the Vulkan reference frozen in the AKAS run"
+            )
         if (
             not vulkan
             or baseline_lock.get("schema") != "akas.baseline-lock.v1"
@@ -2157,9 +2582,7 @@ def render_transcription(data, out, history):
         "| Case | "
         + ("Duration band | Audio s | " if banded else "")
         + "AKAS wall ms | llama.cpp wall ms | llama.cpp / AKAS | Exact transcript match |",
-        "| --- | "
-        + ("--- | ---: | " if banded else "")
-        + "---: | ---: | ---: | --- |",
+        "| --- | " + ("--- | ---: | " if banded else "") + "---: | ---: | ---: | --- |",
     ]
     ratios = []
     bands = {}
@@ -2286,15 +2709,23 @@ def render_enhancement(data, out, history):
     for profile in profiles:
         meta = profile["metadata"]
         is_native = profile["kind"] == "akas"
-        if is_native and meta["speech_workload"]["definition"] == workload and meta["protocol"] == enhancement.PROTOCOL:
+        if (
+            is_native
+            and meta["speech_workload"]["definition"] == workload
+            and meta["protocol"] == enhancement.PROTOCOL
+        ):
             expected_cases = set(cases)
         else:
             evidence = dict(metadata=meta, results=profile["measurements"])
             checkpoint = profiles[0]["metadata"]["checkpoint_sha256"]
             if is_native:
                 raise ValueError("enhancement profile metadata differs from workload")
-            if enhancement.reference_matches(evidence, workload, checkpoint, golden_only=True):
-                expected_cases = {key for key, item in cases.items() if item.get("golden")}
+            if enhancement.reference_matches(
+                evidence, workload, checkpoint, golden_only=True
+            ):
+                expected_cases = {
+                    key for key, item in cases.items() if item.get("golden")
+                }
             elif enhancement.reference_matches(evidence, workload, checkpoint):
                 expected_cases = set(cases)
             else:
@@ -2302,12 +2733,21 @@ def render_enhancement(data, out, history):
         name = "AKAS" if is_native else "Inworld upstream"
         rows = profile["measurements"]
         indexed = {row["case"]["id"]: row for row in rows}
-        if len(indexed) != len(rows) or any(cases.get(key) != row["case"] for key, row in indexed.items()):
+        if len(indexed) != len(rows) or any(
+            cases.get(key) != row["case"] for key, row in indexed.items()
+        ):
             raise ValueError("undeclared or duplicate enhancement measurements")
         stats[profile["id"]] = (indexed, profile)
-        golden = sum(row.get("correctness", {}).get("full_model_reference", False) for row in rows)
+        golden = sum(
+            row.get("correctness", {}).get("full_model_reference", False)
+            for row in rows
+        )
         passed = sum(row["status"] == "ok" for row in rows)
-        qualified = profile["status"] == "passed" and passed == len(expected_cases) and golden == 1
+        qualified = (
+            profile["status"] == "passed"
+            and passed == len(expected_cases)
+            and golden == 1
+        )
         link = evidence_link(profile["run_id"], out, history)
         overview.append(
             f"| {name} ({meta['provider']}) | {clean(meta['device']['name'])} | {passed}/{len(expected_cases)} | {golden}/1 | {link} |"
@@ -2323,9 +2763,13 @@ def render_enhancement(data, out, history):
             f"Model {meta['model']}. Source checkpoint `{meta['weight_format']}`. Execution storage `{meta.get('weight_dtype', meta['weight_format'])}`.",
             f"Checkpoint SHA-256 `{meta['checkpoint_sha256']}`. Each clip has {meta['warmup']} warmup and {meta['repeats']} measured requests.",
         ]
-        runtime_version = meta.get("runtime_version") or meta.get("inworld-voice-isolation")
+        runtime_version = meta.get("runtime_version") or meta.get(
+            "inworld-voice-isolation"
+        )
         if runtime_version:
-            lines.append(f"Upstream runtime `{runtime_version}`; Torch `{meta.get('torch_version', 'unrecorded')}`.")
+            lines.append(
+                f"Upstream runtime `{runtime_version}`; Torch `{meta.get('torch_version', 'unrecorded')}`."
+            )
         if meta.get("cpu_threads"):
             lines.append(f"CPU threads: {meta['cpu_threads']}.")
         if meta.get("upstream_revision"):
@@ -2346,8 +2790,16 @@ def render_enhancement(data, out, history):
             row = indexed.get(case, {})
             summary = row.get("summary", {})
             repeats = row.get("samples", [])
-            golden_errors = [s["golden"]["max_abs_error"] for s in repeats if s.get("golden", {}).get("finite")]
-            upstream_errors = [s["upstream_comparison"]["rms_error"] for s in repeats if s.get("upstream_comparison", {}).get("finite")]
+            golden_errors = [
+                s["golden"]["max_abs_error"]
+                for s in repeats
+                if s.get("golden", {}).get("finite")
+            ]
+            upstream_errors = [
+                s["upstream_comparison"]["rms_error"]
+                for s in repeats
+                if s.get("upstream_comparison", {}).get("finite")
+            ]
             golden_text = f"{max(golden_errors):.3e}" if golden_errors else "—"
             upstream_text = f"{max(upstream_errors):.3e}" if upstream_errors else "—"
             lines.append(
@@ -2359,7 +2811,13 @@ def render_enhancement(data, out, history):
             if repeats:
                 wav = repeats[0]
                 paths = [
-                    evidence_link(profile["run_id"], out, history, name=wav[f"{part}_wav"], label=part)
+                    evidence_link(
+                        profile["run_id"],
+                        out,
+                        history,
+                        name=wav[f"{part}_wav"],
+                        label=part,
+                    )
                     for part in ("voice", "background")
                 ]
                 audio_links.append(f"- `{case}`: " + " · ".join(paths))
@@ -2373,16 +2831,26 @@ def render_enhancement(data, out, history):
                         repeat=repeat,
                         wall_seconds=sample["wall_seconds"] if qualified else None,
                         audio_seconds=sample["audio_seconds"],
-                        real_time_factor=sample["real_time_factor"] if qualified else None,
+                        real_time_factor=sample["real_time_factor"]
+                        if qualified
+                        else None,
                         voice_sha256=sample["voice_sha256"],
                         golden_max_abs=sample.get("golden", {}).get("max_abs_error"),
-                        upstream_rms=sample.get("upstream_comparison", {}).get("rms_error"),
-                        voice_wav=evidence_path(profile["run_id"], out, history, sample["voice_wav"]),
-                        background_wav=evidence_path(profile["run_id"], out, history, sample["background_wav"]),
+                        upstream_rms=sample.get("upstream_comparison", {}).get(
+                            "rms_error"
+                        ),
+                        voice_wav=evidence_path(
+                            profile["run_id"], out, history, sample["voice_wav"]
+                        ),
+                        background_wav=evidence_path(
+                            profile["run_id"], out, history, sample["background_wav"]
+                        ),
                     )
                 )
         if audio_links:
-            lines.extend(["", "## Retained audio (first measured repeat)", "", *audio_links])
+            lines.extend(
+                ["", "## Retained audio (first measured repeat)", "", *audio_links]
+            )
         if is_native:
             text(out / "AKAS.md", "\n".join(lines))
         else:
@@ -2403,27 +2871,42 @@ def render_enhancement(data, out, history):
     ]
     baseline, cpu_profile = stats.get("inworld", ({}, {}))
     native, gpu_profile = stats.get("akas", ({}, {}))
-    if baseline and set(baseline) != set(cases) and workload["id"] == "voice-enhancement-demo-v1":
-        comparison.extend([
+    if (
+        baseline
+        and set(baseline) != set(cases)
+        and workload["id"] == "voice-enhancement-demo-v1"
+    ):
+        comparison.extend(
+            [
+                "",
+                "CPU timing is reported only for the 3-second golden. Upstream ran out of "
+                "memory on the 10.77-second clip; the 24.73-second CPU clip had no valid "
+                "measurement. See [upstream issue #5](https://github.com/inworld-ai/voice-isolator/issues/5).",
+            ]
+        )
+    comparison.extend(
+        [
             "",
-            "CPU timing is reported only for the 3-second golden. Upstream ran out of "
-            "memory on the 10.77-second clip; the 24.73-second CPU clip had no valid "
-            "measurement. See [upstream issue #5](https://github.com/inworld-ai/voice-isolator/issues/5).",
-        ])
-    comparison.extend([
-        "",
-        "| Case | Audio s | Upstream wall s | AKAS wall s | Wall speedup | Upstream RTF | AKAS RTF | Golden parity |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
-    ])
+            "| Case | Audio s | Upstream wall s | AKAS wall s | Wall speedup | Upstream RTF | AKAS RTF | Golden parity |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+        ]
+    )
     gpu_qualified = (
         gpu_profile.get("status") == "passed"
         and set(native) == set(cases)
         and all(row["status"] == "ok" for row in native.values())
-        and any(row.get("correctness", {}).get("full_model_reference") for row in native.values())
+        and any(
+            row.get("correctness", {}).get("full_model_reference")
+            for row in native.values()
+        )
     )
     for case in cases:
         old, new = baseline.get(case, {}), native.get(case, {})
-        left = old.get("summary", {}) if cpu_profile.get("status") == "passed" and old.get("status") == "ok" else {}
+        left = (
+            old.get("summary", {})
+            if cpu_profile.get("status") == "passed" and old.get("status") == "ok"
+            else {}
+        )
         right = new.get("summary", {}) if gpu_qualified else {}
         ratio = (
             number(left["wall_seconds"] / right["wall_seconds"]) + "×"
@@ -2431,8 +2914,11 @@ def render_enhancement(data, out, history):
             else "—"
         )
         golden = (
-            "yes" if new.get("correctness", {}).get("full_model_reference")
-            else "no" if cases[case].get("golden") else "not checked"
+            "yes"
+            if new.get("correctness", {}).get("full_model_reference")
+            else "no"
+            if cases[case].get("golden")
+            else "not checked"
         )
         comparison.append(
             f"| {case} | {number(right.get('audio_seconds', left.get('audio_seconds')))} | "
@@ -2442,46 +2928,68 @@ def render_enhancement(data, out, history):
     if memory := state.get("memory"):
         separate, shared = (memory["profiles"][name] for name in ("separate", "shared"))
         before, after = (row["dedicated_gpu_bytes"] for row in (separate, shared))
-        details = evidence_link(memory["run_id"], out, history, name="report.json", label="Memory run")
-        comparison.extend([
-            "", "## Peak memory on the 11-second golden", "",
-            "Separate from latency timing: Windows per-process GPU memory counters, "
-            "with both exact-length graphs loaded. Identical compiled kernels and "
-            "bit-for-bit identical voice and background WAVs across short → long → short.",
-            "",
-            "| Runtime allocation | Dedicated GPU peak (GiB) | Host working-set peak (MiB) |",
-            "| --- | ---: | ---: |",
-            *(
-                f"| {label} | {row['dedicated_gpu_bytes'] / 2**30:.3f} | {row['host_working_set_bytes'] / 2**20:.1f} |"
-                for label, row in (("Separate scratch", separate), ("Shared scratch", shared))
-            ),
-            "",
-            f"Dedicated GPU memory fell by {100 * (1 - after / before):.1f}%. {details}.",
-            "",
-            "The shared-scratch build passed the independent 3-second and 11-second "
-            "golden checks at `1e-4`. These checks do not establish accuracy on VIBE.",
-        ])
-        overview.extend(["", "See [Comparison](COMPARISON.md#peak-memory-on-the-11-second-golden) for memory and golden evidence."])
-    if workload["id"] in {"voice-enhancement-demo-v1", "voice-enhancement-golden-3s-v1"}:
-        upstream = "https://github.com/inworld-ai/voice-isolator/blob/" + workload["source"]["revision"]
-        overview.extend([
-            "",
-            "## Audio sources and license",
-            "",
-            "The 3-second golden and the hiss demo are derived from LibriSpeech "
-            "dev-clean utterance `2277-149896-0032` (*Sister Carrie*, read by zinniz; "
-            "LibriSpeech © 2014 Vassil Panayotov, "
-            "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). "
-            "Inworld added hiss and prepared the golden fixture. The retained outputs "
-            "are the voice and background separated by each runtime.",
-            "",
-            f"[Source recording notice]({upstream}/demo/examples/sources/LICENSE.txt) · "
-            f"[Demo mix recipes]({upstream}/demo/build_examples.py) · "
-            f"[Golden fixture attribution]({upstream}/tests/fixtures/README.md) · "
-            f"[Upstream notices]({upstream}/NOTICE)",
-            "",
-            *(f"- [{case}]({item['source']})" for case, item in cases.items()),
-        ])
+        details = evidence_link(
+            memory["run_id"], out, history, name="report.json", label="Memory run"
+        )
+        comparison.extend(
+            [
+                "",
+                "## Peak memory on the 11-second golden",
+                "",
+                "Separate from latency timing: Windows per-process GPU memory counters, "
+                "with both exact-length graphs loaded. Identical compiled kernels and "
+                "bit-for-bit identical voice and background WAVs across short → long → short.",
+                "",
+                "| Runtime allocation | Dedicated GPU peak (GiB) | Host working-set peak (MiB) |",
+                "| --- | ---: | ---: |",
+                *(
+                    f"| {label} | {row['dedicated_gpu_bytes'] / 2**30:.3f} | {row['host_working_set_bytes'] / 2**20:.1f} |"
+                    for label, row in (
+                        ("Separate scratch", separate),
+                        ("Shared scratch", shared),
+                    )
+                ),
+                "",
+                f"Dedicated GPU memory fell by {100 * (1 - after / before):.1f}%. {details}.",
+                "",
+                "The shared-scratch build passed the independent 3-second and 11-second "
+                "golden checks at `1e-4`. These checks do not establish accuracy on VIBE.",
+            ]
+        )
+        overview.extend(
+            [
+                "",
+                "See [Comparison](COMPARISON.md#peak-memory-on-the-11-second-golden) for memory and golden evidence.",
+            ]
+        )
+    if workload["id"] in {
+        "voice-enhancement-demo-v1",
+        "voice-enhancement-golden-3s-v1",
+    }:
+        upstream = (
+            "https://github.com/inworld-ai/voice-isolator/blob/"
+            + workload["source"]["revision"]
+        )
+        overview.extend(
+            [
+                "",
+                "## Audio sources and license",
+                "",
+                "The 3-second golden and the hiss demo are derived from LibriSpeech "
+                "dev-clean utterance `2277-149896-0032` (*Sister Carrie*, read by zinniz; "
+                "LibriSpeech © 2014 Vassil Panayotov, "
+                "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). "
+                "Inworld added hiss and prepared the golden fixture. The retained outputs "
+                "are the voice and background separated by each runtime.",
+                "",
+                f"[Source recording notice]({upstream}/demo/examples/sources/LICENSE.txt) · "
+                f"[Demo mix recipes]({upstream}/demo/build_examples.py) · "
+                f"[Golden fixture attribution]({upstream}/tests/fixtures/README.md) · "
+                f"[Upstream notices]({upstream}/NOTICE)",
+                "",
+                *(f"- [{case}]({item['source']})" for case, item in cases.items()),
+            ]
+        )
     text(out / "README.md", "\n".join(overview))
     text(out / "COMPARISON.md", "\n".join(comparison))
     csv_file(
@@ -2824,8 +3332,16 @@ def render_speech(data, out, history):
     index(history)
 
 
-def export_runs(run_ids, *, model_id, workload_id, history="benchmarks", out=None,
-                baseline_lock=None, memory_run=None):
+def export_runs(
+    run_ids,
+    *,
+    model_id,
+    workload_id,
+    history="benchmarks",
+    out=None,
+    baseline_lock=None,
+    memory_run=None,
+):
     """Render retained native measurements through the existing campaign exporter.
 
     Importing a run does not create a qualified deployment or mutate its evidence.
@@ -2838,15 +3354,23 @@ def export_runs(run_ids, *, model_id, workload_id, history="benchmarks", out=Non
     if not runs or any(data is None for data in runs):
         raise ValueError("retained native runs must exist")
     if any(data["metadata"].get("runtime") != "akas" for data in runs):
-        raise ValueError("--runs accepts native AKAS records; baselines use normal selection")
+        raise ValueError(
+            "--runs accepts native AKAS records; baselines use normal selection"
+        )
     if any(
         run["metadata"].get("protocol")
         in ("client-speech-pcm-v1", transcription.PROTOCOL, enhancement.PROTOCOL)
         for run in runs
     ):
         if len(runs) != 1:
-            raise ValueError("speech export accepts one AKAS run with its frozen reference")
-        lock = read(baseline_lock) if isinstance(baseline_lock, (str, Path)) else baseline_lock
+            raise ValueError(
+                "speech export accepts one AKAS run with its frozen reference"
+            )
+        lock = (
+            read(baseline_lock)
+            if isinstance(baseline_lock, (str, Path))
+            else baseline_lock
+        )
         return export_speech(
             runs[0], model, workload_id, history, out, lock, memory_run=memory_run
         )
@@ -2865,25 +3389,65 @@ def export_runs(run_ids, *, model_id, workload_id, history="benchmarks", out=Non
         if weight not in model["weights"]:
             raise ValueError("retained run needs a declared weight format")
         formats.add(weight)
-    spec = dict(models=[model_id], formats=sorted(formats),
-                backends=sorted({data["metadata"]["provider"] for data in runs}),
-                caches=sorted({data["metadata"].get("kv_dtype", "default") for data in runs}),
-                workload=requested,
-                baselines=[dict(runtime=runtime, provider="cuda", weight_format=weight, mode=mode)
-                           for runtime, weight, mode in itertools.product(
-                               ("vllm", "sglang"), sorted(formats), model["modes"])])
-    state = dict(schema="akas.matrix-campaign.v1", specification=spec,
-                 models={model_id: model}, source=runs[0]["source"],
-                 created_at=runs[0]["started_at"],
-                 updated_at=max(data.get("completed_at") or data["started_at"] for data in runs),
-                 status="retained measurements", spent_seconds=0, entries=[],
-                 retained_run_ids=[data["id"] for data in runs])
-    if baseline_lock is not None:
-        state["baseline_lock"] = (read(baseline_lock) if isinstance(baseline_lock, (str, Path))
-                                  else baseline_lock)
-    state["identity"] = hashlib.sha256(json.dumps(dict(
-        runs=state["retained_run_ids"], specification=spec,
-        **({"baseline_lock": state["baseline_lock"]} if baseline_lock is not None else {})), sort_keys=True).encode()).hexdigest()
+    lock = (
+        read(baseline_lock) if isinstance(baseline_lock, (str, Path)) else baseline_lock
+    )
+    baselines = [
+        dict(runtime=runtime, provider="cuda", weight_format=weight, mode=mode)
+        for runtime, weight, mode in itertools.product(
+            ("vllm", "sglang"), sorted(formats), model["modes"]
+        )
+    ]
+    if lock is not None:
+        for runtime, entry in lock["runs"].items():
+            retained = record(history, entry["run_id"])
+            if retained is None:
+                raise ValueError("missing frozen baseline " + entry["run_id"])
+            meta = retained["metadata"]
+            baseline = dict(
+                runtime=runtime,
+                provider=meta["provider"],
+                weight_format=meta["weight_format"],
+                mode=meta["mode"],
+            )
+            if baseline not in baselines:
+                baselines.append(baseline)
+    spec = dict(
+        models=[model_id],
+        formats=sorted(formats),
+        backends=sorted({data["metadata"]["provider"] for data in runs}),
+        caches=sorted({data["metadata"].get("kv_dtype", "default") for data in runs}),
+        workload=requested,
+        baselines=baselines,
+    )
+    state = dict(
+        schema="akas.matrix-campaign.v1",
+        specification=spec,
+        models={model_id: model},
+        source=runs[0]["source"],
+        created_at=runs[0]["started_at"],
+        updated_at=max(data.get("completed_at") or data["started_at"] for data in runs),
+        status="retained measurements",
+        spent_seconds=0,
+        entries=[],
+        retained_run_ids=[data["id"] for data in runs],
+    )
+    if lock is not None:
+        state["baseline_lock"] = lock
+    state["identity"] = hashlib.sha256(
+        json.dumps(
+            dict(
+                runs=state["retained_run_ids"],
+                specification=spec,
+                **(
+                    {"baseline_lock": state["baseline_lock"]}
+                    if baseline_lock is not None
+                    else {}
+                ),
+            ),
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
     with tempfile.TemporaryDirectory() as directory:
         directory = Path(directory)
         for identity, fields in identity_map(state).items():
@@ -2891,16 +3455,38 @@ def export_runs(run_ids, *, model_id, workload_id, history="benchmarks", out=Non
             for data in runs:
                 meta = data["metadata"]
                 weight = meta.get("weight_format", next(iter(model["weights"])))
-                if (weight, meta["provider"], meta.get("kv_dtype", "default"), meta.get("mode", "ar")) != (
-                    fields["weight_format"], fields["provider"], fields["cache_request"], fields["mode"]):
+                if (
+                    weight,
+                    meta["provider"],
+                    meta.get("kv_dtype", "default"),
+                    meta.get("mode", "ar"),
+                ) != (
+                    fields["weight_format"],
+                    fields["provider"],
+                    fields["cache_request"],
+                    fields["mode"],
+                ):
                     continue
-                recipe = {"id": "retained-" + data["id"], "trials": 0,
-                          **meta.get("recipe", meta.get("engine_config", {}))}
-                jobs.append(dict(run_id=data["id"], status=data["status"],
-                                 recipe=recipe,
-                                 directory=str(history / "runs" / data["id"])))
-            state["entries"].append(dict(id=identity, status="unqualified" if jobs else "not_measured",
-                                          error="Retained measurements; no qualified deployment imported"))
+                recipe = {
+                    "id": "retained-" + data["id"],
+                    "trials": 0,
+                    **meta.get("recipe", meta.get("engine_config", {})),
+                }
+                jobs.append(
+                    dict(
+                        run_id=data["id"],
+                        status=data["status"],
+                        recipe=recipe,
+                        directory=str(history / "runs" / data["id"]),
+                    )
+                )
+            state["entries"].append(
+                dict(
+                    id=identity,
+                    status="unqualified" if jobs else "not_measured",
+                    error="Retained measurements; no qualified deployment imported",
+                )
+            )
             write(directory / identity / "campaign.json", dict(jobs=jobs))
         path = directory / "campaign.json"
         write(path, state)
@@ -2913,7 +3499,8 @@ def export_runs(run_ids, *, model_id, workload_id, history="benchmarks", out=Non
             "native-gpu-prefill-ar127-v1 uses CUDA events around native prefill and autoregressive decode. "
             "Column labels distinguish native engine delivery, CUDA events and HTTP/SSE transports. "
             "Decode counts the remaining output tokens after the first. Unqualified values retain †. "
-            "Original run records and source snapshots are unchanged.")
+            "Original run records and source snapshots are unchanged."
+        )
         destination = Path(out) if out else report_directory(state, history)
         render(data, destination, history)
     return destination
@@ -2987,7 +3574,9 @@ def check(history="benchmarks"):
     history = Path(history).resolve()
     reports = history / "reports"
     archived = archive.catalog(history)
-    allowed_guides = {history / name for name in ("README.md", "RESULTS.md", "ARCHIVE.md")}
+    allowed_guides = {
+        history / name for name in ("README.md", "RESULTS.md", "ARCHIVE.md")
+    }
     for path in history.rglob("*.md"):
         relative = path.relative_to(history)
         if ".ipynb_checkpoints" in relative.parts:
@@ -3008,6 +3597,7 @@ def check(history="benchmarks"):
                 continue
             if folder.name in archived["reports"]:
                 from tools.benchmark_archive import file_manifest
+
                 expected = archived["reports"][folder.name]
                 expected = expected.get("source_files", expected["files"])
                 if file_manifest(folder) != expected:
@@ -3017,13 +3607,12 @@ def check(history="benchmarks"):
                 raise ValueError(f"Unexpected report entry: {folder}")
             data = read(folder / "report.json")
             expected_files = (
-                STREAM_COMPARISON_FILES if data.get("schema") in (STREAM_COMPARISON_SCHEMA,VISION_SCHEMA) else
-                SPEECH_FILES
+                STREAM_COMPARISON_FILES
+                if data.get("schema") in (STREAM_COMPARISON_SCHEMA, VISION_SCHEMA)
+                else SPEECH_FILES
                 if data.get("schema") in (SPEECH_SCHEMA, NATIVE_STREAM_SCHEMA)
                 else REPORT_FILES
-            ) | (
-                {"PARITY.json"} if "performance_acceptance" in data else set()
-            )
+            ) | ({"PARITY.json"} if "performance_acceptance" in data else set())
             if {
                 p.name for p in folder.iterdir() if p.name != ".ipynb_checkpoints"
             } != expected_files:
@@ -3066,17 +3655,32 @@ def main():
         type=Path,
         help="portable report.json; compiler/build directories are unnecessary",
     )
-    source.add_argument("--runs", nargs="+", help="native run IDs to export without promoting qualification")
     source.add_argument(
-        "--native-stream-comparison", nargs=4, metavar=("AKAS", "BASELINE", "CHECKS", "FIGURE"),
+        "--runs",
+        nargs="+",
+        help="native run IDs to export without promoting qualification",
+    )
+    source.add_argument(
+        "--native-stream-comparison",
+        nargs=4,
+        metavar=("AKAS", "BASELINE", "CHECKS", "FIGURE"),
         help="export comparison from an AKAS run, native report, correctness run, and figure run",
     )
     parser.add_argument("--model", help="benchmark model declaration ID for --runs")
-    parser.add_argument("--workload", help="versioned workload ID or JSON path for --runs")
+    parser.add_argument(
+        "--workload", help="versioned workload ID or JSON path for --runs"
+    )
     parser.add_argument("--history", type=Path, default=Path("benchmarks"))
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--baseline-lock", type=Path, help="freeze baseline IDs and verify their recorded checksums for --runs")
-    parser.add_argument("--memory-run", help="sealed Voice Isolator memory A/B run to include with --runs")
+    parser.add_argument(
+        "--baseline-lock",
+        type=Path,
+        help="freeze baseline IDs and verify their recorded checksums for --runs",
+    )
+    parser.add_argument(
+        "--memory-run",
+        help="sealed Voice Isolator memory A/B run to include with --runs",
+    )
     args = parser.parse_args()
     if args.memory_run and not args.runs:
         parser.error("--memory-run requires --runs")
@@ -3087,12 +3691,20 @@ def main():
     if args.runs:
         if not args.model or not args.workload:
             parser.error("--runs requires --model and --workload")
-        destination = export_runs(args.runs, model_id=args.model, workload_id=args.workload,
-                                  history=args.history, out=args.out,
-                                  baseline_lock=args.baseline_lock, memory_run=args.memory_run)
+        destination = export_runs(
+            args.runs,
+            model_id=args.model,
+            workload_id=args.workload,
+            history=args.history,
+            out=args.out,
+            baseline_lock=args.baseline_lock,
+            memory_run=args.memory_run,
+        )
     elif args.native_stream_comparison:
         destination = export_native_stream_comparison(
-            *args.native_stream_comparison, history=args.history, out=args.out,
+            *args.native_stream_comparison,
+            history=args.history,
+            out=args.out,
         )
     elif args.render:
         destination = args.out or args.render.parent

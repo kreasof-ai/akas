@@ -282,6 +282,7 @@ def compile_program(
     search_settings=None,
     round_windows=(),
     deferred=False,
+    scratch_arena=False,
     model_options=None,
     schedules=None,
     device=None,
@@ -299,6 +300,8 @@ def compile_program(
     from akas.benchmarking.provenance import digest as checksum
 
     out = Path(out)
+    if type(scratch_arena) is not bool or (scratch_arena and provider != "cuda"):
+        raise ValueError("scratch arenas require a CUDA program")
     if any(
         type(value) is not int or value < 1 for value in (max_requests, max_context)
     ):
@@ -677,6 +680,8 @@ def compile_program(
         model_options=model_options,
         policy=dict(policy or {}),
     )
+    if scratch_arena:
+        manifest["scratch_arena"] = True
     from akas.artifacts.read import read_program
 
     read_program(out, manifest=manifest)

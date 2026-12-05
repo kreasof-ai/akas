@@ -30,6 +30,36 @@ def test_compact_scratch_reuses_larger_slots_without_aliasing_live_buffers():
     )
 
 
+def test_cuda_scratch_arena_reuses_bytes_and_preserves_alias_lifetimes():
+    from akas.execution.workspace import ArenaScratchPool
+    from akas.graph import Graph
+
+    graph = Graph(contract="reference")
+    values = graph.buffer("values", (256,), "float32", role="input")
+    large = graph.buffer("large", (256,), "float32")
+    narrow = graph.buffer("narrow", (32,), "float16")
+    other = graph.buffer("other", (64,), "float32")
+    out = graph.buffer("out", (64,), "float32", role="output")
+    graph("test", {}, values, large)
+    graph("test", {}, large.view((16, 16)), narrow)
+    graph("test", {}, narrow, other)
+    graph("test", {}, other, out)
+
+    pool = ArenaScratchPool(None, (graph,))
+    offsets = {names[0]: offset for offset, names in pool.groups(graph)}
+    assert offsets == {"large": 0, "narrow": 1024, "other": 0}
+    assert pool.capacity == 1280
+    pool.close()
+
+    graph.bind_requests(
+        inputs={"values": "values"}, prediction="out", features={"hidden": "large"}
+    )
+    retained = ArenaScratchPool(None, (graph,))
+    offsets = {names[0]: offset for offset, names in retained.groups(graph)}
+    assert offsets == {"large": 0, "narrow": 1024, "other": 1280}
+    retained.close()
+
+
 def test_kernel_cache_keeps_integrity_checks(tmp_path):
     from akas.artifacts.read import load_kernels
 
@@ -87,14 +117,16 @@ def test_weight_arena_releases_after_last_slice_and_keeps_encoded_bytes():
 
 
 @pytest.mark.skipif(os.getenv("AKAS_SPARK_CUDA") != "1", reason="opt-in CUDA ownership")
-def test_shared_scratch_preserves_outputs_and_other_phase_lifetime(tmp_path):
+@pytest.mark.parametrize("arena", [False, True])
+def test_shared_scratch_preserves_outputs_and_other_phase_lifetime(tmp_path, arena):
     import tensor
     from akas.graph import Graph
     from akas.compilation.compile import produce
     from akas.compilation.tuning import SearchSettings
     from akas.execution.forward import Forward
-    from akas.execution.workspace import ScratchPool, release
+    from akas.execution.workspace import ArenaScratchPool, ScratchPool, release
 
+    graphs = []
     for n in (17, 64):
         g = Graph(contract="reference")
         x = g.buffer("x", (n,), "float32", role="input")
@@ -102,6 +134,7 @@ def test_shared_scratch_preserves_outputs_and_other_phase_lifetime(tmp_path):
         y = g.buffer("y", (n,), "float32", role="output")
         for lhs, rhs, out in ((x, x, a), (a, x, b), (b, x, y)):
             g("add", dict(r=1, c=n), lhs, rhs, out)
+        graphs.append(g)
         produce(
             g,
             tmp_path / str(n),
@@ -111,7 +144,9 @@ def test_shared_scratch_preserves_outputs_and_other_phase_lifetime(tmp_path):
         )
     with tensor.Device() as device:
         pool, cache, frames, inputs, outputs = (
-            ScratchPool(device, [256, 256]),
+            ArenaScratchPool(device, graphs)
+            if arena
+            else ScratchPool(device, [256, 256]),
             {},
             [],
             [],
@@ -140,8 +175,9 @@ def test_shared_scratch_preserves_outputs_and_other_phase_lifetime(tmp_path):
                 np.testing.assert_array_equal(
                     y.to_numpy(), 4 * np.arange(n, dtype="float32")
                 )
+            root = frames[0].buffers["a"]._base
             frames[0].close()
-            assert not next(iter(pool.buffers.values()))._released
+            assert not root._released
             frames[1].run()
             np.testing.assert_array_equal(
                 outputs[1].to_numpy(), 4 * np.arange(64, dtype="float32")

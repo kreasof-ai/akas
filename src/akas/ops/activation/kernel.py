@@ -156,6 +156,28 @@ def _swiglu(p):
         return compute
 
 
+def sigmoid(spec, schedule):
+    """Elementwise logistic sigmoid for a matrix."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, columns = (p[n] for n in ("r", "c"))
+
+    @kernel
+    def compute(
+        x: Tensor((rows, columns), "float32"),
+    ) -> Tensor((rows, columns), "float32"):
+        out = output((rows, columns), "float32")
+        with T.Kernel(rows, T.ceildiv(columns, 128), threads=128) as (row, tile):
+            for lane in T.Parallel(128):
+                column = tile * 128 + lane
+                if column < columns:
+                    out[row, column] = 1 / (1 + T.exp(-x[row, column]))
+        return out
+
+    return compute
+
+
 def sigmoid_bias(spec, schedule):
     """Apply a shared scalar bias and sigmoid to projection results."""
     import tilelang.language as T
@@ -213,6 +235,29 @@ def head_gate(spec, schedule):
         x: Tensor((n,), "float32"), gate: Tensor((r * h,), "float32")
     ) -> Tensor((n,), "float32"):
         out = output((n,), "float32")
+        with T.Kernel(T.ceildiv(n, 256), threads=256) as block:
+            for lane in T.Parallel(256):
+                i = block * 256 + lane
+                if i < n:
+                    out[i] = x[i] / (1 + T.exp(-gate[i // d]))
+        return out
+
+    return compute
+
+
+def head_gate_bf16(spec, schedule):
+    """Round the gated activation to BF16 for the following projection."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    r, h, d = (p[k] for k in ("r", "h", "d"))
+    n = r * h * d
+
+    @kernel
+    def compute(
+        x: Tensor((n,), "float32"), gate: Tensor((r * h,), "float32")
+    ) -> Tensor((n,), "bfloat16"):
+        out = output((n,), "bfloat16")
         with T.Kernel(T.ceildiv(n, 256), threads=256) as block:
             for lane in T.Parallel(256):
                 i = block * 256 + lane

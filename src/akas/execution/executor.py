@@ -44,22 +44,41 @@ class Executor(DeviceOwner):
 
         program = read_program(directory)
         from tensor.runtime.cuda_target import matches_device
-        compatible = (matches_device(program["target"], device.info["arch"])
-                      if program["provider"] == "cuda" else program["target"] == device.info["arch"])
+
+        compatible = (
+            matches_device(program["target"], device.info["arch"])
+            if program["provider"] == "cuda"
+            else program["target"] == device.info["arch"]
+        )
         if program["provider"] != device.info["provider"] or not compatible:
             raise ValueError("program requires a different compilation target")
         import json
+
         if program["config"] != json.loads(json.dumps(asdict(checkpoint.config))):
             raise ValueError("program belongs to a different checkpoint configuration")
-        weights = checkpoint.upload(device,**program["upload_options"])
+        weights = checkpoint.upload(device, **program["upload_options"])
         bank = None
         try:
-            bank = BatchBank(directory,device,program["phases"],weights,graphs=graphs,reset=program.get("reset"),
-                             state_arena=program.get("model_options", {}).get("weight_arena", False))
-            executor = cls(capacity=program["max_requests"],context=program["max_context"],
-                           device=device,batches=bank,reset=bank.reset)
+            bank = BatchBank(
+                directory,
+                device,
+                program["phases"],
+                weights,
+                graphs=graphs,
+                reset=program.get("reset"),
+                state_arena=program.get("model_options", {}).get("weight_arena", False),
+                scratch_arena=program.get("scratch_arena", False),
+            )
+            executor = cls(
+                capacity=program["max_requests"],
+                context=program["max_context"],
+                device=device,
+                batches=bank,
+                reset=bank.reset,
+            )
             executor.checkpoint, executor.config = checkpoint, checkpoint.config
             from pathlib import Path
+
             executor.bundle, executor.program = Path(directory), program
             executor.weights = weights
             return executor
@@ -121,15 +140,27 @@ class Executor(DeviceOwner):
         count = self._phase_rows(1)
         result = []
         for start in range(0, len(slots), count):
-            result.extend(self.run_batch(slots[start:start + count], sequences[start:start + count]))
+            result.extend(
+                self.run_batch(
+                    slots[start : start + count], sequences[start : start + count]
+                )
+            )
         return result
 
     def _phase_rows(self, chunk):
         records = getattr(self.batches, "records", ())
         phase = "decode" if chunk == 1 else "prefill"
-        rows = [row["rows"] for row in records if row["phase"] == phase and row["chunk"] == chunk]
+        rows = [
+            row["rows"]
+            for row in records
+            if row["phase"] == phase and row["chunk"] == chunk
+        ]
         if not rows:
-            return self.capacity if chunk == 1 else min(self.prefill_group_size, self.capacity)
+            return (
+                self.capacity
+                if chunk == 1
+                else min(self.prefill_group_size, self.capacity)
+            )
         if chunk > 1:
             bounded = [r for r in rows if r <= self.prefill_group_size]
             if bounded:
@@ -138,10 +169,14 @@ class Executor(DeviceOwner):
 
     def prefill_geometry(self, requested=32):
         records = getattr(self.batches, "records", ())
-        chunks = {row["chunk"] for row in records if row["phase"] in ("decode", "prefill")}
+        chunks = {
+            row["chunk"] for row in records if row["phase"] in ("decode", "prefill")
+        }
         if not chunks:
             return requested
-        return min((chunk for chunk in chunks if chunk >= requested), default=max(chunks))
+        return min(
+            (chunk for chunk in chunks if chunk >= requested), default=max(chunks)
+        )
 
     def decode_steps(self, slots, tokens, steps, *, read=True):
         """Replay greedy steps with one control upload and optional final readback.
@@ -162,7 +197,9 @@ class Executor(DeviceOwner):
                     raise ValueError("request has an uncommitted verification")
             sequences = None
         else:
-            slots, sequences = self._validate_batch(slots, [[token] for token in tokens], 1)
+            slots, sequences = self._validate_batch(
+                slots, [[token] for token in tokens], 1
+            )
         if any(self.positions[slot] + steps > self.context for slot in slots):
             raise ValueError("context exhausted")
         self._materialize(slots)
@@ -170,10 +207,19 @@ class Executor(DeviceOwner):
         if not getattr(frame, "feedback", False):
             raise ValueError("compiled decode phase has no device token feedback")
         if tokens is None:
-            if (getattr(frame, "slots", None) != tuple(slots)
-                    or not np.array_equal(getattr(frame, "expected_positions", None), self.positions[slots])
-                    or not np.array_equal(getattr(frame, "expected_generations", None), self.state.generations[slots])):
-                raise ValueError("device feedback does not match the current request state")
+            if (
+                getattr(frame, "slots", None) != tuple(slots)
+                or not np.array_equal(
+                    getattr(frame, "expected_positions", None), self.positions[slots]
+                )
+                or not np.array_equal(
+                    getattr(frame, "expected_generations", None),
+                    self.state.generations[slots],
+                )
+            ):
+                raise ValueError(
+                    "device feedback does not match the current request state"
+                )
         else:
             frame.prepare(slots, sequences, self.positions)
         for _ in range(steps):
@@ -183,18 +229,31 @@ class Executor(DeviceOwner):
         frame.expected_positions = self.positions[slots].copy()
         frame.expected_generations = self.state.generations[slots].copy()
         if read:
-            return frame.buffers[frame.prediction].to_numpy()[:len(slots)].astype(int).tolist()
+            return (
+                frame.buffers[frame.prediction]
+                .to_numpy()[: len(slots)]
+                .astype(int)
+                .tolist()
+            )
         return None
 
     def batch(self, count, chunk=1, *, verify=False):
         self._check()
-        if self.batches is None or type(count) is not int or not 1 <= count <= self.capacity:
+        if (
+            self.batches is None
+            or type(count) is not int
+            or not 1 <= count <= self.capacity
+        ):
             raise ValueError("invalid execution batch size")
         return self.batches.select(count, chunk, phase="verify" if verify else None)
 
     def prefill_batch(self, requests, sequences, chunk, *, on_chunk=None):
-        return self.prefill([r.slot for r in requests], sequences,
-                            chunk=self.prefill_geometry(chunk), on_chunk=on_chunk)
+        return self.prefill(
+            [r.slot for r in requests],
+            sequences,
+            chunk=self.prefill_geometry(chunk),
+            on_chunk=on_chunk,
+        )
 
     def _prefill_groups(self, slots, sequences, chunk, *, check=None, on_chunk=None):
         self._check()
@@ -241,47 +300,69 @@ class Executor(DeviceOwner):
         ):
             raise ValueError("invalid prefill sequence")
         budget = self.prefill_geometry(chunk)
-        qualified = {row["chunk"] for row in getattr(self.batches,"records", ())
-                     if row["phase"] in ("decode","prefill") and row["chunk"] <= budget}
+        qualified = {
+            row["chunk"]
+            for row in getattr(self.batches, "records", ())
+            if row["phase"] in ("decode", "prefill") and row["chunk"] <= budget
+        }
         qualified = qualified or {budget}
         predicted = [None] * len(slots)
         self.last_prefill_chunk, self.last_prefill_frame = None, None
         begin = 0
-        while begin < max(map(len,prompts)):
+        while begin < max(map(len, prompts)):
             if check is not None:
                 check()
-            remaining = max(len(prompt)-begin for prompt in prompts)
-            wanted = min(budget,remaining)
-            chunk = min((value for value in qualified if value >= wanted),default=max(qualified))
+            remaining = max(len(prompt) - begin for prompt in prompts)
+            wanted = min(budget, remaining)
+            chunk = min(
+                (value for value in qualified if value >= wanted),
+                default=max(qualified),
+            )
             active = [i for i, prompt in enumerate(prompts) if begin < len(prompt)]
-            state_only = [row for row in getattr(self.batches, "records", ())
-                          if row["phase"] == "prefill_state" and row["chunk"] == chunk]
-            intermediate = [i for i in active if begin + chunk < len(prompts[i])] if state_only else []
+            state_only = [
+                row
+                for row in getattr(self.batches, "records", ())
+                if row["phase"] == "prefill_state" and row["chunk"] == chunk
+            ]
+            intermediate = (
+                [i for i in active if begin + chunk < len(prompts[i])]
+                if state_only
+                else []
+            )
             if intermediate:
                 state_rows = [row["rows"] for row in state_only]
                 bounded = [r for r in state_rows if r <= self.prefill_group_size]
                 group_size = max(bounded) if bounded else max(state_rows)
                 for start in range(0, len(intermediate), group_size):
-                    indexes = intermediate[start:start + group_size]
-                    self._execute_batch([slots[i] for i in indexes],
-                                        [prompts[i][begin:begin + chunk] for i in indexes],
-                                        chunk, phase="prefill_state", read=False)
+                    indexes = intermediate[start : start + group_size]
+                    self._execute_batch(
+                        [slots[i] for i in indexes],
+                        [prompts[i][begin : begin + chunk] for i in indexes],
+                        chunk,
+                        phase="prefill_state",
+                        read=False,
+                    )
                     if on_chunk is not None:
-                        on_chunk([slots[i] for i in indexes],
-                                 [prompts[i][begin:begin + chunk] for i in indexes],
-                                 self.last_frame)
+                        on_chunk(
+                            [slots[i] for i in indexes],
+                            [prompts[i][begin : begin + chunk] for i in indexes],
+                            self.last_frame,
+                        )
                     if check is not None:
                         check()
             final = [i for i in active if i not in intermediate]
             if final:
                 result = self._prefill_groups(
                     [slots[i] for i in final],
-                    [prompts[i][begin:begin + chunk] for i in final], chunk,
-                    check=check, on_chunk=on_chunk)
+                    [prompts[i][begin : begin + chunk] for i in final],
+                    chunk,
+                    check=check,
+                    on_chunk=on_chunk,
+                )
                 for index, token in zip(final, result):
                     predicted[index] = token
                 self.last_prefill_chunk = chunk
-                self.last_prefill_frame = getattr(self,"last_frame",None)
+                self.last_prefill_frame = getattr(self, "last_frame", None)
             begin += chunk
         if check is not None:
             check()
@@ -289,38 +370,51 @@ class Executor(DeviceOwner):
 
     def verify(self, slots, sequences, *, chunk):
         self._check()
-        slots,sequences = self._validate_batch(slots,sequences,chunk)
+        slots, sequences = self._validate_batch(slots, sequences, chunk)
         self._materialize(slots)
-        frame = self.batches.select(len(slots),chunk,phase="verify")
-        if getattr(frame,"verification",None) is not None:
+        frame = self.batches.select(len(slots), chunk, phase="verify")
+        if getattr(frame, "verification", None) is not None:
             raise ValueError("verification workspace already has pending requests")
         if frame.commit_forward is None:
             raise ValueError("program has no verification commit phase")
-        frame.prepare(slots,sequences,self.positions)
+        frame.prepare(slots, sequences, self.positions)
         frame.forward.run()
-        result = frame.forward.buffers[frame.prediction].to_numpy().reshape(frame.rows,chunk)
-        frame.verification = (tuple(slots),tuple(map(len,sequences)))
+        result = (
+            frame.forward.buffers[frame.prediction]
+            .to_numpy()
+            .reshape(frame.rows, chunk)
+        )
+        frame.verification = (tuple(slots), tuple(map(len, sequences)))
         for slot in slots:
             self.pending[slot] = frame
-        return [result[row,:len(sequence)].tolist() for row,sequence in enumerate(sequences)]
+        return [
+            result[row, : len(sequence)].tolist()
+            for row, sequence in enumerate(sequences)
+        ]
 
     def commit(self, slots, accepted):
         self._check()
-        slots,accepted = tuple(slots),tuple(accepted)
+        slots, accepted = tuple(slots), tuple(accepted)
         if not slots or len(slots) != len(accepted) or slots[0] not in self.pending:
             raise ValueError("no matching pending verification")
         frame = self.pending[slots[0]]
-        expected,lengths = frame.verification
-        if slots != expected or any(self.pending.get(slot) is not frame for slot in slots):
+        expected, lengths = frame.verification
+        if slots != expected or any(
+            self.pending.get(slot) is not frame for slot in slots
+        ):
             raise ValueError("commit must cover its complete verification batch")
-        if any(type(count) is not int or not 0 <= count <= length for count,length in zip(accepted,lengths)):
+        if any(
+            type(count) is not int or not 0 <= count <= length
+            for count, length in zip(accepted, lengths)
+        ):
             raise ValueError("invalid accepted prefix")
         from akas.memory.transfer import write
-        values = np.zeros(frame.rows,dtype="int32")
-        values[:len(accepted)] = accepted
-        write(self.device,frame.forward.buffers[frame.inputs["lengths"]],values)
+
+        values = np.zeros(frame.rows, dtype="int32")
+        values[: len(accepted)] = accepted
+        write(self.device, frame.forward.buffers[frame.inputs["lengths"]], values)
         frame.commit_forward.run()
-        for slot,count in zip(slots,accepted):
+        for slot, count in zip(slots, accepted):
             self.positions[slot] += count
             del self.pending[slot]
         frame.verification = None
@@ -337,12 +431,19 @@ class Executor(DeviceOwner):
             del self.pending[slot]
         frame.verification = None
 
-    def generate(self, prompt, *, max_tokens=128, chat=True, tokenizer=None, sampling="device"):
+    def generate(
+        self, prompt, *, max_tokens=128, chat=True, tokenizer=None, sampling="device"
+    ):
         from akas.generation.greedy import generate_scheduled
 
         tokenizer = self.checkpoint.tokenizer if tokenizer is None else tokenizer
         return generate_scheduled(
-            self, prompt, tokenizer=tokenizer, max_tokens=max_tokens, chat=chat, sampling=sampling
+            self,
+            prompt,
+            tokenizer=tokenizer,
+            max_tokens=max_tokens,
+            chat=chat,
+            sampling=sampling,
         )
 
     def _admit_slot(self, slot):
@@ -361,15 +462,15 @@ class Executor(DeviceOwner):
         if self.batches is None:
             raise NotImplementedError
         self._materialize(slots)
-        frame = self.batches.select(len(slots),chunk, phase=phase)
+        frame = self.batches.select(len(slots), chunk, phase=phase)
         if read:
-            result = frame.run(slots,sequences,self.positions)
+            result = frame.run(slots, sequences, self.positions)
         else:
             frame.prepare(slots, sequences, self.positions)
             frame.forward.run()
             result = None
         self.last_frame = frame
-        for slot,sequence in zip(slots,sequences):
+        for slot, sequence in zip(slots, sequences):
             self.positions[slot] += len(sequence)
         return result
 
@@ -381,6 +482,7 @@ class Executor(DeviceOwner):
         self.journals.clear()
         self.batches.close()
         from akas.execution.workspace import release
+
         release(buffers=getattr(self, "weights", {}).values())
 
     def _materialize(self, slots, *, window=None):

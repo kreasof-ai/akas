@@ -3,6 +3,7 @@
 from akas.kernels.spec import OutputABI
 from akas.kernels.spec import Implementation
 from akas.ops.vocabulary.validation import VALIDATIONS as VALIDATIONS
+from akas.ops.vocabulary.validation import dspark_block_embedding_validation
 
 
 def embed(graph, tokens, weight, out, *, rows, width, vocab):
@@ -36,7 +37,17 @@ OUTPUT_ARGUMENTS = {
 OUTPUT_ARGUMENTS["reference"].update(
     {"embedding": OutputABI((-1,), ("out",)), "argmax": OutputABI((1,), ("out",))}
 )
+OUTPUT_ARGUMENTS["reference"]["dspark_block_embedding"] = OutputABI((-1,), ("out",))
+VALIDATIONS["dspark_block_embedding"] = dspark_block_embedding_validation
 IMPLEMENTATIONS = (
+    Implementation(
+        "dspark_block_embedding",
+        "akas.ops.vocabulary.kernel",
+        "reference",
+        factory="dspark_block_embedding",
+    ),
+)
+IMPLEMENTATIONS += (
     Implementation(
         "argmax",
         "akas.ops.vocabulary.kernel",
@@ -302,6 +313,7 @@ def lower(graph, commit, settings, *, provider, target):
 OUTPUT_ARGUMENTS["reference"].update(
     {
         "argmax_partial": OutputABI((-2, -1), ("values", "indices")),
+        "argmax_biased_partial": OutputABI((-2, -1), ("values", "indices")),
         "argmax_merge": OutputABI((-1,), ("out",)),
     }
 )
@@ -315,12 +327,15 @@ IMPLEMENTATIONS += tuple(
         name=f"akas.ops.vocabulary.{provider}:{kind}",
     )
     for provider in ("cuda", "webgpu")
-    for kind in ("argmax_partial", "argmax_merge")
+    for kind in ("argmax_partial", "argmax_biased_partial", "argmax_merge")
 )
 from .validation import parallel_argmax_validation
 
 VALIDATIONS.update(
-    {kind: parallel_argmax_validation for kind in ("argmax_partial", "argmax_merge")}
+    {
+        kind: parallel_argmax_validation
+        for kind in ("argmax_partial", "argmax_biased_partial", "argmax_merge")
+    }
 )
 
 

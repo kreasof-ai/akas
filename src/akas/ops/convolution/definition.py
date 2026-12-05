@@ -280,6 +280,34 @@ for _kind, _history in (("residual_short_conv", 2), ("dynamic_residual_short_con
         ),
     )
 
+for _kind, _history in (
+    ("residual_short_conv_verify", 2),
+    ("dynamic_residual_short_conv_verify", 3),
+):
+    OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI(
+        (_history, -2, -1), ("history", "out", "journal")
+    )
+    IMPLEMENTATIONS += (
+        Implementation(
+            _kind,
+            "akas.ops.convolution.kernel",
+            "reference",
+            factory="residual_short_conv_verify",
+        ),
+    )
+
+OUTPUT_ARGUMENTS["reference"]["residual_short_conv_commit"] = OutputABI(
+    (-1,), ("state",)
+)
+IMPLEMENTATIONS += (
+    Implementation(
+        "residual_short_conv_commit",
+        "akas.ops.convolution.kernel",
+        "reference",
+        factory="residual_short_conv_commit",
+    ),
+)
+
 IMPLEMENTATIONS += (
     Implementation(
         "residual_short_conv",

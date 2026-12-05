@@ -6,25 +6,10 @@ from pathlib import Path
 from akas.checkpoints.metadata import json_document
 from akas.checkpoints.safetensors import inspect_tensors, tensor_index
 from akas.models.inkling2.config import Inkling2MiniConfig
-from akas.text.tokenizer import Tokenizer
+from akas.models.inkling2._tokenizer import InklingTokenizer
 
 _PREFIX = "model.llm."
 _DTYPES = {"BF16": "bfloat16", "F32": "float32", "U8": "uint8", "F8_E4M3": "uint8"}
-
-
-class _InklingTokenizer(Tokenizer):
-    """Format a single user message with the checkpoint's default effort."""
-
-    def chat(self, text):
-        prefix = (
-            "<|message_system|><|content_text|>Thinking effort level: 0.9"
-            "<|end_message|><|message_user|><|content_text|>"
-        )
-        return (
-            self.encode(prefix, add_bos=False, parse_special=True)
-            + self.encode(text, add_bos=False)
-            + self.encode("<|end_message|>", add_bos=False, parse_special=True)
-        )
 
 
 def _expert_formats(directory):
@@ -144,6 +129,15 @@ class Inkling2MiniCheckpoint:
 
     weight_format = "nvfp4-mxfp8"
 
+    def __new__(cls, path, *, tokenizer=True):
+        if not Path(path).is_dir() and (
+            Path(path).is_file() or Path(path).suffix.lower() == ".gguf"
+        ):
+            from akas.models.inkling2._gguf import Checkpoint
+
+            return Checkpoint(path, tokenizer=tokenizer)
+        return super().__new__(cls)
+
     def __init__(self, path, *, tokenizer=True):
         directory = Path(path)
         self.config = Inkling2MiniConfig.from_huggingface(
@@ -166,7 +160,7 @@ class Inkling2MiniCheckpoint:
             nbytes=2 * self.config.vocab * self.config.width,
         )
         self.tokenizer = (
-            _InklingTokenizer.from_pretrained(directory) if tokenizer else None
+            InklingTokenizer.from_pretrained(directory) if tokenizer else None
         )
         # Weight layout uploaded to the device. "row-major" is the checkpoint's
         # native GGUF layout; "tile-major" repacks nvfp4 expert banks into

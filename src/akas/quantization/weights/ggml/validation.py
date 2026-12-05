@@ -3,14 +3,18 @@
 
 def reference(options, shape, storage, *, seed=31):
     """Sample encoded storage and expose bounded independently decoded rows."""
+    from akas.quantization.storage.ggml import ENCODINGS
+
     encoding, depth = options["encoding"], shape[-1]
+    _, block, size = ENCODINGS[encoding]
+    payload = size - 2
     sample_weight(storage, encoding, seed=seed, decode=False)
     planar = options.get("layout", "raw") == "planar"
     if planar:
         from .kernel import repack_host
 
         raw = storage.view("uint8").reshape(-1)
-        raw[:] = repack_host(raw)
+        raw[:] = repack_host(raw, encoding=encoding)
 
     def read(start, stop):
         if not planar:
@@ -23,12 +27,12 @@ def reference(options, shape, storage, *, seed=31):
         raw = storage.view("uint8").reshape(-1)
         if not 0 <= start < stop <= prod(shape[:-1]):
             raise ValueError("invalid planar weight row range")
-        total = prod(shape) // 32
-        begin, end = start * (depth // 32), stop * (depth // 32)
-        blocks = np.empty((end - begin, 18), dtype="uint8")
-        blocks[:, 2:] = raw[: total * 16].reshape(total, 16)[begin:end]
-        blocks[:, :2] = raw[total * 16 :].reshape(total, 2)[begin:end]
-        return decode_host(blocks.reshape(-1), 2).reshape(stop - start, depth)
+        total = prod(shape) // block
+        begin, end = start * (depth // block), stop * (depth // block)
+        blocks = np.empty((end - begin, size), dtype="uint8")
+        blocks[:, 2:] = raw[: total * payload].reshape(total, payload)[begin:end]
+        blocks[:, :2] = raw[total * payload :].reshape(total, 2)[begin:end]
+        return decode_host(blocks.reshape(-1), encoding).reshape(stop - start, depth)
 
     return read
 
@@ -117,6 +121,6 @@ def validation(kind, parameters, signature):
         from .kernel import repack_host
 
         raw = values["w"].view("uint8").reshape(-1)
-        raw[:] = repack_host(raw)
+        raw[:] = repack_host(raw, encoding=parameters["type"])
         expected["w"] = values["w"].copy()
     return ValidationCase(values, expected, rtol=1e-6, atol=1e-6)

@@ -18,7 +18,7 @@ class GGUFError(ValueError):
 
 
 # GGML type: (name, values per block, bytes per block).
-from akas.quantization.weights.ggml.definition import ENCODINGS as TYPES
+from akas.quantization.storage.ggml import ENCODINGS as TYPES
 
 SCALARS = {
     0: "B",

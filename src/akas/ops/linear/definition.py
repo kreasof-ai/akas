@@ -910,6 +910,17 @@ IMPLEMENTATIONS = (
         name="linear.cuda.decode",
     ),
     Implementation(
+        "bf16_linear",
+        "akas.ops.linear.cuda",
+        "block-fp8",
+        phase="decode",
+        priority=5,
+        accepts=lambda p: p["r"] <= 4 and p["k"] % 256 == 0 and p["o"] >= 128,
+        space=(("vector", (4, 8)), ("threads", (128, 256, 64))),
+        factory="vector_gemv_bf16",
+        name="linear.cuda.decode:vector-bf16",
+    ),
+    Implementation(
         "fp8_linear",
         "akas.ops.linear.cuda",
         "block-fp8",
@@ -1346,6 +1357,78 @@ IMPLEMENTATIONS = (
         "bf16_linear",
         "akas.ops.linear.cuda",
         "block-fp8",
+        phase="decode",
+        priority=1,
+        variant="tiled-decode",
+        semantic_keys=("r", "k", "o"),
+        space=(
+            ("m", (16, 32, 64, 128)),
+            ("n", (32, 64, 128)),
+            ("depth", (32, 64, 128)),
+            ("stages", (1, 2, 3)),
+            ("threads", (128, 256)),
+        ),
+        factory="native_bf16_tiled",
+        name="linear.cuda.block_fp8:tiled-decode",
+    ),
+    Implementation(
+        "bf16_linear",
+        "akas.ops.linear.cuda",
+        "block-fp8",
+        phase="prefill",
+        priority=1,
+        variant="tiled-prefill",
+        semantic_keys=("r", "k", "o"),
+        space=(
+            ("m", (16, 32, 64, 128)),
+            ("n", (32, 64, 128)),
+            ("depth", (32, 64, 128)),
+            ("stages", (1, 2, 3)),
+            ("threads", (128, 256)),
+        ),
+        factory="native_bf16_tiled",
+        name="linear.cuda.block_fp8:tiled-prefill",
+    ),
+    Implementation(
+        "bf16_linear",
+        "akas.ops.linear.cuda",
+        "block-fp8",
+        priority=0,
+        targets=("sm_120", "sm_121"),
+        accepts=lambda p: p["r"] >= 16 and p["k"] % 128 == 0 and p["o"] >= 32,
+        space=(
+            (
+                "tile",
+                (
+                    (64, 64, 64),
+                    (64, 128, 64),
+                    (128, 64, 64),
+                    (128, 128, 64),
+                    (32, 64, 128),
+                    (16, 32, 128),
+                ),
+            ),
+            ("stages", (3, 2, 1)),
+            ("threads", (128, 256)),
+        ),
+        factory="streamed_bf16",
+        name="linear.cuda.block_fp8:streamed",
+    ),
+    Implementation(
+        "bf16_linear",
+        "akas.ops.linear.cuda",
+        "block-fp8",
+        phase="decode",
+        priority=0,
+        accepts=lambda p: p["k"] % 2048 == 0 and p["o"] <= 32,
+        space=(("threads", (128, 64, 256)), ("vector", (8, 4))),
+        factory="skinny_bf16",
+        name="linear.cuda.decode:skinny-bf16",
+    ),
+    Implementation(
+        "bf16_linear",
+        "akas.ops.linear.cuda",
+        "block-fp8",
         phase="prefill",
         priority=20,
         required=("decode_head",),
@@ -1399,6 +1482,23 @@ IMPLEMENTATIONS += (
     ),
 )
 
+IMPLEMENTATIONS += (
+    Implementation(
+        "quantized_projection",
+        "akas.ops.linear.cuda",
+        "*",
+        priority=20,
+        accepts=lambda p: (
+            len(p.get("weight_parts", ())) and p["weight_parts"][0]["format"] == "nf12"
+        ),
+        defaults=(("block_m", 16), ("block_n", 64), ("block_k", 32)),
+        space=(("block_m", (16, 32)), ("block_n", (32, 64)), ("block_k", (32, 64))),
+        semantic_keys=("r", "k", "o", "input_dtype", "weight_parts"),
+        factory="nf12_projection",
+        name="linear.cuda.nf12",
+    ),
+)
+
 IMPLEMENTATIONS += tuple(
     Implementation(
         "quantized_projection",
@@ -1428,6 +1528,101 @@ IMPLEMENTATIONS += tuple(
     )
     for provider in ("cuda", "webgpu")
     for tiled in (False, True)
+)
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "quantized_projection",
+        "akas.ops.linear.cuda",
+        "*",
+        factory="projection",
+        name="linear.cuda.projection:wide-prefill",
+        priority=9,
+        accepts=lambda p: p["r"] > 1,
+        defaults=(
+            ("block_m", 64),
+            ("block_n", 128),
+            ("block_k", 64),
+            ("threads", 128),
+            ("stages", 2),
+        ),
+        space=(
+            ("block_m", (32, 64, 128)),
+            ("block_n", (64, 128, 256)),
+            ("block_k", (32, 64, 128)),
+            ("threads", (128, 256)),
+            ("stages", (2, 1, 3)),
+        ),
+        semantic_keys=("r", "k", "o", "input_dtype", "weight_parts"),
+    ),
+)
+
+
+def _q8_warp_projection(p):
+    parts = p.get("weight_parts", ())
+    return (
+        p["r"] == 1
+        and p["k"] % 32 == 0
+        and p.get("input_dtype") == "bfloat16"
+        and len(parts) == 1
+        and parts[0]["format"] == "ggml"
+        and parts[0]["options"]
+        in (
+            {"encoding": 8},
+            {"encoding": 8, "layout": "planar"},
+        )
+        and not (parts[0].get("row_order") or parts[0].get("column_order"))
+    )
+
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "quantized_projection",
+        "akas.ops.linear.cuda",
+        "*",
+        factory="warp_projection",
+        priority=9,
+        accepts=_q8_warp_projection,
+        defaults=(("threads", 128),),
+        space=(("threads", (128, 64, 256)),),
+        semantic_keys=("r", "k", "o", "input_dtype", "weight_parts"),
+    ),
+    Implementation(
+        "quantized_projection",
+        "akas.ops.linear.cuda",
+        "*",
+        factory="warp_word_projection",
+        priority=8,
+        targets=("sm_89",),
+        accepts=lambda p: (
+            _q8_warp_projection(p)
+            and p["k"] % 128 == 0
+            and p["weight_parts"][0]["options"].get("layout") == "planar"
+        ),
+        defaults=(("threads", 128), ("strided", True)),
+        space=(("threads", (128, 64, 256)), ("strided", (True, False))),
+        semantic_keys=("r", "k", "o", "input_dtype", "weight_parts"),
+    ),
+    Implementation(
+        "quantized_projection",
+        "akas.ops.linear.cuda",
+        "*",
+        factory="warp_word_projection_mlp",
+        priority=8,
+        targets=("sm_89",),
+        accepts=lambda p: (
+            _q8_warp_projection(p)
+            and p["k"] % 128 == 0
+            and p["weight_parts"][0]["options"].get("layout") == "planar"
+        ),
+        defaults=(("threads", 128), ("strided", True), ("unroll", 2)),
+        space=(
+            ("threads", (128, 64, 256)),
+            ("strided", (True, False)),
+            ("unroll", (1, 2, 4)),
+        ),
+        semantic_keys=("r", "k", "o", "input_dtype", "weight_parts"),
+    ),
 )
 # Packed prefill previously exposed only the register schedule to automatic
 # search. Keep that incumbent and independently qualify staged weight reuse.
@@ -2061,7 +2256,30 @@ IMPLEMENTATIONS += (
         "reference",
         factory="linear_bf16",
         priority=15,
+        accepts=lambda p: p.get("output_dtype", "float32") == "float32",
         space=(("m", (16, 32, 64)), ("n", (64, 128)), ("bk", (64, 128))),
+    ),
+    Implementation(
+        "bf16_linear",
+        "akas.ops.linear.cuda",
+        "reference",
+        factory="linear_bf16_bf16",
+        name="linear.cuda.bf16_batch_bf16",
+        priority=16,
+        accepts=lambda p: p.get("output_dtype") == "bfloat16",
+        space=(("m", (16, 32, 64)), ("n", (64, 128)), ("bk", (64, 128))),
+        semantic_keys=("r", "k", "o", "output_dtype"),
+    ),
+    Implementation(
+        "bf16_linear",
+        "akas.ops.linear.cuda",
+        "reference",
+        factory="gemv_linear_bf16_bf16",
+        name="linear.cuda.bf16_gemv_bf16",
+        priority=21,
+        accepts=lambda p: p["r"] < 8 and p.get("output_dtype") == "bfloat16",
+        space=(("columns", (8, 16, 32)),),
+        semantic_keys=("r", "k", "o", "output_dtype"),
     ),
     Implementation(
         "bf16_linear",
@@ -2069,7 +2287,7 @@ IMPLEMENTATIONS += (
         "reference",
         factory="gemv_linear_bf16",
         priority=20,
-        accepts=lambda p: p["r"] < 8,
+        accepts=lambda p: p["r"] < 8 and p.get("output_dtype", "float32") == "float32",
         space=(("columns", (8, 16, 32)),),
     ),
     Implementation(
@@ -2078,6 +2296,10 @@ IMPLEMENTATIONS += (
         "reference",
         factory="gemv_native_bf16",
         priority=18,
-        accepts=lambda p: p["r"] < 8 and p["k"] % 32 == 0,
+        accepts=lambda p: (
+            p["r"] < 8
+            and p["k"] % 32 == 0
+            and p.get("output_dtype", "float32") == "float32"
+        ),
     ),
 )

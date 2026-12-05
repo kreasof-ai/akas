@@ -112,6 +112,50 @@ def replace_token(spec, schedule):
     return compute
 
 
+def zeros(spec, schedule):
+    """Create a zero-filled matrix."""
+    import tilelang.language as T
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, columns = (p[n] for n in ("r", "c"))
+
+    @kernel
+    def compute() -> Tensor((rows, columns), "float32"):
+        out = output((rows, columns), "float32")
+        with T.Kernel(rows, T.ceildiv(columns, 256), threads=256) as (row, tile):
+            for lane in T.Parallel(256):
+                column = tile * 256 + lane
+                if column < columns:
+                    out[row, column] = 0
+        return out
+
+    return compute
+
+
+def slice_columns(spec, schedule):
+    """Copy a contiguous column range from a row-major matrix."""
+    import tilelang.language as T
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, columns, start, width = (p[n] for n in ("r", "c", "start", "width"))
+
+    @kernel
+    def compute(
+        x: Tensor((rows, columns), "float32"),
+    ) -> Tensor((rows, width), "float32"):
+        out = output((rows, width), "float32")
+        with T.Kernel(rows, T.ceildiv(width, 256), threads=256) as (row, tile):
+            for lane in T.Parallel(256):
+                column = tile * 256 + lane
+                if column < width:
+                    out[row, column] = x[row, start + column]
+        return out
+
+    return compute
+
+
 def interleave_rows(spec, schedule):
     """Move channel groups into consecutive rows while preserving order."""
     import tilelang.language as T
@@ -135,6 +179,29 @@ def interleave_rows(spec, schedule):
                 column = tile * 128 + lane
                 if column < channels:
                     out[row, column] = x[row // factor, column * factor + row % factor]
+        return out
+
+    return compute
+
+
+def slice_rows(spec, schedule):
+    """Copy a contiguous range of complete rows from a row-major matrix."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, columns, start, count = (p[n] for n in ("r", "c", "start", "count"))
+    dtype = p.get("dtype", "float32")
+    if not 0 <= start < rows or not 1 <= count <= rows - start:
+        raise ValueError("row slice exceeds the input matrix")
+
+    @kernel
+    def compute(x: Tensor((rows, columns), dtype)) -> Tensor((count, columns), dtype):
+        out = output((count, columns), dtype)
+        with T.Kernel(count, T.ceildiv(columns, 256), threads=256) as (row, tile):
+            for lane in T.Parallel(256):
+                column = tile * 256 + lane
+                if column < columns:
+                    out[row, column] = x[start + row, column]
         return out
 
     return compute

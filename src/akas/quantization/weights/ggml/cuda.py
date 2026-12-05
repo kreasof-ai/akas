@@ -477,16 +477,85 @@ def packed_dot_float(shape):
     return dot
 
 
+def _q5_k_groups():
+    import tilelang.language as T
+
+    @T.macro
+    def coefficient(pair, scales, minima, upper, group, quant):
+        shift = (group % 4) * 8
+        scale = T.if_then_else(
+            group < 4,
+            scales >> shift & 63,
+            (upper >> shift & 15) | (scales >> (shift + 6) & 3) << 4,
+        )
+        minimum = T.if_then_else(
+            group < 4,
+            minima >> shift & 63,
+            (upper >> (shift + 4) & 15) | (minima >> (shift + 6) & 3) << 4,
+        )
+        d = T.cast(T.reinterpret("float16", T.cast(pair, "uint16")), "float32")
+        dmin = T.cast(T.reinterpret("float16", T.cast(pair >> 16, "uint16")), "float32")
+        return (d * T.cast(scale, "float32")) * T.cast(
+            quant, "float32"
+        ) - dmin * T.cast(minimum, "float32")
+
+    return coefficient
+
+
+def _q5_k_dot_half(shape):
+    """Decode one Q5_K block per warp and retain the scalar FP16 dot order."""
+    from math import prod
+    import tilelang.language as T
+
+    depth = shape[-1]
+    row_words = depth // 256 * 44
+    row_count = prod(shape[:-1])
+    decode = _q5_k_groups()
+
+    @T.macro
+    def dot(encoded, x, offset, tile, lane, row, previous):
+        words = T.meta_var(T.Tensor((row_count, row_words), "uint32", encoded[0].data))
+        base = tile * 44
+        pair = words[row, base]
+        scales = words[row, base + 1]
+        minima = words[row, base + 2]
+        upper = words[row, base + 3]
+        high = T.cast(encoded[0][(row * row_words + base) * 4 + 16 + lane], "uint32")
+        accum = T.alloc_var("float32")
+        accum = previous
+        for half in T.unroll(4):
+            low = T.cast(
+                encoded[0][(row * row_words + base) * 4 + 48 + half * 32 + lane],
+                "uint32",
+            )
+            for member in T.unroll(2):
+                group = half * 2 + member
+                quant = (low >> (4 * member) & 15) | (high >> group & 1) << 4
+                value = T.cast(
+                    decode(pair, scales, minima, upper, group, quant), "float16"
+                )
+                channel = offset + tile * 256 + group * 32 + lane
+                activation = T.cast(x[channel], "float16")
+                accum += T.cast(activation, "float32") * T.cast(value, "float32")
+        return accum
+
+    return dot
+
+
 def supports(capability, shape, *, encoding, layout="raw"):
     """Compiler-free specialization inventory for packed consumers."""
     from .definition import validate_layout
 
     validate_layout(shape, encoding=encoding, layout=layout)
     if layout == "planar":
+        if encoding == 8:
+            return capability in ("read", "read_tile")
         return capability in ("read", "read_tile", "dot_half", "dot_float") or (
             capability == "dot" and shape[-1] % 256 == 0
         )
-    if capability in ("dot_half", "dot_float"):
+    if capability == "dot_half":
+        return encoding in (2, 13) and shape[-1] % 256 == 0
+    if capability == "dot_float":
         return encoding == 2 and shape[-1] % 256 == 0
     if capability == "read_pair":
         return encoding in (1, 2, 12, 14)
@@ -502,6 +571,8 @@ def supports(capability, shape, *, encoding, layout="raw"):
 
 def bind(shape, *, encoding, layout="raw", vector_tiles=False):
     if layout == "planar":
+        if encoding == 8:
+            return planar_q8_binding(shape)
         return planar_binding(shape, encoding=encoding)
     import tilelang.language as T
     from akas.quantization.formats import Codec
@@ -558,7 +629,7 @@ def bind(shape, *, encoding, layout="raw", vector_tiles=False):
         tile,
         read_pair=read_pair if pair is not None else None,
         dot=dot if product is not None else None,
-        dot_half=packed_dot_half(shape)
+        dot_half=(_q5_k_dot_half(shape) if encoding == 13 else packed_dot_half(shape))
         if supports("dot_half", shape, encoding=encoding)
         else None,
         dot_float=packed_dot_float(shape)
@@ -568,6 +639,62 @@ def bind(shape, *, encoding, layout="raw", vector_tiles=False):
         if supports("stage_tile", shape, encoding=encoding)
         else None,
     )
+
+
+def planar_q8_binding(shape):
+    """Read aligned signed Q8 payloads and the original binary16 scales."""
+    from math import prod
+    import tilelang.language as T
+
+    from akas.quantization import Codec
+    from akas.quantization.storage.access import bind_reader
+    from .definition import FORMAT
+
+    depth = shape[-1]
+    elements = prod(shape)
+    storage = FORMAT.storage(shape, provider="cuda", encoding=8, layout="planar")
+    scale_offset = elements // 2
+    blocks = elements // 32
+
+    @T.macro
+    def read(encoded, row, column):
+        position = row * depth + column
+        halves = T.meta_var(
+            T.Tensor((scale_offset + blocks,), "float16", encoded[0].data)
+        )
+        scale = T.cast(halves[scale_offset + position // 32], "float32")
+        coefficient = T.reinterpret("int8", encoded[0][position])
+        return scale * T.cast(coefficient, "float32")
+
+    return Codec(storage, read, bind_reader(read, shape)[1])
+
+
+def planar_q8_words(shape):
+    """Read aligned Q8 words and decode a coefficient at projection precision."""
+    from math import prod
+    import tilelang.language as T
+
+    depth = shape[-1]
+    elements = prod(shape)
+    scale_offset = elements // 2
+
+    @T.macro
+    def packed_word(weights, row, column):
+        words = T.meta_var(T.Tensor((elements // 4,), "uint32", weights.data))
+        return words[(row * depth + column) // 4]
+
+    @T.macro
+    def coefficient(weights, row, column, word):
+        position = row * depth + column
+        halves = T.meta_var(
+            T.Tensor((scale_offset + elements // 32,), "float16", weights.data)
+        )
+        scale = T.cast(halves[scale_offset + position // 32], "float32")
+        byte = T.cast(word >> (column % 4 * 8), "uint8")
+        value = scale * T.cast(T.reinterpret("int8", byte), "float32")
+        return T.cast(T.cast(value, "float16"), "float32")
+
+    return packed_word, coefficient
 
 
 def dequantize(spec, schedule):

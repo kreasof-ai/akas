@@ -34,6 +34,13 @@ storage. Layout-dependent capabilities are checked through `Format.supports`.
 The standalone `dequantize_ggml` operation retains its raw-storage ABI; encoded
 consumers use the bound codec readers for either layout.
 
+CUDA Q8_0 can also store its 32-byte signed payloads followed by the original
+binary16 scales. This aligns every payload for warp reads and keeps the original
+34 bytes per block. Both projection tile readers and single-row projection
+schedules can bind the planar Q8_0 representation. The word reader fetches four
+signed coefficients at once. Its decode applies the original block scale and
+rounds to binary16 for use by the single-row projection.
+
 The LFM2 MoE planner can explore `expert_weight_layout="planar"` internally.
 Only eligible Q4_0 expert banks change layout. Their graph descriptors and
 checkpoint upload options agree for the entire compiled program, so prefill and
@@ -82,9 +89,11 @@ access without interpreting the encoding or allocating a decoded weight cache.
 Word views use `T.meta_var` so a macro-local alias cannot rename two distinct
 input pointers to the same name in a fused kernel.
 
-Q4_1 and Q5_K supply host, scalar and tile decoding on both providers. They have no native
-packed-pair or lane-dot specialization yet. Fused projection/expert consumers use
-the tile reader and keep the original encoded payload resident.
+Q4_1 and Q5_K supply host, scalar and tile decoding on both providers. CUDA
+also supplies `dot_half` for Q5_K. Each warp reads one 256-value block at a
+time and reuses packed metadata and the high-bit plane across its eight groups.
+The lanes keep their scalar FP16 operand rounding and F32 accumulation order.
+The packed expert schedule needs no alternate checkpoint layout.
 
 The derived Q4_0 integer cache stores signed byte words plus an F32 scale.
 `definition.integer_layout` and `webgpu.integer_rhs` own that layout and access.

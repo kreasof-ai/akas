@@ -95,6 +95,11 @@ def gated_validation(kind, p, signature):
     if kind == "head_gate_half":
         expected["out"] = expected["out"].astype("float16")
         return ValidationCase(values, expected, rtol=0.002, atol=0.002)
+    if kind == "head_gate_bf16":
+        from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+
+        expected["out"] = decode_bfloat16(encode_bfloat16(expected["out"]))
+        return ValidationCase(values, expected, rtol=0.002, atol=0.002)
     return ValidationCase(values, expected, rtol=2e-5, atol=2e-6)
 
 
@@ -108,6 +113,10 @@ def column_activation_validation(kind, p, signature):
     if kind == "softplus_bias":
         return ValidationCase(
             values, {**values, "out": np.logaddexp(0, x).astype("float32")}
+        )
+    if kind == "sigmoid":
+        return ValidationCase(
+            values, {**values, "out": (1 / (1 + np.exp(-x))).astype("float32")}
         )
     if kind == "silu":
         return ValidationCase(

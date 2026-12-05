@@ -7,9 +7,73 @@ import urllib.request
 from tools.baselines.common import main, measurements, synthetic_prompts
 
 
+async def _stream(prompt, payload, *, session):
+    """Validate llama-server's native completion SSE token IDs and counters."""
+    tokens = []
+    async with session.post(
+        "http://127.0.0.1:8817/completion",
+        json={
+            **payload,
+            "prompt": prompt,
+            "stream": True,
+            "response_fields": [
+                "stop",
+                "tokens",
+                "tokens_evaluated",
+                "tokens_predicted",
+                "timings",
+            ],
+        },
+    ) as response:
+        response.raise_for_status()
+        async for line in response.content:
+            if not line.startswith(b"data: "):
+                continue
+            event = json.loads(line[6:])
+            if "error" in event:
+                raise ValueError(f"llama.cpp completion failed: {event['error']}")
+            if event["stop"]:
+                timings = event["timings"]
+                if (
+                    event["tokens_evaluated"] != len(prompt)
+                    or timings["prompt_n"] != len(prompt)
+                    or timings["cache_n"] != 0
+                    or event["tokens_predicted"] != payload["n_predict"]
+                ):
+                    raise ValueError(
+                        "llama.cpp did not evaluate the full uncached request"
+                    )
+                yield tokens, {"cached_tokens": 0, "server_timings": timings}
+                return
+            tokens.extend(event["tokens"])
+            if len(tokens) != event["tokens_predicted"]:
+                raise ValueError("llama.cpp omitted IDs from the token stream")
+            yield tokens, {}
+    raise ValueError("llama.cpp closed the token stream before its final event")
+
+
+async def _stream_invoke(prompts, payload, timeout):
+    import aiohttp
+
+    from akas.benchmarking.streaming import stream_burst
+
+    async with aiohttp.ClientSession(
+        timeout=aiohttp.ClientTimeout(total=timeout)
+    ) as session:
+
+        def generate(_index, prompt):
+            return _stream(prompt, payload, session=session)
+
+        return await stream_burst(prompts, generate, payload["n_predict"])
+
+
 def run(config):
     capacity = max(b for b, _ in config["shapes"])
     context = max(p for _, p in config["shapes"]) + config["output_tokens"]
+    options = config.get("runtime_options", {})
+    ubatch = options.get("ubatch_size", 512)
+    if type(ubatch) is not int or not 1 <= ubatch <= 2048:
+        raise ValueError("llama.cpp microbatch size must be between 1 and 2048")
     command = [
         config["binary"],
         "-m",
@@ -25,7 +89,7 @@ def run(config):
         "-b",
         "2048",
         "-ub",
-        "512",
+        str(ubatch),
         "-t",
         "2",
         "-fa",
@@ -43,6 +107,30 @@ def run(config):
         "8817",
         "--no-webui",
     ]
+    if config.get("streaming"):
+        command.extend(["--fit", "off"])
+        if config["provider"] == "cuda":
+            command.extend(["--override-tensor", r"^token_embd\.weight$=CUDA0"])
+    if "load_mode" in options:
+        command.extend(["--load-mode", options["load_mode"]])
+    draft = options.get("draft_checkpoint")
+    if draft is not None:
+        spec_type = options.get("spec_type", "draft-dspark")
+        draft_tokens = options.get("spec_draft_n_max", 5)
+        if spec_type not in ("draft-dspark", "draft-dflash", "draft-dflash2"):
+            raise ValueError("unsupported llama.cpp draft architecture")
+        if type(draft_tokens) is not int or not 1 <= draft_tokens <= 16:
+            raise ValueError("llama.cpp draft token count must be between 1 and 16")
+        command.extend(
+            [
+                "-md",
+                str(draft),
+                "--spec-type",
+                spec_type,
+                "--spec-draft-n-max",
+                str(draft_tokens),
+            ]
+        )
     report = dict(
         runtime="llama.cpp",
         command=command,
@@ -107,6 +195,10 @@ def run(config):
                 cache_prompt=False,
                 return_tokens=True,
             )
+            if config.get("streaming"):
+                import asyncio
+
+                return asyncio.run(_stream_invoke(prompts, payload, startup_seconds))
             with ThreadPoolExecutor(max_workers=batch) as executor:
                 outputs = list(
                     executor.map(

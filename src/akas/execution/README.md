@@ -19,6 +19,12 @@ Weights/state are shared across phase geometries. Scratch is reused only when gr
 lifetimes do not overlap. Borrowed views release their own descriptors, never base
 storage. Admission and release reset only the state declared by the model graph.
 
+CUDA programs with serial forward phases can compile with
+`"scratch_arena": true`. The executor shares one allocation across phases and
+uses aligned byte ranges for temporary buffers whose lifetimes are disjoint,
+including buffers with different shapes or dtypes. Verification phases with a
+separate commit or journal keep their existing scratch allocation.
+
 `decode()` schedules one step. `decode_steps()` replays a fixed request group on the
 device with a single control upload and optional final readback, for throughput
 measurement. Both consume the same compiled decode phase.

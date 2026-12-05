@@ -1,6 +1,22 @@
 """Independent numerical and state qualification for vocabulary."""
 
 
+def dspark_block_embedding_validation(kind, p, signature):
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    rows, chunk, width = (p[n] for n in ("r", "chunk", "c"))
+    anchor = values["anchor"]
+    masks = values["masks"]
+    out = np.empty((rows * chunk, width), dtype="float32")
+    for row in range(rows):
+        out[row * chunk] = anchor[row]
+        if chunk > 1:
+            out[row * chunk + 1 : (row + 1) * chunk] = masks[: chunk - 1]
+    return ValidationCase(values, {**values, "out": out}, rtol=0, atol=0)
+
+
 def quantized_embedding_validation(kind, p, signature):
     import numpy as np
     from tensor.runtime.dtypes import encode_bfloat16, decode_bfloat16
@@ -117,7 +133,21 @@ def parallel_argmax_validation(kind, p, signature):
     rows, columns, block = p["r"], p["c"], p["block"]
     parts = (columns + block - 1) // block
     expected = {name: value.copy() for name, value in values.items()}
-    if kind == "argmax_partial":
+    if kind == "argmax_biased_partial":
+        x = (
+            values["x"].reshape(rows, columns)
+            + values["base"].reshape(rows, columns)
+            + values["bias"].reshape(1, columns)
+        )
+        for part in range(parts):
+            begin, end = part * block, min(columns, (part + 1) * block)
+            section = np.where(np.isnan(x[:, begin:end]), -np.inf, x[:, begin:end])
+            peaks = np.max(section, axis=1)
+            expected["values"][:, part] = peaks
+            expected["indices"][:, part] = np.where(
+                peaks > -np.inf, begin + np.argmax(section, axis=1), columns
+            )
+    elif kind == "argmax_partial":
         x = values["x"].reshape(rows, columns)
         for part in range(parts):
             begin, end = part * block, min(columns, (part + 1) * block)

@@ -153,6 +153,37 @@ def argmax(spec: KernelSpec, schedule: Mapping[str, object]):
     return compute
 
 
+def dspark_block_embedding(spec, schedule):
+    """Place an anchor embedding before learned DSpark mask rows."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, chunk, width, block = (p[n] for n in ("r", "chunk", "c", "block"))
+
+    @kernel
+    def compute(
+        anchor: Tensor((rows, width), "float32"),
+        masks: Tensor((block, width), "float32"),
+    ) -> Tensor((rows * chunk, width), "float32"):
+        out = output((rows * chunk, width), "float32")
+        with T.Kernel(rows, chunk, T.ceildiv(width, 256), threads=256) as (
+            row,
+            position,
+            tile,
+        ):
+            for lane in T.Parallel(256):
+                column = tile * 256 + lane
+                if column < width:
+                    out[row * chunk + position, column] = T.if_then_else(
+                        position == 0,
+                        anchor[row, column],
+                        masks[position - 1, column],
+                    )
+        return out
+
+    return compute
+
+
 def embedding(spec: KernelSpec, schedule: Mapping[str, object]):
     p = {**spec.parameters, **schedule}
     import tilelang.language as T
@@ -667,5 +698,56 @@ def codebook_sample(spec, schedule):
                     if cb == 0:
                         out[slot, codebooks] = text_pad
         return history, out
+
+    return compute
+
+
+def argmax_biased_partial(spec, schedule):
+    """Block argmax of a projected vocabulary plus base logits and a bias."""
+    import tilelang.language as T
+    from akas.kernels.reductions import tree_reduce
+
+    p = {**spec.parameters, **schedule}
+    rows, columns, block = p["r"], p["c"], p["block"]
+    parts = (columns + block - 1) // block
+    maximum = tree_reduce(128, "max")
+
+    @kernel
+    def compute(
+        x: Tensor((rows * columns,), "float32"),
+        base: Tensor((rows * columns,), "float32"),
+        bias: Tensor((columns,), "float32"),
+    ) -> tuple[Tensor((rows, parts), "float32"), Tensor((rows, parts), "int32")]:
+        values = output((rows, parts), "float32")
+        indices = output((rows, parts), "int32")
+        with T.Kernel(parts, rows, threads=128) as (part, row):
+            tx = T.get_thread_binding()
+            best = T.alloc_var("float32")
+            index = T.alloc_var("int32")
+            best = -T.infinity("float32")
+            index = columns
+            scratch = T.alloc_shared((128,), "float32")
+            winners = T.alloc_shared((128,), "int32")
+            for tile in T.serial(T.ceildiv(block, 128)):
+                col = part * block + tile * 128 + tx
+                if col < columns and tile * 128 + tx < block:
+                    value = (
+                        x[row * columns + col] + base[row * columns + col] + bias[col]
+                    )
+                    if value > best:
+                        best = value
+                        index = col
+            scratch[tx] = best
+            T.sync_threads()
+            maximum(scratch, tx)
+            peak = T.alloc_var("float32")
+            peak = scratch[0]
+            winners[tx] = T.if_then_else(best == peak, -index, -columns)
+            T.sync_threads()
+            maximum(winners, tx)
+            if tx == 0:
+                values[row, part] = peak
+                indices[row, part] = -winners[0]
+        return values, indices
 
     return compute

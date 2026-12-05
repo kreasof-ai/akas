@@ -291,12 +291,20 @@ def residual_short_conv_validation(kind, p, signature):
 
     values = sample_arguments(signature)
     slots, chunk, width, taps = (p[n] for n in ("r", "chunk", "c", "taps"))
+    if kind == "residual_short_conv_commit":
+        accepted = np.minimum(values["accepted"], chunk)
+        state = np.stack(
+            [values["journal"][slot, count] for slot, count in enumerate(accepted)]
+        )
+        return ValidationCase(values, {**values, "state": state}, rtol=0, atol=0)
+
     dynamic = p["dynamic"]
     values["lengths"][:] = chunk
     if slots > 1:
         values["lengths"][-1] = chunk - 1
     history = values["history"].copy()
     out = np.zeros_like(values["x"])
+    journal = np.zeros((slots, chunk + 1, taps - 1, width), dtype="float32")
 
     def round_bf16(x):
         return decode_bfloat16(encode_bfloat16(x))
@@ -305,6 +313,7 @@ def residual_short_conv_validation(kind, p, signature):
     dynamic_w = round_bf16(values["dynamic_w"]) if dynamic else None
     weights = values["w"].T[::-1].T if not dynamic else values["w"].T
     for slot, length in enumerate(values["lengths"]):
+        journal[slot, 0] = history[slot]
         for token in range(length):
             row = slot * chunk + token
             current = rounded[row]
@@ -317,10 +326,20 @@ def residual_short_conv_validation(kind, p, signature):
             divisor = np.sqrt(1 + taps * (2 if dynamic else 1))
             out[row] = round_bf16((accumulated / divisor).astype("float32"))
             history[slot] = window[:-1]
-    return ValidationCase(values, {**values, "history": history, "out": out})
+            journal[slot, token + 1] = history[slot]
+    expected = {**values, "history": history, "out": out}
+    if kind in ("residual_short_conv_verify", "dynamic_residual_short_conv_verify"):
+        expected["journal"] = journal
+    return ValidationCase(values, expected)
 
 
 SHORT_CONV_VALIDATIONS = {
     kind: residual_short_conv_validation
-    for kind in ("residual_short_conv", "dynamic_residual_short_conv")
+    for kind in (
+        "residual_short_conv",
+        "dynamic_residual_short_conv",
+        "residual_short_conv_verify",
+        "dynamic_residual_short_conv_verify",
+        "residual_short_conv_commit",
+    )
 }
