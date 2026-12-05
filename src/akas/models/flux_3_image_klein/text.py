@@ -6,6 +6,7 @@ from akas.models._diffusion.text import qwen3vl_text_graph, qwen_tokenizer
 
 
 TAPS = (4, 8, 12, 16, 20, 24, 28, 32)
+PAD_ID = 151643
 
 
 def token_ids(weights, text):
@@ -15,8 +16,13 @@ def token_ids(weights, text):
     return tokenizer.encode(full, parse_special=True)
 
 
-def text_graph(weights, ids):
-    return qwen3vl_text_graph(weights, ids, TAPS)
+def pad_ids(ids):
+    length = context_length(len(ids))
+    return list(ids) + [PAD_ID] * (length - len(ids))
+
+
+def text_graph(weights, ids, real_tokens=None):
+    return qwen3vl_text_graph(weights, ids, TAPS, real_tokens=real_tokens)
 
 
 def context_length(token_count):

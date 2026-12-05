@@ -7,7 +7,6 @@ import numpy as np
 from akas.graph import Graph
 from akas.models._diffusion.denoise import (
     _input,
-    _mod_pair,
     _split_parts,
 )
 from akas.models._diffusion.layers import Builder

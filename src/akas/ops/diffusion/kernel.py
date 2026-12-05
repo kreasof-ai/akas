@@ -14,6 +14,7 @@ def conv2d(spec: KernelSpec, schedule: Mapping[str, object]):
     h, w, c, oc = (p[k] for k in ("h", "w", "c", "oc"))
     kh, kw = p.get("kh", 3), p.get("kw", 3)
     stride, padding = p.get("stride", 1), p.get("padding", kh // 2)
+    conv_scale = p.get("scale", 1.0)
     oh, ow = (h + 2 * padding - kh) // stride + 1, (w + 2 * padding - kw) // stride + 1
     bm, bn, bk = p.get("block_m", 64), p.get("block_n", 64), p.get("block_k", 64)
     threads = p.get("threads", 128)
@@ -39,8 +40,8 @@ def conv2d(spec: KernelSpec, schedule: Mapping[str, object]):
                     m, k = block_m * bm + i, kt * bk + j
                     pixel, tap = m // ow, m % ow
                     channel, rem = k // (kh * kw), k % (kh * kw)
-                    iy = pixel // ow * stride + rem // kw - padding
-                    ix = pixel % ow * stride + rem % kw - padding
+                    iy = pixel * stride + rem // kw - padding
+                    ix = tap * stride + rem % kw - padding
                     valid = (
                         m < oh * ow
                     ) & (
@@ -55,7 +56,7 @@ def conv2d(spec: KernelSpec, schedule: Mapping[str, object]):
                         ix < w
                     )
                     lhs[i, j] = T.if_then_else(
-                        valid, T.cast(x[iy, ix, channel], "float16"), 0
+                        valid, T.cast(x[iy, ix, channel] * conv_scale, "float16"), 0
                     )
                 for i, j in T.Parallel(bn, bk):
                     n, k = block_n * bn + i, kt * bk + j
@@ -72,7 +73,7 @@ def conv2d(spec: KernelSpec, schedule: Mapping[str, object]):
             for i, j in T.Parallel(bm, bn):
                 m, n = block_m * bm + i, block_n * bn + j
                 if (m < oh * ow) & (n < oc):
-                    value = (accum[i, j] + bias[n]) * p.get("scale", 1.0)
+                    value = accum[i, j] * (1.0 / conv_scale) + bias[n]
                     if p.get("activation") == "silu":
                         value = value / (1 + T.exp(-value))
                     elif p.get("activation") == "gelu":
@@ -145,25 +146,146 @@ def group_norm(spec: KernelSpec, schedule: Mapping[str, object]):
     return compute
 
 
-def full_attention(spec: KernelSpec, schedule: Mapping[str, object]):
+def diffusion_attention(spec: KernelSpec, schedule: Mapping[str, object]):
     """Flash attention over independent non-causal or causal sequences."""
     import tilelang.language as T
 
     p = {**spec.parameters, **schedule}
     r, h, kh, d = (p[k] for k in ("r", "h", "kh", "d"))
+    kr = p.get("kr", r)
     causal = p.get("causal", False)
     scale = p.get("scale", d**-0.5)
     bm, bk = p.get("block_m", 32), p.get("block_k", 32)
     if d > 128:
         bm, bk = min(bm, 16), min(bk, 32 if d <= 384 else 16)
-    threads = p.get("threads", 128)
+    threads = p.get("threads", 32 if d > 128 else 128)
     group = h // kh
+
+    if d > 128:
+        bm, bk, dc = 16, 16, 64
+        threads = 32
+
+        @kernel
+        def compute(
+            q: Tensor((r, h * d), "float32"),
+            k: Tensor((kr, kh * d), "float32"),
+            v: Tensor((kr, kh * d), "float32"),
+        ) -> Tensor((r, h * d), "float32"):
+            out = output((r, h * d), "float32")
+            with T.Kernel(T.ceildiv(r, bm), h, threads=threads) as (
+                query_tile,
+                head,
+            ):
+                kv_head = head // group
+                query = T.alloc_shared((bm, dc), "float16")
+                key = T.alloc_shared((bk, dc), "float16")
+                value = T.alloc_shared((bk, dc), "float16")
+                probabilities = T.alloc_shared((bm, bk), "float16")
+                scores = T.alloc_fragment((bm, bk), "float32")
+                result = T.alloc_fragment((bm, dc), "float32")
+                maximum = T.alloc_fragment((bm,), "float32")
+                previous = T.alloc_fragment((bm,), "float32")
+                total = T.alloc_fragment((bm,), "float32")
+                tile_sum = T.alloc_fragment((bm,), "float32")
+                for i in T.Parallel(bm):
+                    maximum[i] = -1e30
+                    total[i] = 0
+                for i, j in T.Parallel(bm, d):
+                    row = query_tile * bm + i
+                    if row < r:
+                        out[row, head * d + j] = 0
+                for key_tile in T.serial(T.ceildiv(kr, bk)):
+                    key_start = key_tile * bk
+                    T.clear(scores)
+                    for depth in T.serial(T.ceildiv(d, dc)):
+                        for i, j in T.Parallel(bm, dc):
+                            row = query_tile * bm + i
+                            column = depth * dc + j
+                            query[i, j] = T.if_then_else(
+                                (row < r) & (column < d),
+                                T.cast(q[row, head * d + column], "float16"),
+                                0,
+                            )
+                        for i, j in T.Parallel(bk, dc):
+                            row = key_start + i
+                            column = depth * dc + j
+                            key[i, j] = T.if_then_else(
+                                (row < kr) & (column < d),
+                                T.cast(k[row, kv_head * d + column], "float16"),
+                                0,
+                            )
+                        T.sync_threads()
+                        T.gemm(
+                            query,
+                            key,
+                            scores,
+                            transpose_B=True,
+                            clear_accum=False,
+                        )
+                        T.sync_threads()
+                    for i, j in T.Parallel(bm, bk):
+                        row = query_tile * bm + i
+                        column = key_start + j
+                        visible = (row < r) & (column < kr)
+                        if causal:
+                            visible = visible & (column <= row)
+                        scores[i, j] = T.if_then_else(
+                            visible,
+                            scores[i, j] * scale,
+                            -1e30,
+                        )
+                    T.copy(maximum, previous)
+                    T.reduce_max(scores, maximum, dim=1, clear=False)
+                    for i in T.Parallel(bm):
+                        previous[i] = T.exp(previous[i] - maximum[i])
+                        total[i] = total[i] * previous[i]
+                    for i, j in T.Parallel(bm, bk):
+                        scores[i, j] = T.exp(scores[i, j] - maximum[i])
+                        probabilities[i, j] = T.cast(scores[i, j], "float16")
+                    T.reduce_sum(scores, tile_sum, dim=1)
+                    for i in T.Parallel(bm):
+                        total[i] = total[i] + tile_sum[i]
+                    for depth in T.serial(T.ceildiv(d, dc)):
+                        for i, j in T.Parallel(bk, dc):
+                            row = key_start + i
+                            column = depth * dc + j
+                            value[i, j] = T.if_then_else(
+                                (row < kr) & (column < d),
+                                T.cast(v[row, kv_head * d + column], "float16"),
+                                0,
+                            )
+                        T.sync_threads()
+                        T.gemm(
+                            probabilities,
+                            value,
+                            result,
+                            clear_accum=True,
+                        )
+                        T.sync_threads()
+                        for i, j in T.Parallel(bm, dc):
+                            row = query_tile * bm + i
+                            column = depth * dc + j
+                            if (row < r) & (column < d):
+                                out[row, head * d + column] = (
+                                    out[row, head * d + column] * previous[i]
+                                    + result[i, j]
+                                )
+                        T.sync_threads()
+                for i, j in T.Parallel(bm, d):
+                    row = query_tile * bm + i
+                    if row < r:
+                        out[row, head * d + j] = (
+                            out[row, head * d + j] / total[i]
+                        )
+            return out
+
+        return compute
 
     @kernel
     def compute(
         q: Tensor((r, h * d), "float32"),
-        k: Tensor((r, kh * d), "float32"),
-        v: Tensor((r, kh * d), "float32"),
+        k: Tensor((kr, kh * d), "float32"),
+        v: Tensor((kr, kh * d), "float32"),
     ) -> Tensor((r, h * d), "float32"):
         out = output((r, h * d), "float32")
         with T.Kernel(T.ceildiv(r, bm), h, threads=threads) as (query_tile, head):
@@ -187,7 +309,7 @@ def full_attention(spec: KernelSpec, schedule: Mapping[str, object]):
                     row < r, T.cast(q[row, head * d + j], "float16"), 0
                 )
             T.sync_threads()
-            for tile in T.serial(T.ceildiv(r, bk)):
+            for tile in T.serial(T.ceildiv(kr, bk)):
                 key_start = tile * bk
                 for i, j in T.Parallel(bk, d):
                     row = key_start + i
@@ -204,13 +326,13 @@ def full_attention(spec: KernelSpec, schedule: Mapping[str, object]):
                     value = scores[i, j] * scale
                     if causal:
                         value = T.if_then_else(
-                            (key_row <= query_row) & (query_row < r) & (key_row < r),
+                            (key_row <= query_row) & (query_row < r) & (key_row < kr),
                             value,
                             -1e30,
                         )
                     else:
                         value = T.if_then_else(
-                            (query_row < r) & (key_row < r), value, -1e30
+                            (query_row < r) & (key_row < kr), value, -1e30
                         )
                     scores[i, j] = value
                 T.copy(maximum, tile_max)
@@ -252,8 +374,8 @@ def diffusion_rope(spec: KernelSpec, schedule: Mapping[str, object]):
         @kernel
         def compute(
             x: Tensor((r, h, d), "float32"),
-            cosine: Tensor((r, half), "float32"),
-            sine: Tensor((r, half), "float32"),
+            cosine: Tensor((r, pairs), "float32"),
+            sine: Tensor((r, pairs), "float32"),
         ) -> Tensor((r, h, d), "float32"):
             out = output((r, h, d), "float32")
             with T.Kernel(
@@ -281,28 +403,27 @@ def diffusion_rope(spec: KernelSpec, schedule: Mapping[str, object]):
         @kernel
         def compute(
             x: Tensor((r, h, d), "float32"),
-            cosine: Tensor((r, half), "float32"),
-            sine: Tensor((r, half), "float32"),
+            cosine: Tensor((r, pairs), "float32"),
+            sine: Tensor((r, pairs), "float32"),
         ) -> Tensor((r, h, d), "float32"):
             out = output((r, h, d), "float32")
             with T.Kernel(
-                r, h, T.ceildiv(half, 128), threads=128
+                r, h, T.ceildiv(d, 128), threads=128
             ) as (row, head, tile):
                 for lane in T.Parallel(128):
                     j = tile * 128 + lane
-                    if j < half:
-                        left = x[row, head, j]
-                        right = x[row, head, j + half]
+                    if j < d:
                         if j < pairs:
+                            left = x[row, head, j]
+                            right = x[row, head, j + pairs]
                             out[row, head, j] = (
                                 left * cosine[row, j] - right * sine[row, j]
                             )
-                            out[row, head, j + half] = (
+                            out[row, head, j + pairs] = (
                                 left * sine[row, j] + right * cosine[row, j]
                             )
-                        else:
-                            out[row, head, j] = left
-                            out[row, head, j + half] = right
+                        elif j >= 2 * pairs:
+                            out[row, head, j] = x[row, head, j]
             return out
 
     return compute

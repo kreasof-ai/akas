@@ -7,7 +7,6 @@ convolution and normalization. Runtime upload never imports a compiler.
 
 from __future__ import annotations
 
-from contextlib import ExitStack
 from pathlib import Path
 
 import numpy as np
@@ -155,17 +154,18 @@ class SafetensorsWeights:
             value = value[:, :, 0, 0]
         if value.ndim != 2:
             raise ValueError(f"linear tensor must be a matrix: {name}")
+        shape = tuple(value.shape)
         if name not in graph.buffers:
-            self._constants[name] = np.ascontiguousarray(value)
-            graph.buffer(name, value.shape, "float32", role="weight")
+            self._constants[name] = np.ascontiguousarray(value.reshape(-1))
+            graph.buffer(name, (value.size,), "float32", role="weight")
         part = dict(
-            rows=value.shape[0],
+            rows=shape[0],
             format="ggml",
             options={"encoding": 0},
             row_order=None,
             column_order=None,
         )
-        return Weight(tuple(value.shape), (graph.buffer_at(name),), (part,))
+        return Weight(shape, (graph.buffer_at(name),), (part,))
 
     def upload(self, device, names):
         result = {}
@@ -174,6 +174,8 @@ class SafetensorsWeights:
                 value = self._constants.get(name)
                 if value is None:
                     value = self.array(name)
+                    if value.ndim == 2:
+                        value = value.reshape(-1)
                 result[name] = device.from_numpy(np.ascontiguousarray(value))
             return result
         except BaseException:

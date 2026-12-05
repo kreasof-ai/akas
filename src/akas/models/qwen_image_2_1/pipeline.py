@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from akas.compilation.compile import produce
+from akas.models._diffusion.partition import compile_vae
 from akas.models._diffusion.runtime import (
     derived,
     euler_step,
@@ -17,8 +18,9 @@ from akas.models._diffusion.runtime import (
     read_metadata,
     release_weights,
     run_once,
+    run_vae_parts,
+    run_vae_tiled,
     save_derived,
-    save_image,
     upload_weights,
     write_inputs,
     write_metadata,
@@ -98,15 +100,23 @@ def compile_model(spec, resolution, request, out, *, search=False):
         out / "denoiser_negative",
         search,
     )
-    vae = vae_graph(SafetensorsWeights(spec.vae), resolution)
-    produce(
-        vae,
-        out / "vae",
-        provider="cuda",
-        target="sm_89",
-        search=search,
+    tiled_vae = resolution >= 2048
+    vae = vae_graph(
+        SafetensorsWeights(spec.vae),
+        1024 if tiled_vae else resolution,
+        raw=tiled_vae,
     )
-    save_derived(out / "vae", vae)
+    vae_parts = compile_vae(vae, out, search=search, split=False)
+    vae_tile = (
+        {
+            "path": "vae",
+            "tile_latent": 1024 // 16,
+            "scale": 16,
+            "overlap": 0.5,
+        }
+        if tiled_vae
+        else None
+    )
     write_metadata(
         out,
         id=spec.id,
@@ -115,6 +125,8 @@ def compile_model(spec, resolution, request, out, *, search=False):
         negative_context=negative_context,
         positive_prefix=positive_prefix,
         negative_prefix=negative_prefix,
+        vae_parts=vae_parts,
+        vae_tile=vae_tile,
         positive_output=positive_output,
         negative_output=negative_output,
         steps=request.steps,
@@ -152,7 +164,6 @@ def _index(resolution, tokens):
 def generate(spec, bundle, request, *, device):
     from akas.execution.forward import Forward
 
-    bundle = Path(bundle)
     metadata = read_metadata(bundle)
     resolution = metadata["resolution"]
     text_weights = GGUFWeights(spec.text)
@@ -173,9 +184,14 @@ def generate(spec, bundle, request, *, device):
     weights = upload_weights(
         device, (_denoiser_weights(spec), derived(bundle / "denoiser")), bundle / "denoiser"
     )
+    negative_weights = upload_weights(
+        device,
+        (_denoiser_weights(spec), derived(bundle / "denoiser_negative")),
+        bundle / "denoiser_negative",
+    )
     latent = latent_noise(
         (resolution // 16, resolution // 16, 64), request.seed
-    )
+    ).reshape((-1, 64))
     schedule = sigmas(request.steps, (resolution // 16) ** 2)
     latent = latent * schedule[0]
     try:
@@ -184,7 +200,7 @@ def generate(spec, bundle, request, *, device):
         ) as positive_forward, Forward(
             bundle / "denoiser_negative",
             device,
-            weights,
+            negative_weights,
             allocate_io=True,
         ) as negative_forward:
             for i in range(len(schedule) - 1):
@@ -231,12 +247,32 @@ def generate(spec, bundle, request, *, device):
                 latent = euler_step(latent, denoised, sigma, sigma_next)
     finally:
         release_weights(weights)
+        release_weights(negative_weights)
+    if metadata.get("vae_tile"):
+        return run_vae_tiled(
+            bundle,
+            device,
+            SafetensorsWeights(spec.vae),
+            metadata["vae_tile"],
+            {"latent": latent.reshape((resolution // 16, resolution // 16, 64))},
+        )
+    if metadata.get("vae_parts"):
+        return run_vae_parts(
+            bundle,
+            device,
+            SafetensorsWeights(spec.vae),
+            metadata["vae_parts"],
+            {"latent": latent.reshape((resolution // 16, resolution // 16, 64))},
+        )
     vae_weights = upload_weights(
         device, (SafetensorsWeights(spec.vae), derived(bundle / "vae")), bundle / "vae"
     )
     try:
         return run_once(
-            bundle / "vae", device, vae_weights, {"latent": latent}
+            bundle / "vae",
+            device,
+            vae_weights,
+            {"latent": latent.reshape((resolution // 16, resolution // 16, 64))},
         )["image"]
     finally:
         release_weights(vae_weights)

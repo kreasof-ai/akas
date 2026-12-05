@@ -56,9 +56,10 @@ def group_norm_validation(kind, p, signature):
 def attention_validation(kind, p, signature):
     values = sample_arguments(signature)
     r, h, kh, d = (p[k] for k in ("r", "h", "kh", "d"))
+    kr = p.get("kr", r)
     q = values["q"].astype("float64").reshape(r, h, d)
-    k = values["k"].astype("float64").reshape(r, kh, d)
-    v = values["v"].astype("float64").reshape(r, kh, d)
+    k = values["k"].astype("float64").reshape(kr, kh, d)
+    v = values["v"].astype("float64").reshape(kr, kh, d)
     scale = p.get("scale", d**-0.5)
     out = np.empty((r, h, d), dtype="float64")
     for head in range(h):
@@ -66,7 +67,7 @@ def attention_validation(kind, p, signature):
         scores = q[:, head] @ k[:, source].T * scale
         if p.get("causal", False):
             scores = np.where(
-                np.tril(np.ones((r, r), dtype=bool)), scores, -1e30
+                np.tril(np.ones((r, kr), dtype=bool)), scores, -1e30
             )
         scores -= scores.max(axis=1, keepdims=True)
         prob = np.exp(scores)
@@ -81,31 +82,28 @@ def diffusion_rope_validation(kind, p, signature):
     cos, sin = values["cosine"].astype("float64"), values["sine"].astype("float64")
     r, h, d = x.shape
     rotary = p.get("rotary", d)
-    half, pairs = d // 2, rotary // 2
+    pairs = rotary // 2
     out = np.empty_like(x)
     if p.get("interleaved", False):
         left, right = x[..., 0::2], x[..., 1::2]
         out[..., 0::2] = left
         out[..., 1::2] = right
         out[..., 0 : 2 * pairs : 2] = (
-            left[..., :pairs] * cosine[:, None, :pairs]
-            - right[..., :pairs] * sine[:, None, :pairs]
+            left[..., :pairs] * cos[:, None, :pairs]
+            - right[..., :pairs] * sin[:, None, :pairs]
         )
         out[..., 1 : 2 * pairs : 2] = (
-            left[..., :pairs] * sine[:, None, :pairs]
-            + right[..., :pairs] * cosine[:, None, :pairs]
+            left[..., :pairs] * sin[:, None, :pairs]
+            + right[..., :pairs] * cos[:, None, :pairs]
         )
     else:
-        left, right = x[..., :half], x[..., half:]
-        out[..., :half] = left
-        out[..., half:] = right
+        out[...] = x
+        left, right = x[..., :pairs], x[..., pairs : 2 * pairs]
         out[..., :pairs] = (
-            left[..., :pairs] * cosine[:, None, :pairs]
-            - right[..., :pairs] * sine[:, None, :pairs]
+            left * cos[:, None, :pairs] - right * sin[:, None, :pairs]
         )
-        out[..., half : half + pairs] = (
-            left[..., :pairs] * sine[:, None, :pairs]
-            + right[..., :pairs] * cosine[:, None, :pairs]
+        out[..., pairs : 2 * pairs] = (
+            left * sin[:, None, :pairs] + right * cos[:, None, :pairs]
         )
     return _case(values, out)
 
@@ -185,7 +183,7 @@ def pixel_shuffle_validation(kind, p, signature):
 VALIDATIONS = {
     "conv2d": conv2d_validation,
     "group_norm": group_norm_validation,
-    "full_attention": attention_validation,
+    "diffusion_attention": attention_validation,
     "diffusion_rope": diffusion_rope_validation,
     "modulate_indexed": modulate_validation,
     "gated_add_indexed": modulate_validation,

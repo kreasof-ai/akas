@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from akas.models._diffusion.layers import Builder
 
 
 def _input(graph, name, shape, dtype="float32"):

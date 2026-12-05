@@ -59,6 +59,14 @@ IMPLEMENTATIONS = (
         factory="add",
         name="residual.kernel",
     ),
+    Implementation(
+        "add",
+        "akas.ops.residual.kernel",
+        "bf16",
+        provider="cuda",
+        factory="add",
+        name="residual.cuda.bf16",
+    ),
 )
 
 IMPLEMENTATIONS += tuple(

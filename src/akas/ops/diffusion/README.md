@@ -8,7 +8,7 @@ bodies and their qualification records remain unchanged.
 - `conv2d`: implicit-GEMM 2-D convolution with OIHW filters and optional SiLU or
   approximate GELU epilogue.
 - `group_norm`: NHWC GroupNorm with per-channel affine parameters.
-- `full_attention`: tiled online-softmax attention with GQA and optional causal
+- `diffusion_attention`: tiled online-softmax attention with GQA and optional causal
   masking.
 - `diffusion_rope`: precomputed rotary frequencies with half-split or interleaved pairs.
 - `modulate_indexed` / `gated_add_indexed`: per-token conditioning rows.

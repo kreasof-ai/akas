@@ -72,14 +72,15 @@ def concatenate(spec, schedule):
         right: Tensor((rows * right_width,), "float32"),
     ) -> Tensor((rows * width,), "float32"):
         out = output((rows * width,), "float32")
-        with T.Kernel(rows, T.ceildiv(width, 256), threads=256) as (row, tile):
+        with T.Kernel(T.ceildiv(rows * width, 256), threads=256) as block:
             for lane in T.Parallel(256):
-                column = tile * 256 + lane
-                if column < width:
+                index = block * 256 + lane
+                if index < rows * width:
+                    row, column = index // width, index % width
                     if column < left_width:
-                        out[row * width + column] = left[row * left_width + column]
+                        out[index] = left[row * left_width + column]
                     else:
-                        out[row * width + column] = right[
+                        out[index] = right[
                             row * right_width + column - left_width
                         ]
         return out

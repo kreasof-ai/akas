@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from akas.compilation.compile import produce
+from akas.models._diffusion.partition import compile_vae
 from akas.models._diffusion.runtime import (
     derived,
     euler_step,
@@ -16,8 +17,9 @@ from akas.models._diffusion.runtime import (
     read_metadata,
     release_weights,
     run_once,
+    run_vae_parts,
+    run_vae_tiled,
     save_derived,
-    save_image,
     upload_weights,
     write_inputs,
     write_metadata,
@@ -25,7 +27,13 @@ from akas.models._diffusion.runtime import (
 from akas.models._diffusion.weights import GGUFWeights, SafetensorsWeights
 from akas.models.flux_3_image_klein.denoiser import denoiser_graph
 from akas.models.flux_3_image_klein.sampler import sigmas
-from akas.models.flux_3_image_klein.text import TAPS, context_length, text_graph, token_ids
+from akas.models.flux_3_image_klein.text import (
+    TAPS,
+    context_length,
+    pad_ids,
+    text_graph,
+    token_ids,
+)
 from akas.models.flux_3_image_klein.vae import vae_graph
 
 
@@ -52,9 +60,11 @@ def compile_model(spec, resolution, request, out, *, search=False):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     text_weights = GGUFWeights(spec.text)
-    ids = token_ids(text_weights, request.prompt)
-    context_tokens = context_length(len(ids))
-    graph, _ = text_graph(text_weights, ids)
+    real_ids = token_ids(text_weights, request.prompt)
+    real_tokens = len(real_ids)
+    ids = pad_ids(real_ids)
+    context_tokens = context_length(real_tokens)
+    graph, _ = text_graph(text_weights, ids, real_tokens=real_tokens)
     produce(
         graph,
         out / "text",
@@ -65,7 +75,7 @@ def compile_model(spec, resolution, request, out, *, search=False):
     save_derived(out / "text", graph)
     denoiser_weights = GGUFWeights(spec.denoiser)
     denoiser, output = denoiser_graph(
-        denoiser_weights, resolution, context_tokens, len(ids)
+        denoiser_weights, resolution, context_tokens, real_tokens
     )
     denoiser.replace_buffer(output.name, role="output")
     produce(
@@ -76,20 +86,30 @@ def compile_model(spec, resolution, request, out, *, search=False):
         search=search,
     )
     save_derived(out / "denoiser", denoiser)
-    vae = vae_graph(SafetensorsWeights(spec.vae), resolution)
-    produce(
-        vae,
-        out / "vae",
-        provider="cuda",
-        target="sm_89",
-        search=search,
+    tiled_vae = resolution >= 2048
+    vae = vae_graph(
+        SafetensorsWeights(spec.vae),
+        1024 if tiled_vae else resolution,
+        raw=tiled_vae,
     )
-    save_derived(out / "vae", vae)
+    vae_parts = compile_vae(vae, out, search=search, split=False)
+    vae_tile = (
+        {
+            "path": "vae",
+            "tile_latent": 1024 // 16,
+            "scale": 16,
+            "overlap": 0.5,
+        }
+        if tiled_vae
+        else None
+    )
     write_metadata(
         out,
         id=spec.id,
         resolution=resolution,
         context=context_tokens,
+        vae_parts=vae_parts,
+        vae_tile=vae_tile,
         output=output.name,
         steps=request.steps,
         seed=request.seed,
@@ -128,7 +148,7 @@ def generate(spec, bundle, request, *, device):
     metadata = read_metadata(bundle)
     resolution = metadata["resolution"]
     text_weights = GGUFWeights(spec.text)
-    ids = token_ids(text_weights, request.prompt)
+    ids = pad_ids(token_ids(text_weights, request.prompt))
     encoded = _run_text(spec, bundle / "text", ids, device)
     context = np.concatenate(
         [
@@ -142,7 +162,7 @@ def generate(spec, bundle, request, *, device):
     )
     latent = latent_noise(
         (resolution // 16, resolution // 16, 128), request.seed
-    )
+    ).reshape((-1, 128))
     schedule = sigmas(request.steps)
     latent = latent * schedule[0]
     try:
@@ -160,6 +180,9 @@ def generate(spec, bundle, request, *, device):
                         "context": context,
                         "timestep": np.asarray([sigma], dtype=np.float32),
                         "zero_timestep": np.zeros(1, dtype=np.float32),
+                        "target_timestep": np.asarray(
+                            [sigma_next], dtype=np.float32
+                        ),
                         "mod_index": _index(resolution, metadata["context"]),
                     },
                 )
@@ -169,12 +192,31 @@ def generate(spec, bundle, request, *, device):
                 latent = euler_step(latent, denoised, sigma, sigma_next)
     finally:
         release_weights(weights)
+    if metadata.get("vae_tile"):
+        return run_vae_tiled(
+            bundle,
+            device,
+            SafetensorsWeights(spec.vae),
+            metadata["vae_tile"],
+            {"latent": latent.reshape((resolution // 16, resolution // 16, 128))},
+        )
+    if metadata.get("vae_parts"):
+        return run_vae_parts(
+            bundle,
+            device,
+            SafetensorsWeights(spec.vae),
+            metadata["vae_parts"],
+            {"latent": latent.reshape((resolution // 16, resolution // 16, 128))},
+        )
     vae_weights = upload_weights(
         device, (SafetensorsWeights(spec.vae), derived(bundle / "vae")), bundle / "vae"
     )
     try:
         return run_once(
-            bundle / "vae", device, vae_weights, {"latent": latent}
+            bundle / "vae",
+            device,
+            vae_weights,
+            {"latent": latent.reshape((resolution // 16, resolution // 16, 128))},
         )["image"]
     finally:
         release_weights(vae_weights)

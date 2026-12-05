@@ -91,7 +91,7 @@ def qwen21_graph(weights, resolution, context_length):
             mod[0],
             b.constant(
                 "derived.qwen.zero_shift",
-                np.zeros((1, 4096), dtype=np.float32),
+                np.zeros((2, 4096), dtype=np.float32),
             ),
             index,
             name=f"{prefix}.modulate1",
@@ -147,6 +147,7 @@ def qwen21_graph(weights, resolution, context_length):
             heads=32,
             kv_heads=32,
             name=f"{prefix}.image_attention",
+            key_rows=total,
         )
         attended = b.concat(
             attended_text, attended_image, name=f"{prefix}.attention"
@@ -168,7 +169,7 @@ def qwen21_graph(weights, resolution, context_length):
             mod[2],
             b.constant(
                 "derived.qwen.zero_shift",
-                np.zeros((1, 4096), dtype=np.float32),
+                np.zeros((2, 4096), dtype=np.float32),
             ),
             index,
             name=f"{prefix}.modulate2",
@@ -185,12 +186,15 @@ def qwen21_graph(weights, resolution, context_length):
             tanh_gate=True,
         )
     image = b.slice(joint, text_tokens, image_tokens, name="qwen.image_out")
-    final_scale = b.linear(time, "norm_out.linear.weight")
+    final_time = b.slice(time_mod, 0, 1, name="qwen.final_time")
+    final_scale = b.linear(final_time, "norm_out.linear.weight")
     image = b.layer_norm(image, eps=1e-6, name="qwen.final.norm")
     image = b.modulate(
         image,
         final_scale,
-        b.constant("derived.qwen.zero_shift", np.zeros((1, 4096), np.float32)),
+        b.constant(
+            "derived.qwen.final_zero_shift", np.zeros((1, 4096), np.float32)
+        ),
         b.constant(
             "derived.qwen.image_index", np.zeros(image_tokens, dtype=np.int32)
         ),

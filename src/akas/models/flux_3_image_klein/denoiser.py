@@ -51,6 +51,7 @@ def flux3_graph(weights, resolution, context_length, context_valid=None):
     context = _input(graph, "context", (text_tokens, 20480))
     timestep = _input(graph, "timestep", (1,))
     zero_timestep = _input(graph, "zero_timestep", (1,))
+    target_timestep = _input(graph, "target_timestep", (1,))
     index = _input(graph, "mod_index", (total,), "int32")
     image_index = b.constant(
         "derived.image_index", np.zeros(image_tokens, dtype=np.int32)
@@ -60,6 +61,12 @@ def flux3_graph(weights, resolution, context_length, context_valid=None):
     )
     image_vec = _flux_time(b, weights, timestep, label="image")
     clean_vec = _flux_time(b, weights, zero_timestep, label="clean")
+    if "ref_time_in.in_layer.weight" in weights.tensors:
+        reference_vec = _flux_time(
+            b, weights, target_timestep, label="reference", prefix="ref_time_in"
+        )
+        image_vec = b.add(image_vec, reference_vec, name="flux.image.reference_time")
+        clean_vec = b.add(clean_vec, reference_vec, name="flux.text.reference_time")
     image_mod_vec = b.silu(image_vec, name="flux.image.mod_silu")
     clean_mod_vec = b.silu(clean_vec, name="flux.text.mod_silu")
     image_early = _mod_pair(
@@ -91,8 +98,7 @@ def flux3_graph(weights, resolution, context_length, context_valid=None):
         dtype=np.float32,
     )
     text_positions = np.array(
-        [[0, 0, 0, i if i < context_valid else 1] for i in range(text_tokens)],
-        dtype=np.float32,
+        [[0, 0, 0, i] for i in range(text_tokens)], dtype=np.float32
     )
     image_cos, image_sin = rope_tables(
         image_positions, [32, 32, 32, 32], 10000.0, interleaved=True

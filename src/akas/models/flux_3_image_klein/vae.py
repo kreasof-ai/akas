@@ -7,7 +7,9 @@ from akas.models._diffusion._flux2_norm import FLUX2_MEAN, FLUX2_STD
 from akas.models._diffusion.vae import (
     _denormalize,
     _flux2_attention,
+    _image_01,
     _input,
+    _raw_output,
     _resnet,
     _silu_nhwc,
 )
@@ -15,7 +17,7 @@ from akas.models._diffusion.layers import Builder
 from akas.models._diffusion.weights import ArrayWeights
 
 
-def vae_graph(weights, resolution):
+def vae_graph(weights, resolution, *, raw=False):
     side = resolution // 16
     graph = Graph(contract="reference")
     b = Builder(graph, weights, derived=ArrayWeights())
@@ -35,7 +37,9 @@ def vae_graph(weights, resolution):
         padding=1,
     )
     ch = weights.info("decoder.conv_in.weight").shape[0] // 4
+    cuts = []
     x = _resnet(b, x, "decoder.mid.block_1", ch * 4, ch * 4, name="vae.mid.0")
+    cuts.append(x.name)
     x = _flux2_attention(
         b,
         x,
@@ -44,7 +48,9 @@ def vae_graph(weights, resolution):
         channels=ch * 4,
         moss=False,
     )
+    cuts.append(x.name)
     x = _resnet(b, x, "decoder.mid.block_2", ch * 4, ch * 4, name="vae.mid.1")
+    cuts.append(x.name)
     in_channels = ch * 4
     for index, (level, mult) in enumerate(((3, 4), (2, 4), (1, 2), (0, 1))):
         out_channels = ch * mult
@@ -58,6 +64,7 @@ def vae_graph(weights, resolution):
                 out_channels,
                 name=f"vae.up.{level}.{j}",
             )
+            cuts.append(x.name)
             in_channels = out_channels
         if index < 3:
             prefix = f"decoder.up.{level}.upsample.conv"
@@ -68,6 +75,7 @@ def vae_graph(weights, resolution):
                 bias=prefix + ".bias",
                 padding=1,
             )
+            cuts.append(x.name)
     x = b.group_norm(
         x,
         groups=32,
@@ -83,12 +91,10 @@ def vae_graph(weights, resolution):
         bias="decoder.conv_out.bias",
         padding=1,
     )
-    out = b.buffer("image", (resolution, resolution, 3), "float32", role="output")
-    graph(
-        "copy_buffer",
-        dict(n=resolution * resolution * 3, dtype="float32"),
-        x.view((resolution * resolution * 3,)),
-        out.view((resolution * resolution * 3,)),
-    )
+    if raw:
+        _raw_output(b, x)
+    else:
+        _image_01(b, x)
     graph.diffusion_sources = (weights, b.derived)
+    graph.diffusion_cuts = tuple(cuts)
     return graph

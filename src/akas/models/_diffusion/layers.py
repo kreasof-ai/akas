@@ -11,11 +11,13 @@ class Builder:
         self.weights = weights
         self.derived = derived
 
-    def constant(self, name, value):
+    def constant(self, name, value, *, dtype=None):
         if self.derived is None:
             raise ValueError("derived constants require an ArrayWeights source")
+        if dtype is None:
+            dtype = "int32" if getattr(value, "dtype", None) == "int32" else "float32"
         self.derived._constants[name] = value
-        return self.derived.constant(self.graph, name)
+        return self.derived.constant(self.graph, name, dtype=dtype)
 
     def weight(self, name):
         return self.weights.constant(self.graph, name)
@@ -66,9 +68,12 @@ class Builder:
         flat = x.view((rows * width,))
         w = self.weight(weight) if isinstance(weight, str) else weight
         out = self.graph.buffer(name, (rows * width,), "float32")
+        params = dict(r=rows, c=width, eps=eps)
+        if getattr(w, "dtype", None) is not None:
+            params["weight_dtype"] = w.dtype
         self.graph(
             "rms",
-            dict(r=rows, c=width, eps=eps),
+            params,
             flat,
             w,
             out,
@@ -183,9 +188,9 @@ class Builder:
         out = self.graph.buffer(name, (rows, width), "float32")
         self.graph(
             "swiglu",
-            dict(r=rows, c=width, packed=True),
-            packed.view((rows * double,)),
-            out.view((rows * width,)),
+            dict(r=rows, c=width, packed=True, flat=False),
+            packed,
+            out,
         )
         return out
 
@@ -255,14 +260,28 @@ class Builder:
         )
         return out
 
-    def attention(self, q, k, v, *, heads, kv_heads, name, causal=False, scale=None):
+    def attention(
+        self,
+        q,
+        k,
+        v,
+        *,
+        heads,
+        kv_heads,
+        name,
+        causal=False,
+        scale=None,
+        key_rows=None,
+    ):
         rows = q.shape[0]
         d = q.shape[-1] // heads
         out = self.graph.buffer(name, (rows, heads * d), "float32")
         params = dict(r=rows, h=heads, kh=kv_heads, d=d, causal=causal)
+        if key_rows is not None and key_rows != rows:
+            params["kr"] = key_rows
         if scale is not None:
             params["scale"] = scale
-        self.graph("full_attention", params, q, k, v, out)
+        self.graph("diffusion_attention", params, q, k, v, out)
         return out
 
     def rope(self, x, cos, sin, *, interleaved, name):
@@ -270,7 +289,13 @@ class Builder:
         out = self.graph.buffer(name, x.shape, "float32")
         self.graph(
             "diffusion_rope",
-            dict(r=r, h=h, d=d, interleaved=interleaved),
+            dict(
+                r=r,
+                h=h,
+                d=d,
+                interleaved=interleaved,
+                rotary=cos.shape[-1] * 2,
+            ),
             x,
             cos,
             sin,
@@ -361,9 +386,9 @@ class Builder:
         self.graph(
             "concatenate",
             dict(r=1, left=rows_l * width, right=rows_r * width),
-            left.view((1, rows_l * width)),
-            right.view((1, rows_r * width)),
-            out.view((1, (rows_l + rows_r) * width)),
+            left.view((rows_l * width,)),
+            right.view((rows_r * width,)),
+            out.view(((rows_l + rows_r) * width,)),
         )
         return out
 

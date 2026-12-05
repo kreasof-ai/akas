@@ -9,6 +9,7 @@ import numpy as np
 
 from akas.models._diffusion.weights import (
     ArrayWeights,
+    GGUFWeights,
     upload_graph_weights,
     weight_names,
 )
@@ -17,7 +18,7 @@ from akas.models._diffusion.weights import (
 def save_derived(directory, graph):
     derived = {}
     for source in getattr(graph, "diffusion_sources", ()):
-        if isinstance(source, ArrayWeights):
+        if isinstance(source, (ArrayWeights, GGUFWeights)):
             derived.update(source._constants)
     if derived:
         np.savez(Path(directory) / "derived.npz", **derived)
@@ -119,3 +120,124 @@ def save_image(path, image):
     array = np.clip(image, 0.0, 1.0)
     array = (array * 255.0 + 0.5).astype(np.uint8)
     Image.fromarray(array).save(path)
+
+def run_vae_parts(bundle, device, source, parts, values, *, output="image"):
+    """Execute a partitioned VAE, releasing boundary tensors after last use."""
+    arrays = dict(values)
+    for part in parts:
+        directory = Path(bundle) / part["path"]
+        missing = [name for name in part["inputs"] if name not in arrays]
+        if missing:
+            raise KeyError(f"missing VAE boundary inputs: {missing}")
+        weights = upload_weights(
+            device, (source, derived(directory)), directory
+        )
+        try:
+            result = run_once(
+                directory,
+                device,
+                weights,
+                {name: arrays[name] for name in part["inputs"]},
+            )
+        finally:
+            release_weights(weights)
+        arrays.update({name: result[name] for name in part["outputs"]})
+        for name in part.get("release", ()):
+            arrays.pop(name, None)
+    return arrays[output]
+
+
+def _tiling_plan_axis(dimension, tile_size, target_overlap=0.5):
+    """Match stable-diffusion.cpp's non-circular VAE tile placement."""
+    import math
+
+    if tile_size >= dimension:
+        return [(0, 0, 0)]
+    extent = dimension - tile_size
+    intervals = extent
+    if tile_size > 1:
+        target = extent / ((1.0 - target_overlap) * tile_size)
+        min_intervals = 1 + (extent - 1) // (tile_size - 1)
+        max_intervals = max(1, (2 * extent) // tile_size)
+        lower = min(max(int(math.floor(target)), min_intervals), max_intervals)
+        upper = min(max(int(math.ceil(target)), min_intervals), max_intervals)
+        intervals = upper if abs(1.0 / upper - 1.0 / target) < abs(1.0 / lower - 1.0 / target) else lower
+    count = intervals + 1
+    positions = [(index * extent) // intervals for index in range(count)]
+    plan = []
+    for index, offset in enumerate(positions):
+        previous = positions[index - 1] if index else -dimension
+        next_offset = positions[index + 1] if index + 1 < count else dimension
+        before = previous + tile_size - offset if index else 0
+        after = offset + tile_size - next_offset if index + 1 < count else 0
+        plan.append((offset, before, after))
+    return plan
+
+
+def _tile_axis_weights(size, before, after):
+    positions = np.arange(size, dtype=np.float32)
+    t = np.ones(size, dtype=np.float32)
+    if before:
+        mask = positions < before
+        t[mask] = positions[mask] / before
+    if after:
+        mask = positions >= size - after
+        t[mask] = (size - positions[mask]) / after
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * t * (t * (6.0 * t - 15.0) + 10.0)
+
+
+def run_vae_tiled(bundle, device, source, parts, values, *, output="image"):
+    """Decode a large VAE with stable-diffusion.cpp-compatible tiling."""
+    from akas.execution.forward import Forward
+
+    latent = np.asarray(values["latent"])
+    height, width, _ = latent.shape
+    tile_height = min(parts["tile_latent"], height)
+    tile_width = min(parts["tile_latent"], width)
+    scale = int(parts["scale"])
+    directory = Path(bundle) / parts["path"]
+    tiles_y = _tiling_plan_axis(height, tile_height, parts.get("overlap", 0.5))
+    tiles_x = _tiling_plan_axis(width, tile_width, parts.get("overlap", 0.5))
+    result = None
+    weights = upload_weights(device, (source, derived(directory)), directory)
+    try:
+        with Forward(directory, device, weights, allocate_io=True) as forward:
+            for y, before_y, after_y in tiles_y:
+                for x, before_x, after_x in tiles_x:
+                    tile = latent[
+                        y : y + tile_height,
+                        x : x + tile_width,
+                    ]
+                    write_inputs(forward, {"latent": tile})
+                    forward.run()
+                    raw = outputs(forward)["raw"]
+                    if result is None:
+                        result = np.zeros(
+                            (
+                                height * scale,
+                                width * scale,
+                                raw.shape[-1],
+                            ),
+                            dtype=np.float32,
+                        )
+                    wy = _tile_axis_weights(
+                        tile_height * scale,
+                        before_y * scale,
+                        after_y * scale,
+                    )
+                    wx = _tile_axis_weights(
+                        tile_width * scale,
+                        before_x * scale,
+                        after_x * scale,
+                    )
+                    result[
+                        y * scale : (y + tile_height) * scale,
+                        x * scale : (x + tile_width) * scale,
+                    ] += raw * wy[:, None, None] * wx[None, :, None]
+    finally:
+        release_weights(weights)
+    image = np.clip(result * 0.5 + 0.5, 0.0, 1.0)
+    if output != "raw":
+        return image
+    return result

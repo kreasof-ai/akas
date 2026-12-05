@@ -37,4 +37,13 @@ IMPLEMENTATIONS = tuple(
         else None,
     )
     for kind in _OUTPUTS
+) + (
+    Implementation(
+        "elementwise_binary",
+        "akas.ops.spectral.kernel",
+        "reference",
+        provider="cuda",
+        factory="elementwise_binary",
+        name="spectral.cuda.elementwise_binary",
+    ),
 )

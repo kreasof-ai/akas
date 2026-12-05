@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from akas.compilation.compile import produce
+from akas.models._diffusion.partition import compile_vae
 from akas.models._diffusion.runtime import (
     derived,
     euler_step,
@@ -17,8 +18,9 @@ from akas.models._diffusion.runtime import (
     read_metadata,
     release_weights,
     run_once,
+    run_vae_parts,
+    run_vae_tiled,
     save_derived,
-    save_image,
     upload_weights,
     write_inputs,
     write_metadata,
@@ -26,7 +28,12 @@ from akas.models._diffusion.runtime import (
 from akas.models._diffusion.weights import GGUFWeights, SafetensorsWeights
 from akas.models.moss_image_sft.denoiser import denoiser_graph
 from akas.models.moss_image_sft.sampler import sigmas
-from akas.models.moss_image_sft.text import context_length, moss_text_graph, token_ids
+from akas.models.moss_image_sft.text import (
+    context_length,
+    moss_text_graph,
+    text_catalog,
+    token_ids,
+)
 from akas.models.moss_image_sft.vae import vae_graph
 
 
@@ -92,13 +99,14 @@ def compile_model(spec, resolution, request, out, *, search=False):
     positive_context = context_length(len(positive_ids))
     negative_context = context_length(len(negative_ids))
     for name, ids in (("text", positive_ids), ("text_negative", negative_ids)):
-        graph = moss_text_graph(checkpoint, ids, 25)
+        graph = moss_text_graph(checkpoint, ids, len(checkpoint.config.layers))
         produce(
             graph,
             out / name,
             provider="cuda",
             target="sm_89",
             search=search,
+            catalog=text_catalog(),
         )
         save_derived(out / name, graph)
     denoiser_weights = GGUFWeights(spec.denoiser)
@@ -118,21 +126,31 @@ def compile_model(spec, resolution, request, out, *, search=False):
         search,
         True,
     )
-    vae = vae_graph(SafetensorsWeights(spec.vae), resolution)
-    produce(
-        vae,
-        out / "vae",
-        provider="cuda",
-        target="sm_89",
-        search=search,
+    tiled_vae = resolution >= 2048
+    vae = vae_graph(
+        SafetensorsWeights(spec.vae),
+        1024 if tiled_vae else resolution,
+        raw=tiled_vae,
     )
-    save_derived(out / "vae", vae)
+    vae_parts = compile_vae(vae, out, search=search, split=False)
+    vae_tile = (
+        {
+            "path": "vae",
+            "tile_latent": 1024 // 16,
+            "scale": 16,
+            "overlap": 0.5,
+        }
+        if tiled_vae
+        else None
+    )
     write_metadata(
         out,
         id=spec.id,
         resolution=resolution,
         positive_context=positive_context,
         negative_context=negative_context,
+        vae_parts=vae_parts,
+        vae_tile=vae_tile,
         positive_output=positive_output,
         negative_output=negative_output,
         steps=request.steps,
@@ -177,18 +195,24 @@ def generate(spec, bundle, request, *, device):
     negative_ids = token_ids(spec.tokenizer, request.negative)
     positive = _run_text(spec, bundle / "text", positive_ids, device)
     negative = _run_text(spec, bundle / "text_negative", negative_ids, device)
+    text_layers = len(_text_checkpoint(spec).config.layers)
     context = pad_context(
-        positive["hidden.25"], metadata["positive_context"]
+        positive[f"hidden.{text_layers}"], metadata["positive_context"]
     )
     negative_context = pad_context(
-        negative["hidden.25"], metadata["negative_context"]
+        negative[f"hidden.{text_layers}"], metadata["negative_context"]
     )
     weights = upload_weights(
         device, (GGUFWeights(spec.denoiser), derived(bundle / "denoiser")), bundle / "denoiser"
     )
+    negative_weights = upload_weights(
+        device,
+        (GGUFWeights(spec.denoiser), derived(bundle / "denoiser_negative")),
+        bundle / "denoiser_negative",
+    )
     latent = latent_noise(
         (resolution // 16, resolution // 16, 128), request.seed
-    )
+    ).reshape((-1, 128))
     schedule = sigmas(request.steps)
     latent = latent * schedule[0]
     try:
@@ -197,7 +221,7 @@ def generate(spec, bundle, request, *, device):
         ) as positive_forward, Forward(
             bundle / "denoiser_negative",
             device,
-            weights,
+            negative_weights,
             allocate_io=True,
         ) as negative_forward:
             for i in range(len(schedule) - 1):
@@ -242,12 +266,32 @@ def generate(spec, bundle, request, *, device):
                 latent = euler_step(latent, denoised, sigma, sigma_next)
     finally:
         release_weights(weights)
+        release_weights(negative_weights)
+    if metadata.get("vae_tile"):
+        return run_vae_tiled(
+            bundle,
+            device,
+            SafetensorsWeights(spec.vae),
+            metadata["vae_tile"],
+            {"latent": latent.reshape((resolution // 16, resolution // 16, 128))},
+        )
+    if metadata.get("vae_parts"):
+        return run_vae_parts(
+            bundle,
+            device,
+            SafetensorsWeights(spec.vae),
+            metadata["vae_parts"],
+            {"latent": latent.reshape((resolution // 16, resolution // 16, 128))},
+        )
     vae_weights = upload_weights(
         device, (SafetensorsWeights(spec.vae), derived(bundle / "vae")), bundle / "vae"
     )
     try:
         return run_once(
-            bundle / "vae", device, vae_weights, {"latent": latent}
+            bundle / "vae",
+            device,
+            vae_weights,
+            {"latent": latent.reshape((resolution // 16, resolution // 16, 128))},
         )["image"]
     finally:
         release_weights(vae_weights)

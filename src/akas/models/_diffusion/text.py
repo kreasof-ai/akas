@@ -6,7 +6,7 @@ import numpy as np
 
 from akas.graph import Graph
 from akas.models._diffusion.layers import Builder
-from akas.models._diffusion.weights import ArrayWeights, GGUFWeights
+from akas.models._diffusion.weights import ArrayWeights
 
 
 def rope_tables(positions, axes_dim, theta, *, interleaved):
@@ -68,18 +68,25 @@ def _qwen3vl_config(weights):
         vocab=weights.info("token_embd.weight").shape[0],
     )
 
-def qwen3vl_text_graph(weights, token_ids, out_layers):
-    """Compose a text-only Qwen3-VL encoder with unnormalized layer taps."""
+def qwen3vl_text_graph(weights, token_ids, out_layers, real_tokens=None):
+    """Compose a text-only Qwen3-VL encoder with unnormalized layer taps.
+
+    Padded tokens use position 1 and are excluded as attention keys, matching
+    the tokenizer/attention-mask path used by the image model families.
+    """
     c = _qwen3vl_config(weights)
     n = len(token_ids)
+    real_tokens = n if real_tokens is None else real_tokens
     graph = Graph(contract="reference")
     builder = Builder(graph, weights, derived=ArrayWeights())
     tokens = graph.buffer("tokens", (n,), "int32", role="input")
+    positions = np.arange(n)
+    positions[real_tokens:] = 1
     if c["layers"] == 36:
-        cos, sin = qwen3vl_rope_tables(np.arange(n), c["head_dim"], c["theta"])
+        cos, sin = qwen3vl_rope_tables(positions, c["head_dim"], c["theta"])
     else:
         cos, sin = rope_tables(
-            np.arange(n), [c["head_dim"]], c["theta"], interleaved=False
+            positions, [c["head_dim"]], c["theta"], interleaved=False
         )
     cos = builder.constant("derived.text.cos", cos)
     sin = builder.constant("derived.text.sin", sin)
@@ -122,14 +129,24 @@ def qwen3vl_text_graph(weights, token_ids, out_layers):
         ).view((n, c["kv_heads"], c["head_dim"]))
         q = builder.rope(q, cos, sin, interleaved=False, name=prefix + "q_rope")
         k = builder.rope(k, cos, sin, interleaved=False, name=prefix + "k_rope")
+        k_attn = k.view((n, c["kv_heads"] * c["head_dim"]))
+        v_attn = v.view((n, c["kv_heads"] * c["head_dim"]))
+        if real_tokens < n:
+            k_attn = builder.slice(
+                k_attn, 0, real_tokens, name=prefix + "attention.k"
+            )
+            v_attn = builder.slice(
+                v_attn, 0, real_tokens, name=prefix + "attention.v"
+            )
         attended = builder.attention(
             q.view((n, c["heads"] * c["head_dim"])),
-            k.view((n, c["kv_heads"] * c["head_dim"])),
-            v.view((n, c["kv_heads"] * c["head_dim"])),
+            k_attn,
+            v_attn,
             heads=c["heads"],
             kv_heads=c["kv_heads"],
             name=prefix + "attention",
             causal=True,
+            key_rows=real_tokens,
         )
         residual = builder.add(
             residual,

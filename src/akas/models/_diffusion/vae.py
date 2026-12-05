@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from math import prod
+
 import numpy as np
 
-from akas.models._diffusion.layers import Builder
 
 
 def _input(graph, name, shape):
@@ -39,6 +40,27 @@ def _denormalize(builder, latent, mean, std, name):
         index,
         name=name,
     ).view((h, w, c))
+
+def _image_01(builder, x, *, name="image"):
+    """Scale a decoded VAE tensor from [-1, 1] to a clamped image."""
+    shape = x.shape
+    count = prod(shape)
+    scaled = builder.buffer(name + ".scaled", (count,), "float32")
+    out = builder.buffer(name, shape, "float32", role="output")
+    builder.graph(
+        "vision_unary",
+        dict(n=count, operation="affine", scale=0.5, offset=0.5),
+        x.view((count,)),
+        scaled,
+    )
+    builder.graph(
+        "vision_unary",
+        dict(n=count, operation="clamp", lo=0.0, hi=1.0),
+        scaled,
+        out.view((count,)),
+    )
+    return out
+
 
 def _resnet(builder, x, prefix, in_channels, out_channels, *, name):
     residual = x
@@ -143,3 +165,16 @@ def _flux2_attention(builder, x, prefix, *, name, channels, moss):
             padding=0,
         ).view((h * w, c))
     return builder.add(x, attended.view((h, w, c)), name=name + ".residual")
+
+
+def _raw_output(builder, x, *, name="raw"):
+    """Expose an unscaled decoder tensor for external tiled composition."""
+    shape = x.shape
+    out = builder.buffer(name, shape, "float32", role="output")
+    builder.graph(
+        "copy_buffer",
+        dict(n=int(prod(shape)), dtype="float32"),
+        x.view((int(prod(shape)),)),
+        out.view((int(prod(shape)),)),
+    )
+    return out

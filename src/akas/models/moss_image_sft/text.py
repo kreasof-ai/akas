@@ -14,7 +14,7 @@ def token_ids(tokenizer_path, text):
     from akas.text.tokenizer import Tokenizer
 
     tokenizer = Tokenizer.from_file(tokenizer_path)
-    prompt = text if text else " "
+    prompt = text
     full = f"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n<think>\n"
     return tokenizer.encode(full, parse_special=True)
 
@@ -23,8 +23,8 @@ def context_length(token_count):
     return token_count
 
 
-def moss_text_graph(checkpoint, token_ids, out_layer=25):
-    """Qwen3.5 hybrid text encoder, stopping before its final norm/head."""
+def moss_text_graph(checkpoint, token_ids, out_layer=32):
+    """Qwen3.5 hybrid text encoder with its final normalized hidden state."""
     from akas.memory.layouts import hybrid_state_specs
     from akas.models.qwen35._composition import architecture
     from akas.ops.gdn.definition import gated_delta
@@ -69,6 +69,13 @@ def moss_text_graph(checkpoint, token_ids, out_layer=25):
     cos = builder.constant("derived.text.cos", cos)
     sin = builder.constant("derived.text.sin", sin)
     residual = graph.buffer("residual", (n, config.width), "float32")
+
+    def norm_weight(name):
+        # Qwen3.5 GGUF stores zero-centered norm weights; the native model
+        # applies a unit offset at runtime.
+        value = checkpoint.read(name) + np.float32(1.0)
+        return builder.constant("derived.moss.norm." + name, value)
+
     from akas.ops.vocabulary.definition import embed
 
     embed(
@@ -86,7 +93,7 @@ def moss_text_graph(checkpoint, token_ids, out_layer=25):
             break
         normal = builder.rms(
             x,
-            weights[block.input_norm + ".weight"],
+            norm_weight(block.input_norm + ".weight"),
             eps=config.epsilon,
             name=block.prefix + "input_norm",
         )
@@ -99,7 +106,7 @@ def moss_text_graph(checkpoint, token_ids, out_layer=25):
                 controls,
                 config=config,
                 prefix=block.mixer_prefix,
-                dtype="float32",
+                dtype="bfloat16",
             )
         else:
             prefix = block.mixer_prefix
@@ -139,13 +146,13 @@ def moss_text_graph(checkpoint, token_ids, out_layer=25):
             )
             q = builder.rms(
                 q.view((n * config.heads, config.head_dim)),
-                weights[prefix + "q_norm.weight"],
+                norm_weight(prefix + "q_norm.weight"),
                 eps=config.epsilon,
                 name=prefix + "q_norm",
             ).view((n, config.heads, config.head_dim))
             k = builder.rms(
                 k.view((n * config.kv_heads, config.head_dim)),
-                weights[prefix + "k_norm.weight"],
+                norm_weight(prefix + "k_norm.weight"),
                 eps=config.epsilon,
                 name=prefix + "k_norm",
             ).view((n, config.kv_heads, config.head_dim))
@@ -172,12 +179,6 @@ def moss_text_graph(checkpoint, token_ids, out_layer=25):
                 name=prefix + "attention",
                 causal=True,
             )
-            attended = builder.rms(
-                attended.view((n * config.heads, config.head_dim)),
-                weights[prefix + "q_norm.weight"],
-                eps=config.epsilon,
-                name=prefix + "out_gate_norm",
-            ).view((n, config.heads * config.head_dim))
             # Qwen3.5 gates the attention output before the output projection.
             attended = builder.sigmoid_mul(
                 attended,
@@ -194,7 +195,7 @@ def moss_text_graph(checkpoint, token_ids, out_layer=25):
         x = builder.add(x, mixed, name=block.prefix + "attn_residual")
         normal = builder.rms(
             x,
-            weights[block.post_norm + ".weight"],
+            norm_weight(block.post_norm + ".weight"),
             eps=config.epsilon,
             name=block.prefix + "post_norm",
         )
@@ -214,6 +215,13 @@ def moss_text_graph(checkpoint, token_ids, out_layer=25):
             name=block.prefix + "ffn_out",
         )
         x = builder.add(x, down, name=block.prefix + "ffn_residual")
+    if out_layer >= len(config.layers):
+        x = builder.rms(
+            x,
+            norm_weight("model.language_model.norm.weight"),
+            eps=config.epsilon,
+            name="final_norm",
+        )
     _copy_output(graph, x, f"hidden.{out_layer}")
     _prune(graph)
     graph.diffusion_sources = (checkpoint, builder.derived)
@@ -233,6 +241,39 @@ def _prune(graph):
             used.add(base)
             base = graph.buffers[base].alias_of
     graph.retain_buffers(used)
+
+def text_catalog():
+    """Use the native bf16 GDN kernels inside the reference text graph."""
+    from dataclasses import replace
+
+    from akas.kernels.registry import implementations
+
+    kinds = {"gdn_conv", "gdn_prepare", "gdn_norm", "gdn_scan"}
+    catalog = []
+    for implementation in implementations():
+        if (
+            implementation.kind in kinds
+            and implementation.provider == "cuda"
+            and implementation.contract in ("reference", "bf16")
+        ):
+            continue
+        catalog.append(implementation)
+    for implementation in implementations():
+        if (
+            implementation.kind in kinds
+            and implementation.provider == "cuda"
+            and implementation.contract == "bf16"
+        ):
+            catalog.append(
+                replace(
+                    implementation,
+                    contract="reference",
+                    priority=100,
+                    name=implementation.identifier + ".reference",
+                )
+            )
+    return tuple(catalog)
+
 
 def moss_tokenizer(path):
     from akas.text.tokenizer import Tokenizer
