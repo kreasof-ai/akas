@@ -1,0 +1,45 @@
+{
+  "key": "a6be5bd13e153859ff39f033",
+  "kind": "gdn_prepare",
+  "parameters": {
+    "r": 2048
+  },
+  "selected": {
+    "implementation": "gdn.cuda.decode",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.00010435200110077859
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.gdn.cuda",
+      "parameters": {
+        "r": 2048
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.00010491199791431426,
+          0.00010435200110077859,
+          0.00010256000235676766
+        ],
+        "completed_seconds": [
+          0.00011480500000082827,
+          0.00011375849999772925,
+          0.00011195600000135641
+        ],
+        "median_gpu_seconds": 0.00010435200110077859,
+        "median_completed_seconds": 0.00011375849999772925,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00010435200110077859,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
