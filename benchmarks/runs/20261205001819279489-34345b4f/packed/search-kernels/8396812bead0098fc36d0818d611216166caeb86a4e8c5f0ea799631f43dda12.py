@@ -1,5 +1,0 @@
-# DSL implementation SHA256: d048af6333c9cff980965ae51afccef0745a08c0da5bf5c1d52f93026bb73d23
-from akas.kernels.definition import define
-
-def tensor_export():
-    return {"kernel": define({'contract': 'block-fp8', 'kind': 'fp8_expert_swiglu', 'parameters': {'activation_dtype': 'bfloat16', 'block_m': 32, 'compact': True, 'experts': 256, 'k': 2048, 'max_block_m': 32, 'o': 512, 'packed_input': True, 'packed_output': True, 'partitions': 1, 'product_dtype': 'bfloat16', 'r': 2048, 'routed_input': False, 'tile_map': True, 'top': 8}, 'phase': 'prefill'}, {'reuse_partial': True, 'stages': 2, 'threads': 256}, {'provider': 'cuda', 'target': 'sm_89'}, {'axes': ['stages', 'pair_layout', 'threads', 'reuse_partial', 'inplace_epilogue', 'quantize_pair', 'packed_quantize', 'min_blocks', 'combined_scales', 'mma_orientation'], 'contract': 'block-fp8', 'defaults': {'activation_vector': 16, 'columns': 128, 'pair_layout': 'separate', 'threads': 256}, 'factory': 'fp8_expert_swiglu', 'identifier': 'moe.cuda.fp8-swiglu:compact', 'kind': 'fp8_expert_swiglu', 'module': 'akas.ops.moe.cuda', 'phase': 'forward', 'provider': 'cuda', 'semantic_keys': None, 'targets': []})}

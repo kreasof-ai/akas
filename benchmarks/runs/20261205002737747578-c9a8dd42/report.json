@@ -1,0 +1,126 @@
+{
+  "metadata": {
+    "protocol": "qwen4-external-logit-probe",
+    "runtime": "vllm",
+    "version": "0.1.dev26393+gf247de72b",
+    "distribution_sha256": "23414fe3f2ecf89f3955e54cfa9a14060d34191d15cf9178879771202882aabf",
+    "frozen_run": "20261204160411286804-005c5762",
+    "reference_run": "20261204220023735572-d6a2ac94",
+    "checkpoint_sha256": "5d0db3ee24ad14f4e4fd232091116adaeb6350673ad2aae4f3445eaf1667ce4a",
+    "settings": {
+      "model": "/data/qwen4-35b-a3b-fp8",
+      "dtype": "bfloat16",
+      "max_model_len": 2176,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 8192,
+      "gpu_memory_utilization": 0.85,
+      "enforce_eager": false,
+      "enable_prefix_caching": false,
+      "disable_log_stats": false,
+      "seed": 17,
+      "trust_remote_code": true,
+      "language_model_only": true,
+      "kv_cache_dtype": "nvfp4",
+      "enable_flashinfer_autotune": false,
+      "attention_config": {
+        "indexer_kv_dtype": "fp8"
+      },
+      "compilation_config": {
+        "cudagraph_capture_sizes": [
+          1,
+          4,
+          16,
+          64,
+          256
+        ]
+      },
+      "skip_tokenizer_init": true
+    },
+    "model_throughput_qualified": false,
+    "checks": [
+      {
+        "prompt": "bos",
+        "input_ids": [
+          248044
+        ],
+        "step": 0,
+        "teacher_forced": false,
+        "actual": 2,
+        "expected": 3710,
+        "scored": 248320,
+        "vocab": 248320,
+        "centered_logit_rms": 0.1425779951003115
+      },
+      {
+        "prompt": "bos",
+        "input_ids": [
+          248044,
+          3710
+        ],
+        "step": 1,
+        "teacher_forced": true,
+        "actual": 19888,
+        "expected": 19888,
+        "scored": 248320,
+        "vocab": 248320,
+        "centered_logit_rms": 0.10270967730947919
+      },
+      {
+        "prompt": "chat",
+        "input_ids": [
+          248045,
+          846,
+          198,
+          3710,
+          369,
+          279,
+          6511,
+          314,
+          9338,
+          30,
+          248046,
+          198,
+          248045,
+          74455,
+          198
+        ],
+        "step": 0,
+        "teacher_forced": false,
+        "actual": 248068,
+        "expected": 248068,
+        "scored": 248320,
+        "vocab": 248320,
+        "centered_logit_rms": 0.4122542029957988
+      },
+      {
+        "prompt": "chat",
+        "input_ids": [
+          248045,
+          846,
+          198,
+          3710,
+          369,
+          279,
+          6511,
+          314,
+          9338,
+          30,
+          248046,
+          198,
+          248045,
+          74455,
+          198,
+          248068
+        ],
+        "step": 1,
+        "teacher_forced": true,
+        "actual": 760,
+        "expected": 760,
+        "scored": 248320,
+        "vocab": 248320,
+        "centered_logit_rms": 0.4970739601074805
+      }
+    ]
+  },
+  "results": []
+}
