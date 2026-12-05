@@ -1,0 +1,47 @@
+{
+  "key": "e207a7dededccc50f0166f7c",
+  "kind": "quantize",
+  "parameters": {
+    "r": 16384,
+    "k": 2048
+  },
+  "selected": {
+    "implementation": "akas.quantization.activations.fp8",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.00016060800105333327
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.quantization.activations.fp8.cuda",
+      "parameters": {
+        "r": 16384,
+        "k": 2048
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0001610880047082901,
+          0.00016046400368213655,
+          0.00016060800105333327
+        ],
+        "completed_seconds": [
+          0.00017247000002384993,
+          0.00017065000000116015,
+          0.00017100500002698027
+        ],
+        "median_gpu_seconds": 0.00016060800105333327,
+        "median_completed_seconds": 0.00017100500002698027,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00016060800105333327,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

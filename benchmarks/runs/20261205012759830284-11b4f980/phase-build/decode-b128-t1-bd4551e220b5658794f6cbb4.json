@@ -1,0 +1,157 @@
+{
+  "key": "bd4551e220b5658794f6cbb4",
+  "kind": "hyper_update_norm",
+  "parameters": {
+    "injection_width": 288,
+    "injection_offset": 256,
+    "r": 128,
+    "width": 2048,
+    "count": 4,
+    "eps": 1e-06
+  },
+  "selected": {
+    "implementation": "qwen4.hyper-update-norm",
+    "schedule": {
+      "threads": 64
+    },
+    "score": 0.6569659305698307,
+    "measurements": [
+      1.697599980980158e-05
+    ],
+    "trials": 3
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "injection_width": 288,
+        "injection_offset": 256,
+        "r": 128,
+        "width": 2048,
+        "count": 4,
+        "eps": 1e-06,
+        "threads": 128
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          2.0800000056624414e-05,
+          3.3999999985098833e-05,
+          2.584000024944544e-05
+        ],
+        "completed_seconds": [
+          3.8303499991343415e-05,
+          4.303800000116098e-05,
+          3.585049998378054e-05
+        ],
+        "median_gpu_seconds": 2.584000024944544e-05,
+        "median_completed_seconds": 3.8303499991343415e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 2.584000024944544e-05,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "injection_width": 288,
+        "injection_offset": 256,
+        "r": 128,
+        "width": 2048,
+        "count": 4,
+        "eps": 1e-06,
+        "threads": 128
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          1.758400071412325e-05,
+          1.652799965813756e-05,
+          1.8352000042796133e-05
+        ],
+        "completed_seconds": [
+          2.8477000000748376e-05,
+          2.5960999977314714e-05,
+          2.818849998220685e-05
+        ],
+        "median_gpu_seconds": 1.758400071412325e-05,
+        "median_completed_seconds": 2.818849998220685e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 1.758400071412325e-05,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "injection_width": 288,
+        "injection_offset": 256,
+        "r": 128,
+        "width": 2048,
+        "count": 4,
+        "eps": 1e-06,
+        "threads": 256
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          1.8784000538289548e-05,
+          1.5728000085800886e-05,
+          1.8528000451624394e-05
+        ],
+        "completed_seconds": [
+          3.043199998842283e-05,
+          2.6541500005805574e-05,
+          2.773250002974237e-05
+        ],
+        "median_gpu_seconds": 1.8528000451624394e-05,
+        "median_completed_seconds": 2.773250002974237e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 1.8528000451624394e-05,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "injection_width": 288,
+        "injection_offset": 256,
+        "r": 128,
+        "width": 2048,
+        "count": 4,
+        "eps": 1e-06,
+        "threads": 64
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          1.7952000722289084e-05,
+          1.679999986663461e-05,
+          1.697599980980158e-05
+        ],
+        "completed_seconds": [
+          2.966899998568806e-05,
+          2.718550001645781e-05,
+          2.681999998799256e-05
+        ],
+        "median_gpu_seconds": 1.697599980980158e-05,
+        "median_completed_seconds": 2.718550001645781e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 1.697599980980158e-05,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

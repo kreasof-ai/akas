@@ -1,0 +1,51 @@
+{
+  "key": "053d57b326be5bd40916dfce",
+  "kind": "ngram_context",
+  "parameters": {
+    "slots": 8,
+    "chunk": 2048,
+    "pool": 256,
+    "eos": 248044
+  },
+  "selected": {
+    "implementation": "qwen4.ngram_context",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.00018438399583101274
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.kernel",
+      "parameters": {
+        "slots": 8,
+        "chunk": 2048,
+        "pool": 256,
+        "eos": 248044
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0001643040031194687,
+          0.00018438399583101274,
+          0.00018556799739599227
+        ],
+        "completed_seconds": [
+          0.00017254499999808104,
+          0.00019122000003335415,
+          0.0001922600000057173
+        ],
+        "median_gpu_seconds": 0.00018438399583101274,
+        "median_completed_seconds": 0.00019122000003335415,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00018438399583101274,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
