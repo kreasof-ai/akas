@@ -1,0 +1,23 @@
+{
+  "metadata": {
+    "protocol": "qwen4-sm120-bf16-tma-feasibility",
+    "target": "sm_120",
+    "checks": [
+      {
+        "mode": "tma-static",
+        "rows": 2048,
+        "returncode": 0,
+        "output": "{\"mode\": \"tma-static\", \"rows\": 2048, \"launch\": {\"block\": [256, 1, 1], \"grid\": [64, 32, 1], \"shared_memory_bytes\": 73728}, \"descriptors\": [\"w\", \"x\"]}\n",
+        "error": ""
+      },
+      {
+        "mode": "tma-static",
+        "rows": 8192,
+        "returncode": 0,
+        "output": "{\"mode\": \"tma-static\", \"rows\": 8192, \"launch\": {\"block\": [256, 1, 1], \"grid\": [64, 128, 1], \"shared_memory_bytes\": 73728}, \"descriptors\": [\"w\", \"x\"]}\n",
+        "error": ""
+      }
+    ]
+  },
+  "results": []
+}

@@ -1,0 +1,122 @@
+{
+  "metadata": {
+    "protocol": "qwen4-wide-phase-sm120-offline",
+    "target": "sm_120",
+    "checks": [
+      {
+        "operation": "gdn_chunk_factors",
+        "phase": "prefill",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048,
+          "heads": 32,
+          "key": 128,
+          "value": 128,
+          "pool": 256,
+          "tile": 32,
+          "state_dtype": "bfloat16"
+        },
+        "schedule": {},
+        "compiled": true
+      },
+      {
+        "operation": "gdn_chunk_recurrent",
+        "phase": "prefill",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048,
+          "heads": 32,
+          "key": 128,
+          "value": 128,
+          "pool": 256,
+          "tile": 32,
+          "state_dtype": "bfloat16"
+        },
+        "schedule": {
+          "value_tile": 64
+        },
+        "compiled": true
+      },
+      {
+        "operation": "fp8_expert_swiglu",
+        "phase": "prefill",
+        "parameters": {
+          "r": 16384,
+          "k": 2048,
+          "o": 512,
+          "top": 8,
+          "experts": 256,
+          "block_m": 64,
+          "compact": true,
+          "partitions": 1,
+          "routed_input": false,
+          "product_dtype": "bfloat16",
+          "activation_dtype": "bfloat16"
+        },
+        "schedule": {
+          "threads": 256,
+          "stages": 2,
+          "reuse_partial": true
+        },
+        "compiled": true
+      },
+      {
+        "operation": "expert_partial",
+        "phase": "prefill",
+        "parameters": {
+          "r": 16384,
+          "k": 512,
+          "o": 2048,
+          "top": 8,
+          "experts": 256,
+          "block_m": 64,
+          "compact": true,
+          "partitions": 1,
+          "routed_input": true,
+          "output_dtype": "bfloat16"
+        },
+        "schedule": {
+          "columns": 64,
+          "threads": 128,
+          "stages": 1,
+          "activation_vector": 16
+        },
+        "compiled": true
+      },
+      {
+        "operation": "hyper_project_mix",
+        "phase": "prefill",
+        "parameters": {
+          "r": 16384,
+          "width": 2048,
+          "count": 4,
+          "k": 256
+        },
+        "schedule": {
+          "tile": [
+            32,
+            32,
+            64
+          ],
+          "stages": 1
+        },
+        "compiled": true
+      },
+      {
+        "operation": "gdn_mapped_recurrent",
+        "phase": "decode",
+        "parameters": {
+          "slots": 128,
+          "heads": 32,
+          "key": 128,
+          "value": 128,
+          "pool": 256,
+          "state_dtype": "bfloat16"
+        },
+        "schedule": {},
+        "compiled": true
+      }
+    ]
+  },
+  "results": []
+}
