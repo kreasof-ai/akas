@@ -1,0 +1,49 @@
+{
+  "metadata": {
+    "protocol": "qwen4-b8-attention-reference-replay",
+    "target": "sm_89",
+    "source_run": "20261205014352366420-9be9833c",
+    "checks": [
+      {
+        "kind": "attention_q",
+        "parameters": {
+          "r": 16384,
+          "eps": 1e-06,
+          "capacity": 2176,
+          "theta": 10000000.0
+        },
+        "passed": true,
+        "selected": {
+          "implementation": "attention.cuda.decode",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0015912959575653076
+          ],
+          "trials": 0
+        }
+      },
+      {
+        "kind": "attention_kv",
+        "parameters": {
+          "slots": 8,
+          "chunk": 2048,
+          "eps": 1e-06,
+          "capacity": 2176,
+          "theta": 10000000.0
+        },
+        "passed": true,
+        "selected": {
+          "implementation": "attention.cuda.prefill",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00037459200620651244
+          ],
+          "trials": 0
+        }
+      }
+    ]
+  },
+  "results": []
+}
