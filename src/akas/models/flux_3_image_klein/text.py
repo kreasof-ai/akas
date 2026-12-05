@@ -1,0 +1,23 @@
+"""Qwen3-VL text conditioning for FLUX.3 Image Klein."""
+
+from __future__ import annotations
+
+from akas.models._diffusion.text import qwen3vl_text_graph, qwen_tokenizer
+
+
+TAPS = (4, 8, 12, 16, 20, 24, 28, 32)
+
+
+def token_ids(weights, text):
+    tokenizer = qwen_tokenizer(weights)
+    prompt = text if text else " "
+    full = f"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"
+    return tokenizer.encode(full, parse_special=True)
+
+
+def text_graph(weights, ids):
+    return qwen3vl_text_graph(weights, ids, TAPS)
+
+
+def context_length(token_count):
+    return min(4096, ((token_count + 79) // 80) * 80)

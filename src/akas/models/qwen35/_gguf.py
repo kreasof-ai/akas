@@ -455,7 +455,7 @@ class Checkpoint:
             return {"branch": "all"}
         raise GGUFError("compiled Qwen GGUF weights differ from the text inventory")
 
-    def upload(self, device, *, branch="text"):
+    def upload(self, device, *, branch="text", names=None):
         import numpy as np
         from akas.quantization.host import pack_words
 
@@ -468,6 +468,11 @@ class Checkpoint:
             if branch == "all"
             else self.mtp_used
         )
+        if names is not None:
+            unknown = set(names) - wanted
+            if unknown:
+                raise GGUFError(f"requested unknown Qwen GGUF tensors: {sorted(unknown)[:4]}")
+            wanted = set(names)
         result = {}
         try:
             for name in sorted(wanted):
