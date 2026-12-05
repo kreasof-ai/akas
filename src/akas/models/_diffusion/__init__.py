@@ -1,0 +1,1 @@
+"""Internal shared primitives for native image model families."""
