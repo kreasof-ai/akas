@@ -1,0 +1,57 @@
+{
+  "key": "2a8c3538f7a0e571d56c9322",
+  "kind": "qsa_merge",
+  "parameters": {
+    "slots": 4,
+    "chunk": 1,
+    "pool": 256,
+    "capacity": 2176,
+    "selected": 2051,
+    "kv_dtype": "nvfp4",
+    "splits": 16
+  },
+  "selected": {
+    "implementation": "qwen4.qsa_attention:merge",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      8.768000174313783e-06
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.cuda",
+      "parameters": {
+        "slots": 4,
+        "chunk": 1,
+        "pool": 256,
+        "capacity": 2176,
+        "selected": 2051,
+        "kv_dtype": "nvfp4",
+        "splits": 16
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          9.824000298976899e-06,
+          8.495999965816737e-06,
+          8.768000174313783e-06
+        ],
+        "completed_seconds": [
+          1.8569999980400098e-05,
+          1.5985000004548056e-05,
+          1.5880000006518458e-05
+        ],
+        "median_gpu_seconds": 8.768000174313783e-06,
+        "median_completed_seconds": 1.5985000004548056e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 8.768000174313783e-06,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "key": "e851a09688a75bdec93e74cc",
+  "kind": "attention_kv",
+  "parameters": {
+    "slots": 1,
+    "chunk": 2048,
+    "eps": 1e-06,
+    "capacity": 2176,
+    "theta": 10000000.0,
+    "kv_dtype": "nvfp4"
+  },
+  "selected": {
+    "implementation": "attention.cuda.quantized",
+    "schedule": {},
+    "score": 0.922877286118351,
+    "measurements": [
+      3.982399962842465e-05
+    ],
+    "trials": 2
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.attention.cuda",
+      "parameters": {
+        "slots": 1,
+        "chunk": 2048,
+        "eps": 1e-06,
+        "capacity": 2176,
+        "theta": 10000000.0,
+        "kv_dtype": "nvfp4"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          4.695999994874e-05,
+          4.315199889242649e-05,
+          4.11200001835823e-05
+        ],
+        "completed_seconds": [
+          5.987499999804413e-05,
+          5.387499999542911e-05,
+          5.127000000015869e-05
+        ],
+        "median_gpu_seconds": 4.315199889242649e-05,
+        "median_completed_seconds": 5.387499999542911e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 4.315199889242649e-05,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.attention.cuda",
+      "parameters": {
+        "slots": 1,
+        "chunk": 2048,
+        "eps": 1e-06,
+        "capacity": 2176,
+        "theta": 10000000.0,
+        "kv_dtype": "nvfp4"
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          4.347199946641922e-05,
+          3.982399962842465e-05,
+          3.899200074374676e-05
+        ],
+        "completed_seconds": [
+          5.555000000256882e-05,
+          4.8550000002478555e-05,
+          4.8125000002841034e-05
+        ],
+        "median_gpu_seconds": 3.982399962842465e-05,
+        "median_completed_seconds": 4.8550000002478555e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 3.982399962842465e-05,
+        "execution": "prepared-plan"
+      }
+    },
+    {
+      "implementation": "akas.ops.attention.cuda",
+      "parameters": {
+        "slots": 1,
+        "chunk": 2048,
+        "eps": 1e-06,
+        "capacity": 2176,
+        "theta": 10000000.0,
+        "kv_dtype": "nvfp4"
+      },
+      "status": "rejected",
+      "reason": "source execution failed: IndexError: Index out of range. size: 7, got index 7"
+    }
+  ]
+}
