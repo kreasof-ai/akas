@@ -1,0 +1,59 @@
+{
+  "key": "8ac0dadbbbdc51cbe252f9b3",
+  "kind": "gdn_chunk_factors",
+  "parameters": {
+    "slots": 1,
+    "chunk": 2048,
+    "pool": 256,
+    "heads": 32,
+    "key": 128,
+    "value": 128,
+    "state_dtype": "int8",
+    "tile": 32
+  },
+  "selected": {
+    "implementation": "gdn.cuda.prefill:chunk-factors",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      0.00011315200105309486
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.gdn.cuda",
+      "parameters": {
+        "slots": 1,
+        "chunk": 2048,
+        "pool": 256,
+        "heads": 32,
+        "key": 128,
+        "value": 128,
+        "state_dtype": "int8",
+        "tile": 32
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          0.0001156959980726242,
+          0.00011315200105309486,
+          0.00011073600128293036
+        ],
+        "completed_seconds": [
+          0.00012653299999954015,
+          0.00012209150000330737,
+          0.00011824599999954444
+        ],
+        "median_gpu_seconds": 0.00011315200105309486,
+        "median_completed_seconds": 0.00012209150000330737,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 0.00011315200105309486,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}

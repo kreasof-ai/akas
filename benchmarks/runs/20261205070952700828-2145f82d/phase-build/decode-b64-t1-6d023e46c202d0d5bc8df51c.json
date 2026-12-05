@@ -1,0 +1,53 @@
+{
+  "key": "6d023e46c202d0d5bc8df51c",
+  "kind": "hyper_update",
+  "parameters": {
+    "r": 64,
+    "width": 2048,
+    "count": 4,
+    "injection_width": 288,
+    "injection_offset": 256
+  },
+  "selected": {
+    "implementation": "qwen4.hyper_update",
+    "schedule": {},
+    "score": 1.0,
+    "measurements": [
+      9.327999781817197e-06
+    ],
+    "trials": 0
+  },
+  "candidates": [
+    {
+      "implementation": "akas.ops.qwen4.kernel",
+      "parameters": {
+        "r": 64,
+        "width": 2048,
+        "count": 4,
+        "injection_width": 288,
+        "injection_offset": 256
+      },
+      "status": "passed",
+      "timing": {
+        "gpu_seconds": [
+          1.1631999630481006e-05,
+          9.327999781817197e-06,
+          9.02399979531765e-06
+        ],
+        "completed_seconds": [
+          2.130149999857167e-05,
+          1.5873499989993434e-05,
+          1.4346500023521003e-05
+        ],
+        "median_gpu_seconds": 9.327999781817197e-06,
+        "median_completed_seconds": 1.5873499989993434e-05,
+        "warmup": 1,
+        "samples": 3,
+        "repeats": 2,
+        "metric": "gpu_seconds",
+        "median_seconds": 9.327999781817197e-06,
+        "execution": "prepared-plan"
+      }
+    }
+  ]
+}
