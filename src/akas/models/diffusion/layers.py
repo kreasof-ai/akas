@@ -139,8 +139,12 @@ class Builder:
         info = self.weights.info(name)
         oc = info.shape[0]
         weight = self.weight(name)
-        b = self.weight(bias) if bias else self.constant(
-            f"derived.zeros.{oc}", __import__("numpy").zeros(oc, "float32")
+        b = (
+            self.weight(bias)
+            if bias
+            else self.constant(
+                f"derived.zeros.{oc}", __import__("numpy").zeros(oc, "float32")
+            )
         )
         kh, kw = info.shape[2:]
         oh = (h + 2 * padding - kh) // stride + 1
@@ -168,7 +172,6 @@ class Builder:
             out,
         )
         return out
-
 
     def swiglu(self, gate, up, *, name):
         rows, width = gate.shape
@@ -239,7 +242,6 @@ class Builder:
         out = self.graph.buffer(name, x.shape, "float32")
         self.graph("silu", dict(r=x.shape[0], c=x.shape[1]), x, out)
         return out
-
 
     def sigmoid_mul(self, x, gate, *, name):
         n = prod(x.shape)
@@ -336,9 +338,7 @@ class Builder:
     def add(self, x, y, *, name):
         n = prod(x.shape)
         out = self.graph.buffer(name, x.shape, "float32")
-        self.graph(
-            "add", dict(r=n, c=1), x.view((n,)), y.view((n,)), out.view((n,))
-        )
+        self.graph("add", dict(r=n, c=1), x.view((n,)), y.view((n,)), out.view((n,)))
         return out
 
     def slice(self, x, start, length, *, name=None):
@@ -356,7 +356,6 @@ class Builder:
             out.view((length * width,)),
         )
         return out
-
 
     def reindex(self, x, shape, strides, offset=0, *, name=None):
         size = prod(x.shape)
@@ -398,3 +397,9 @@ class Builder:
 
     def reshape_tokens(self, x, h, w, *, name):
         return x.view((h, w, x.shape[-1]))
+
+
+def api():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(Builder=Builder)

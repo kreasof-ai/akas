@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from akas.models._diffusion.text import qwen3vl_text_graph, qwen_tokenizer
+from akas.models.diffusion import text_api
+
+_text = text_api()
+qwen3vl_text_graph = _text.qwen3vl_text_graph
+qwen_tokenizer = _text.qwen_tokenizer
 
 
 TAPS = (4, 8, 12, 16, 20, 24, 28, 32)

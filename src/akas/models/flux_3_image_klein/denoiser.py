@@ -5,15 +5,24 @@ from __future__ import annotations
 import numpy as np
 
 from akas.graph import Graph
-from akas.models._diffusion.denoise import (
-    _input,
-    _join_rows,
-    _mod_pair,
-    _split_parts,
+from akas.models.diffusion import (
+    denoise_api,
+    layers_api,
+    text_api,
+    weights_api,
 )
-from akas.models._diffusion.layers import Builder
-from akas.models._diffusion.text import rope_tables
-from akas.models._diffusion.weights import ArrayWeights
+
+_denoise = denoise_api()
+_layers = layers_api()
+_text = text_api()
+_weights = weights_api()
+_input = _denoise.input
+_join_rows = _denoise.join_rows
+_mod_pair = _denoise.mod_pair
+_split_parts = _denoise.split_parts
+Builder = _layers.Builder
+rope_tables = _text.rope_tables
+ArrayWeights = _weights.ArrayWeights
 
 
 def _flux_time(builder, weights, timestep, *, label, prefix="time_in"):
@@ -39,6 +48,7 @@ def _flux_time(builder, weights, timestep, *, label, prefix="time_in"):
     )
     return out.view((1, 3072))
 
+
 def flux3_graph(weights, resolution, context_length, context_valid=None):
     side = resolution // 16
     image_tokens, text_tokens = side * side, context_length
@@ -56,9 +66,7 @@ def flux3_graph(weights, resolution, context_length, context_valid=None):
     image_index = b.constant(
         "derived.image_index", np.zeros(image_tokens, dtype=np.int32)
     )
-    text_index = b.constant(
-        "derived.text_index", np.zeros(text_tokens, dtype=np.int32)
-    )
+    text_index = b.constant("derived.text_index", np.zeros(text_tokens, dtype=np.int32))
     image_vec = _flux_time(b, weights, timestep, label="image")
     clean_vec = _flux_time(b, weights, zero_timestep, label="clean")
     if "ref_time_in.in_layer.weight" in weights.tensors:
@@ -144,7 +152,9 @@ def flux3_graph(weights, resolution, context_length, context_valid=None):
         mlp = b.linear(hidden, prefix + ".mlp_in.weight")
         mlp = b.swiglu_packed(mlp, name=name + ".swiglu")
         mlp = b.linear(mlp, prefix + ".mlp_out.weight")
-        return b.gated_add(x, b.add(attended, mlp, name=name + ".sum"), gate, idx, name=name + ".out")
+        return b.gated_add(
+            x, b.add(attended, mlp, name=name + ".sum"), gate, idx, name=name + ".out"
+        )
 
     image = b.linear(latent, "emb_in.image.weight")
     text = b.linear(context, "txt_in.weight")

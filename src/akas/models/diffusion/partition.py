@@ -88,17 +88,19 @@ def partition_graph(graph, cuts):
     produced = []
     consumed = []
     for start, end in ranges:
-        produced.append({
-            _owner(graph, name)
-            for index in range(start, end + 1)
-            for name in writes[index]
-        })
+        produced.append(
+            {
+                _owner(graph, name)
+                for index in range(start, end + 1)
+                for name in writes[index]
+            }
+        )
         consumed.append(set().union(*(uses[index] for index in range(start, end + 1))))
 
     inputs = []
     outputs = []
     for index, (start, end) in enumerate(ranges):
-        external = (consumed[index] - produced[index] - weight_roots)
+        external = consumed[index] - produced[index] - weight_roots
         future = set(original_outputs)
         for later in range(index + 1, len(ranges)):
             future.update(consumed[later] - produced[later] - weight_roots)
@@ -115,28 +117,26 @@ def partition_graph(graph, cuts):
             outputs[index],
             weight_roots,
         )
-        parts.append({
-            "graph": part,
-            "inputs": tuple(sorted(inputs[index])),
-            "outputs": tuple(sorted(outputs[index])),
-        })
+        parts.append(
+            {
+                "graph": part,
+                "inputs": tuple(sorted(inputs[index])),
+                "outputs": tuple(sorted(outputs[index])),
+            }
+        )
 
     last_use = {
-        name: index
-        for index, part in enumerate(parts)
-        for name in part["outputs"]
+        name: index for index, part in enumerate(parts) for name in part["outputs"]
     }
     for index, part in enumerate(parts):
         for name in part["inputs"]:
             last_use[name] = max(last_use.get(name, index), index)
     for index, part in enumerate(parts):
-        release = {
-            name for name in part["inputs"] if last_use[name] == index
-        }
+        release = {name for name in part["inputs"] if last_use[name] == index}
         release.update(
-            name for name in part["outputs"]
-            if last_use.get(name, index) == index
-            and name not in original_outputs
+            name
+            for name in part["outputs"]
+            if last_use.get(name, index) == index and name not in original_outputs
         )
         part["release"] = tuple(sorted(release))
     return parts
@@ -194,7 +194,9 @@ def compile_vae(graph, out, *, provider="cuda", target="sm_89", search=False, sp
     from pathlib import Path
 
     from akas.compilation.compile import produce
-    from akas.models._diffusion.runtime import save_derived
+    from akas.models.diffusion.runtime import api as runtime_api
+
+    save_derived = runtime_api().save_derived
 
     out = Path(out)
     if not split:
@@ -212,10 +214,18 @@ def compile_vae(graph, out, *, provider="cuda", target="sm_89", search=False, sp
             search=search,
         )
         save_derived(directory, part["graph"])
-        parts.append({
-            "path": str(directory.relative_to(out)),
-            "inputs": list(part["inputs"]),
-            "outputs": list(part["outputs"]),
-            "release": list(part["release"]),
-        })
+        parts.append(
+            {
+                "path": str(directory.relative_to(out)),
+                "inputs": list(part["inputs"]),
+                "outputs": list(part["outputs"]),
+                "release": list(part["release"]),
+            }
+        )
     return parts
+
+
+def api():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(compile_vae=compile_vae)

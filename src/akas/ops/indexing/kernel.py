@@ -80,9 +80,7 @@ def concatenate(spec, schedule):
                     if column < left_width:
                         out[index] = left[row * left_width + column]
                     else:
-                        out[index] = right[
-                            row * right_width + column - left_width
-                        ]
+                        out[index] = right[row * right_width + column - left_width]
         return out
 
     return compute

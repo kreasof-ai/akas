@@ -5,9 +5,15 @@ from __future__ import annotations
 import numpy as np
 
 from akas.graph import Graph
-from akas.models._diffusion.layers import Builder
-from akas.models._diffusion.text import _copy_output, rope_tables
-from akas.models._diffusion.weights import ArrayWeights
+from akas.models.diffusion import layers_api, text_api, weights_api
+
+_layers = layers_api()
+_text = text_api()
+_weights = weights_api()
+Builder = _layers.Builder
+_copy_output = _text.copy_output
+rope_tables = _text.rope_tables
+ArrayWeights = _weights.ArrayWeights
 
 
 def token_ids(tokenizer_path, text):
@@ -26,9 +32,11 @@ def context_length(token_count):
 def moss_text_graph(checkpoint, token_ids, out_layer=32):
     """Qwen3.5 hybrid text encoder with its final normalized hidden state."""
     from akas.memory.layouts import hybrid_state_specs
-    from akas.models.qwen35._composition import architecture
+    from akas.models.qwen35 import architecture_factory
     from akas.ops.gdn.definition import gated_delta
     from akas.ops.linear.definition import project
+
+    architecture = architecture_factory()
 
     config = checkpoint.config
     n = len(token_ids)
@@ -227,6 +235,7 @@ def moss_text_graph(checkpoint, token_ids, out_layer=32):
     graph.diffusion_sources = (checkpoint, builder.derived)
     return graph
 
+
 def _prune(graph):
     used = set()
     for call in graph.calls:
@@ -242,15 +251,21 @@ def _prune(graph):
             base = graph.buffers[base].alias_of
     graph.retain_buffers(used)
 
+
 def text_catalog():
     """Use the native bf16 GDN kernels inside the reference text graph."""
     from dataclasses import replace
 
-    from akas.kernels.registry import implementations
+    from akas.ops.planning import planning_rules
 
+    implementations = tuple(
+        implementation
+        for module in planning_rules()
+        for implementation in getattr(module, "IMPLEMENTATIONS", ())
+    )
     kinds = {"gdn_conv", "gdn_prepare", "gdn_norm", "gdn_scan"}
     catalog = []
-    for implementation in implementations():
+    for implementation in implementations:
         if (
             implementation.kind in kinds
             and implementation.provider == "cuda"
@@ -258,7 +273,7 @@ def text_catalog():
         ):
             continue
         catalog.append(implementation)
-    for implementation in implementations():
+    for implementation in implementations:
         if (
             implementation.kind in kinds
             and implementation.provider == "cuda"

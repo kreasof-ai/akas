@@ -19,3 +19,9 @@ __all__ = [
     "DenseEngine",
     "Qwen35Checkpoint",
 ]
+
+
+def architecture_factory():
+    from akas.models.qwen35._composition import architecture
+
+    return architecture

@@ -7,25 +7,27 @@ from pathlib import Path
 
 import numpy as np
 
-from akas.compilation.compile import produce
-from akas.models._diffusion.partition import compile_vae
-from akas.models._diffusion.runtime import (
-    derived,
-    euler_step,
-    latent_noise,
-    outputs,
-    pad_context,
-    read_metadata,
-    release_weights,
-    run_once,
-    run_vae_parts,
-    run_vae_tiled,
-    save_derived,
-    upload_weights,
-    write_inputs,
-    write_metadata,
-)
-from akas.models._diffusion.weights import GGUFWeights, SafetensorsWeights
+from akas.models.diffusion import partition_api, runtime_api, weights_api
+
+_partition = partition_api()
+_runtime = runtime_api()
+_weights = weights_api()
+compile_vae = _partition.compile_vae
+derived = _runtime.derived
+euler_step = _runtime.euler_step
+latent_noise = _runtime.latent_noise
+outputs = _runtime.outputs
+read_metadata = _runtime.read_metadata
+release_weights = _runtime.release_weights
+run_once = _runtime.run_once
+run_vae_parts = _runtime.run_vae_parts
+run_vae_tiled = _runtime.run_vae_tiled
+save_derived = _runtime.save_derived
+upload_weights = _runtime.upload_weights
+write_inputs = _runtime.write_inputs
+write_metadata = _runtime.write_metadata
+GGUFWeights = _weights.GGUFWeights
+SafetensorsWeights = _weights.SafetensorsWeights
 from akas.models.moss_image_sft.denoiser import denoiser_graph
 from akas.models.moss_image_sft.sampler import sigmas
 from akas.models.moss_image_sft.text import (
@@ -35,6 +37,8 @@ from akas.models.moss_image_sft.text import (
     token_ids,
 )
 from akas.models.moss_image_sft.vae import vae_graph
+
+pad_context = _runtime.pad_context
 
 
 @dataclass(frozen=True)
@@ -75,9 +79,9 @@ def _text_sources(spec, directory):
 
 
 def _compile_denoiser(weights, resolution, context, out, search, negative):
-    graph, output = denoiser_graph(
-        weights, resolution, context, negative=negative
-    )
+    from akas.compilation.compile import produce
+
+    graph, output = denoiser_graph(weights, resolution, context, negative=negative)
     graph.replace_buffer(output.name, role="output")
     produce(
         graph,
@@ -91,6 +95,8 @@ def _compile_denoiser(weights, resolution, context, out, search, negative):
 
 
 def compile_model(spec, resolution, request, out, *, search=False):
+    from akas.compilation.compile import produce
+
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     checkpoint = _text_checkpoint(spec)
@@ -203,7 +209,9 @@ def generate(spec, bundle, request, *, device):
         negative[f"hidden.{text_layers}"], metadata["negative_context"]
     )
     weights = upload_weights(
-        device, (GGUFWeights(spec.denoiser), derived(bundle / "denoiser")), bundle / "denoiser"
+        device,
+        (GGUFWeights(spec.denoiser), derived(bundle / "denoiser")),
+        bundle / "denoiser",
     )
     negative_weights = upload_weights(
         device,
@@ -216,14 +224,17 @@ def generate(spec, bundle, request, *, device):
     schedule = sigmas(request.steps)
     latent = latent * schedule[0]
     try:
-        with Forward(
-            bundle / "denoiser", device, weights, allocate_io=True
-        ) as positive_forward, Forward(
-            bundle / "denoiser_negative",
-            device,
-            negative_weights,
-            allocate_io=True,
-        ) as negative_forward:
+        with (
+            Forward(
+                bundle / "denoiser", device, weights, allocate_io=True
+            ) as positive_forward,
+            Forward(
+                bundle / "denoiser_negative",
+                device,
+                negative_weights,
+                allocate_io=True,
+            ) as negative_forward,
+        ):
             for i in range(len(schedule) - 1):
                 sigma, sigma_next = float(schedule[i]), float(schedule[i + 1])
                 if sigma == sigma_next:
@@ -235,24 +246,18 @@ def generate(spec, bundle, request, *, device):
                         "latent": latent,
                         "context": context,
                         "timestep": np.asarray([timestep], dtype=np.float32),
-                        "mod_index": _index(
-                            resolution, metadata["positive_context"]
-                        ),
+                        "mod_index": _index(resolution, metadata["positive_context"]),
                     },
                 )
                 positive_forward.run()
-                velocity = outputs(positive_forward)[
-                    metadata["positive_output"]
-                ]
+                velocity = outputs(positive_forward)[metadata["positive_output"]]
                 write_inputs(
                     negative_forward,
                     {
                         "latent": latent,
                         "context": negative_context,
                         "timestep": np.asarray([timestep], dtype=np.float32),
-                        "mod_index": _index(
-                            resolution, metadata["negative_context"]
-                        ),
+                        "mod_index": _index(resolution, metadata["negative_context"]),
                     },
                 )
                 negative_forward.run()

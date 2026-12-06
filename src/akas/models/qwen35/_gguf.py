@@ -471,7 +471,9 @@ class Checkpoint:
         if names is not None:
             unknown = set(names) - wanted
             if unknown:
-                raise GGUFError(f"requested unknown Qwen GGUF tensors: {sorted(unknown)[:4]}")
+                raise GGUFError(
+                    f"requested unknown Qwen GGUF tensors: {sorted(unknown)[:4]}"
+                )
             wanted = set(names)
         result = {}
         try:

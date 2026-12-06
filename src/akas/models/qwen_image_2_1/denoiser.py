@@ -5,14 +5,23 @@ from __future__ import annotations
 import numpy as np
 
 from akas.graph import Graph
-from akas.models._diffusion.denoise import (
-    _input,
-    _split_parts,
-    _time_mlp,
+from akas.models.diffusion import (
+    denoise_api,
+    layers_api,
+    text_api,
+    weights_api,
 )
-from akas.models._diffusion.layers import Builder
-from akas.models._diffusion.text import rope_tables
-from akas.models._diffusion.weights import ArrayWeights
+
+_denoise = denoise_api()
+_layers = layers_api()
+_text = text_api()
+_weights = weights_api()
+_input = _denoise.input
+_split_parts = _denoise.split_parts
+Builder = _layers.Builder
+rope_tables = _text.rope_tables
+ArrayWeights = _weights.ArrayWeights
+_time_mlp = _denoise.time_mlp
 
 
 def qwen21_graph(weights, resolution, context_length):
@@ -63,9 +72,7 @@ def qwen21_graph(weights, resolution, context_length):
     text = b.linear(text, "txt_in.out_layer.weight")
     image = b.linear(latent, "img_in.weight")
     joint = b.concat(text, image, name="qwen.joint")
-    text_positions = np.array(
-        [[i, i, i] for i in range(text_tokens)], dtype=np.float32
-    )
+    text_positions = np.array([[i, i, i] for i in range(text_tokens)], dtype=np.float32)
     image_positions = np.array(
         [
             [text_tokens, y - side // 2, x - side // 2]
@@ -75,17 +82,13 @@ def qwen21_graph(weights, resolution, context_length):
         dtype=np.float32,
     )
     joint_positions = np.concatenate((text_positions, image_positions), axis=0)
-    cos, sin = rope_tables(
-        joint_positions, [16, 56, 56], 10000.0, interleaved=True
-    )
+    cos, sin = rope_tables(joint_positions, [16, 56, 56], 10000.0, interleaved=True)
     cos = b.constant("qwen.joint.cos", cos)
     sin = b.constant("qwen.joint.sin", sin)
     for i in range(32):
         prefix = f"transformer_blocks.{i}"
         mod = base_mod
-        h = b.layer_norm(
-            joint, eps=1e-6, name=f"{prefix}.norm1"
-        )
+        h = b.layer_norm(joint, eps=1e-6, name=f"{prefix}.norm1")
         h = b.modulate(
             h,
             mod[0],
@@ -149,9 +152,7 @@ def qwen21_graph(weights, resolution, context_length):
             name=f"{prefix}.image_attention",
             key_rows=total,
         )
-        attended = b.concat(
-            attended_text, attended_image, name=f"{prefix}.attention"
-        )
+        attended = b.concat(attended_text, attended_image, name=f"{prefix}.attention")
         attended = b.linear(attended, f"{prefix}.attn.to_out.0.weight")
         joint = b.gated_add(
             joint,
@@ -161,9 +162,7 @@ def qwen21_graph(weights, resolution, context_length):
             name=f"{prefix}.attn_gate",
             tanh_gate=True,
         )
-        h = b.layer_norm(
-            joint, eps=1e-6, name=f"{prefix}.norm2"
-        )
+        h = b.layer_norm(joint, eps=1e-6, name=f"{prefix}.norm2")
         h = b.modulate(
             h,
             mod[2],
@@ -192,12 +191,8 @@ def qwen21_graph(weights, resolution, context_length):
     image = b.modulate(
         image,
         final_scale,
-        b.constant(
-            "derived.qwen.final_zero_shift", np.zeros((1, 4096), np.float32)
-        ),
-        b.constant(
-            "derived.qwen.image_index", np.zeros(image_tokens, dtype=np.int32)
-        ),
+        b.constant("derived.qwen.final_zero_shift", np.zeros((1, 4096), np.float32)),
+        b.constant("derived.qwen.image_index", np.zeros(image_tokens, dtype=np.int32)),
         name="qwen.final.mod",
     )
     graph.diffusion_sources = (weights, derived)

@@ -1,6 +1,8 @@
 """MOSS-Image-SFT native image generation."""
 
-from akas.models._diffusion.runtime import save_image
+from akas.models.diffusion import runtime_api
+
+save_image = runtime_api().save_image
 from akas.models.moss_image_sft.pipeline import (
     ModelSpec,
     Request,

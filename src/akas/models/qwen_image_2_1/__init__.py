@@ -1,7 +1,14 @@
 """Qwen-Image-2.1 native image generation."""
 
-from akas.models._diffusion.runtime import save_image
-from akas.models.qwen_image_2_1.pipeline import ModelSpec, Request, compile_model, generate
+from akas.models.diffusion import runtime_api
+
+save_image = runtime_api().save_image
+from akas.models.qwen_image_2_1.pipeline import (
+    ModelSpec,
+    Request,
+    compile_model,
+    generate,
+)
 
 QwenImage21Spec = ModelSpec
 QwenImage21Request = Request

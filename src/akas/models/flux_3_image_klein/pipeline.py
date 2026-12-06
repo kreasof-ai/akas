@@ -7,24 +7,27 @@ from pathlib import Path
 
 import numpy as np
 
-from akas.compilation.compile import produce
-from akas.models._diffusion.partition import compile_vae
-from akas.models._diffusion.runtime import (
-    derived,
-    euler_step,
-    latent_noise,
-    outputs,
-    read_metadata,
-    release_weights,
-    run_once,
-    run_vae_parts,
-    run_vae_tiled,
-    save_derived,
-    upload_weights,
-    write_inputs,
-    write_metadata,
-)
-from akas.models._diffusion.weights import GGUFWeights, SafetensorsWeights
+from akas.models.diffusion import partition_api, runtime_api, weights_api
+
+_partition = partition_api()
+_runtime = runtime_api()
+_weights = weights_api()
+compile_vae = _partition.compile_vae
+derived = _runtime.derived
+euler_step = _runtime.euler_step
+latent_noise = _runtime.latent_noise
+outputs = _runtime.outputs
+read_metadata = _runtime.read_metadata
+release_weights = _runtime.release_weights
+run_once = _runtime.run_once
+run_vae_parts = _runtime.run_vae_parts
+run_vae_tiled = _runtime.run_vae_tiled
+save_derived = _runtime.save_derived
+upload_weights = _runtime.upload_weights
+write_inputs = _runtime.write_inputs
+write_metadata = _runtime.write_metadata
+GGUFWeights = _weights.GGUFWeights
+SafetensorsWeights = _weights.SafetensorsWeights
 from akas.models.flux_3_image_klein.denoiser import denoiser_graph
 from akas.models.flux_3_image_klein.sampler import sigmas
 from akas.models.flux_3_image_klein.text import (
@@ -57,6 +60,8 @@ def _text_sources(spec, directory):
 
 
 def compile_model(spec, resolution, request, out, *, search=False):
+    from akas.compilation.compile import produce
+
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     text_weights = GGUFWeights(spec.text)
@@ -151,14 +156,13 @@ def generate(spec, bundle, request, *, device):
     ids = pad_ids(token_ids(text_weights, request.prompt))
     encoded = _run_text(spec, bundle / "text", ids, device)
     context = np.concatenate(
-        [
-            _pad_tap(encoded[f"hidden.{tap}"], metadata["context"])
-            for tap in TAPS
-        ],
+        [_pad_tap(encoded[f"hidden.{tap}"], metadata["context"]) for tap in TAPS],
         axis=1,
     )
     weights = upload_weights(
-        device, (GGUFWeights(spec.denoiser), derived(bundle / "denoiser")), bundle / "denoiser"
+        device,
+        (GGUFWeights(spec.denoiser), derived(bundle / "denoiser")),
+        bundle / "denoiser",
     )
     latent = latent_noise(
         (resolution // 16, resolution // 16, 128), request.seed
@@ -166,9 +170,7 @@ def generate(spec, bundle, request, *, device):
     schedule = sigmas(request.steps)
     latent = latent * schedule[0]
     try:
-        with Forward(
-            bundle / "denoiser", device, weights, allocate_io=True
-        ) as forward:
+        with Forward(bundle / "denoiser", device, weights, allocate_io=True) as forward:
             for i in range(len(schedule) - 1):
                 sigma, sigma_next = float(schedule[i]), float(schedule[i + 1])
                 if sigma == sigma_next:
@@ -180,9 +182,7 @@ def generate(spec, bundle, request, *, device):
                         "context": context,
                         "timestep": np.asarray([sigma], dtype=np.float32),
                         "zero_timestep": np.zeros(1, dtype=np.float32),
-                        "target_timestep": np.asarray(
-                            [sigma_next], dtype=np.float32
-                        ),
+                        "target_timestep": np.asarray([sigma_next], dtype=np.float32),
                         "mod_index": _index(resolution, metadata["context"]),
                     },
                 )

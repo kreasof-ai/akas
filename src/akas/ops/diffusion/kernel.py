@@ -43,17 +43,12 @@ def conv2d(spec: KernelSpec, schedule: Mapping[str, object]):
                     iy = pixel * stride + rem // kw - padding
                     ix = tap * stride + rem % kw - padding
                     valid = (
-                        m < oh * ow
-                    ) & (
-                        k < K
-                    ) & (
-                        iy >= 0
-                    ) & (
-                        iy < h
-                    ) & (
-                        ix >= 0
-                    ) & (
-                        ix < w
+                        (m < oh * ow)
+                        & (k < K)
+                        & (iy >= 0)
+                        & (iy < h)
+                        & (ix >= 0)
+                        & (ix < w)
                     )
                     lhs[i, j] = T.if_then_else(
                         valid, T.cast(x[iy, ix, channel] * conv_scale, "float16"), 0
@@ -63,9 +58,7 @@ def conv2d(spec: KernelSpec, schedule: Mapping[str, object]):
                     channel, rem = k // (kh * kw), k % (kh * kw)
                     lhs_value = T.if_then_else(
                         (n < oc) & (k < K),
-                        T.cast(
-                            weight[n, channel, rem // kw, rem % kw], "float16"
-                        ),
+                        T.cast(weight[n, channel, rem // kw, rem % kw], "float16"),
                         0,
                     )
                     rhs[i, j] = lhs_value
@@ -77,10 +70,7 @@ def conv2d(spec: KernelSpec, schedule: Mapping[str, object]):
                     if p.get("activation") == "silu":
                         value = value / (1 + T.exp(-value))
                     elif p.get("activation") == "gelu":
-                        value = value * 0.5 * (
-                            1
-                            + T.erf(value * 0.7071067811865476)
-                        )
+                        value = value * 0.5 * (1 + T.erf(value * 0.7071067811865476))
                     out[m // ow, m % ow, n] = value
         return out
 
@@ -139,8 +129,8 @@ def group_norm(spec: KernelSpec, schedule: Mapping[str, object]):
                     c_index = group * per_group + channel
                     value = x[pixel // w, pixel % w, c_index]
                     out[pixel // w, pixel % w, c_index] = (
-                        (value - mean) * inverse * scale[c_index] + bias[c_index]
-                    )
+                        value - mean
+                    ) * inverse * scale[c_index] + bias[c_index]
         return out
 
     return compute
@@ -274,9 +264,7 @@ def diffusion_attention(spec: KernelSpec, schedule: Mapping[str, object]):
                 for i, j in T.Parallel(bm, d):
                     row = query_tile * bm + i
                     if row < r:
-                        out[row, head * d + j] = (
-                            out[row, head * d + j] / total[i]
-                        )
+                        out[row, head * d + j] = out[row, head * d + j] / total[i]
             return out
 
         return compute
@@ -378,9 +366,7 @@ def diffusion_rope(spec: KernelSpec, schedule: Mapping[str, object]):
             sine: Tensor((r, pairs), "float32"),
         ) -> Tensor((r, h, d), "float32"):
             out = output((r, h, d), "float32")
-            with T.Kernel(
-                r, h, T.ceildiv(half, 128), threads=128
-            ) as (row, head, tile):
+            with T.Kernel(r, h, T.ceildiv(half, 128), threads=128) as (row, head, tile):
                 for lane in T.Parallel(128):
                     j = tile * 128 + lane
                     if j < half:
@@ -407,9 +393,7 @@ def diffusion_rope(spec: KernelSpec, schedule: Mapping[str, object]):
             sine: Tensor((r, pairs), "float32"),
         ) -> Tensor((r, h, d), "float32"):
             out = output((r, h, d), "float32")
-            with T.Kernel(
-                r, h, T.ceildiv(d, 128), threads=128
-            ) as (row, head, tile):
+            with T.Kernel(r, h, T.ceildiv(d, 128), threads=128) as (row, head, tile):
                 for lane in T.Parallel(128):
                     j = tile * 128 + lane
                     if j < d:
@@ -510,14 +494,10 @@ def timestep_embedding(spec: KernelSpec, schedule: Mapping[str, object]):
             hidden_values = T.alloc_shared((hidden,), "float32")
             for j in T.Parallel(dim):
                 if j < half:
-                    frequency = T.exp(
-                        -T.log(T.float32(max_period)) * j / half
-                    )
+                    frequency = T.exp(-T.log(T.float32(max_period)) * j / half)
                     features[j] = T.cos(timestep[0] * time_scale * frequency)
                 else:
-                    frequency = T.exp(
-                        -T.log(T.float32(max_period)) * (j - half) / half
-                    )
+                    frequency = T.exp(-T.log(T.float32(max_period)) * (j - half) / half)
                     features[j] = T.sin(timestep[0] * time_scale * frequency)
             T.sync_threads()
             for j in T.Parallel(hidden):
@@ -536,6 +516,7 @@ def timestep_embedding(spec: KernelSpec, schedule: Mapping[str, object]):
         return out
 
     return compute
+
 
 def gelu_tanh(spec: KernelSpec, schedule: Mapping[str, object]):
     """Elementwise tanh-approximation GELU."""

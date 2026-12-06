@@ -7,13 +7,14 @@ from math import prod
 import numpy as np
 
 
-
 def _input(graph, name, shape):
     return graph.buffer(name, shape, "float32", role="input")
+
 
 def _gamma(builder, name):
     value = np.asarray(builder.weights.array(name), dtype=np.float32).reshape(-1)
     return builder.constant("derived.gamma." + name, value)
+
 
 def _rms_nhwc(builder, x, weight, *, eps, name):
     h, w, c = x.shape
@@ -22,17 +23,17 @@ def _rms_nhwc(builder, x, weight, *, eps, name):
     out = builder.rms(x.view((h * w, c)), weight, eps=eps, name=name)
     return out.view((h, w, c))
 
+
 def _silu_nhwc(builder, x, *, name):
     h, w, c = x.shape
     return builder.silu(x.view((h * w, c)), name=name).view((h, w, c))
+
 
 def _denormalize(builder, latent, mean, std, name):
     h, w, c = latent.shape
     scale = builder.constant(name + ".scale", std[None, :] - 1)
     shift = builder.constant(name + ".shift", mean[None, :])
-    index = builder.constant(
-        name + ".index", np.zeros(h * w, dtype=np.int32)
-    )
+    index = builder.constant(name + ".index", np.zeros(h * w, dtype=np.int32))
     return builder.modulate(
         latent.view((h * w, c)),
         scale,
@@ -40,6 +41,7 @@ def _denormalize(builder, latent, mean, std, name):
         index,
         name=name,
     ).view((h, w, c))
+
 
 def _image_01(builder, x, *, name="image"):
     """Scale a decoded VAE tensor from [-1, 1] to a clamped image."""
@@ -107,6 +109,7 @@ def _resnet(builder, x, prefix, in_channels, out_channels, *, name):
             padding=0,
         )
     return builder.add(residual, y, name=name + ".residual")
+
 
 def _flux2_attention(builder, x, prefix, *, name, channels, moss):
     h, w, c = x.shape
@@ -178,3 +181,23 @@ def _raw_output(builder, x, *, name="raw"):
         out.view((int(prod(shape)),)),
     )
     return out
+
+
+def api():
+    from types import SimpleNamespace
+
+    from akas.models.diffusion._flux2_norm import FLUX2_MEAN, FLUX2_STD
+
+    return SimpleNamespace(
+        input=_input,
+        gamma=_gamma,
+        rms_nhwc=_rms_nhwc,
+        silu_nhwc=_silu_nhwc,
+        denormalize=_denormalize,
+        image_01=_image_01,
+        resnet=_resnet,
+        flux2_attention=_flux2_attention,
+        raw_output=_raw_output,
+        flux2_mean=FLUX2_MEAN,
+        flux2_std=FLUX2_STD,
+    )

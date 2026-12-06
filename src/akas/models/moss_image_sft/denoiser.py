@@ -5,13 +5,22 @@ from __future__ import annotations
 import numpy as np
 
 from akas.graph import Graph
-from akas.models._diffusion.denoise import (
-    _input,
-    _split_parts,
+from akas.models.diffusion import (
+    denoise_api,
+    layers_api,
+    text_api,
+    weights_api,
 )
-from akas.models._diffusion.layers import Builder
-from akas.models._diffusion.text import rope_tables
-from akas.models._diffusion.weights import ArrayWeights
+
+_denoise = denoise_api()
+_layers = layers_api()
+_text = text_api()
+_weights = weights_api()
+_input = _denoise.input
+_split_parts = _denoise.split_parts
+Builder = _layers.Builder
+rope_tables = _text.rope_tables
+ArrayWeights = _weights.ArrayWeights
 
 
 def _moss_time(builder, weights, timestep):
@@ -33,6 +42,7 @@ def _moss_time(builder, weights, timestep):
     )
     return out.view((1, 3072))
 
+
 def moss_graph(weights, resolution, context_length, *, negative=False):
     side = resolution // 16
     image_tokens, text_tokens = side * side, context_length
@@ -43,11 +53,11 @@ def moss_graph(weights, resolution, context_length, *, negative=False):
     latent = _input(graph, "latent", (image_tokens, 128))
     context = _input(graph, "context", (text_tokens, 4096))
     timestep = _input(graph, "timestep", (1,))
-    zero_index = b.constant(
-        "derived.moss.zero_index", np.zeros(total, dtype=np.int32)
-    )
+    zero_index = b.constant("derived.moss.zero_index", np.zeros(total, dtype=np.int32))
     time = _moss_time(b, weights, timestep)
-    shared = b.linear(time, "shared_block_modulation.weight", bias="shared_block_modulation.bias")
+    shared = b.linear(
+        time, "shared_block_modulation.weight", bias="shared_block_modulation.bias"
+    )
     mod = _split_parts(b, shared, 6, 3072, "moss.mod")
     head_mod = b.linear(
         time,
@@ -78,8 +88,12 @@ def moss_graph(weights, resolution, context_length, *, negative=False):
             eps=1e-6,
             name=f"moss.text.{i}.knorm",
         ).view((q.shape[0], 24, 128))
-        q = b.rope(q, text_cos, text_sin, interleaved=False, name=f"moss.text.{i}.qrope")
-        k = b.rope(k, text_cos, text_sin, interleaved=False, name=f"moss.text.{i}.krope")
+        q = b.rope(
+            q, text_cos, text_sin, interleaved=False, name=f"moss.text.{i}.qrope"
+        )
+        k = b.rope(
+            k, text_cos, text_sin, interleaved=False, name=f"moss.text.{i}.krope"
+        )
         attended = b.attention(
             q.view((q.shape[0], 3072)),
             k.view((q.shape[0], 3072)),
@@ -99,9 +113,7 @@ def moss_graph(weights, resolution, context_length, *, negative=False):
             name=f"moss.text.{i}.norm2",
         )
         up = b.linear(y, prefix + ".ffn_up.weight", bias=prefix + ".ffn_up.bias")
-        gate = b.linear(
-            y, prefix + ".ffn_gate.weight", bias=prefix + ".ffn_gate.bias"
-        )
+        gate = b.linear(y, prefix + ".ffn_gate.weight", bias=prefix + ".ffn_gate.bias")
         hidden = b.situ(up, gate, name=f"moss.text.{i}.situ")
         down = b.linear(
             hidden, prefix + ".ffn_down.weight", bias=prefix + ".ffn_down.bias"
@@ -213,9 +225,7 @@ def moss_graph(weights, resolution, context_length, *, negative=False):
         )
         y = b.modulate(y, mod[4], mod[3], zero_index, name=f"moss.layer.{i}.mod2")
         up_gate = b.linear(y, prefix + ".proj.ffn_up_gate.weight")
-        hidden_part = b.split_columns(
-            up_gate, 0, 8192, name=f"moss.layer.{i}.ffn_up"
-        )
+        hidden_part = b.split_columns(up_gate, 0, 8192, name=f"moss.layer.{i}.ffn_up")
         gate_part = b.split_columns(
             up_gate, 8192, 8192, name=f"moss.layer.{i}.ffn_gate_values"
         )
@@ -239,9 +249,7 @@ def moss_graph(weights, resolution, context_length, *, negative=False):
         image,
         head_mod[1],
         head_mod[0],
-        b.constant(
-            "derived.moss.image_index", np.zeros(image_tokens, dtype=np.int32)
-        ),
+        b.constant("derived.moss.image_index", np.zeros(image_tokens, dtype=np.int32)),
         name="moss.final.mod",
     )
     graph.diffusion_sources = (weights, derived)

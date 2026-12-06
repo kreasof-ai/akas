@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 
 from akas.graph import Graph
-from akas.models._diffusion.layers import Builder
-from akas.models._diffusion.weights import ArrayWeights
+from akas.models.diffusion.layers import Builder
+from akas.models.diffusion.weights import ArrayWeights
 
 
 def rope_tables(positions, axes_dim, theta, *, interleaved):
@@ -22,6 +22,7 @@ def rope_tables(positions, axes_dim, theta, *, interleaved):
         cos.append(np.cos(angle).astype(np.float32))
         sin.append(np.sin(angle).astype(np.float32))
     return np.concatenate(cos, axis=1), np.concatenate(sin, axis=1)
+
 
 def qwen3vl_rope_tables(positions, head_dim=128, theta=5000000.0):
     """Qwen3-VL interleaved multi-axis RoPE for text-only token positions.
@@ -39,6 +40,7 @@ def qwen3vl_rope_tables(positions, head_dim=128, theta=5000000.0):
     sine[:, 61:63] = 0.0
     return cosine, sine
 
+
 def _copy_output(graph, value, name):
     out = graph.buffer(name, value.shape, value.dtype, role="output")
     graph(
@@ -48,6 +50,7 @@ def _copy_output(graph, value, name):
         out.view((int(np.prod(value.shape)),)),
     )
     return out
+
 
 def _qwen3vl_config(weights):
     metadata = weights.gguf.metadata
@@ -67,6 +70,7 @@ def _qwen3vl_config(weights):
         theta=float(metadata.get(f"{arch}.rope.freq_base", 5000000.0)),
         vocab=weights.info("token_embd.weight").shape[0],
     )
+
 
 def qwen3vl_text_graph(weights, token_ids, out_layers, real_tokens=None):
     """Compose a text-only Qwen3-VL encoder with unnormalized layer taps.
@@ -132,12 +136,8 @@ def qwen3vl_text_graph(weights, token_ids, out_layers, real_tokens=None):
         k_attn = k.view((n, c["kv_heads"] * c["head_dim"]))
         v_attn = v.view((n, c["kv_heads"] * c["head_dim"]))
         if real_tokens < n:
-            k_attn = builder.slice(
-                k_attn, 0, real_tokens, name=prefix + "attention.k"
-            )
-            v_attn = builder.slice(
-                v_attn, 0, real_tokens, name=prefix + "attention.v"
-            )
+            k_attn = builder.slice(k_attn, 0, real_tokens, name=prefix + "attention.k")
+            v_attn = builder.slice(v_attn, 0, real_tokens, name=prefix + "attention.v")
         attended = builder.attention(
             q.view((n, c["heads"] * c["head_dim"])),
             k_attn,
@@ -168,15 +168,26 @@ def qwen3vl_text_graph(weights, token_ids, out_layers, real_tokens=None):
             name=prefix + "ffn_residual",
         )
         if layer + 1 in wanted:
-            taps[layer + 1] = _copy_output(
-                graph, residual, f"hidden.{layer + 1}"
-            )
+            taps[layer + 1] = _copy_output(graph, residual, f"hidden.{layer + 1}")
     if wanted - taps.keys():
         raise ValueError(f"text taps out of range: {sorted(wanted - taps.keys())}")
     graph.diffusion_sources = (weights, builder.derived)
     return graph, taps
 
+
 def qwen_tokenizer(weights):
     from akas.text.tokenizer import Tokenizer
 
     return Tokenizer.from_gguf(weights.gguf.metadata)
+
+
+def api():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        rope_tables=rope_tables,
+        qwen3vl_rope_tables=qwen3vl_rope_tables,
+        copy_output=_copy_output,
+        qwen3vl_text_graph=qwen3vl_text_graph,
+        qwen_tokenizer=qwen_tokenizer,
+    )

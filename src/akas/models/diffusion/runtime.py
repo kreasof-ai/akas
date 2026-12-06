@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from akas.models._diffusion.weights import (
+from akas.models.diffusion.weights import (
     ArrayWeights,
     GGUFWeights,
     upload_graph_weights,
@@ -38,9 +38,7 @@ def forward_graph(directory):
 
 
 def upload_weights(device, sources, directory):
-    return upload_graph_weights(
-        device, sources, weight_names(forward_graph(directory))
-    )
+    return upload_graph_weights(device, sources, weight_names(forward_graph(directory)))
 
 
 def release_weights(weights):
@@ -94,13 +92,13 @@ def pad_context(value, length):
 
 
 def latent_noise(shape, seed):
-    from akas.models._diffusion.sampler import latent_noise as generate
+    from akas.models.diffusion.sampler import latent_noise as generate
 
     return generate(shape, seed)
 
 
 def euler_step(x, denoised, sigma, sigma_next):
-    from akas.models._diffusion.sampler import euler_step as step
+    from akas.models.diffusion.sampler import euler_step as step
 
     return step(x, denoised, sigma, sigma_next)
 
@@ -121,6 +119,7 @@ def save_image(path, image):
     array = (array * 255.0 + 0.5).astype(np.uint8)
     Image.fromarray(array).save(path)
 
+
 def run_vae_parts(bundle, device, source, parts, values, *, output="image"):
     """Execute a partitioned VAE, releasing boundary tensors after last use."""
     arrays = dict(values)
@@ -129,9 +128,7 @@ def run_vae_parts(bundle, device, source, parts, values, *, output="image"):
         missing = [name for name in part["inputs"] if name not in arrays]
         if missing:
             raise KeyError(f"missing VAE boundary inputs: {missing}")
-        weights = upload_weights(
-            device, (source, derived(directory)), directory
-        )
+        weights = upload_weights(device, (source, derived(directory)), directory)
         try:
             result = run_once(
                 directory,
@@ -161,7 +158,11 @@ def _tiling_plan_axis(dimension, tile_size, target_overlap=0.5):
         max_intervals = max(1, (2 * extent) // tile_size)
         lower = min(max(int(math.floor(target)), min_intervals), max_intervals)
         upper = min(max(int(math.ceil(target)), min_intervals), max_intervals)
-        intervals = upper if abs(1.0 / upper - 1.0 / target) < abs(1.0 / lower - 1.0 / target) else lower
+        intervals = (
+            upper
+            if abs(1.0 / upper - 1.0 / target) < abs(1.0 / lower - 1.0 / target)
+            else lower
+        )
     count = intervals + 1
     positions = [(index * extent) // intervals for index in range(count)]
     plan = []
@@ -241,3 +242,26 @@ def run_vae_tiled(bundle, device, source, parts, values, *, output="image"):
     if output != "raw":
         return image
     return result
+
+
+def api():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        save_derived=save_derived,
+        derived=derived,
+        forward_graph=forward_graph,
+        upload_weights=upload_weights,
+        release_weights=release_weights,
+        write_inputs=write_inputs,
+        outputs=outputs,
+        run_once=run_once,
+        pad_context=pad_context,
+        latent_noise=latent_noise,
+        euler_step=euler_step,
+        write_metadata=write_metadata,
+        read_metadata=read_metadata,
+        save_image=save_image,
+        run_vae_parts=run_vae_parts,
+        run_vae_tiled=run_vae_tiled,
+    )

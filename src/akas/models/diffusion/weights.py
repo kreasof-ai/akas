@@ -92,9 +92,7 @@ class GGUFWeights:
                     result[name] = device.from_numpy(np.ascontiguousarray(value))
                     continue
                 info = self.tensors[self.source_name(name)]
-                raw = np.ascontiguousarray(
-                    _gguf_raw(self.gguf, self.source_name(name))
-                )
+                raw = np.ascontiguousarray(_gguf_raw(self.gguf, self.source_name(name)))
                 result[name] = device.from_numpy(raw)
             return result
         except BaseException:
@@ -219,6 +217,7 @@ def weight_names(graph):
         if row["role"] == "weight" and not row.get("alias_of")
     ]
 
+
 class ArrayWeights:
     """Small derived FP32 constants owned by the model, not a checkpoint."""
 
@@ -244,3 +243,13 @@ class ArrayWeights:
             for buffer in result.values():
                 buffer.release()
             raise
+
+
+def api():
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        GGUFWeights=GGUFWeights,
+        SafetensorsWeights=SafetensorsWeights,
+        ArrayWeights=ArrayWeights,
+    )

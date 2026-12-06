@@ -66,9 +66,7 @@ def attention_validation(kind, p, signature):
         source = head // (h // kh)
         scores = q[:, head] @ k[:, source].T * scale
         if p.get("causal", False):
-            scores = np.where(
-                np.tril(np.ones((r, kr), dtype=bool)), scores, -1e30
-            )
+            scores = np.where(np.tril(np.ones((r, kr), dtype=bool)), scores, -1e30)
         scores -= scores.max(axis=1, keepdims=True)
         prob = np.exp(scores)
         prob /= prob.sum(axis=1, keepdims=True)
@@ -99,9 +97,7 @@ def diffusion_rope_validation(kind, p, signature):
     else:
         out[...] = x
         left, right = x[..., :pairs], x[..., pairs : 2 * pairs]
-        out[..., :pairs] = (
-            left * cos[:, None, :pairs] - right * sin[:, None, :pairs]
-        )
+        out[..., :pairs] = left * cos[:, None, :pairs] - right * sin[:, None, :pairs]
         out[..., pairs : 2 * pairs] = (
             left * sin[:, None, :pairs] + right * cos[:, None, :pairs]
         )
@@ -113,9 +109,9 @@ def modulate_validation(kind, p, signature):
     index = values["index"]
     x = values["x"].astype("float64")
     if kind == "modulate_indexed":
-        out = x * (1 + values["scale"][index].astype("float64")) + values[
-            "shift"
-        ][index].astype("float64")
+        out = x * (1 + values["scale"][index].astype("float64")) + values["shift"][
+            index
+        ].astype("float64")
     else:
         gate = values["gate"][index].astype("float64")
         if p.get("tanh_gate", False):

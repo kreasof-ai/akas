@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 from akas.graph import Graph
-from akas.models._diffusion._flux2_norm import FLUX2_MEAN, FLUX2_STD
-from akas.models._diffusion.vae import (
-    _denormalize,
-    _flux2_attention,
-    _image_01,
-    _input,
-    _raw_output,
-    _resnet,
-    _silu_nhwc,
-)
-from akas.models._diffusion.layers import Builder
-from akas.models._diffusion.weights import ArrayWeights
+from akas.models.diffusion import layers_api, vae_api, weights_api
+
+_layers = layers_api()
+_vae = vae_api()
+_weights = weights_api()
+Builder = _layers.Builder
+ArrayWeights = _weights.ArrayWeights
+_input = _vae.input
+_denormalize = _vae.denormalize
+_image_01 = _vae.image_01
+_raw_output = _vae.raw_output
+_silu_nhwc = _vae.silu_nhwc
+_resnet = _vae.resnet
+_flux2_attention = _vae.flux2_attention
+FLUX2_MEAN = _vae.flux2_mean
+FLUX2_STD = _vae.flux2_std
 
 
 def vae_graph(weights, resolution, *, raw=False):
