@@ -68,6 +68,11 @@ Use explicit family imports, such as `from akas.models.lfm2 import LFM2`. Adding
 family needs no edit to `akas/__init__.py`. Historical root model imports are
 resolved from each family's exports and emit a deprecation warning.
 
+Every family has `__init__.py`, `config.py`, `weights.py`, `model.py` and
+`interface.py`. `tests/test_model_conventions.py` enforces that layout for new
+families and freezes the remaining private helpers of legacy families; image
+families have no extra top-level modules.
+
 The [Qwen3 ASR interface](qwen3_asr/interface.py) supplies transcription, the
 [ZONOS3 interface](zonos3/interface.py) supplies complete and streaming speech
 synthesis, and the [Voice Isolator interface](voice_isolator/interface.py)

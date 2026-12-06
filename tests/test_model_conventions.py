@@ -66,3 +66,65 @@ def test_new_model_runs_reordered_requests_through_shared_executor(tmp_path):
         assert model.prefill(slots, [[1, 2, 3], [5]], chunk=1) == [4, 6]
         assert model.decode(slots[::-1], [6, 4]) == [7, 5]
         assert model.positions.tolist() == [0, 2, 0, 4]
+
+
+CANONICAL_MODEL_FILES = {
+    "__init__.py",
+    "config.py",
+    "weights.py",
+    "model.py",
+    "interface.py",
+}
+# Legacy families may keep their existing private helpers, but cannot grow new
+# top-level modules. New families must use the canonical layout exactly.
+LEGACY_MODEL_EXTRA_FILES = {
+    "dspark": {"inkling.py", "proposer.py"},
+    "inkling2": {"_gguf.py", "_tokenizer.py"},
+    "lfm2": {"_composition.py"},
+    "loopdvr": {
+        "_decoder.py",
+        "_detection.py",
+        "_encoder.py",
+        "_graph.py",
+        "_pose.py",
+        "reference.py",
+    },
+    "qwen35": {"_composition.py", "_gguf.py", "mtp.py"},
+    "qwen3_asr": {"_composition.py", "audio.py"},
+    "qwen4": {"_composition.py"},
+    "voice_isolator": {"_composition.py", "audio.py"},
+    "zonos3": {"streaming.py"},
+}
+IMAGE_MODEL_PACKAGES = {
+    "qwen_image_2_1",
+    "flux_3_image_klein",
+    "moss_image_sft",
+}
+
+
+def test_model_packages_use_the_canonical_file_layout():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "src" / "akas" / "models"
+    packages = sorted(
+        path
+        for path in root.iterdir()
+        if path.is_dir()
+        and (path / "__init__.py").exists()
+        and not path.name.startswith("_")
+    )
+    assert packages
+    for package in packages:
+        files = {path.name for path in package.glob("*.py")}
+        assert CANONICAL_MODEL_FILES <= files, (
+            f"{package.name} is missing {sorted(CANONICAL_MODEL_FILES - files)}"
+        )
+        allowed = (
+            set()
+            if package.name in IMAGE_MODEL_PACKAGES
+            else LEGACY_MODEL_EXTRA_FILES.get(package.name, set())
+        )
+        assert files <= CANONICAL_MODEL_FILES | allowed, (
+            f"{package.name} has non-canonical modules: "
+            f"{sorted(files - CANONICAL_MODEL_FILES - allowed)}"
+        )
