@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -28,35 +27,24 @@ write_inputs = _runtime.write_inputs
 write_metadata = _runtime.write_metadata
 GGUFWeights = _weights.GGUFWeights
 SafetensorsWeights = _weights.SafetensorsWeights
-from akas.models.flux_3_image_klein.denoiser import denoiser_graph
-from akas.models.flux_3_image_klein.sampler import sigmas
-from akas.models.flux_3_image_klein.text import (
+from akas.models.flux_3_image_klein._denoiser import denoiser_graph
+from akas.models.flux_3_image_klein._sampler import sigmas
+from akas.models.flux_3_image_klein._text import (
     TAPS,
     context_length,
     pad_ids,
     text_graph,
     token_ids,
 )
-from akas.models.flux_3_image_klein.vae import vae_graph
-
-
-@dataclass(frozen=True)
-class ModelSpec:
-    denoiser: Path
-    text: Path
-    vae: Path
-    id: str = "flux-3-image-klein"
-
-
-@dataclass(frozen=True)
-class Request:
-    prompt: str = "a lovely cat holding a sign that says 'hello'"
-    seed: int = 42
-    steps: int = 16
-
-
-def _text_sources(spec, directory):
-    return (GGUFWeights(spec.text), derived(directory))
+from akas.models.flux_3_image_klein._vae import vae_graph
+from akas.models.flux_3_image_klein.weights import (
+    denoiser_sources,
+    denoiser_weights as make_denoiser_weights,
+    text_sources,
+    text_weights as make_text_weights,
+    vae_sources,
+    vae_weights as make_vae_weights,
+)
 
 
 def compile_model(spec, resolution, request, out, *, search=False):
@@ -64,12 +52,12 @@ def compile_model(spec, resolution, request, out, *, search=False):
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    text_weights = GGUFWeights(spec.text)
-    real_ids = token_ids(text_weights, request.prompt)
+    text_source = make_text_weights(spec)
+    real_ids = token_ids(text_source, request.prompt)
     real_tokens = len(real_ids)
     ids = pad_ids(real_ids)
     context_tokens = context_length(real_tokens)
-    graph, _ = text_graph(text_weights, ids, real_tokens=real_tokens)
+    graph, _ = text_graph(text_source, ids, real_tokens=real_tokens)
     produce(
         graph,
         out / "text",
@@ -78,9 +66,9 @@ def compile_model(spec, resolution, request, out, *, search=False):
         search=search,
     )
     save_derived(out / "text", graph)
-    denoiser_weights = GGUFWeights(spec.denoiser)
+    denoiser_source = make_denoiser_weights(spec)
     denoiser, output = denoiser_graph(
-        denoiser_weights, resolution, context_tokens, real_tokens
+        denoiser_source, resolution, context_tokens, real_tokens
     )
     denoiser.replace_buffer(output.name, role="output")
     produce(
@@ -93,7 +81,7 @@ def compile_model(spec, resolution, request, out, *, search=False):
     save_derived(out / "denoiser", denoiser)
     tiled_vae = resolution >= 2048
     vae = vae_graph(
-        SafetensorsWeights(spec.vae),
+        make_vae_weights(spec),
         1024 if tiled_vae else resolution,
         raw=tiled_vae,
     )
@@ -122,7 +110,7 @@ def compile_model(spec, resolution, request, out, *, search=False):
 
 
 def _run_text(spec, directory, ids, device):
-    sources = _text_sources(spec, directory)
+    sources = text_sources(spec, directory)
     weights = upload_weights(device, sources, directory)
     try:
         return run_once(
@@ -152,8 +140,8 @@ def generate(spec, bundle, request, *, device):
     bundle = Path(bundle)
     metadata = read_metadata(bundle)
     resolution = metadata["resolution"]
-    text_weights = GGUFWeights(spec.text)
-    ids = pad_ids(token_ids(text_weights, request.prompt))
+    text_source = make_text_weights(spec)
+    ids = pad_ids(token_ids(text_source, request.prompt))
     encoded = _run_text(spec, bundle / "text", ids, device)
     context = np.concatenate(
         [_pad_tap(encoded[f"hidden.{tap}"], metadata["context"]) for tap in TAPS],
@@ -161,7 +149,7 @@ def generate(spec, bundle, request, *, device):
     )
     weights = upload_weights(
         device,
-        (GGUFWeights(spec.denoiser), derived(bundle / "denoiser")),
+        denoiser_sources(spec, bundle / "denoiser"),
         bundle / "denoiser",
     )
     latent = latent_noise(
@@ -196,7 +184,7 @@ def generate(spec, bundle, request, *, device):
         return run_vae_tiled(
             bundle,
             device,
-            SafetensorsWeights(spec.vae),
+            make_vae_weights(spec),
             metadata["vae_tile"],
             {"latent": latent.reshape((resolution // 16, resolution // 16, 128))},
         )
@@ -204,22 +192,22 @@ def generate(spec, bundle, request, *, device):
         return run_vae_parts(
             bundle,
             device,
-            SafetensorsWeights(spec.vae),
+            make_vae_weights(spec),
             metadata["vae_parts"],
             {"latent": latent.reshape((resolution // 16, resolution // 16, 128))},
         )
-    vae_weights = upload_weights(
-        device, (SafetensorsWeights(spec.vae), derived(bundle / "vae")), bundle / "vae"
+    vae_source = upload_weights(
+        device, vae_sources(spec, bundle / "vae"), bundle / "vae"
     )
     try:
         return run_once(
             bundle / "vae",
             device,
-            vae_weights,
+            vae_source,
             {"latent": latent.reshape((resolution // 16, resolution // 16, 128))},
         )["image"]
     finally:
-        release_weights(vae_weights)
+        release_weights(vae_source)
 
 
 def _pad_tap(value, length):
