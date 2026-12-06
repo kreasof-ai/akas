@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from akas.models.diffusion import text_api
+from ._text_common import api as text_api
 
 _text = text_api()
 qwen3vl_text_graph = _text.qwen3vl_text_graph

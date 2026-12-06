@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from akas.graph import Graph
-from akas.models.diffusion import layers_api, vae_api, weights_api
+from ._layers import api as layers_api
+from ._vae_common import api as vae_api
+from ._weights_common import api as weights_api
 
 _layers = layers_api()
 _vae = vae_api()

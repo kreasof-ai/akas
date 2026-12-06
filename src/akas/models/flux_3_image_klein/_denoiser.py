@@ -5,12 +5,10 @@ from __future__ import annotations
 import numpy as np
 
 from akas.graph import Graph
-from akas.models.diffusion import (
-    denoise_api,
-    layers_api,
-    text_api,
-    weights_api,
-)
+from ._denoise_common import api as denoise_api
+from ._layers import api as layers_api
+from ._text_common import api as text_api
+from ._weights_common import api as weights_api
 
 _denoise = denoise_api()
 _layers = layers_api()

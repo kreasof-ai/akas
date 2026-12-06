@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from akas.models.diffusion.weights import (
+from ._weights_common import (
     ArrayWeights,
     GGUFWeights,
     upload_graph_weights,
@@ -92,13 +92,13 @@ def pad_context(value, length):
 
 
 def latent_noise(shape, seed):
-    from akas.models.diffusion.sampler import latent_noise as generate
+    from ._sampler_common import latent_noise as generate
 
     return generate(shape, seed)
 
 
 def euler_step(x, denoised, sigma, sigma_next):
-    from akas.models.diffusion.sampler import euler_step as step
+    from ._sampler_common import euler_step as step
 
     return step(x, denoised, sigma, sigma_next)
 

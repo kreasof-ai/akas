@@ -1,6 +1,6 @@
 """MOSS-Image-SFT native image generation."""
 
-from akas.models.diffusion import runtime_api
+from ._runtime import api as runtime_api
 from akas.models.moss_image_sft.config import ModelSpec, Request
 from akas.models.moss_image_sft.interface import compile_model, generate
 

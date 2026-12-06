@@ -1,6 +1,7 @@
 """Checkpoint sources for FLUX.3 Image Klein."""
 
-from akas.models.diffusion import runtime_api, weights_api
+from ._runtime import api as runtime_api
+from ._weights_common import api as weights_api
 
 _runtime = runtime_api()
 _weights = weights_api()

@@ -194,7 +194,7 @@ def compile_vae(graph, out, *, provider="cuda", target="sm_89", search=False, sp
     from pathlib import Path
 
     from akas.compilation.compile import produce
-    from akas.models.diffusion.runtime import api as runtime_api
+    from ._runtime import api as runtime_api
 
     save_derived = runtime_api().save_derived
 

@@ -6,7 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from akas.models.diffusion import partition_api, runtime_api, weights_api
+from ._partition import api as partition_api
+from ._runtime import api as runtime_api
+from ._weights_common import api as weights_api
 
 _partition = partition_api()
 _runtime = runtime_api()
@@ -28,10 +30,10 @@ write_metadata = _runtime.write_metadata
 GGUFWeights = _weights.GGUFWeights
 SafetensorsWeights = _weights.SafetensorsWeights
 pad_context = _runtime.pad_context
-from akas.models.qwen_image_2_1._denoiser import denoiser_graph
-from akas.models.qwen_image_2_1._sampler import sigmas
-from akas.models.qwen_image_2_1._text import context_length, text_graph, tokenize
-from akas.models.qwen_image_2_1._vae import vae_graph
+from ._denoiser import denoiser_graph
+from ._sampler import sigmas
+from ._text import context_length, text_graph, tokenize
+from ._vae import vae_graph
 from akas.models.qwen_image_2_1.weights import (
     denoiser_sources,
     denoiser_weights as make_denoiser_weights,

@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 
 from akas.graph import Graph
-from akas.models.diffusion.layers import Builder
-from akas.models.diffusion.weights import ArrayWeights
+from ._layers import Builder
+from ._weights_common import ArrayWeights
 
 
 def rope_tables(positions, axes_dim, theta, *, interleaved):

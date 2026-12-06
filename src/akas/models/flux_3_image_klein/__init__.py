@@ -1,6 +1,6 @@
 """FLUX.3 Image Klein native image generation."""
 
-from akas.models.diffusion import runtime_api
+from ._runtime import api as runtime_api
 from akas.models.flux_3_image_klein.config import ModelSpec, Request
 from akas.models.flux_3_image_klein.interface import compile_model, generate
 

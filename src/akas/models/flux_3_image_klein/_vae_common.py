@@ -186,7 +186,7 @@ def _raw_output(builder, x, *, name="raw"):
 def api():
     from types import SimpleNamespace
 
-    from akas.models.diffusion._flux2_norm import FLUX2_MEAN, FLUX2_STD
+    from ._flux2_norm import FLUX2_MEAN, FLUX2_STD
 
     return SimpleNamespace(
         input=_input,

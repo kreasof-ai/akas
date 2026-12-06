@@ -1,6 +1,7 @@
 """Checkpoint sources for MOSS-Image-SFT."""
 
-from akas.models.diffusion import runtime_api, weights_api
+from ._runtime import api as runtime_api
+from ._weights_common import api as weights_api
 from akas.models.qwen35 import Qwen35DenseCheckpoint
 
 _runtime = runtime_api()

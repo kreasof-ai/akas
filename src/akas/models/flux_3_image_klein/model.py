@@ -6,7 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from akas.models.diffusion import partition_api, runtime_api, weights_api
+from ._partition import api as partition_api
+from ._runtime import api as runtime_api
+from ._weights_common import api as weights_api
 
 _partition = partition_api()
 _runtime = runtime_api()
@@ -27,16 +29,16 @@ write_inputs = _runtime.write_inputs
 write_metadata = _runtime.write_metadata
 GGUFWeights = _weights.GGUFWeights
 SafetensorsWeights = _weights.SafetensorsWeights
-from akas.models.flux_3_image_klein._denoiser import denoiser_graph
-from akas.models.flux_3_image_klein._sampler import sigmas
-from akas.models.flux_3_image_klein._text import (
+from ._denoiser import denoiser_graph
+from ._sampler import sigmas
+from ._text import (
     TAPS,
     context_length,
     pad_ids,
     text_graph,
     token_ids,
 )
-from akas.models.flux_3_image_klein._vae import vae_graph
+from ._vae import vae_graph
 from akas.models.flux_3_image_klein.weights import (
     denoiser_sources,
     denoiser_weights as make_denoiser_weights,

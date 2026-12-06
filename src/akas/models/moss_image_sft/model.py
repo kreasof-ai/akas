@@ -6,7 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from akas.models.diffusion import partition_api, runtime_api, weights_api
+from ._partition import api as partition_api
+from ._runtime import api as runtime_api
+from ._weights_common import api as weights_api
 
 _partition = partition_api()
 _runtime = runtime_api()
@@ -27,15 +29,15 @@ write_inputs = _runtime.write_inputs
 write_metadata = _runtime.write_metadata
 GGUFWeights = _weights.GGUFWeights
 SafetensorsWeights = _weights.SafetensorsWeights
-from akas.models.moss_image_sft._denoiser import denoiser_graph
-from akas.models.moss_image_sft._sampler import sigmas
-from akas.models.moss_image_sft._text import (
+from ._denoiser import denoiser_graph
+from ._sampler import sigmas
+from ._text import (
     context_length,
     moss_text_graph,
     text_catalog,
     token_ids,
 )
-from akas.models.moss_image_sft._vae import vae_graph
+from ._vae import vae_graph
 from akas.models.moss_image_sft.weights import (
     denoiser_sources,
     denoiser_weights as make_denoiser_weights,

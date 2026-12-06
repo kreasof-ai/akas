@@ -1,6 +1,6 @@
 """Qwen-Image-2.1 native image generation."""
 
-from akas.models.diffusion import runtime_api
+from ._runtime import api as runtime_api
 from akas.models.qwen_image_2_1.config import ModelSpec, Request
 from akas.models.qwen_image_2_1.interface import compile_model, generate
 
