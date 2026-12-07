@@ -411,11 +411,135 @@ def _plot_native_stream(data, baseline, plt, output):
         plt.close(fig)
 
 
+def _plot_decision(
+    data,
+    vision,
+    plt,
+    output,
+    *,
+    title=None,
+    subtitle=None,
+    footer=None,
+):
+    """Render decision-forward throughput without autoregressive decode panels."""
+    from matplotlib.ticker import StrMethodFormatter
+
+    datasets = [("Text · 2048 tokens", data)]
+    if vision is not None:
+        datasets.append(("Vision · 1024² image + 128 tokens", vision))
+    series = (
+        ("akas", "bf16", "AKAS · BF16", "#0d9488", "o", "-"),
+        ("akas", "fp8", "AKAS · FP8", "#2563eb", "s", "-"),
+        ("onejev", "bf16", "OneJev · BF16", "#ea580c", "^", "--"),
+    )
+    fig, axes = plt.subplots(
+        1, len(datasets), figsize=(13 if len(datasets) == 2 else 8, 6.2)
+    )
+    if len(datasets) == 1:
+        axes = [axes]
+    for axis, (panel_title, report) in zip(axes, datasets, strict=True):
+        profiles = {
+            (profile["runtime"], profile.get("weight_format")): profile
+            for profile in report["profiles"]
+        }
+        for runtime, weight, label, color, marker, style in series:
+            profile = profiles.get((runtime, weight))
+            if profile is None:
+                continue
+            rows = sorted(
+                (
+                    row
+                    for row in profile["measurements"]
+                    if row.get("prefill_tok_s") is not None
+                ),
+                key=lambda row: row["batch"],
+            )
+            if not rows:
+                continue
+            batches = [row["batch"] for row in rows]
+            values = [row["prefill_tok_s"] for row in rows]
+            low = [
+                row["prefill_tok_s"]
+                - min(sample["prefill_tokens_per_second"] for sample in row["samples"])
+                for row in rows
+            ]
+            high = [
+                max(sample["prefill_tokens_per_second"] for sample in row["samples"])
+                - row["prefill_tok_s"]
+                for row in rows
+            ]
+            axis.errorbar(
+                batches,
+                values,
+                yerr=[low, high],
+                label=label,
+                color=color,
+                marker=marker,
+                linestyle=style,
+                linewidth=2.2,
+                markersize=5,
+                capsize=3,
+            )
+        axis.set_title(panel_title, loc="left", fontsize=14, fontweight="bold", pad=12)
+        axis.set_xscale("log", base=2)
+        axis.set_xticks([1, 4, 16, 64], ["1", "4", "16", "64"])
+        axis.set_xlabel("Concurrent requests (log scale)", labelpad=10)
+        axis.set_ylabel("Decision tokens / second")
+        axis.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+        _style_axis(axis)
+    fig.suptitle(
+        title or "Elephant-1 decision inference on NVIDIA L40S",
+        x=0.07,
+        y=0.97,
+        ha="left",
+        fontsize=23,
+        fontweight="bold",
+        color="#0f172a",
+    )
+    fig.text(
+        0.07,
+        0.895,
+        subtitle
+        or "BF16 and block-scaled FP8  ·  CUDA  ·  Non-autoregressive slot_lm readout  ·  December 7, 2026",
+        fontsize=11,
+        color="#475569",
+    )
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="lower left",
+        bbox_to_anchor=(0.06, 0.15),
+        ncol=len(series),
+        frameon=False,
+        columnspacing=2.5,
+    )
+    fig.text(
+        0.07,
+        0.045,
+        footer
+        or (
+            "One non-autoregressive decision forward per request · decision-forward-v1\n"
+            "Median and observed range of 3 measured requests after 1 warmup. "
+            "Higher is better; text and vision use separate compiled programs."
+        ),
+        fontsize=9,
+        color="#475569",
+        linespacing=1.5,
+    )
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.78, bottom=0.31, wspace=0.22)
+    try:
+        return _save(fig, output)
+    finally:
+        plt.close(fig)
+
+
 def plot(
     report=None,
     output=None,
     *,
     native_baseline=None,
+    decision_vision=None,
     title=None,
     subtitle=None,
     footer=None,
@@ -432,6 +556,9 @@ def plot(
 
     data = _load_report(report)
     speech = data.get("schema") == "akas.speech-report.v1"
+    decision = any(
+        profile.get("mode") == "decision" for profile in data.get("profiles", ())
+    )
     plt.rcParams.update(
         {
             "font.family": "DejaVu Sans",
@@ -452,6 +579,16 @@ def plot(
         return _plot_native_stream(data, _load_report(native_baseline), plt, output)
     if speech:
         return _plot_speech(data, plt, output)
+    if decision:
+        return _plot_decision(
+            data,
+            _load_report(decision_vision) if decision_vision is not None else None,
+            plt,
+            output,
+            title=title,
+            subtitle=subtitle,
+            footer=footer,
+        )
     fig, axes = plt.subplots(1, 2, figsize=(13, 6.2))
     series = (
         ("akas", akas_label or "AKAS · FP16 KV", "#2563eb", "o", "-"),
@@ -552,6 +689,11 @@ def main():
     parser.add_argument(
         "--native-baseline", type=Path, help="paired Zyphra speech report"
     )
+    parser.add_argument(
+        "--decision-vision",
+        type=Path,
+        help="vision decision report for a two-panel Elephant-style plot",
+    )
     parser.add_argument("--title", help="plot title for language-model reports")
     parser.add_argument("--subtitle", help="plot subtitle for language-model reports")
     parser.add_argument("--footer", help="plot footer for language-model reports")
@@ -564,6 +706,7 @@ def main():
         args.report_opt or args.report,
         args.output_opt or args.output,
         native_baseline=args.native_baseline,
+        decision_vision=args.decision_vision,
         title=args.title,
         subtitle=args.subtitle,
         footer=args.footer,
