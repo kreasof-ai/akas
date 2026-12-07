@@ -2067,3 +2067,56 @@ def relative_prefill_validation(kind, p, signature):
     return ValidationCase(
         values, {**values, "out": out.reshape(values["q"].shape)}, atol=2e-4, rtol=0.008
     )
+
+
+def block_bidirectional_validation(kind, p, signature):
+    """Independent reference for Elephant-1's per-row inclusive attention limit."""
+    import numpy as np
+    from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+    from akas.validation import ValidationCase, sample_arguments
+
+    def rounded(value):
+        return decode_bfloat16(encode_bfloat16(np.asarray(value, dtype="float32")))
+
+    values = sample_arguments(signature)
+    slots, chunk = (p["slots"], p["chunk"])
+    rows = slots * chunk
+    heads, kh, d, cap = (p["heads"], p["kv_heads"], p["d"], p["capacity"])
+    group = heads // kh
+    values["mapping"][:] = np.arange(slots, dtype="int32")[::-1]
+    starts = np.minimum(np.arange(slots) * 3, max(0, cap - chunk))
+    lengths = [
+        chunk if slot + 1 < slots else max(1, chunk - 1) for slot in range(slots)
+    ]
+    for slot, length in enumerate(lengths):
+        lo = slot * chunk
+        values["positions"][lo : lo + chunk] = starts[slot] + length - 1
+        values["lengths"][lo : lo + chunk] = 0
+        values["lengths"][lo : lo + length] = 1
+    expected = {name: value.copy() for name, value in values.items()}
+    for slot, length in enumerate(lengths):
+        request = int(values["mapping"][slot])
+        limit = int(starts[slot] + length)
+        keys = rounded(values["kc"][request, :, :limit]).astype("float64")
+        vals = rounded(values["vc"][request, :, :limit]).astype("float64")
+        for row in range(slot * chunk, slot * chunk + chunk):
+            if not values["lengths"][row]:
+                expected["out"][row] = 0
+                continue
+            q = rounded(values["q"][row]).astype("float64")
+            for head in range(heads):
+                cache_head = head // group
+                scores = keys[cache_head] @ q[head] * d**-0.5
+                probabilities = np.exp(scores - scores.max())
+                probabilities /= probabilities.sum()
+                value = probabilities @ vals[cache_head]
+                gate = rounded(
+                    values["proj"][row, head * 2 * d + d : head * 2 * d + 2 * d]
+                )
+                expected["out"][row, head * d : (head + 1) * d] = rounded(
+                    rounded(value) / (1 + np.exp(-gate))
+                )
+    return ValidationCase(values, expected)
+
+
+VALIDATIONS["attention_block"] = block_bidirectional_validation

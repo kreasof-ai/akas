@@ -1,0 +1,30 @@
+{
+  "schema": "akas.workload.v1",
+  "id": "decision-forward-v1",
+  "description": "Single-pass decision inference over one 2048-token text prompt per request; no autoregressive decode.",
+  "decision": true,
+  "batches": [
+    1,
+    4,
+    16,
+    64
+  ],
+  "prefix_tokens": [
+    2048
+  ],
+  "output_tokens": 1,
+  "cached_prefix_tokens": 0,
+  "early_eos": false,
+  "sampling": {
+    "temperature": 0
+  },
+  "prefix_cache": false,
+  "cpu_offload": false,
+  "timing": "Wall time for one forward decision per request. Prefill rate is total prompt tokens divided by the burst interval; there is no decode phase.",
+  "metrics": [
+    "prefill_tokens_per_second",
+    "forward_seconds",
+    "peak_vram_bytes"
+  ],
+  "microbatch": 4
+}

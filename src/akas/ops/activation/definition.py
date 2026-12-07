@@ -19,6 +19,9 @@ VALIDATIONS = {name: validation for name in ("swiglu", "swiglu_experts")}
 for _kind in ("column_bias", "gelu", "gelu_bias", "silu", "softplus_bias"):
     OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((-1,), ("out",))
     VALIDATIONS[_kind] = column_activation_validation
+for _kind in ("column_bias", "gelu"):
+    OUTPUT_ARGUMENTS.setdefault("bf16", {})[_kind] = OutputABI((-1,), ("out",))
+    OUTPUT_ARGUMENTS.setdefault("block-fp8", {})[_kind] = OutputABI((-1,), ("out",))
 IMPLEMENTATIONS = (
     Implementation(
         "swiglu",
@@ -140,6 +143,28 @@ IMPLEMENTATIONS += tuple(
     )
     for provider in ("cuda", "webgpu")
     for kind in ("column_bias", "gelu", "gelu_bias", "silu", "softplus_bias")
+)
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.activation.kernel",
+        "bf16",
+        provider="cuda",
+        factory="column_activation",
+        name="activation.bf16." + kind,
+    )
+    for kind in ("column_bias", "gelu")
+)
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.activation.kernel",
+        "block-fp8",
+        provider="cuda",
+        factory="column_activation",
+        name="activation.block_fp8." + kind,
+    )
+    for kind in ("column_bias", "gelu")
 )
 
 IMPLEMENTATIONS += tuple(

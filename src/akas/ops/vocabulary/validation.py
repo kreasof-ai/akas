@@ -74,7 +74,7 @@ def validation(kind, p, signature):
         )
         expected["predicted"][:] = np.where(values["active"] != 0, winners, -1)
         return ValidationCase(values, expected, rtol=0, atol=0)
-    if kind == "embedding":
+    if kind in ("embedding", "embedding_f32"):
         v, start = (p.get("v", p.get("vocab")), p.get("start", 0))
         token_name = "tokens" if "tokens" in values else "ids"
         values[token_name][:] = start + np.arange(r) % v

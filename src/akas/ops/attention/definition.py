@@ -645,7 +645,17 @@ def projected_workspace(graph, rows, config, *, prefix="", splits=None, gated=Tr
 
 
 def attend(
-    graph, x, weights, states, controls, *, config, prefix, context, dtype="bfloat16"
+    graph,
+    x,
+    weights,
+    states,
+    controls,
+    *,
+    config,
+    prefix,
+    context,
+    dtype="bfloat16",
+    attention_kind="attention",
 ):
     """Compose packed Q/K/V projection and mapped causal attention."""
     from akas.ops.linear.definition import project
@@ -685,7 +695,7 @@ def attend(
         query,
     )
     graph(
-        "attention",
+        attention_kind,
         parameters,
         query,
         *states,
@@ -735,6 +745,8 @@ for _contract in ("bf16", "block-fp8"):
             ),
         }
     )
+OUTPUT_ARGUMENTS["bf16"]["attention_block"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["block-fp8"]["attention_block"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS["bf16"].update(
     {
         "attention_qkv": lambda call: OutputABI(
@@ -750,6 +762,7 @@ OUTPUT_ARGUMENTS["bf16"].update(
 )
 OUTPUT_ARGUMENTS["block-fp8"].update(
     {
+        "attention_qkv": OUTPUT_ARGUMENTS["bf16"]["attention_qkv"],
         "attention_q": OutputABI((-1,), ("q",)),
         "attention_partial": OutputABI((-2, -1), ("out", "stats")),
         "attention_merge": OutputABI((-1,), ("out",)),
@@ -930,6 +943,38 @@ IMPLEMENTATIONS = (
         "bf16",
         factory="mapped_bf16",
         name="attention.cuda.bf16_batch",
+    ),
+    Implementation(
+        "attention_block",
+        "akas.ops.attention.cuda",
+        "bf16",
+        factory="block_bidirectional_bf16",
+        space=(
+            ("query_tile", (1, 2, 4, 8, 16, 32)),
+            ("key_rows", (32, 64, 128)),
+            ("threads", (64, 128, 256)),
+        ),
+        name="attention.cuda.bf16_block_bidirectional",
+    ),
+    Implementation(
+        "attention_qkv",
+        "akas.ops.attention.cuda",
+        "block-fp8",
+        accepts=lambda p: not is_quantized(p.get("kv_dtype", "bfloat16")),
+        factory="qkv_mapped_bf16",
+        name="attention.cuda.block_fp8_qkv_bf16",
+    ),
+    Implementation(
+        "attention_block",
+        "akas.ops.attention.cuda",
+        "block-fp8",
+        factory="block_bidirectional_bf16",
+        space=(
+            ("query_tile", (1, 2, 4, 8, 16, 32)),
+            ("key_rows", (32, 64, 128)),
+            ("threads", (64, 128, 256)),
+        ),
+        name="attention.cuda.block_fp8_block_bidirectional",
     ),
     Implementation(
         "attention_qkv",

@@ -37,6 +37,11 @@ OUTPUT_ARGUMENTS = {
 OUTPUT_ARGUMENTS["reference"].update(
     {"embedding": OutputABI((-1,), ("out",)), "argmax": OutputABI((1,), ("out",))}
 )
+OUTPUT_ARGUMENTS.setdefault("bf16", {})["embedding_f32"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS.setdefault("block-fp8", {})["embedding_f32"] = OutputABI(
+    (-1,), ("out",)
+)
+VALIDATIONS["embedding_f32"] = VALIDATIONS["embedding"]
 OUTPUT_ARGUMENTS["reference"]["dspark_block_embedding"] = OutputABI((-1,), ("out",))
 VALIDATIONS["dspark_block_embedding"] = dspark_block_embedding_validation
 IMPLEMENTATIONS = (
@@ -118,6 +123,20 @@ IMPLEMENTATIONS += (
         "bf16",
         factory="native_embedding",
         name="vocabulary.cuda.decode",
+    ),
+    Implementation(
+        "embedding_f32",
+        "akas.ops.vocabulary.kernel",
+        "bf16",
+        factory="embedding",
+        name="vocabulary.bf16.embedding_f32",
+    ),
+    Implementation(
+        "embedding_f32",
+        "akas.ops.vocabulary.kernel",
+        "block-fp8",
+        factory="embedding",
+        name="vocabulary.block_fp8.embedding_f32",
     ),
     Implementation(
         "argmax",

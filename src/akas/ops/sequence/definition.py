@@ -321,6 +321,8 @@ IMPLEMENTATIONS = (
 
 
 OUTPUT_ARGUMENTS["reference"]["block_limits"] = (-1,)
+OUTPUT_ARGUMENTS["bf16"]["block_limits"] = (-1,)
+OUTPUT_ARGUMENTS["block-fp8"]["block_limits"] = (-1,)
 VALIDATIONS["block_limits"] = block_limit_validation
 OUTPUT_ARGUMENTS["reference"]["decode_feedback"] = OutputABI(
     (2, 3, 4, 5), ("tokens", "positions", "active", "journal")
@@ -346,6 +348,24 @@ IMPLEMENTATIONS += tuple(
         name="sequence.block_limits",
     )
     for provider in ("cuda", "webgpu")
+)
+IMPLEMENTATIONS += (
+    Implementation(
+        "block_limits",
+        "akas.ops.sequence.kernel",
+        "bf16",
+        provider="cuda",
+        factory="block_limits",
+        name="sequence.block_limits.bf16",
+    ),
+    Implementation(
+        "block_limits",
+        "akas.ops.sequence.kernel",
+        "block-fp8",
+        provider="cuda",
+        factory="block_limits",
+        name="sequence.block_limits.block_fp8",
+    ),
 )
 
 IMPLEMENTATIONS += tuple(

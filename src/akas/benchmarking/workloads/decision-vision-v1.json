@@ -1,0 +1,33 @@
+{
+  "schema": "akas.workload.v1",
+  "id": "decision-vision-v1",
+  "description": "Single-pass decision inference over one 1024x1024 image plus 128 text tokens per request; no autoregressive decode.",
+  "decision": true,
+  "multimodal": true,
+  "image_size": 1024,
+  "image_tokens": 1024,
+  "batches": [
+    1,
+    4,
+    16,
+    64
+  ],
+  "prefix_tokens": [
+    1152
+  ],
+  "output_tokens": 1,
+  "cached_prefix_tokens": 0,
+  "early_eos": false,
+  "sampling": {
+    "temperature": 0
+  },
+  "prefix_cache": false,
+  "cpu_offload": false,
+  "timing": "Wall time for one vision-language decision per request. The 1152-token prompt is 1024 merged image tokens plus 128 text tokens; there is no decode phase.",
+  "metrics": [
+    "prefill_tokens_per_second",
+    "forward_seconds",
+    "peak_vram_bytes"
+  ],
+  "microbatch": 4
+}

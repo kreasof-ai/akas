@@ -27,7 +27,28 @@ _KINDS = (
     "vision_scaled_residual",
 )
 OUTPUT_ARGUMENTS = {"reference": {kind: OutputABI((-1,), ("out",)) for kind in _KINDS}}
+OUTPUT_ARGUMENTS["bf16"] = {
+    kind: OutputABI((-1,), ("out",)) for kind in ("vision_reindex", "vision_concat")
+}
+OUTPUT_ARGUMENTS["bf16"]["vision_attention"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["bf16"]["vision_qkv_rotary_bias"] = OutputABI(
+    (-3, -2, -1), ("q", "k", "v")
+)
+OUTPUT_ARGUMENTS["bf16"]["vision_bias_gelu_bf16"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["block-fp8"] = {
+    kind: OutputABI((-1,), ("out",)) for kind in ("vision_reindex", "vision_concat")
+}
+OUTPUT_ARGUMENTS["block-fp8"]["vision_attention"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["block-fp8"]["vision_qkv_rotary_bias"] = OutputABI(
+    (-3, -2, -1), ("q", "k", "v")
+)
+OUTPUT_ARGUMENTS["block-fp8"]["vision_bias_gelu_bf16"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["block-fp8"]["vision_bias_add"] = OutputABI((-1,), ("out",))
 VALIDATIONS = dict.fromkeys(_KINDS, validation)
+VALIDATIONS["vision_attention"] = validation
+VALIDATIONS["vision_qkv_rotary_bias"] = validation
+VALIDATIONS["vision_bias_gelu_bf16"] = validation
+VALIDATIONS["vision_bias_add"] = validation
 IMPLEMENTATIONS = tuple(
     Implementation(
         kind,
@@ -62,4 +83,111 @@ IMPLEMENTATIONS += tuple(
         space=(("threads", (128, 256, 64)),),
     )
     for provider in ("cuda", "webgpu")
+)
+
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.vision.kernel",
+        "bf16",
+        provider="cuda",
+        factory=kind.removeprefix("vision_"),
+        name=f"vision.bf16.{kind}",
+    )
+    for kind in ("vision_reindex", "vision_concat")
+)
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.vision.kernel",
+        "block-fp8",
+        provider="cuda",
+        factory=kind.removeprefix("vision_"),
+        name=f"vision.block_fp8.{kind}",
+    )
+    for kind in ("vision_reindex", "vision_concat")
+)
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "vision_attention",
+        "akas.ops.vision.kernel",
+        "bf16",
+        provider="cuda",
+        factory="attention",
+        defaults=(("block_m", 128), ("block_k", 32), ("threads", 128)),
+        semantic_keys=("r", "rows", "heads", "d", "padded_depth"),
+        space=(
+            ("block_m", (64, 128)),
+            ("block_k", (32, 64)),
+            ("threads", (128, 256)),
+        ),
+        name="vision.bf16.attention",
+    ),
+    Implementation(
+        "vision_attention",
+        "akas.ops.vision.kernel",
+        "block-fp8",
+        provider="cuda",
+        factory="attention",
+        defaults=(("block_m", 128), ("block_k", 32), ("threads", 128)),
+        semantic_keys=("r", "rows", "heads", "d", "padded_depth"),
+        space=(
+            ("block_m", (64, 128)),
+            ("block_k", (32, 64)),
+            ("threads", (128, 256)),
+        ),
+        name="vision.block_fp8.attention",
+    ),
+)
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "vision_qkv_rotary_bias",
+        "akas.ops.vision.kernel",
+        "bf16",
+        provider="cuda",
+        factory="qkv_rotary_bias",
+        name="vision.bf16.qkv_rotary_bias",
+    ),
+    Implementation(
+        "vision_bias_gelu_bf16",
+        "akas.ops.vision.kernel",
+        "bf16",
+        provider="cuda",
+        factory="bias_gelu_bf16",
+        name="vision.bf16.bias_gelu",
+    ),
+    Implementation(
+        "vision_bias_add",
+        "akas.ops.vision.kernel",
+        "bf16",
+        provider="cuda",
+        factory="bias_add",
+        name="vision.bf16.bias_add",
+    ),
+    Implementation(
+        "vision_qkv_rotary_bias",
+        "akas.ops.vision.kernel",
+        "block-fp8",
+        provider="cuda",
+        factory="qkv_rotary_bias",
+        name="vision.block_fp8.qkv_rotary_bias",
+    ),
+    Implementation(
+        "vision_bias_gelu_bf16",
+        "akas.ops.vision.kernel",
+        "block-fp8",
+        provider="cuda",
+        factory="bias_gelu_bf16",
+        name="vision.block_fp8.bias_gelu",
+    ),
+    Implementation(
+        "vision_bias_add",
+        "akas.ops.vision.kernel",
+        "block-fp8",
+        provider="cuda",
+        factory="bias_add",
+        name="vision.block_fp8.bias_add",
+    ),
 )

@@ -178,6 +178,12 @@ ROW_INDEPENDENT += ("affine_layer_norm",)
 REWRITES = (fuse_residual_normalization,)
 OUTPUT_ARGUMENTS = {"reference": {"rms": (-1,), "add_rms": (2, -1)}}
 OUTPUT_ARGUMENTS["reference"]["affine_layer_norm"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS.setdefault("bf16", {})["affine_layer_norm"] = OutputABI(
+    (-1,), ("out",)
+)
+OUTPUT_ARGUMENTS.setdefault("block-fp8", {})["affine_layer_norm"] = OutputABI(
+    (-1,), ("out",)
+)
 VALIDATIONS["affine_layer_norm"] = layer_norm_validation
 for _contract in ("reference", "packed", "packed-baseline", "bf16", "block-fp8"):
     OUTPUT_ARGUMENTS.setdefault(_contract, {}).update(
@@ -473,6 +479,24 @@ IMPLEMENTATIONS += tuple(
         factory="affine_layer_norm",
     )
     for provider in ("cuda", "webgpu")
+)
+IMPLEMENTATIONS += (
+    Implementation(
+        "affine_layer_norm",
+        "akas.ops.normalization.kernel",
+        "bf16",
+        provider="cuda",
+        factory="affine_layer_norm",
+        name="normalization.bf16.affine_layer_norm",
+    ),
+    Implementation(
+        "affine_layer_norm",
+        "akas.ops.normalization.kernel",
+        "block-fp8",
+        provider="cuda",
+        factory="affine_layer_norm",
+        name="normalization.block_fp8.affine_layer_norm",
+    ),
 )
 
 IMPLEMENTATIONS += (

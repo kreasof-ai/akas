@@ -163,10 +163,11 @@ class Batch:
         if not use_feedback or getattr(self, "_feedback_state", None) != cur_state:
             self.prepare(slots, sequences, positions)
         self.forward.run()
-        result = [
-            int(value)
-            for value in self.forward.buffers[self.prediction].to_numpy()[: len(slots)]
-        ]
+        values = self.forward.buffers[self.prediction].to_numpy()[: len(slots)]
+        if values.dtype == np.int32:
+            result = [int(value) for value in values]
+        else:
+            result = values.tolist()
         if use_feedback:
             self._feedback_state = (
                 tuple(slots),

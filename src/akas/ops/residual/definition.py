@@ -67,6 +67,14 @@ IMPLEMENTATIONS = (
         factory="add",
         name="residual.cuda.bf16",
     ),
+    Implementation(
+        "add",
+        "akas.ops.residual.kernel",
+        "block-fp8",
+        provider="cuda",
+        factory="add",
+        name="residual.cuda.block_fp8",
+    ),
 )
 
 IMPLEMENTATIONS += tuple(

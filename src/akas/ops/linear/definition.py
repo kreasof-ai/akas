@@ -965,9 +965,9 @@ IMPLEMENTATIONS = (
         "akas.ops.linear.cuda",
         "bf16",
         space=(
-            ("m", (16, 32, 64)),
-            ("n", (64, 128)),
-            ("bk", (128, 256)),
+            ("m", (16, 32, 64, 128, 256)),
+            ("n", (64, 128, 256)),
+            ("bk", (32, 64, 128, 256)),
             ("threads", (128, 256)),
         ),
         semantic_keys=("r", "k", "o", "parts"),
@@ -980,6 +980,27 @@ IMPLEMENTATIONS = (
         "bf16",
         factory="split",
         name="linear.cuda.split",
+    ),
+    Implementation(
+        "split_linear",
+        "akas.ops.linear.cuda",
+        "block-fp8",
+        space=(
+            ("m", (16, 32, 64, 128, 256)),
+            ("n", (64, 128, 256)),
+            ("bk", (32, 64, 128, 256)),
+            ("threads", (128, 256)),
+        ),
+        semantic_keys=("r", "k", "o", "parts"),
+        factory="partial",
+        name="linear.cuda.block_fp8_split",
+    ),
+    Implementation(
+        "split_merge",
+        "akas.ops.linear.cuda",
+        "block-fp8",
+        factory="split",
+        name="linear.cuda.block_fp8_split_merge",
     ),
     Implementation(
         "linear",
@@ -1362,7 +1383,7 @@ IMPLEMENTATIONS = (
         variant="tiled-decode",
         semantic_keys=("r", "k", "o"),
         space=(
-            ("m", (16, 32, 64, 128)),
+            ("m", (16, 32, 64, 128, 256)),
             ("n", (32, 64, 128)),
             ("depth", (32, 64, 128)),
             ("stages", (1, 2, 3)),
@@ -1380,7 +1401,7 @@ IMPLEMENTATIONS = (
         variant="tiled-prefill",
         semantic_keys=("r", "k", "o"),
         space=(
-            ("m", (16, 32, 64, 128)),
+            ("m", (16, 32, 64, 128, 256)),
             ("n", (32, 64, 128)),
             ("depth", (32, 64, 128)),
             ("stages", (1, 2, 3)),
@@ -2250,6 +2271,24 @@ IMPLEMENTATIONS += (
 _floating_matmuls = floating_matmuls
 
 IMPLEMENTATIONS += (
+    Implementation(
+        "bf16_linear",
+        "akas.ops.linear.cuda",
+        "bf16",
+        phase="prefill",
+        priority=5,
+        variant="tiled-prefill",
+        semantic_keys=("r", "k", "o"),
+        space=(
+            ("m", (16, 32, 64, 128, 256)),
+            ("n", (32, 64, 128)),
+            ("depth", (32, 64, 128)),
+            ("stages", (1, 2, 3)),
+            ("threads", (128, 256)),
+        ),
+        factory="native_bf16_tiled",
+        name="linear.cuda.bf16:tiled-prefill",
+    ),
     Implementation(
         "bf16_linear",
         "akas.ops.linear.cuda",

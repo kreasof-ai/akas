@@ -529,3 +529,11 @@ def chunk_recurrent_int8_validation(kind, p, signature):
 
 
 VALIDATIONS["gdn_chunk_recurrent_int8"] = chunk_recurrent_int8_validation
+
+
+def tiled_conv_validation(kind, p, signature):
+    """The tiled prefill convolution shares the mapped convolution reference."""
+    return validation("gdn_conv", p, signature)
+
+
+VALIDATIONS["gdn_conv_tiled"] = tiled_conv_validation

@@ -101,6 +101,10 @@ def workload(value="standard-v1"):
             raise ValueError(f"workload {key} must contain positive integers")
         if len(set(values)) != len(values):
             raise ValueError(f"duplicate workload {key}")
+    if data.get("decision"):
+        if data.get("output_tokens") != 1:
+            raise ValueError("decision workload needs one forward pass per request")
+        return data
     if type(data.get("output_tokens")) is not int or data["output_tokens"] < 2:
         raise ValueError("workload needs at least two output tokens")
     for name in ("early_eos", "prefix_cache", "cpu_offload"):

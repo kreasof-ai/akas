@@ -54,7 +54,7 @@ def select_weight_format(model, runtime, requested=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "runtime", choices=("vllm", "sglang", "llama", "akas", "inworld")
+        "runtime", choices=("vllm", "sglang", "llama", "akas", "inworld", "onejev")
     )
     parser.add_argument("model", help="ID or alias from benchmarks/models")
     parser.add_argument("--models", type=Path, default=Path("benchmarks/models"))
@@ -89,6 +89,16 @@ def main():
         "--streaming",
         action="store_true",
         help="measure concurrent token arrival times",
+    )
+    parser.add_argument(
+        "--decision",
+        action="store_true",
+        help="measure one forward decision pass per request",
+    )
+    parser.add_argument(
+        "--multimodal",
+        action="store_true",
+        help="include the model's vision tower and a 1024x1024 image",
     )
     parser.add_argument(
         "--model-throughput-qualified",
@@ -167,7 +177,14 @@ def main():
         if record["status"] != "passed":
             raise SystemExit(1)
         return
-    native_text = args.runtime == "akas"
+    if args.decision:
+        if args.runtime not in ("akas", "onejev") or args.mtp or args.streaming:
+            parser.error("decision measurements require the AKAS or OneJev runtime")
+        if args.runtime == "akas" and (args.bundle is None or args.provider != "cuda"):
+            parser.error("AKAS decision measurements require CUDA and --bundle")
+        if args.runtime == "onejev" and args.bundle is not None:
+            parser.error("--bundle applies to AKAS decision measurements")
+    native_text = args.runtime == "akas" and not args.decision
     if native_text and (
         args.bundle is None
         or not args.streaming
@@ -180,10 +197,14 @@ def main():
         args.provider == "cpu"
         or args.binary is not None
         or args.reference_run
-        or (args.bundle is not None and not native_text)
+        or (
+            args.bundle is not None
+            and not native_text
+            and not (args.decision and args.runtime == "akas")
+        )
     ):
         parser.error("the selected backend or options require a speech model")
-    mode = "mtp" if args.mtp else "ar"
+    mode = "decision" if args.decision else "mtp" if args.mtp else "ar"
     if mode not in model["modes"]:
         parser.error("the model definition does not declare this generation mode")
     root = Path(__file__).resolve().parents[2]
@@ -202,7 +223,7 @@ def main():
     )
     python = (
         work / args.runtime / "bin/python"
-        if args.runtime not in ("llama", "akas")
+        if args.runtime not in ("llama", "akas", "onejev")
         else Path(sys.executable)
     )
     command = [
@@ -235,7 +256,7 @@ def main():
         checkpoint=str(checkpoint),
         mode=mode,
         provider=args.provider,
-        output_tokens=STANDARD["output_tokens"],
+        output_tokens=1 if args.decision else STANDARD["output_tokens"],
         shapes=[[1, 32], [4, 32], [1, 2048]],
         runtime_options=model.get("runtime_options", {}).get(args.runtime, {}),
         optimized=args.optimized,
@@ -244,7 +265,30 @@ def main():
         repeats=args.repeats or (3 if args.optimized else 1),
         deadline_seconds=args.seconds,
     )
-    if args.optimized or args.workload:
+    if args.decision:
+        from akas.benchmarking.workload import load
+
+        requested = load(
+            args.workload
+            or ("decision-vision-v1" if args.multimodal else "decision-forward-v1")
+        )
+        if not requested.get("decision") or requested["output_tokens"] != 1:
+            parser.error("decision workloads require one forward pass per request")
+        config.update(
+            shapes=[
+                [b, p] for b in requested["batches"] for p in requested["prefix_tokens"]
+            ],
+            output_tokens=1,
+            decision=True,
+            multimodal=args.multimodal,
+            image_size=int(requested.get("image_size", 1024)),
+            image_tokens=int(requested.get("image_tokens", 0)),
+            microbatch=int(requested.get("microbatch", 0)) or None,
+            definition=model.get("runtime_options", {})
+            .get("akas", {})
+            .get("definition"),
+        )
+    elif args.optimized or args.workload:
         from akas.optimization.context import workload
 
         requested = workload(args.workload or "standard-v1")
@@ -273,7 +317,7 @@ def main():
                 ["git", "-C", str(work / "llama.cpp"), "rev-parse", "HEAD"], text=True
             ).strip(),
         )
-    if native_text:
+    if native_text or (args.decision and args.runtime == "akas"):
         from akas.artifacts.read import read_program
         from tensor.runtime.cuda_target import matches_device
 
@@ -301,12 +345,14 @@ def main():
             name=gpu_name, uuid=gpu_uuid, driver=driver, memory_mib=int(memory_mib)
         ),
         purpose="comparison"
-        if native_text
+        if native_text or (args.decision and args.runtime == "akas")
         else "baseline"
         if args.optimized
         else "preflight",
         command=command,
-        protocol="client-stream-burst-v1"
+        protocol="decision-forward-v1"
+        if args.decision
+        else "client-stream-burst-v1"
         if native_text
         else "baseline-stream-burst-v1"
         if args.streaming
@@ -346,17 +392,25 @@ def main():
             kv_dtype=program["model_options"]["kv_dtype"],
             model_throughput_qualified=bool(args.model_throughput_qualified),
         )
+    if args.decision:
+        metadata.update(
+            decision=True,
+            multimodal=args.multimodal,
+            image_size=config["image_size"],
+            image_tokens=config["image_tokens"],
+        )
     if args.runtime == "llama":
         metadata["runtime_binary_sha256"] = digest(config["binary"])
     if runtime_sources:
         metadata["runtime_source"] = str(runtime_sources[args.runtime])
     if args.runtime not in ("llama", "akas"):
+        distribution = "qev" if args.runtime == "onejev" else args.runtime
         frozen = subprocess.check_output(
             [
                 str(python),
                 "-c",
                 "import importlib.metadata as m,json,hashlib,sys;d=m.distribution(sys.argv[1]);print(json.dumps(dict(versions={p.metadata['Name']:p.version for p in m.distributions()},record_sha256=hashlib.sha256(d.read_text('RECORD').encode()).hexdigest(),wheel=d.read_text('WHEEL'))))",
-                args.runtime,
+                distribution,
             ],
             text=True,
             env=worker_env,
@@ -382,7 +436,7 @@ def main():
     result = dict(schema="akas.benchmark.v1", metadata=metadata, results=[])
     process, status = None, "failed"
     try:
-        if native_text:
+        if native_text or (args.decision and args.runtime == "akas"):
             run.program(config["bundle"])
         with log.open("w") as output:
             process = subprocess.Popen(

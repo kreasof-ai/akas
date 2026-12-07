@@ -823,7 +823,11 @@ def collect(campaign, history):
             and candidate.get("completed_at")
             and candidate["status"] != "running"
             and candidate["metadata"].get("protocol")
-            in ("baseline-burst-v3", "baseline-stream-burst-v1")
+            in (
+                "baseline-burst-v3",
+                "baseline-stream-burst-v1",
+                "decision-forward-v1",
+            )
             and (candidate.get("completed_at") or candidate["started_at"])
             <= state["created_at"]
         ):
@@ -879,7 +883,11 @@ def collect(campaign, history):
             data = record(history, selected[key]) if key in selected else None
             if data and (
                 data["metadata"].get("protocol")
-                not in ("baseline-burst-v3", "baseline-stream-burst-v1")
+                not in (
+                    "baseline-burst-v3",
+                    "baseline-stream-burst-v1",
+                    "decision-forward-v1",
+                )
                 or (data.get("completed_at") or data["started_at"])
                 > state["created_at"]
             ):
@@ -3392,10 +3400,13 @@ def export_runs(
     lock = (
         read(baseline_lock) if isinstance(baseline_lock, (str, Path)) else baseline_lock
     )
+    baseline_runtimes = (
+        ("onejev",) if model["modes"] == ["decision"] else ("vllm", "sglang")
+    )
     baselines = [
         dict(runtime=runtime, provider="cuda", weight_format=weight, mode=mode)
         for runtime, weight, mode in itertools.product(
-            ("vllm", "sglang"), sorted(formats), model["modes"]
+            baseline_runtimes, sorted(formats), model["modes"]
         )
     ]
     if lock is not None:

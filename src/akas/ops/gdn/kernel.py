@@ -1422,3 +1422,104 @@ def restore(spec: KernelSpec, schedule: Mapping[str, object]):
         return state
 
     return compute
+
+
+def prefill_conv_tiled(spec, schedule):
+    """Time-tiled causal convolution for wide BF16 GDN projections.
+
+    The projection rows carry QKV, Z and gate coefficients; only the first
+    ``channels`` columns participate in the convolution, matching mapped_conv.
+    """
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    slots, chunk = p["slots"], p["chunk"]
+    rows, channels, projection = slots * chunk, p["channels"], p["projection"]
+    commit = p.get("commit", True)
+    tokens = p.get("tokens", 16)
+    columns = 128
+    if type(tokens) is not int or tokens < 3:
+        raise ValueError("prefill convolution tiles must span at least three tokens")
+
+    @kernel
+    def compute(
+        x: Tensor((rows, projection), "float32"),
+        w: Tensor((channels, 1, 4), "bfloat16"),
+        mapping: Tensor((slots,), "int32"),
+        lengths: Tensor((slots,), "int32"),
+        state: Tensor((slots, channels, 3), "float32"),
+    ) -> tuple[
+        Tensor((slots, channels, 3), "float32"), Tensor((rows, channels), "float32")
+    ]:
+        out = output((rows, channels), "float32")
+        with T.Kernel(
+            channels // columns, T.ceildiv(chunk, tokens), slots, threads=columns
+        ) as (
+            column_tile,
+            time_tile,
+            slot,
+        ):
+            request = mapping[slot]
+            for lane in T.Parallel(columns):
+                col = column_tile * columns + lane
+                base = slot * chunk
+                start = time_tile * tokens
+                h0 = T.alloc_var("float32")
+                h1 = T.alloc_var("float32")
+                h2 = T.alloc_var("float32")
+                if request >= 0:
+                    if start < lengths[slot]:
+                        if time_tile == 0:
+                            h0 = state[request, col, 0]
+                            h1 = state[request, col, 1]
+                            h2 = state[request, col, 2]
+                        else:
+                            h0 = T.cast(
+                                T.cast(x[base + start - 3, col], "bfloat16"),
+                                "float32",
+                            )
+                            h1 = T.cast(
+                                T.cast(x[base + start - 2, col], "bfloat16"),
+                                "float32",
+                            )
+                            h2 = T.cast(
+                                T.cast(x[base + start - 1, col], "bfloat16"),
+                                "float32",
+                            )
+                    else:
+                        h0 = 0
+                        h1 = 0
+                        h2 = 0
+                    for t in T.serial(tokens):
+                        token = start + t
+                        if token < chunk:
+                            if token < lengths[slot]:
+                                current = T.cast(
+                                    T.cast(x[base + token, col], "bfloat16"),
+                                    "float32",
+                                )
+                                value = T.alloc_var("float32")
+                                value = current * T.cast(w[col, 0, 3], "float32")
+                                value += h0 * T.cast(w[col, 0, 0], "float32")
+                                value += h1 * T.cast(w[col, 0, 1], "float32")
+                                value += h2 * T.cast(w[col, 0, 2], "float32")
+                                out[base + token, col] = T.cast(
+                                    value / (1 + T.exp(-value)), "bfloat16"
+                                )
+                                h0 = h1
+                                h1 = h2
+                                h2 = current
+                            else:
+                                out[base + token, col] = 0
+                    if commit and (time_tile == 0) and (lengths[slot] > 0):
+                        if lengths[slot] > tokens:
+                            end = base + T.min(lengths[slot], chunk)
+                            h0 = T.cast(T.cast(x[end - 3, col], "bfloat16"), "float32")
+                            h1 = T.cast(T.cast(x[end - 2, col], "bfloat16"), "float32")
+                            h2 = T.cast(T.cast(x[end - 1, col], "bfloat16"), "float32")
+                        state[request, col, 0] = h0
+                        state[request, col, 1] = h1
+                        state[request, col, 2] = h2
+        return state, out
+
+    return compute

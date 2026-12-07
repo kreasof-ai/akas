@@ -348,6 +348,8 @@ def gated_delta(
     verify=False,
     commit=None,
     dtype="bfloat16",
+    conv_kind="gdn_conv",
+    chunked=False,
 ):
     """Compose mapped recurrent mixing and its accepted-prefix replay journal."""
     from akas.ops.linear.definition import project
@@ -396,7 +398,7 @@ def gated_delta(
         recurrent,
     )
     graph(
-        "gdn_conv",
+        conv_kind,
         dict(
             common,
             channels=channels,
@@ -421,17 +423,61 @@ def gated_delta(
         weights[prefix + "A_log"],
         *(saved[name] for name in ("q", "k", "v", "g", "beta")),
     )
-    graph(
-        "gdn_scan",
-        dict(
-            common,
-            heads=config.value_heads,
-            d=config.key_dim,
-            tile=32,
-            **{"commit": False} if verify else {},
-        ),
-        *scan_args,
-    )
+    if chunked:
+        tile = 32
+        slots, chunk = common["slots"], common["chunk"]
+        tiles = (chunk + tile - 1) // tile
+        blocks = (slots, config.value_heads, tiles)
+        factors = {}
+        for name, shape, dtype_name in (
+            ("incoming_key", (*blocks, tile, config.key_dim), "float16"),
+            ("delta_value", (*blocks, tile, config.value_dim), "float16"),
+            ("incoming_query", (*blocks, tile, config.key_dim), "float16"),
+            ("outgoing_key", (*blocks, tile, config.key_dim), "float16"),
+            ("causal", (*blocks, tile, tile), "float16"),
+            ("decay", blocks, "float32"),
+        ):
+            factors[name] = graph.buffer(f"{prefix}{name}", shape, dtype_name)
+        graph(
+            "gdn_chunk_factors",
+            dict(
+                common,
+                heads=config.value_heads,
+                key=config.key_dim,
+                value=config.value_dim,
+                tile=tile,
+            ),
+            *(saved[name] for name in ("q", "k", "v", "g", "beta")),
+            controls["lengths"],
+            *factors.values(),
+        )
+        graph(
+            "gdn_chunk_recurrent",
+            dict(
+                common,
+                heads=config.value_heads,
+                key=config.key_dim,
+                value=config.value_dim,
+                tile=tile,
+            ),
+            *factors.values(),
+            controls["mapping"],
+            controls["lengths"],
+            matrix,
+            recurrent,
+        )
+    else:
+        graph(
+            "gdn_scan",
+            dict(
+                common,
+                heads=config.value_heads,
+                d=config.key_dim,
+                tile=32,
+                **{"commit": False} if verify else {},
+            ),
+            *scan_args,
+        )
     if verify:
         if commit is None:
             raise ValueError("verification needs a commit graph")
@@ -562,6 +608,22 @@ OUTPUT_ARGUMENTS = {
             (5,) if call.parameters.get("commit") is False else (4, 5),
             ("out",) if call.parameters.get("commit") is False else ("state", "out"),
         ),
+        "gdn_conv_tiled": lambda call: OutputABI(
+            (5,) if call.parameters.get("commit") is False else (4, 5),
+            ("out",) if call.parameters.get("commit") is False else ("state", "out"),
+        ),
+        "gdn_chunk_factors": OutputABI(
+            (5, 6, 7, 8, 9, 10),
+            (
+                "incoming_key",
+                "delta_value",
+                "incoming_query",
+                "outgoing_key",
+                "causal",
+                "decay",
+            ),
+        ),
+        "gdn_chunk_recurrent": OutputABI((-2, -1), ("state", "out")),
         "gdn_prepare": OutputABI((4, 5, 6, 7, 8), ("q", "k", "v", "g", "beta")),
         "gdn_scan": lambda call: OutputABI(
             (8,) if call.parameters.get("commit") is False else (7, 8),
@@ -642,6 +704,37 @@ IMPLEMENTATIONS = (
         name="gdn.cuda.bf16_batch",
     ),
     Implementation(
+        "gdn_conv_tiled",
+        "akas.ops.gdn.kernel",
+        "bf16",
+        phase="prefill",
+        factory="prefill_conv_tiled",
+        space=(("tokens", (16, 8, 32)),),
+        name="gdn.cuda.bf16_tiled_conv",
+    ),
+    Implementation(
+        "gdn_chunk_factors",
+        "akas.ops.gdn.cuda",
+        "bf16",
+        phase="prefill",
+        factory="chunk_factors",
+        space=(("threads", (128, 64, 256)), ("blocked_inverse", (True, False))),
+        name="gdn.cuda.bf16_chunk_factors",
+    ),
+    Implementation(
+        "gdn_chunk_recurrent",
+        "akas.ops.gdn.cuda",
+        "bf16",
+        phase="prefill",
+        factory="chunk_recurrent",
+        space=(
+            ("value_tile", (32, 16, 64)),
+            ("threads", (128, 64, 256)),
+            ("stages", (1, 2)),
+        ),
+        name="gdn.cuda.bf16_chunk_recurrent",
+    ),
+    Implementation(
         "gdn_prepare",
         "akas.ops.gdn.kernel",
         "bf16",
@@ -659,7 +752,7 @@ IMPLEMENTATIONS = (
         "gdn_scan",
         "akas.ops.gdn.kernel",
         "bf16",
-        space=(("tile", (32, 16, 64)),),
+        space=(("tile", (32, 16, 64, 8)),),
         semantic_keys=("slots", "chunk", "pool", "heads", "d", "commit"),
         factory="mapped_scan",
         name="gdn.cuda.bf16_batch",
@@ -732,6 +825,18 @@ IMPLEMENTATIONS = (
         space=(("tokens", (16, 8, 32)),),
         factory="tiled_prefill_conv",
         name="gdn.cuda.prefill:tiled-conv",
+    ),
+    Implementation(
+        "gdn_conv",
+        "akas.ops.gdn.cuda",
+        "block-fp8",
+        phase="prefill",
+        priority=20,
+        required=("slots", "chunk"),
+        accepts=lambda p: p.get("tiled", False),
+        space=(("tokens", (16, 8, 32)),),
+        factory="tiled_prefill_conv",
+        name="gdn.cuda.prefill:tiled-conv-selected",
     ),
     Implementation(
         "gdn_chunk_factors",

@@ -120,6 +120,39 @@ def _reference(kind, p, v):
         ].reshape(-1)
     if kind == "concat":
         return np.concatenate((x, v["y"]), axis=1)
+    if kind == "bias_gelu_bf16":
+        value = x + v["bias"]
+        if p.get("approximate", "tanh") == "tanh":
+            result = (
+                0.5
+                * value
+                * (1 + np.tanh(0.7978845608028654 * (value + 0.044715 * value**3)))
+            )
+        else:
+            from math import erf
+
+            result = 0.5 * value * (1 + np.vectorize(erf)(value * 0.7071067811865476))
+        from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+
+        return decode_bfloat16(encode_bfloat16(result.astype("float32")))
+    if kind == "bias_add":
+        return x + v["bias"] + v["residual"]
+    if kind == "attention":
+        patches, rows, heads, d = (p[k] for k in ("r", "rows", "heads", "d"))
+        qb = v["q"].reshape(rows, patches, heads, d).astype("float64")
+        kb = v["k"].reshape(rows, patches, heads, d).astype("float64")
+        vb = v["v"].reshape(rows, patches, heads, d).astype("float64")
+        result = np.empty_like(qb)
+        for batch in range(rows):
+            for head in range(heads):
+                scores = qb[batch, :, head] @ kb[batch, :, head].T * d**-0.5
+                probabilities = np.exp(scores - scores.max(axis=1, keepdims=True))
+                probabilities /= probabilities.sum(axis=1, keepdims=True)
+                result[batch, :, head] = probabilities @ vb[batch, :, head]
+        from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+
+        result = decode_bfloat16(encode_bfloat16(result.astype("float32")))
+        return result.reshape(-1)
     if kind == "unary":
         return _unary(x, p)
     if kind in ("resize", "depthwise", "sample"):
@@ -172,18 +205,49 @@ def _reference(kind, p, v):
 
 def validation(kind, p, signature):
     values = sample_arguments(signature)
-    if kind == "vision_qkv_rotary":
-        r, h, d = (p[name] for name in ("r", "h", "d"))
+    if kind in ("vision_qkv_rotary", "vision_qkv_rotary_bias"):
+        r = p["r"]
+        h = p.get("h", p.get("heads"))
+        d = p["d"]
         q, k, v = np.split(values["x"], 3, axis=-1)
+        if kind == "vision_qkv_rotary_bias":
+            bias = values["bias"]
+            q, k, v = (
+                q + bias[: h * d],
+                k + bias[h * d : 2 * h * d],
+                v + bias[2 * h * d :],
+            )
+
+        cosine = values["cosine" if "cosine" in values else "cos"]
+        sine = values["sine" if "sine" in values else "sin"]
+        if cosine.shape[-1] * 2 == d:
+            cosine = np.concatenate((cosine, cosine), axis=-1)
+            sine = np.concatenate((sine, sine), axis=-1)
 
         def rotate(x):
             x = x.reshape(r, h, d)
             a, b = np.split(x, 2, axis=-1)
             return (
-                x * values["cos"][:, None]
-                + np.concatenate((-b, a), axis=-1) * values["sin"][:, None]
+                x * cosine[:, None] + np.concatenate((-b, a), axis=-1) * sine[:, None]
             ).reshape(r, h * d)
 
+        if kind == "vision_qkv_rotary_bias":
+            from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+
+            def rounded(value):
+                return decode_bfloat16(encode_bfloat16(value.astype("float32")))
+
+            return ValidationCase(
+                values,
+                {
+                    **values,
+                    "q": rounded(rotate(q).reshape(-1)),
+                    "k": rounded(rotate(k).reshape(-1)),
+                    "v": rounded(v.reshape(-1)),
+                },
+                2e-3,
+                2e-3,
+            )
         return ValidationCase(
             values, {**values, "q": rotate(q), "k": rotate(k), "v": v}, 2e-4, 2e-5
         )
@@ -192,4 +256,6 @@ def validation(kind, p, signature):
     )
     expected = {key: value.copy() for key, value in values.items()}
     expected["out"][:] = result
+    if kind in ("vision_bias_gelu_bf16", "vision_attention"):
+        return ValidationCase(values, expected, rtol=2e-3, atol=2e-3)
     return ValidationCase(values, expected, rtol=2e-4, atol=2e-5)

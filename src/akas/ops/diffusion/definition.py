@@ -17,6 +17,10 @@ _KINDS = {
     "dup_up": OutputABI((-1,), ("out",)),
 }
 OUTPUT_ARGUMENTS = {"reference": _KINDS}
+OUTPUT_ARGUMENTS["bf16"] = {
+    kind: _KINDS[kind]
+    for kind in ("diffusion_attention", "diffusion_rope", "gelu_tanh")
+}
 IMPLEMENTATIONS = tuple(
     Implementation(
         kind,
@@ -27,4 +31,14 @@ IMPLEMENTATIONS = tuple(
         name=f"diffusion.cuda.{kind}",
     )
     for kind in _KINDS
+) + tuple(
+    Implementation(
+        kind,
+        "akas.ops.diffusion.kernel",
+        "bf16",
+        provider="cuda",
+        factory=kind,
+        name=f"diffusion.cuda.bf16.{kind}",
+    )
+    for kind in ("diffusion_attention", "diffusion_rope", "gelu_tanh")
 )

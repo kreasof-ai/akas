@@ -820,3 +820,226 @@ def refine_boxes(spec, schedule):
         return out
 
     return compute
+
+
+def attention(spec, schedule):
+    """Batched non-causal vision attention with internal head-channel padding."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    patches, rows, heads, d = (p[k] for k in ("r", "rows", "heads", "d"))
+    bm, bk, threads = (
+        p.get("block_m", 128),
+        p.get("block_k", 32),
+        p.get("threads", 128),
+    )
+    padded = p.get("padded_depth", 96)
+    scale = d**-0.5
+
+    @kernel
+    def compute(
+        q: Tensor((rows * patches * heads * d,), "bfloat16"),
+        k: Tensor((rows * patches * heads * d,), "bfloat16"),
+        v: Tensor((rows * patches * heads * d,), "bfloat16"),
+    ) -> Tensor((rows * patches * heads * d,), "bfloat16"):
+        out = output((rows * patches * heads * d,), "bfloat16")
+        with T.Kernel(T.ceildiv(patches, bm), rows * heads, threads=threads) as (
+            query_tile,
+            flat,
+        ):
+            batch, head = flat // heads, flat % heads
+            query = T.alloc_shared((bm, padded), "bfloat16")
+            keys = T.alloc_shared((bk, padded), "bfloat16")
+            values = T.alloc_shared((bk, padded), "bfloat16")
+            probabilities = T.alloc_shared((bm, bk), "bfloat16")
+            scores = T.alloc_fragment((bm, bk), "float32")
+            result = T.alloc_fragment((bm, padded), "float32")
+            maximum = T.alloc_fragment((bm,), "float32")
+            total = T.alloc_fragment((bm,), "float32")
+            tile_max = T.alloc_fragment((bm,), "float32")
+            tile_sum = T.alloc_fragment((bm,), "float32")
+            T.fill(maximum, -1e30)
+            T.clear(total)
+            T.clear(result)
+            for i, j in T.Parallel(bm, padded):
+                row = query_tile * bm + i
+                query[i, j] = T.if_then_else(
+                    (row < patches) & (j < d),
+                    T.cast(
+                        q[(batch * patches + row) * heads * d + head * d + j],
+                        "bfloat16",
+                    ),
+                    0,
+                )
+            T.sync_threads()
+            for tile in T.serial(T.ceildiv(patches, bk)):
+                key_start = tile * bk
+                for i, j in T.Parallel(bk, padded):
+                    row = key_start + i
+                    keys[i, j] = T.if_then_else(
+                        (row < patches) & (j < d),
+                        T.cast(
+                            k[(batch * patches + row) * heads * d + head * d + j],
+                            "bfloat16",
+                        ),
+                        0,
+                    )
+                    values[i, j] = T.if_then_else(
+                        (row < patches) & (j < d),
+                        T.cast(
+                            v[(batch * patches + row) * heads * d + head * d + j],
+                            "bfloat16",
+                        ),
+                        0,
+                    )
+                T.sync_threads()
+                T.gemm(query, keys, scores, transpose_B=True, clear_accum=True)
+                for i, j in T.Parallel(bm, bk):
+                    query_row, key_row = query_tile * bm + i, key_start + j
+                    scores[i, j] = T.if_then_else(
+                        (query_row < patches) & (key_row < patches),
+                        scores[i, j] * scale,
+                        -1e30,
+                    )
+                T.copy(maximum, tile_max)
+                T.reduce_max(scores, maximum, dim=1, clear=False)
+                for i in T.Parallel(bm):
+                    tile_max[i] = T.exp2(
+                        (tile_max[i] - maximum[i]) * 1.4426950408889634
+                    )
+                    total[i] = total[i] * tile_max[i]
+                for i, j in T.Parallel(bm, bk):
+                    scores[i, j] = T.exp2(
+                        (scores[i, j] - maximum[i]) * 1.4426950408889634
+                    )
+                    probabilities[i, j] = T.cast(scores[i, j], "bfloat16")
+                T.reduce_sum(scores, tile_sum, dim=1)
+                for i in T.Parallel(bm):
+                    total[i] = total[i] + tile_sum[i]
+                for i, j in T.Parallel(bm, padded):
+                    result[i, j] = result[i, j] * tile_max[i]
+                T.gemm(probabilities, values, result)
+                T.sync_threads()
+            for i, j in T.Parallel(bm, d):
+                row = query_tile * bm + i
+                if row < patches:
+                    out[(batch * patches + row) * heads * d + head * d + j] = (
+                        result[i, j] / total[i]
+                    )
+        return out
+
+    return compute
+
+
+def qkv_rotary_bias(spec, schedule):
+    """Split a fused QKV projection, add bias and apply axial vision RoPE."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    r, heads, d = (p[k] for k in ("r", "heads", "d"))
+    width = heads * d
+    pairs = d // 2
+
+    @kernel
+    def compute(
+        x: Tensor((r, 3 * width), "float32"),
+        bias: Tensor((3 * width,), "float32"),
+        cosine: Tensor((r, pairs), "float32"),
+        sine: Tensor((r, pairs), "float32"),
+    ) -> tuple[
+        Tensor((r * width,), "bfloat16"),
+        Tensor((r * width,), "bfloat16"),
+        Tensor((r * width,), "bfloat16"),
+    ]:
+        q = output((r * width,), "bfloat16")
+        k = output((r * width,), "bfloat16")
+        v = output((r * width,), "bfloat16")
+        with T.Kernel(r, heads, threads=64) as (row, head):
+            for j in T.Parallel(d):
+                qv = x[row, head * d + j] + bias[head * d + j]
+                kv = x[row, width + head * d + j] + bias[width + head * d + j]
+                vv = x[row, 2 * width + head * d + j] + bias[2 * width + head * d + j]
+                if j < pairs:
+                    q_right = x[row, head * d + j + pairs] + bias[head * d + j + pairs]
+                    k_right = (
+                        x[row, width + head * d + j + pairs]
+                        + bias[width + head * d + j + pairs]
+                    )
+                    c, s = cosine[row, j], sine[row, j]
+                    q[row * width + head * d + j] = qv * c - q_right * s
+                    k[row * width + head * d + j] = kv * c - k_right * s
+                else:
+                    q_left = x[row, head * d + j - pairs] + bias[head * d + j - pairs]
+                    k_left = (
+                        x[row, width + head * d + j - pairs]
+                        + bias[width + head * d + j - pairs]
+                    )
+                    c, s = cosine[row, j - pairs], sine[row, j - pairs]
+                    q[row * width + head * d + j] = q_left * s + qv * c
+                    k[row * width + head * d + j] = k_left * s + kv * c
+                v[row * width + head * d + j] = vv
+        return q, k, v
+
+    return compute
+
+
+def bias_gelu_bf16(spec, schedule):
+    """Fused bias and GELU followed by one BF16 rounding."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    r, c = (p[k] for k in ("r", "c"))
+    approximate = p.get("approximate", "tanh")
+
+    @kernel
+    def compute(x: Tensor((r, c), "float32"), bias: Tensor((c,), "float32")) -> Tensor(
+        (r, c), "bfloat16"
+    ):
+        out = output((r, c), "bfloat16")
+        with T.Kernel(r, T.ceildiv(c, 256), threads=256) as (row, tile):
+            for lane in T.Parallel(256):
+                col = tile * 256 + lane
+                if col < c:
+                    value = x[row, col] + bias[col]
+                    if approximate == "tanh":
+                        value = (
+                            0.5
+                            * value
+                            * (
+                                1
+                                + T.tanh(
+                                    0.7978845608028654
+                                    * (value + 0.044715 * value * value * value)
+                                )
+                            )
+                        )
+                    else:
+                        value = 0.5 * value * (1 + T.erf(value * 0.7071067811865476))
+                    out[row, col] = value
+        return out
+
+    return compute
+
+
+def bias_add(spec, schedule):
+    """Add a column bias and a float32 residual in one pass."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    r, c = (p[k] for k in ("r", "c"))
+
+    @kernel
+    def compute(
+        x: Tensor((r, c), "float32"),
+        bias: Tensor((c,), "float32"),
+        residual: Tensor((r, c), "float32"),
+    ) -> Tensor((r, c), "float32"):
+        out = output((r, c), "float32")
+        with T.Kernel(r, T.ceildiv(c, 256), threads=256) as (row, tile):
+            for lane in T.Parallel(256):
+                col = tile * 256 + lane
+                if col < c:
+                    out[row, col] = x[row, col] + bias[col] + residual[row, col]
+        return out
+
+    return compute
