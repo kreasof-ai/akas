@@ -4,6 +4,8 @@ Each report contains the full requested matrix, all available AKAS and baseline 
 
 | Started UTC | Workload | Source | Qualified AKAS | Qualified baselines | Report |
 | --- | --- | --- | ---: | ---: | --- |
+| 2026-12-07T01:11:28.698273Z | decision-vision-v1 | `e9a4cc1fa1cfcfe0199b878e24290327df2a50e9` | 0/2 | 1/2 | [full tables](https://github.com/kreasof-ai/akas/blob/0a336aaae67fdfd6f688cda7dee78989ee36fd5a/benchmarks/reports/20261207T011128Z-f871093b36eb/README.md) |
+| 2026-12-07T01:05:34.029355Z | decision-forward-v1 | `e9a4cc1fa1cfcfe0199b878e24290327df2a50e9` | 0/2 | 1/2 | [full tables](https://github.com/kreasof-ai/akas/blob/0a336aaae67fdfd6f688cda7dee78989ee36fd5a/benchmarks/reports/20261207T010534Z-bb2f492907c7/README.md) |
 | 2026-12-05T08:43:26.322695Z | concurrent-prefill-v1 | `None` | 1/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/98eba0ab418b4cea933adc8c118d9005dd1a7ebf/benchmarks/reports/20261205T084326Z-ae1b049d4138/README.md) |
 | 2026-12-05T08:15:22.110632Z | concurrent-prefill-v1 | `None` | 1/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/3e3a48b658a4a781719a425c1d80579c5d4a0dab/benchmarks/reports/20261205T081522Z-07fa06a96392/README.md) |
 | 2026-12-05T01:10:55.502122Z | concurrent-prefill-v1 | `None` | 0/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/7a21967cb66082e1e8bd385c7c4658b333457dd9/benchmarks/reports/20261205T011055Z-ac714660adac/README.md) |
