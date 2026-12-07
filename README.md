@@ -129,15 +129,19 @@ tower remain BF16. The text path reaches about **70–74% MFU** under
 `2 × 9.4B` parameter accounting; multimodal remains about **41–44%**.
 [Model package and decision interface](src/akas/models/elephant1/) ·
 [Benchmark declaration](benchmarks/models/elephant-1.json) ·
+[Text report](https://github.com/kreasof-ai/akas/blob/0a336aaae67fdfd6f688cda7dee78989ee36fd5a/benchmarks/reports/20261207T010534Z-bb2f492907c7/README.md) ·
+[Vision report](https://github.com/kreasof-ai/akas/blob/0a336aaae67fdfd6f688cda7dee78989ee36fd5a/benchmarks/reports/20261207T011128Z-f871093b36eb/README.md) ·
 [Retained run index](benchmarks/RESULTS.md)
 
 <details>
-<summary>Regenerate the plot from the retained reports</summary>
+<summary>Regenerate the plot from the benchmark archive</summary>
 
 ```sh
+text_report=$(uv run --no-sync python -m tools.benchmark_archive fetch reports 20261207T010534Z-bb2f492907c7)
+vision_report=$(uv run --no-sync python -m tools.benchmark_archive fetch reports 20261207T011128Z-f871093b36eb)
 uv run --no-sync python -m tools.plot_comparison \
-  build/elephant-1/retake-report-text/report.json \
-  --decision-vision build/elephant-1/retake-report-vision/report.json \
+  "$text_report/report.json" \
+  --decision-vision "$vision_report/report.json" \
   --out docs/assets/elephant-1/throughput.svg \
   --title 'Elephant-1 decision inference on NVIDIA L40S' \
   --subtitle 'BF16 and block-scaled FP8 weights  ·  CUDA  ·  2,048-token text / 1024² image + 128 tokens  ·  December 7, 2026' \
