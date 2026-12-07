@@ -1,0 +1,743 @@
+diff --git a/src/akas/ops/activation/definition.py b/src/akas/ops/activation/definition.py
+index 5b426da3..d9dc7369 100644
+--- a/src/akas/ops/activation/definition.py
++++ b/src/akas/ops/activation/definition.py
+@@ -19,6 +19,8 @@ VALIDATIONS = {name: validation for name in ("swiglu", "swiglu_experts")}
+ for _kind in ("column_bias", "gelu", "gelu_bias", "silu", "softplus_bias"):
+     OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((-1,), ("out",))
+     VALIDATIONS[_kind] = column_activation_validation
++for _kind in ("column_bias", "gelu"):
++    OUTPUT_ARGUMENTS.setdefault("bf16", {})[_kind] = OutputABI((-1,), ("out",))
+ IMPLEMENTATIONS = (
+     Implementation(
+         "swiglu",
+@@ -141,6 +143,17 @@ IMPLEMENTATIONS += tuple(
+     for provider in ("cuda", "webgpu")
+     for kind in ("column_bias", "gelu", "gelu_bias", "silu", "softplus_bias")
+ )
++IMPLEMENTATIONS += tuple(
++    Implementation(
++        kind,
++        "akas.ops.activation.kernel",
++        "bf16",
++        provider="cuda",
++        factory="column_activation",
++        name="activation.bf16." + kind,
++    )
++    for kind in ("column_bias", "gelu")
++)
+ 
+ IMPLEMENTATIONS += tuple(
+     Implementation(
+diff --git a/src/akas/ops/attention/cuda.py b/src/akas/ops/attention/cuda.py
+index f64a8934..1af4f190 100644
+--- a/src/akas/ops/attention/cuda.py
++++ b/src/akas/ops/attention/cuda.py
+@@ -4961,3 +4961,139 @@ def relative_decode_reuse_cache_tile(spec, schedule):
+         return out
+ 
+     return compute
++
++
++def block_bidirectional_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
++    """Mapped flash attention with a per-row inclusive attention limit.
++
++    Elephant-1 full-attention layers let a query read its whole token block.
++    ``positions`` therefore carries the block's last absolute key position for
++    each row, while ``lengths`` is the per-row live mask. Cache writes and
++    rotary phases keep their own absolute positions in ``attention_qkv``.
++    """
++    p = {**spec.parameters, **schedule}
++    import tilelang.language as T
++
++    r = p.get("r", 1)
++    slots, chunk, pool = (p.get("slots", r), p.get("chunk", 1), p.get("pool", 256))
++    rows = slots * chunk
++    heads, kh, d, cap = (p[n] for n in ("heads", "kv_heads", "d", "capacity"))
++    group = heads // kh
++    qt = min(chunk, 4)
++    qm = max(16, qt * group)
++    projection = 2 * heads * d + 2 * kh * d
++
++    @kernel
++    def compute(
++        q: Tensor((rows, heads, d), "bfloat16"),
++        kc: Tensor((pool, kh, cap, d), "bfloat16"),
++        vc: Tensor((pool, kh, cap, d), "bfloat16"),
++        proj: Tensor((rows, projection), "float32"),
++        mapping: Tensor((slots,), "int32"),
++        positions: Tensor((rows,), "int32"),
++        lengths: Tensor((rows,), "int32"),
++    ) -> Tensor((rows, heads * d), "bfloat16"):
++        out = output((rows, heads * d), "bfloat16")
++        with T.Kernel(slots, kh, T.ceildiv(chunk, qt), threads=128) as (
++            batch,
++            head,
++            qblock,
++        ):
++            request = mapping[batch]
++            query = T.alloc_shared((qm, d), "bfloat16")
++            key = T.alloc_shared((64, d), "bfloat16")
++            value = T.alloc_shared((64, d), "bfloat16")
++            prob = T.alloc_shared((qm, 64), "bfloat16")
++            scores = T.alloc_fragment((qm, 64), "float32")
++            result = T.alloc_fragment((qm, d), "float32")
++            maximum = T.alloc_fragment((qm,), "float32")
++            previous = T.alloc_fragment((qm,), "float32")
++            factor = T.alloc_fragment((qm,), "float32")
++            normalizer = T.alloc_fragment((qm,), "float32")
++            total = T.alloc_fragment((qm,), "float32")
++            for i, j in T.Parallel(qm, d):
++                row = batch * chunk + T.min(qblock * qt + i // group, chunk - 1)
++                query[i, j] = T.if_then_else(
++                    (i < qt * group)
++                    & (qblock * qt + i // group < chunk)
++                    & (lengths[row] != 0),
++                    q[row, head * group + i % group, j],
++                    0,
++                )
++            limit = T.alloc_var("int32")
++            limit = 0
++            for step in T.serial(qt):
++                row = batch * chunk + T.min(qblock * qt + step, chunk - 1)
++                limit = T.max(limit, positions[row])
++            count = T.min(limit + 1, cap)
++            T.clear(result)
++            T.clear(normalizer)
++            T.fill(maximum, -T.infinity("float32"))
++            for tile in T.serial(T.ceildiv(count, 64)):
++                for i, j in T.Parallel(64, d):
++                    pos = tile * 64 + i
++                    key[i, j] = T.if_then_else(
++                        pos < count, kc[request, head, T.min(pos, cap - 1), j], 0
++                    )
++                    value[i, j] = T.if_then_else(
++                        pos < count, vc[request, head, T.min(pos, cap - 1), j], 0
++                    )
++                T.gemm(query, key, scores, transpose_B=True, clear_accum=True)
++                T.copy(maximum, previous)
++                for i, j in T.Parallel(qm, 64):
++                    row = batch * chunk + T.min(qblock * qt + i // group, chunk - 1)
++                    visible = (
++                        (i < qt * group)
++                        & (qblock * qt + i // group < chunk)
++                        & (lengths[row] != 0)
++                        & (tile * 64 + j < count)
++                        & (tile * 64 + j <= positions[row])
++                    )
++                    scores[i, j] = T.if_then_else(
++                        visible,
++                        scores[i, j] * d ** (-0.5),
++                        -T.infinity("float32"),
++                    )
++                T.reduce_max(scores, maximum, dim=1, clear=False)
++                for i in T.Parallel(qm):
++                    factor[i] = T.if_then_else(
++                        previous[i] > -T.infinity("float32"),
++                        T.exp(previous[i] - maximum[i]),
++                        0,
++                    )
++                for i, j in T.Parallel(qm, 64):
++                    scores[i, j] = T.if_then_else(
++                        scores[i, j] > -T.infinity("float32"),
++                        T.exp(scores[i, j] - maximum[i]),
++                        0,
++                    )
++                T.reduce_sum(scores, total, dim=1)
++                for i in T.Parallel(qm):
++                    normalizer[i] = normalizer[i] * factor[i] + total[i]
++                for i, j in T.Parallel(qm, d):
++                    result[i, j] *= factor[i]
++                T.copy(scores, prob)
++                T.gemm(prob, value, result)
++            for i, j in T.Parallel(qt * group, d):
++                row = batch * chunk + qblock * qt + i // group
++                if qblock * qt + i // group < chunk:
++                    if lengths[row] != 0:
++                        gate = T.cast(
++                            T.cast(
++                                proj[row, (head * group + i % group) * 2 * d + d + j],
++                                "bfloat16",
++                            ),
++                            "float32",
++                        )
++                        value_out = T.cast(
++                            T.cast(result[i, j] / normalizer[i], "bfloat16"),
++                            "float32",
++                        )
++                        out[row, (head * group + i % group) * d + j] = value_out / (
++                            1 + T.exp(-gate)
++                        )
++                    else:
++                        out[row, (head * group + i % group) * d + j] = 0
++        return out
++
++    return compute
+diff --git a/src/akas/ops/attention/definition.py b/src/akas/ops/attention/definition.py
+index f0f2da35..f1858aa2 100644
+--- a/src/akas/ops/attention/definition.py
++++ b/src/akas/ops/attention/definition.py
+@@ -645,7 +645,17 @@ def projected_workspace(graph, rows, config, *, prefix="", splits=None, gated=Tr
+ 
+ 
+ def attend(
+-    graph, x, weights, states, controls, *, config, prefix, context, dtype="bfloat16"
++    graph,
++    x,
++    weights,
++    states,
++    controls,
++    *,
++    config,
++    prefix,
++    context,
++    dtype="bfloat16",
++    attention_kind="attention",
+ ):
+     """Compose packed Q/K/V projection and mapped causal attention."""
+     from akas.ops.linear.definition import project
+@@ -685,7 +695,7 @@ def attend(
+         query,
+     )
+     graph(
+-        "attention",
++        attention_kind,
+         parameters,
+         query,
+         *states,
+@@ -735,6 +745,7 @@ for _contract in ("bf16", "block-fp8"):
+             ),
+         }
+     )
++OUTPUT_ARGUMENTS["bf16"]["attention_block"] = OutputABI((-1,), ("out",))
+ OUTPUT_ARGUMENTS["bf16"].update(
+     {
+         "attention_qkv": lambda call: OutputABI(
+@@ -931,6 +942,13 @@ IMPLEMENTATIONS = (
+         factory="mapped_bf16",
+         name="attention.cuda.bf16_batch",
+     ),
++    Implementation(
++        "attention_block",
++        "akas.ops.attention.cuda",
++        "bf16",
++        factory="block_bidirectional_bf16",
++        name="attention.cuda.bf16_block_bidirectional",
++    ),
+     Implementation(
+         "attention_qkv",
+         "akas.ops.attention.webgpu",
+diff --git a/src/akas/ops/attention/validation.py b/src/akas/ops/attention/validation.py
+index 45dc4043..ca17ebfb 100644
+--- a/src/akas/ops/attention/validation.py
++++ b/src/akas/ops/attention/validation.py
+@@ -2067,3 +2067,54 @@ def relative_prefill_validation(kind, p, signature):
+     return ValidationCase(
+         values, {**values, "out": out.reshape(values["q"].shape)}, atol=2e-4, rtol=0.008
+     )
++
++
++def block_bidirectional_validation(kind, p, signature):
++    """Independent reference for Elephant-1's per-row inclusive attention limit."""
++    import numpy as np
++    from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
++    from akas.validation import ValidationCase, sample_arguments
++
++    def rounded(value):
++        return decode_bfloat16(encode_bfloat16(np.asarray(value, dtype="float32")))
++
++    values = sample_arguments(signature)
++    slots, chunk = (p["slots"], p["chunk"])
++    rows = slots * chunk
++    heads, kh, d, cap = (p["heads"], p["kv_heads"], p["d"], p["capacity"])
++    group = heads // kh
++    values["mapping"][:] = np.arange(slots, dtype="int32")[::-1]
++    starts = np.minimum(np.arange(slots) * 3, max(0, cap - chunk))
++    lengths = [chunk if slot + 1 < slots else max(1, chunk - 1) for slot in range(slots)]
++    for slot, length in enumerate(lengths):
++        lo = slot * chunk
++        values["positions"][lo : lo + chunk] = starts[slot] + length - 1
++        values["lengths"][lo : lo + chunk] = 0
++        values["lengths"][lo : lo + length] = 1
++    expected = {name: value.copy() for name, value in values.items()}
++    for slot, length in enumerate(lengths):
++        request = int(values["mapping"][slot])
++        limit = int(starts[slot] + length)
++        keys = rounded(values["kc"][request, :, :limit]).astype("float64")
++        vals = rounded(values["vc"][request, :, :limit]).astype("float64")
++        for row in range(slot * chunk, slot * chunk + chunk):
++            if not values["lengths"][row]:
++                expected["out"][row] = 0
++                continue
++            q = rounded(values["q"][row]).astype("float64")
++            for head in range(heads):
++                cache_head = head // group
++                scores = keys[cache_head] @ q[head] * d**-0.5
++                probabilities = np.exp(scores - scores.max())
++                probabilities /= probabilities.sum()
++                value = probabilities @ vals[cache_head]
++                gate = rounded(
++                    values["proj"][row, head * 2 * d + d : head * 2 * d + 2 * d]
++                )
++                expected["out"][row, head * d : (head + 1) * d] = rounded(
++                    rounded(value) / (1 + np.exp(-gate))
++                )
++    return ValidationCase(values, expected)
++
++
++VALIDATIONS["attention_block"] = block_bidirectional_validation
+diff --git a/src/akas/ops/diffusion/definition.py b/src/akas/ops/diffusion/definition.py
+index 90aec002..61bf6e06 100644
+--- a/src/akas/ops/diffusion/definition.py
++++ b/src/akas/ops/diffusion/definition.py
+@@ -17,6 +17,10 @@ _KINDS = {
+     "dup_up": OutputABI((-1,), ("out",)),
+ }
+ OUTPUT_ARGUMENTS = {"reference": _KINDS}
++OUTPUT_ARGUMENTS["bf16"] = {
++    kind: _KINDS[kind]
++    for kind in ("diffusion_attention", "diffusion_rope", "gelu_tanh")
++}
+ IMPLEMENTATIONS = tuple(
+     Implementation(
+         kind,
+@@ -27,4 +31,14 @@ IMPLEMENTATIONS = tuple(
+         name=f"diffusion.cuda.{kind}",
+     )
+     for kind in _KINDS
++) + tuple(
++    Implementation(
++        kind,
++        "akas.ops.diffusion.kernel",
++        "bf16",
++        provider="cuda",
++        factory=kind,
++        name=f"diffusion.cuda.bf16.{kind}",
++    )
++    for kind in ("diffusion_attention", "diffusion_rope", "gelu_tanh")
+ )
+diff --git a/src/akas/ops/normalization/definition.py b/src/akas/ops/normalization/definition.py
+index aebe049f..d9ee8cba 100644
+--- a/src/akas/ops/normalization/definition.py
++++ b/src/akas/ops/normalization/definition.py
+@@ -178,6 +178,7 @@ ROW_INDEPENDENT += ("affine_layer_norm",)
+ REWRITES = (fuse_residual_normalization,)
+ OUTPUT_ARGUMENTS = {"reference": {"rms": (-1,), "add_rms": (2, -1)}}
+ OUTPUT_ARGUMENTS["reference"]["affine_layer_norm"] = OutputABI((-1,), ("out",))
++OUTPUT_ARGUMENTS.setdefault("bf16", {})["affine_layer_norm"] = OutputABI((-1,), ("out",))
+ VALIDATIONS["affine_layer_norm"] = layer_norm_validation
+ for _contract in ("reference", "packed", "packed-baseline", "bf16", "block-fp8"):
+     OUTPUT_ARGUMENTS.setdefault(_contract, {}).update(
+@@ -474,6 +475,16 @@ IMPLEMENTATIONS += tuple(
+     )
+     for provider in ("cuda", "webgpu")
+ )
++IMPLEMENTATIONS += (
++    Implementation(
++        "affine_layer_norm",
++        "akas.ops.normalization.kernel",
++        "bf16",
++        provider="cuda",
++        factory="affine_layer_norm",
++        name="normalization.bf16.affine_layer_norm",
++    ),
++)
+ 
+ IMPLEMENTATIONS += (
+     Implementation(
+diff --git a/src/akas/ops/sequence/definition.py b/src/akas/ops/sequence/definition.py
+index 3dfe1a6a..f5266a31 100644
+--- a/src/akas/ops/sequence/definition.py
++++ b/src/akas/ops/sequence/definition.py
+@@ -321,6 +321,7 @@ IMPLEMENTATIONS = (
+ 
+ 
+ OUTPUT_ARGUMENTS["reference"]["block_limits"] = (-1,)
++OUTPUT_ARGUMENTS["bf16"]["block_limits"] = (-1,)
+ VALIDATIONS["block_limits"] = block_limit_validation
+ OUTPUT_ARGUMENTS["reference"]["decode_feedback"] = OutputABI(
+     (2, 3, 4, 5), ("tokens", "positions", "active", "journal")
+@@ -347,6 +348,16 @@ IMPLEMENTATIONS += tuple(
+     )
+     for provider in ("cuda", "webgpu")
+ )
++IMPLEMENTATIONS += (
++    Implementation(
++        "block_limits",
++        "akas.ops.sequence.kernel",
++        "bf16",
++        provider="cuda",
++        factory="block_limits",
++        name="sequence.block_limits.bf16",
++    ),
++)
+ 
+ IMPLEMENTATIONS += tuple(
+     Implementation(
+diff --git a/src/akas/ops/vision/definition.py b/src/akas/ops/vision/definition.py
+index 1991f708..b9dc8c54 100644
+--- a/src/akas/ops/vision/definition.py
++++ b/src/akas/ops/vision/definition.py
+@@ -27,6 +27,9 @@ _KINDS = (
+     "vision_scaled_residual",
+ )
+ OUTPUT_ARGUMENTS = {"reference": {kind: OutputABI((-1,), ("out",)) for kind in _KINDS}}
++OUTPUT_ARGUMENTS["bf16"] = {
++    kind: OutputABI((-1,), ("out",)) for kind in ("vision_reindex", "vision_concat")
++}
+ VALIDATIONS = dict.fromkeys(_KINDS, validation)
+ IMPLEMENTATIONS = tuple(
+     Implementation(
+@@ -63,3 +66,15 @@ IMPLEMENTATIONS += tuple(
+     )
+     for provider in ("cuda", "webgpu")
+ )
++
++IMPLEMENTATIONS += tuple(
++    Implementation(
++        kind,
++        "akas.ops.vision.kernel",
++        "bf16",
++        provider="cuda",
++        factory=kind.removeprefix("vision_"),
++        name=f"vision.bf16.{kind}",
++    )
++    for kind in ("vision_reindex", "vision_concat")
++)
+diff --git a/src/akas/ops/vocabulary/definition.py b/src/akas/ops/vocabulary/definition.py
+index a0fd0743..99e4f322 100644
+--- a/src/akas/ops/vocabulary/definition.py
++++ b/src/akas/ops/vocabulary/definition.py
+@@ -4,6 +4,7 @@ from akas.kernels.spec import OutputABI
+ from akas.kernels.spec import Implementation
+ from akas.ops.vocabulary.validation import VALIDATIONS as VALIDATIONS
+ from akas.ops.vocabulary.validation import dspark_block_embedding_validation
++from akas.ops.vocabulary.validation import embedding_f32_validation
+ 
+ 
+ def embed(graph, tokens, weight, out, *, rows, width, vocab):
+@@ -37,6 +38,8 @@ OUTPUT_ARGUMENTS = {
+ OUTPUT_ARGUMENTS["reference"].update(
+     {"embedding": OutputABI((-1,), ("out",)), "argmax": OutputABI((1,), ("out",))}
+ )
++OUTPUT_ARGUMENTS.setdefault("bf16", {})["embedding_f32"] = OutputABI((-1,), ("out",))
++VALIDATIONS["embedding_f32"] = embedding_f32_validation
+ OUTPUT_ARGUMENTS["reference"]["dspark_block_embedding"] = OutputABI((-1,), ("out",))
+ VALIDATIONS["dspark_block_embedding"] = dspark_block_embedding_validation
+ IMPLEMENTATIONS = (
+@@ -119,6 +122,13 @@ IMPLEMENTATIONS += (
+         factory="native_embedding",
+         name="vocabulary.cuda.decode",
+     ),
++    Implementation(
++        "embedding_f32",
++        "akas.ops.vocabulary.kernel",
++        "bf16",
++        factory="embedding",
++        name="vocabulary.bf16.embedding_f32",
++    ),
+     Implementation(
+         "argmax",
+         "akas.ops.vocabulary.kernel",
+diff --git a/src/akas/ops/vocabulary/validation.py b/src/akas/ops/vocabulary/validation.py
+index bbdfd227..18e525dc 100644
+--- a/src/akas/ops/vocabulary/validation.py
++++ b/src/akas/ops/vocabulary/validation.py
+@@ -330,3 +330,8 @@ def codebook_sample_validation(kind, p, signature):
+             expected["history"][s, step % window, cb] = tok
+     expected["out"] = out
+     return ValidationCase(values, expected, rtol=0, atol=0)
++
++
++def embedding_f32_validation(kind, p, signature):
++    """The F32-output alias uses the ordinary embedding reference."""
++    return validation("embedding", p, signature)
+diff --git a/tools/baselines/__main__.py b/tools/baselines/__main__.py
+index 3b9e5c54..000388ae 100644
+--- a/tools/baselines/__main__.py
++++ b/tools/baselines/__main__.py
+@@ -54,7 +54,7 @@ def select_weight_format(model, runtime, requested=None):
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument(
+-        "runtime", choices=("vllm", "sglang", "llama", "akas", "inworld")
++        "runtime", choices=("vllm", "sglang", "llama", "akas", "inworld", "onejev")
+     )
+     parser.add_argument("model", help="ID or alias from benchmarks/models")
+     parser.add_argument("--models", type=Path, default=Path("benchmarks/models"))
+@@ -90,6 +90,16 @@ def main():
+         action="store_true",
+         help="measure concurrent token arrival times",
+     )
++    parser.add_argument(
++        "--decision",
++        action="store_true",
++        help="measure one forward decision pass per request",
++    )
++    parser.add_argument(
++        "--multimodal",
++        action="store_true",
++        help="include the model's vision tower and a 1024x1024 image",
++    )
+     parser.add_argument(
+         "--model-throughput-qualified",
+         action="store_true",
+@@ -167,7 +177,14 @@ def main():
+         if record["status"] != "passed":
+             raise SystemExit(1)
+         return
+-    native_text = args.runtime == "akas"
++    if args.decision:
++        if args.runtime not in ("akas", "onejev") or args.mtp or args.streaming:
++            parser.error("decision measurements require the AKAS or OneJev runtime")
++        if args.runtime == "akas" and (args.bundle is None or args.provider != "cuda"):
++            parser.error("AKAS decision measurements require CUDA and --bundle")
++        if args.runtime == "onejev" and args.bundle is not None:
++            parser.error("--bundle applies to AKAS decision measurements")
++    native_text = args.runtime == "akas" and not args.decision
+     if native_text and (
+         args.bundle is None
+         or not args.streaming
+@@ -180,10 +197,14 @@ def main():
+         args.provider == "cpu"
+         or args.binary is not None
+         or args.reference_run
+-        or (args.bundle is not None and not native_text)
++        or (
++            args.bundle is not None
++            and not native_text
++            and not (args.decision and args.runtime == "akas")
++        )
+     ):
+         parser.error("the selected backend or options require a speech model")
+-    mode = "mtp" if args.mtp else "ar"
++    mode = "decision" if args.decision else "mtp" if args.mtp else "ar"
+     if mode not in model["modes"]:
+         parser.error("the model definition does not declare this generation mode")
+     root = Path(__file__).resolve().parents[2]
+@@ -202,7 +223,7 @@ def main():
+     )
+     python = (
+         work / args.runtime / "bin/python"
+-        if args.runtime not in ("llama", "akas")
++        if args.runtime not in ("llama", "akas", "onejev")
+         else Path(sys.executable)
+     )
+     command = [
+@@ -235,7 +256,7 @@ def main():
+         checkpoint=str(checkpoint),
+         mode=mode,
+         provider=args.provider,
+-        output_tokens=STANDARD["output_tokens"],
++        output_tokens=1 if args.decision else STANDARD["output_tokens"],
+         shapes=[[1, 32], [4, 32], [1, 2048]],
+         runtime_options=model.get("runtime_options", {}).get(args.runtime, {}),
+         optimized=args.optimized,
+@@ -244,7 +265,29 @@ def main():
+         repeats=args.repeats or (3 if args.optimized else 1),
+         deadline_seconds=args.seconds,
+     )
+-    if args.optimized or args.workload:
++    if args.decision:
++        from akas.benchmarking.workload import load
++
++        requested = load(
++            args.workload
++            or ("decision-vision-v1" if args.multimodal else "decision-forward-v1")
++        )
++        if not requested.get("decision") or requested["output_tokens"] != 1:
++            parser.error("decision workloads require one forward pass per request")
++        config.update(
++            shapes=[
++                [b, p] for b in requested["batches"] for p in requested["prefix_tokens"]
++            ],
++            output_tokens=1,
++            decision=True,
++            multimodal=args.multimodal,
++            image_size=int(requested.get("image_size", 1024)),
++            image_tokens=int(requested.get("image_tokens", 0)),
++            definition=model.get("runtime_options", {})
++            .get("akas", {})
++            .get("definition"),
++        )
++    elif args.optimized or args.workload:
+         from akas.optimization.context import workload
+ 
+         requested = workload(args.workload or "standard-v1")
+@@ -273,7 +316,7 @@ def main():
+                 ["git", "-C", str(work / "llama.cpp"), "rev-parse", "HEAD"], text=True
+             ).strip(),
+         )
+-    if native_text:
++    if native_text or (args.decision and args.runtime == "akas"):
+         from akas.artifacts.read import read_program
+         from tensor.runtime.cuda_target import matches_device
+ 
+@@ -301,12 +344,14 @@ def main():
+             name=gpu_name, uuid=gpu_uuid, driver=driver, memory_mib=int(memory_mib)
+         ),
+         purpose="comparison"
+-        if native_text
++        if native_text or (args.decision and args.runtime == "akas")
+         else "baseline"
+         if args.optimized
+         else "preflight",
+         command=command,
+-        protocol="client-stream-burst-v1"
++        protocol="decision-forward-v1"
++        if args.decision
++        else "client-stream-burst-v1"
+         if native_text
+         else "baseline-stream-burst-v1"
+         if args.streaming
+@@ -346,17 +391,25 @@ def main():
+             kv_dtype=program["model_options"]["kv_dtype"],
+             model_throughput_qualified=bool(args.model_throughput_qualified),
+         )
++    if args.decision:
++        metadata.update(
++            decision=True,
++            multimodal=args.multimodal,
++            image_size=config["image_size"],
++            image_tokens=config["image_tokens"],
++        )
+     if args.runtime == "llama":
+         metadata["runtime_binary_sha256"] = digest(config["binary"])
+     if runtime_sources:
+         metadata["runtime_source"] = str(runtime_sources[args.runtime])
+     if args.runtime not in ("llama", "akas"):
++        distribution = "qev" if args.runtime == "onejev" else args.runtime
+         frozen = subprocess.check_output(
+             [
+                 str(python),
+                 "-c",
+                 "import importlib.metadata as m,json,hashlib,sys;d=m.distribution(sys.argv[1]);print(json.dumps(dict(versions={p.metadata['Name']:p.version for p in m.distributions()},record_sha256=hashlib.sha256(d.read_text('RECORD').encode()).hexdigest(),wheel=d.read_text('WHEEL'))))",
+-                args.runtime,
++                distribution,
+             ],
+             text=True,
+             env=worker_env,
+@@ -382,7 +435,7 @@ def main():
+     result = dict(schema="akas.benchmark.v1", metadata=metadata, results=[])
+     process, status = None, "failed"
+     try:
+-        if native_text:
++        if native_text or (args.decision and args.runtime == "akas"):
+             run.program(config["bundle"])
+         with log.open("w") as output:
+             process = subprocess.Popen(
+diff --git a/tools/baselines/akas.py b/tools/baselines/akas.py
+index 9cd241ef..7bacc005 100644
+--- a/tools/baselines/akas.py
++++ b/tools/baselines/akas.py
+@@ -7,7 +7,110 @@ from akas.benchmarking.streaming import engine_burst
+ from tools.baselines.common import main, measurements, synthetic_prompts
+ 
+ 
++def _decision(config):
++    """One non-autoregressive forward per request, batched at the compiled geometry."""
++    import time
++
++    import numpy as np
++    import tensor
++
++    from akas.execution.executor import Executor
++    from akas.memory.transfer import write_many
++    from akas.optimization.context import discover, symbol
++
++    checkpoint = config["checkpoint"]
++    definition = (
++        symbol(config["definition"])
++        if config.get("definition")
++        else symbol(discover(checkpoint))
++    )
++    with tensor.Device(provider="cuda") as device:
++        executor = Executor.from_program(
++            definition.checkpoint_type(checkpoint),
++            config["bundle"],
++            device,
++            graphs=config.get("optimized", False),
++        )
++        chunk = max(
++            phase["chunk"]
++            for phase in executor.program["phases"]
++            if phase["phase"] == "prefill"
++        )
++        multimodal = config.get("multimodal", False)
++        if multimodal:
++            vision = json_vision(checkpoint)
++            patches = (config["image_size"] // vision["patch_size"]) ** 2
++            patch_dim = (
++                3 * vision["temporal_patch_size"] * vision["patch_size"] ** 2
++            )
++        try:
++
++            def invoke(batch, prefix):
++                slots = [executor.admit() for _ in range(batch)]
++                if multimodal:
++                    prompts = [
++                        [vision["image_token_id"]] * config["image_tokens"]
++                        + row[config["image_tokens"] :]
++                        for row in synthetic_prompts(config["vocab"], batch, prefix)
++                    ]
++                    frame = executor.batch(batch, chunk)
++                    pixels = np.random.default_rng(
++                        17 + batch * 4099 + prefix
++                    ).uniform(-1, 1, (batch * patches, patch_dim))
++                    write_many(
++                        executor.device,
++                        [(frame.buffers["pixels"], pixels.astype(np.float32))],
++                    )
++                else:
++                    prompts = synthetic_prompts(config["vocab"], batch, prefix)
++                started = time.perf_counter()
++                predicted = executor.prefill(slots, prompts, chunk=chunk)
++                executor.device.synchronize()
++                elapsed = time.perf_counter() - started
++                for slot in slots:
++                    executor.release(slot)
++                return [[token] for token in predicted], dict(
++                    phase_protocol="decision-forward-v1",
++                    forward_seconds=elapsed,
++                    prefill_tokens_per_second=batch * prefix / elapsed,
++                    decode_tokens_per_second=0.0,
++                    ttft_seconds=elapsed,
++                )
++
++            from tools.baselines.common import measurements
++
++            report = dict(
++                runtime="akas",
++                settings=dict(
++                    bundle=config["bundle"],
++                    decision=True,
++                    multimodal=multimodal,
++                    graphs=config.get("optimized", False),
++                ),
++                cases=[],
++            )
++            measurements(config, invoke, report)
++            return report
++        finally:
++            executor.close()
++
++
++def json_vision(checkpoint):
++    import json
++    from pathlib import Path
++
++    value = json.loads((Path(checkpoint) / "config.json").read_text())
++    vision = value["vision_config"]
++    return dict(
++        patch_size=vision["patch_size"],
++        temporal_patch_size=vision["temporal_patch_size"],
++        image_token_id=value["image_token_id"],
++    )
++
++
+ def run(config):
++    if config.get("decision"):
++        return _decision(config)
+     import tensor
+ 
+     from akas.artifacts.read import read_program

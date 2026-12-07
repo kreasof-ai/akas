@@ -1,0 +1,249 @@
+{
+  "started_at": "2026-12-06T23:13:23.420804+00:00",
+  "runtime": "akas",
+  "settings": {
+    "bundle": "/home/sagemaker-user/akas/build/elephant-1/fp8-mm-b4-final",
+    "decision": true,
+    "multimodal": true,
+    "graphs": true
+  },
+  "cases": [
+    {
+      "batch": 64,
+      "prefix": 1152,
+      "output": 1,
+      "wall_seconds": 14.009221102001902,
+      "output_ids": [
+        [
+          220
+        ],
+        [
+          72
+        ],
+        [
+          220
+        ],
+        [
+          109716
+        ],
+        [
+          8
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          66867
+        ],
+        [
+          72903
+        ],
+        [
+          220
+        ],
+        [
+          108284
+        ],
+        [
+          8
+        ],
+        [
+          197
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          21111
+        ],
+        [
+          248046
+        ],
+        [
+          10128
+        ],
+        [
+          222
+        ],
+        [
+          220
+        ],
+        [
+          37300
+        ],
+        [
+          248044
+        ],
+        [
+          21200
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          16197
+        ],
+        [
+          220
+        ],
+        [
+          4640
+        ],
+        [
+          54132
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          82
+        ],
+        [
+          248044
+        ],
+        [
+          248046
+        ],
+        [
+          220
+        ],
+        [
+          248046
+        ],
+        [
+          220
+        ],
+        [
+          229794
+        ],
+        [
+          318
+        ],
+        [
+          220
+        ],
+        [
+          240497
+        ],
+        [
+          197
+        ],
+        [
+          248044
+        ],
+        [
+          82
+        ],
+        [
+          220
+        ],
+        [
+          248046
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          62
+        ],
+        [
+          148767
+        ],
+        [
+          487
+        ],
+        [
+          220
+        ],
+        [
+          4242
+        ],
+        [
+          32587
+        ],
+        [
+          62
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          92402
+        ],
+        [
+          220
+        ]
+      ],
+      "samples": [
+        {
+          "wall_seconds": 14.00262354699953,
+          "output_tokens_per_second": 4.5705720635269,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 9.330981799015717,
+          "prefill_tokens_per_second": 7901.419334863265,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 9.330981799015717,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 14.009221102001902,
+          "output_tokens_per_second": 4.56841958121815,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 9.324829833007243,
+          "prefill_tokens_per_second": 7906.632219606182,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 9.324829833007243,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 14.00999566900282,
+          "output_tokens_per_second": 4.568167008188325,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 9.337922513986996,
+          "prefill_tokens_per_second": 7895.5463476554905,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 9.337922513986996,
+          "microbatch": 4
+        }
+      ],
+      "output_count": true,
+      "deterministic": true,
+      "status": "passed"
+    }
+  ],
+  "status": "passed",
+  "completed_at": "2026-12-06T23:14:24.413833+00:00"
+}

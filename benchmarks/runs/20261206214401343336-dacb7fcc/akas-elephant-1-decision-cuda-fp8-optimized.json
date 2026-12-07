@@ -1,0 +1,60 @@
+{
+  "started_at": "2026-12-06T21:44:02.616097+00:00",
+  "runtime": "akas",
+  "settings": {
+    "bundle": "/home/sagemaker-user/akas/build/elephant-1/fp8-mm-b1",
+    "decision": true,
+    "multimodal": true,
+    "graphs": true
+  },
+  "cases": [
+    {
+      "batch": 1,
+      "prefix": 1152,
+      "output": 1,
+      "wall_seconds": 0.2111955639993539,
+      "output_ids": [
+        [
+          68275
+        ]
+      ],
+      "samples": [
+        {
+          "wall_seconds": 0.21099080900239642,
+          "output_tokens_per_second": 4.739542943733829,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.13959270700070192,
+          "prefill_tokens_per_second": 8252.580129377442,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.13959270700070192,
+          "microbatch": 1
+        },
+        {
+          "wall_seconds": 0.2111979049986985,
+          "output_tokens_per_second": 4.734895452708977,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.13980730199909885,
+          "prefill_tokens_per_second": 8239.912962539149,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.13980730199909885,
+          "microbatch": 1
+        },
+        {
+          "wall_seconds": 0.2111955639993539,
+          "output_tokens_per_second": 4.7349479367050495,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.13964961799865705,
+          "prefill_tokens_per_second": 8249.216979677512,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.13964961799865705,
+          "microbatch": 1
+        }
+      ],
+      "output_count": true,
+      "deterministic": true,
+      "status": "passed"
+    }
+  ],
+  "status": "passed",
+  "completed_at": "2026-12-06T21:44:09.127504+00:00"
+}

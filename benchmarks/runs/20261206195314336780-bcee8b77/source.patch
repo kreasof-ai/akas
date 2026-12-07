@@ -1,0 +1,1556 @@
+diff --git a/src/akas/ops/activation/definition.py b/src/akas/ops/activation/definition.py
+index 5b426da3..d9dc7369 100644
+--- a/src/akas/ops/activation/definition.py
++++ b/src/akas/ops/activation/definition.py
+@@ -19,6 +19,8 @@ VALIDATIONS = {name: validation for name in ("swiglu", "swiglu_experts")}
+ for _kind in ("column_bias", "gelu", "gelu_bias", "silu", "softplus_bias"):
+     OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((-1,), ("out",))
+     VALIDATIONS[_kind] = column_activation_validation
++for _kind in ("column_bias", "gelu"):
++    OUTPUT_ARGUMENTS.setdefault("bf16", {})[_kind] = OutputABI((-1,), ("out",))
+ IMPLEMENTATIONS = (
+     Implementation(
+         "swiglu",
+@@ -141,6 +143,17 @@ IMPLEMENTATIONS += tuple(
+     for provider in ("cuda", "webgpu")
+     for kind in ("column_bias", "gelu", "gelu_bias", "silu", "softplus_bias")
+ )
++IMPLEMENTATIONS += tuple(
++    Implementation(
++        kind,
++        "akas.ops.activation.kernel",
++        "bf16",
++        provider="cuda",
++        factory="column_activation",
++        name="activation.bf16." + kind,
++    )
++    for kind in ("column_bias", "gelu")
++)
+ 
+ IMPLEMENTATIONS += tuple(
+     Implementation(
+diff --git a/src/akas/ops/attention/cuda.py b/src/akas/ops/attention/cuda.py
+index f64a8934..dba218ad 100644
+--- a/src/akas/ops/attention/cuda.py
++++ b/src/akas/ops/attention/cuda.py
+@@ -4961,3 +4961,141 @@ def relative_decode_reuse_cache_tile(spec, schedule):
+         return out
+ 
+     return compute
++
++
++def block_bidirectional_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
++    """Mapped flash attention with a per-row inclusive attention limit.
++
++    Elephant-1 full-attention layers let a query read its whole token block.
++    ``positions`` therefore carries the block's last absolute key position for
++    each row, while ``lengths`` is the per-row live mask. Cache writes and
++    rotary phases keep their own absolute positions in ``attention_qkv``.
++    """
++    p = {**spec.parameters, **schedule}
++    import tilelang.language as T
++
++    r = p.get("r", 1)
++    slots, chunk, pool = (p.get("slots", r), p.get("chunk", 1), p.get("pool", 256))
++    rows = slots * chunk
++    heads, kh, d, cap = (p[n] for n in ("heads", "kv_heads", "d", "capacity"))
++    group = heads // kh
++    qt = p.get("query_tile", min(chunk, 4))
++    qm = max(16, qt * group)
++    key_rows = p.get("key_rows", 64)
++    threads = p.get("threads", 128)
++    projection = 2 * heads * d + 2 * kh * d
++
++    @kernel
++    def compute(
++        q: Tensor((rows, heads, d), "bfloat16"),
++        kc: Tensor((pool, kh, cap, d), "bfloat16"),
++        vc: Tensor((pool, kh, cap, d), "bfloat16"),
++        proj: Tensor((rows, projection), "float32"),
++        mapping: Tensor((slots,), "int32"),
++        positions: Tensor((rows,), "int32"),
++        lengths: Tensor((rows,), "int32"),
++    ) -> Tensor((rows, heads * d), "bfloat16"):
++        out = output((rows, heads * d), "bfloat16")
++        with T.Kernel(slots, kh, T.ceildiv(chunk, qt), threads=threads) as (
++            batch,
++            head,
++            qblock,
++        ):
++            request = mapping[batch]
++            query = T.alloc_shared((qm, d), "bfloat16")
++            key = T.alloc_shared((key_rows, d), "bfloat16")
++            value = T.alloc_shared((key_rows, d), "bfloat16")
++            prob = T.alloc_shared((qm, key_rows), "bfloat16")
++            scores = T.alloc_fragment((qm, key_rows), "float32")
++            result = T.alloc_fragment((qm, d), "float32")
++            maximum = T.alloc_fragment((qm,), "float32")
++            previous = T.alloc_fragment((qm,), "float32")
++            factor = T.alloc_fragment((qm,), "float32")
++            normalizer = T.alloc_fragment((qm,), "float32")
++            total = T.alloc_fragment((qm,), "float32")
++            for i, j in T.Parallel(qm, d):
++                row = batch * chunk + T.min(qblock * qt + i // group, chunk - 1)
++                query[i, j] = T.if_then_else(
++                    (i < qt * group)
++                    & (qblock * qt + i // group < chunk)
++                    & (lengths[row] != 0),
++                    q[row, head * group + i % group, j],
++                    0,
++                )
++            limit = T.alloc_var("int32")
++            limit = 0
++            for step in T.serial(qt):
++                row = batch * chunk + T.min(qblock * qt + step, chunk - 1)
++                limit = T.max(limit, positions[row])
++            count = T.min(limit + 1, cap)
++            T.clear(result)
++            T.clear(normalizer)
++            T.fill(maximum, -T.infinity("float32"))
++            for tile in T.serial(T.ceildiv(count, key_rows)):
++                for i, j in T.Parallel(key_rows, d):
++                    pos = tile * key_rows + i
++                    key[i, j] = T.if_then_else(
++                        pos < count, kc[request, head, T.min(pos, cap - 1), j], 0
++                    )
++                    value[i, j] = T.if_then_else(
++                        pos < count, vc[request, head, T.min(pos, cap - 1), j], 0
++                    )
++                T.gemm(query, key, scores, transpose_B=True, clear_accum=True)
++                T.copy(maximum, previous)
++                for i, j in T.Parallel(qm, key_rows):
++                    row = batch * chunk + T.min(qblock * qt + i // group, chunk - 1)
++                    visible = (
++                        (i < qt * group)
++                        & (qblock * qt + i // group < chunk)
++                        & (lengths[row] != 0)
++                        & (tile * key_rows + j < count)
++                        & (tile * key_rows + j <= positions[row])
++                    )
++                    scores[i, j] = T.if_then_else(
++                        visible,
++                        scores[i, j] * d ** (-0.5),
++                        -T.infinity("float32"),
++                    )
++                T.reduce_max(scores, maximum, dim=1, clear=False)
++                for i in T.Parallel(qm):
++                    factor[i] = T.if_then_else(
++                        previous[i] > -T.infinity("float32"),
++                        T.exp(previous[i] - maximum[i]),
++                        0,
++                    )
++                for i, j in T.Parallel(qm, key_rows):
++                    scores[i, j] = T.if_then_else(
++                        scores[i, j] > -T.infinity("float32"),
++                        T.exp(scores[i, j] - maximum[i]),
++                        0,
++                    )
++                T.reduce_sum(scores, total, dim=1)
++                for i in T.Parallel(qm):
++                    normalizer[i] = normalizer[i] * factor[i] + total[i]
++                for i, j in T.Parallel(qm, d):
++                    result[i, j] *= factor[i]
++                T.copy(scores, prob)
++                T.gemm(prob, value, result)
++            for i, j in T.Parallel(qt * group, d):
++                row = batch * chunk + qblock * qt + i // group
++                if qblock * qt + i // group < chunk:
++                    if lengths[row] != 0:
++                        gate = T.cast(
++                            T.cast(
++                                proj[row, (head * group + i % group) * 2 * d + d + j],
++                                "bfloat16",
++                            ),
++                            "float32",
++                        )
++                        value_out = T.cast(
++                            T.cast(result[i, j] / normalizer[i], "bfloat16"),
++                            "float32",
++                        )
++                        out[row, (head * group + i % group) * d + j] = value_out / (
++                            1 + T.exp(-gate)
++                        )
++                    else:
++                        out[row, (head * group + i % group) * d + j] = 0
++        return out
++
++    return compute
+diff --git a/src/akas/ops/attention/definition.py b/src/akas/ops/attention/definition.py
+index f0f2da35..7d5dd626 100644
+--- a/src/akas/ops/attention/definition.py
++++ b/src/akas/ops/attention/definition.py
+@@ -645,7 +645,17 @@ def projected_workspace(graph, rows, config, *, prefix="", splits=None, gated=Tr
+ 
+ 
+ def attend(
+-    graph, x, weights, states, controls, *, config, prefix, context, dtype="bfloat16"
++    graph,
++    x,
++    weights,
++    states,
++    controls,
++    *,
++    config,
++    prefix,
++    context,
++    dtype="bfloat16",
++    attention_kind="attention",
+ ):
+     """Compose packed Q/K/V projection and mapped causal attention."""
+     from akas.ops.linear.definition import project
+@@ -685,7 +695,7 @@ def attend(
+         query,
+     )
+     graph(
+-        "attention",
++        attention_kind,
+         parameters,
+         query,
+         *states,
+@@ -735,6 +745,7 @@ for _contract in ("bf16", "block-fp8"):
+             ),
+         }
+     )
++OUTPUT_ARGUMENTS["bf16"]["attention_block"] = OutputABI((-1,), ("out",))
+ OUTPUT_ARGUMENTS["bf16"].update(
+     {
+         "attention_qkv": lambda call: OutputABI(
+@@ -931,6 +942,18 @@ IMPLEMENTATIONS = (
+         factory="mapped_bf16",
+         name="attention.cuda.bf16_batch",
+     ),
++    Implementation(
++        "attention_block",
++        "akas.ops.attention.cuda",
++        "bf16",
++        factory="block_bidirectional_bf16",
++        space=(
++            ("query_tile", (1, 2, 4, 8, 16, 32)),
++            ("key_rows", (32, 64, 128)),
++            ("threads", (64, 128, 256)),
++        ),
++        name="attention.cuda.bf16_block_bidirectional",
++    ),
+     Implementation(
+         "attention_qkv",
+         "akas.ops.attention.webgpu",
+diff --git a/src/akas/ops/attention/validation.py b/src/akas/ops/attention/validation.py
+index 45dc4043..4b5fe1dc 100644
+--- a/src/akas/ops/attention/validation.py
++++ b/src/akas/ops/attention/validation.py
+@@ -2067,3 +2067,56 @@ def relative_prefill_validation(kind, p, signature):
+     return ValidationCase(
+         values, {**values, "out": out.reshape(values["q"].shape)}, atol=2e-4, rtol=0.008
+     )
++
++
++def block_bidirectional_validation(kind, p, signature):
++    """Independent reference for Elephant-1's per-row inclusive attention limit."""
++    import numpy as np
++    from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
++    from akas.validation import ValidationCase, sample_arguments
++
++    def rounded(value):
++        return decode_bfloat16(encode_bfloat16(np.asarray(value, dtype="float32")))
++
++    values = sample_arguments(signature)
++    slots, chunk = (p["slots"], p["chunk"])
++    rows = slots * chunk
++    heads, kh, d, cap = (p["heads"], p["kv_heads"], p["d"], p["capacity"])
++    group = heads // kh
++    values["mapping"][:] = np.arange(slots, dtype="int32")[::-1]
++    starts = np.minimum(np.arange(slots) * 3, max(0, cap - chunk))
++    lengths = [
++        chunk if slot + 1 < slots else max(1, chunk - 1) for slot in range(slots)
++    ]
++    for slot, length in enumerate(lengths):
++        lo = slot * chunk
++        values["positions"][lo : lo + chunk] = starts[slot] + length - 1
++        values["lengths"][lo : lo + chunk] = 0
++        values["lengths"][lo : lo + length] = 1
++    expected = {name: value.copy() for name, value in values.items()}
++    for slot, length in enumerate(lengths):
++        request = int(values["mapping"][slot])
++        limit = int(starts[slot] + length)
++        keys = rounded(values["kc"][request, :, :limit]).astype("float64")
++        vals = rounded(values["vc"][request, :, :limit]).astype("float64")
++        for row in range(slot * chunk, slot * chunk + chunk):
++            if not values["lengths"][row]:
++                expected["out"][row] = 0
++                continue
++            q = rounded(values["q"][row]).astype("float64")
++            for head in range(heads):
++                cache_head = head // group
++                scores = keys[cache_head] @ q[head] * d**-0.5
++                probabilities = np.exp(scores - scores.max())
++                probabilities /= probabilities.sum()
++                value = probabilities @ vals[cache_head]
++                gate = rounded(
++                    values["proj"][row, head * 2 * d + d : head * 2 * d + 2 * d]
++                )
++                expected["out"][row, head * d : (head + 1) * d] = rounded(
++                    rounded(value) / (1 + np.exp(-gate))
++                )
++    return ValidationCase(values, expected)
++
++
++VALIDATIONS["attention_block"] = block_bidirectional_validation
+diff --git a/src/akas/ops/diffusion/definition.py b/src/akas/ops/diffusion/definition.py
+index 90aec002..61bf6e06 100644
+--- a/src/akas/ops/diffusion/definition.py
++++ b/src/akas/ops/diffusion/definition.py
+@@ -17,6 +17,10 @@ _KINDS = {
+     "dup_up": OutputABI((-1,), ("out",)),
+ }
+ OUTPUT_ARGUMENTS = {"reference": _KINDS}
++OUTPUT_ARGUMENTS["bf16"] = {
++    kind: _KINDS[kind]
++    for kind in ("diffusion_attention", "diffusion_rope", "gelu_tanh")
++}
+ IMPLEMENTATIONS = tuple(
+     Implementation(
+         kind,
+@@ -27,4 +31,14 @@ IMPLEMENTATIONS = tuple(
+         name=f"diffusion.cuda.{kind}",
+     )
+     for kind in _KINDS
++) + tuple(
++    Implementation(
++        kind,
++        "akas.ops.diffusion.kernel",
++        "bf16",
++        provider="cuda",
++        factory=kind,
++        name=f"diffusion.cuda.bf16.{kind}",
++    )
++    for kind in ("diffusion_attention", "diffusion_rope", "gelu_tanh")
+ )
+diff --git a/src/akas/ops/gdn/definition.py b/src/akas/ops/gdn/definition.py
+index ac7f60ca..118c862b 100644
+--- a/src/akas/ops/gdn/definition.py
++++ b/src/akas/ops/gdn/definition.py
+@@ -348,6 +348,8 @@ def gated_delta(
+     verify=False,
+     commit=None,
+     dtype="bfloat16",
++    conv_kind="gdn_conv",
++    chunked=False,
+ ):
+     """Compose mapped recurrent mixing and its accepted-prefix replay journal."""
+     from akas.ops.linear.definition import project
+@@ -396,7 +398,7 @@ def gated_delta(
+         recurrent,
+     )
+     graph(
+-        "gdn_conv",
++        conv_kind,
+         dict(
+             common,
+             channels=channels,
+@@ -421,17 +423,61 @@ def gated_delta(
+         weights[prefix + "A_log"],
+         *(saved[name] for name in ("q", "k", "v", "g", "beta")),
+     )
+-    graph(
+-        "gdn_scan",
+-        dict(
+-            common,
+-            heads=config.value_heads,
+-            d=config.key_dim,
+-            tile=32,
+-            **{"commit": False} if verify else {},
+-        ),
+-        *scan_args,
+-    )
++    if chunked:
++        tile = 32
++        slots, chunk = common["slots"], common["chunk"]
++        tiles = (chunk + tile - 1) // tile
++        blocks = (slots, config.value_heads, tiles)
++        factors = {}
++        for name, shape, dtype_name in (
++            ("incoming_key", (*blocks, tile, config.key_dim), "float16"),
++            ("delta_value", (*blocks, tile, config.value_dim), "float16"),
++            ("incoming_query", (*blocks, tile, config.key_dim), "float16"),
++            ("outgoing_key", (*blocks, tile, config.key_dim), "float16"),
++            ("causal", (*blocks, tile, tile), "float16"),
++            ("decay", blocks, "float32"),
++        ):
++            factors[name] = graph.buffer(f"{prefix}{name}", shape, dtype_name)
++        graph(
++            "gdn_chunk_factors",
++            dict(
++                common,
++                heads=config.value_heads,
++                key=config.key_dim,
++                value=config.value_dim,
++                tile=tile,
++            ),
++            *(saved[name] for name in ("q", "k", "v", "g", "beta")),
++            controls["lengths"],
++            *factors.values(),
++        )
++        graph(
++            "gdn_chunk_recurrent",
++            dict(
++                common,
++                heads=config.value_heads,
++                key=config.key_dim,
++                value=config.value_dim,
++                tile=tile,
++            ),
++            *factors.values(),
++            controls["mapping"],
++            controls["lengths"],
++            matrix,
++            recurrent,
++        )
++    else:
++        graph(
++            "gdn_scan",
++            dict(
++                common,
++                heads=config.value_heads,
++                d=config.key_dim,
++                tile=32,
++                **{"commit": False} if verify else {},
++            ),
++            *scan_args,
++        )
+     if verify:
+         if commit is None:
+             raise ValueError("verification needs a commit graph")
+@@ -562,6 +608,22 @@ OUTPUT_ARGUMENTS = {
+             (5,) if call.parameters.get("commit") is False else (4, 5),
+             ("out",) if call.parameters.get("commit") is False else ("state", "out"),
+         ),
++        "gdn_conv_tiled": lambda call: OutputABI(
++            (5,) if call.parameters.get("commit") is False else (4, 5),
++            ("out",) if call.parameters.get("commit") is False else ("state", "out"),
++        ),
++        "gdn_chunk_factors": OutputABI(
++            (5, 6, 7, 8, 9, 10),
++            (
++                "incoming_key",
++                "delta_value",
++                "incoming_query",
++                "outgoing_key",
++                "causal",
++                "decay",
++            ),
++        ),
++        "gdn_chunk_recurrent": OutputABI((-2, -1), ("state", "out")),
+         "gdn_prepare": OutputABI((4, 5, 6, 7, 8), ("q", "k", "v", "g", "beta")),
+         "gdn_scan": lambda call: OutputABI(
+             (8,) if call.parameters.get("commit") is False else (7, 8),
+@@ -641,6 +703,37 @@ IMPLEMENTATIONS = (
+         factory="mapped_conv",
+         name="gdn.cuda.bf16_batch",
+     ),
++    Implementation(
++        "gdn_conv_tiled",
++        "akas.ops.gdn.kernel",
++        "bf16",
++        phase="prefill",
++        factory="prefill_conv_tiled",
++        space=(("tokens", (16, 8, 32)),),
++        name="gdn.cuda.bf16_tiled_conv",
++    ),
++    Implementation(
++        "gdn_chunk_factors",
++        "akas.ops.gdn.cuda",
++        "bf16",
++        phase="prefill",
++        factory="chunk_factors",
++        space=(("threads", (128, 64, 256)), ("blocked_inverse", (True, False))),
++        name="gdn.cuda.bf16_chunk_factors",
++    ),
++    Implementation(
++        "gdn_chunk_recurrent",
++        "akas.ops.gdn.cuda",
++        "bf16",
++        phase="prefill",
++        factory="chunk_recurrent",
++        space=(
++            ("value_tile", (32, 16, 64)),
++            ("threads", (128, 64, 256)),
++            ("stages", (1, 2)),
++        ),
++        name="gdn.cuda.bf16_chunk_recurrent",
++    ),
+     Implementation(
+         "gdn_prepare",
+         "akas.ops.gdn.kernel",
+@@ -659,7 +752,7 @@ IMPLEMENTATIONS = (
+         "gdn_scan",
+         "akas.ops.gdn.kernel",
+         "bf16",
+-        space=(("tile", (32, 16, 64)),),
++        space=(("tile", (32, 16, 64, 8)),),
+         semantic_keys=("slots", "chunk", "pool", "heads", "d", "commit"),
+         factory="mapped_scan",
+         name="gdn.cuda.bf16_batch",
+diff --git a/src/akas/ops/gdn/kernel.py b/src/akas/ops/gdn/kernel.py
+index 6eb1872e..dfeb60c8 100644
+--- a/src/akas/ops/gdn/kernel.py
++++ b/src/akas/ops/gdn/kernel.py
+@@ -1422,3 +1422,104 @@ def restore(spec: KernelSpec, schedule: Mapping[str, object]):
+         return state
+ 
+     return compute
++
++
++def prefill_conv_tiled(spec, schedule):
++    """Time-tiled causal convolution for wide BF16 GDN projections.
++
++    The projection rows carry QKV, Z and gate coefficients; only the first
++    ``channels`` columns participate in the convolution, matching mapped_conv.
++    """
++    import tilelang.language as T
++
++    p = {**spec.parameters, **schedule}
++    slots, chunk = p["slots"], p["chunk"]
++    rows, channels, projection = slots * chunk, p["channels"], p["projection"]
++    commit = p.get("commit", True)
++    tokens = p.get("tokens", 16)
++    columns = 128
++    if type(tokens) is not int or tokens < 3:
++        raise ValueError("prefill convolution tiles must span at least three tokens")
++
++    @kernel
++    def compute(
++        x: Tensor((rows, projection), "float32"),
++        w: Tensor((channels, 1, 4), "bfloat16"),
++        mapping: Tensor((slots,), "int32"),
++        lengths: Tensor((slots,), "int32"),
++        state: Tensor((slots, channels, 3), "float32"),
++    ) -> tuple[
++        Tensor((slots, channels, 3), "float32"), Tensor((rows, channels), "float32")
++    ]:
++        out = output((rows, channels), "float32")
++        with T.Kernel(
++            channels // columns, T.ceildiv(chunk, tokens), slots, threads=columns
++        ) as (
++            column_tile,
++            time_tile,
++            slot,
++        ):
++            request = mapping[slot]
++            for lane in T.Parallel(columns):
++                col = column_tile * columns + lane
++                base = slot * chunk
++                start = time_tile * tokens
++                h0 = T.alloc_var("float32")
++                h1 = T.alloc_var("float32")
++                h2 = T.alloc_var("float32")
++                if request >= 0:
++                    if start < lengths[slot]:
++                        if time_tile == 0:
++                            h0 = state[request, col, 0]
++                            h1 = state[request, col, 1]
++                            h2 = state[request, col, 2]
++                        else:
++                            h0 = T.cast(
++                                T.cast(x[base + start - 3, col], "bfloat16"),
++                                "float32",
++                            )
++                            h1 = T.cast(
++                                T.cast(x[base + start - 2, col], "bfloat16"),
++                                "float32",
++                            )
++                            h2 = T.cast(
++                                T.cast(x[base + start - 1, col], "bfloat16"),
++                                "float32",
++                            )
++                    else:
++                        h0 = 0
++                        h1 = 0
++                        h2 = 0
++                    for t in T.serial(tokens):
++                        token = start + t
++                        if token < chunk:
++                            if token < lengths[slot]:
++                                current = T.cast(
++                                    T.cast(x[base + token, col], "bfloat16"),
++                                    "float32",
++                                )
++                                value = T.alloc_var("float32")
++                                value = current * T.cast(w[col, 0, 3], "float32")
++                                value += h0 * T.cast(w[col, 0, 0], "float32")
++                                value += h1 * T.cast(w[col, 0, 1], "float32")
++                                value += h2 * T.cast(w[col, 0, 2], "float32")
++                                out[base + token, col] = T.cast(
++                                    value / (1 + T.exp(-value)), "bfloat16"
++                                )
++                                h0 = h1
++                                h1 = h2
++                                h2 = current
++                            else:
++                                out[base + token, col] = 0
++                    if commit and (time_tile == 0) and (lengths[slot] > 0):
++                        if lengths[slot] > tokens:
++                            end = base + T.min(lengths[slot], chunk)
++                            h0 = T.cast(T.cast(x[end - 3, col], "bfloat16"), "float32")
++                            h1 = T.cast(T.cast(x[end - 2, col], "bfloat16"), "float32")
++                            h2 = T.cast(T.cast(x[end - 1, col], "bfloat16"), "float32")
++                        state[request, col, 0] = h0
++                        state[request, col, 1] = h1
++                        state[request, col, 2] = h2
++        return state, out
++
++    return compute
+diff --git a/src/akas/ops/gdn/validation.py b/src/akas/ops/gdn/validation.py
+index dd801ba0..46ea460a 100644
+--- a/src/akas/ops/gdn/validation.py
++++ b/src/akas/ops/gdn/validation.py
+@@ -529,3 +529,11 @@ def chunk_recurrent_int8_validation(kind, p, signature):
+ 
+ 
+ VALIDATIONS["gdn_chunk_recurrent_int8"] = chunk_recurrent_int8_validation
++
++
++def tiled_conv_validation(kind, p, signature):
++    """The tiled prefill convolution shares the mapped convolution reference."""
++    return validation("gdn_conv", p, signature)
++
++
++VALIDATIONS["gdn_conv_tiled"] = tiled_conv_validation
+diff --git a/src/akas/ops/linear/definition.py b/src/akas/ops/linear/definition.py
+index a5d61195..9c241660 100644
+--- a/src/akas/ops/linear/definition.py
++++ b/src/akas/ops/linear/definition.py
+@@ -965,9 +965,9 @@ IMPLEMENTATIONS = (
+         "akas.ops.linear.cuda",
+         "bf16",
+         space=(
+-            ("m", (16, 32, 64)),
+-            ("n", (64, 128)),
+-            ("bk", (128, 256)),
++            ("m", (16, 32, 64, 128, 256)),
++            ("n", (64, 128, 256)),
++            ("bk", (32, 64, 128, 256)),
+             ("threads", (128, 256)),
+         ),
+         semantic_keys=("r", "k", "o", "parts"),
+@@ -1362,7 +1362,7 @@ IMPLEMENTATIONS = (
+         variant="tiled-decode",
+         semantic_keys=("r", "k", "o"),
+         space=(
+-            ("m", (16, 32, 64, 128)),
++            ("m", (16, 32, 64, 128, 256)),
+             ("n", (32, 64, 128)),
+             ("depth", (32, 64, 128)),
+             ("stages", (1, 2, 3)),
+@@ -1380,7 +1380,7 @@ IMPLEMENTATIONS = (
+         variant="tiled-prefill",
+         semantic_keys=("r", "k", "o"),
+         space=(
+-            ("m", (16, 32, 64, 128)),
++            ("m", (16, 32, 64, 128, 256)),
+             ("n", (32, 64, 128)),
+             ("depth", (32, 64, 128)),
+             ("stages", (1, 2, 3)),
+@@ -2250,6 +2250,24 @@ IMPLEMENTATIONS += (
+ _floating_matmuls = floating_matmuls
+ 
+ IMPLEMENTATIONS += (
++    Implementation(
++        "bf16_linear",
++        "akas.ops.linear.cuda",
++        "bf16",
++        phase="prefill",
++        priority=5,
++        variant="tiled-prefill",
++        semantic_keys=("r", "k", "o"),
++        space=(
++            ("m", (16, 32, 64, 128, 256)),
++            ("n", (32, 64, 128)),
++            ("depth", (32, 64, 128)),
++            ("stages", (1, 2, 3)),
++            ("threads", (128, 256)),
++        ),
++        factory="native_bf16_tiled",
++        name="linear.cuda.bf16:tiled-prefill",
++    ),
+     Implementation(
+         "bf16_linear",
+         "akas.ops.linear.cuda",
+diff --git a/src/akas/ops/normalization/definition.py b/src/akas/ops/normalization/definition.py
+index aebe049f..0b7947f7 100644
+--- a/src/akas/ops/normalization/definition.py
++++ b/src/akas/ops/normalization/definition.py
+@@ -178,6 +178,9 @@ ROW_INDEPENDENT += ("affine_layer_norm",)
+ REWRITES = (fuse_residual_normalization,)
+ OUTPUT_ARGUMENTS = {"reference": {"rms": (-1,), "add_rms": (2, -1)}}
+ OUTPUT_ARGUMENTS["reference"]["affine_layer_norm"] = OutputABI((-1,), ("out",))
++OUTPUT_ARGUMENTS.setdefault("bf16", {})["affine_layer_norm"] = OutputABI(
++    (-1,), ("out",)
++)
+ VALIDATIONS["affine_layer_norm"] = layer_norm_validation
+ for _contract in ("reference", "packed", "packed-baseline", "bf16", "block-fp8"):
+     OUTPUT_ARGUMENTS.setdefault(_contract, {}).update(
+@@ -474,6 +477,16 @@ IMPLEMENTATIONS += tuple(
+     )
+     for provider in ("cuda", "webgpu")
+ )
++IMPLEMENTATIONS += (
++    Implementation(
++        "affine_layer_norm",
++        "akas.ops.normalization.kernel",
++        "bf16",
++        provider="cuda",
++        factory="affine_layer_norm",
++        name="normalization.bf16.affine_layer_norm",
++    ),
++)
+ 
+ IMPLEMENTATIONS += (
+     Implementation(
+diff --git a/src/akas/ops/sequence/definition.py b/src/akas/ops/sequence/definition.py
+index 3dfe1a6a..f5266a31 100644
+--- a/src/akas/ops/sequence/definition.py
++++ b/src/akas/ops/sequence/definition.py
+@@ -321,6 +321,7 @@ IMPLEMENTATIONS = (
+ 
+ 
+ OUTPUT_ARGUMENTS["reference"]["block_limits"] = (-1,)
++OUTPUT_ARGUMENTS["bf16"]["block_limits"] = (-1,)
+ VALIDATIONS["block_limits"] = block_limit_validation
+ OUTPUT_ARGUMENTS["reference"]["decode_feedback"] = OutputABI(
+     (2, 3, 4, 5), ("tokens", "positions", "active", "journal")
+@@ -347,6 +348,16 @@ IMPLEMENTATIONS += tuple(
+     )
+     for provider in ("cuda", "webgpu")
+ )
++IMPLEMENTATIONS += (
++    Implementation(
++        "block_limits",
++        "akas.ops.sequence.kernel",
++        "bf16",
++        provider="cuda",
++        factory="block_limits",
++        name="sequence.block_limits.bf16",
++    ),
++)
+ 
+ IMPLEMENTATIONS += tuple(
+     Implementation(
+diff --git a/src/akas/ops/vision/definition.py b/src/akas/ops/vision/definition.py
+index 1991f708..c3964508 100644
+--- a/src/akas/ops/vision/definition.py
++++ b/src/akas/ops/vision/definition.py
+@@ -27,7 +27,20 @@ _KINDS = (
+     "vision_scaled_residual",
+ )
+ OUTPUT_ARGUMENTS = {"reference": {kind: OutputABI((-1,), ("out",)) for kind in _KINDS}}
++OUTPUT_ARGUMENTS["bf16"] = {
++    kind: OutputABI((-1,), ("out",)) for kind in ("vision_reindex", "vision_concat")
++}
++OUTPUT_ARGUMENTS["bf16"]["vision_attention"] = OutputABI((-1,), ("out",))
++OUTPUT_ARGUMENTS["bf16"]["vision_qkv_rotary_bias"] = OutputABI(
++    (-3, -2, -1), ("q", "k", "v")
++)
++OUTPUT_ARGUMENTS["bf16"]["vision_bias_gelu_bf16"] = OutputABI((-1,), ("out",))
++OUTPUT_ARGUMENTS["bf16"]["vision_bias_add"] = OutputABI((-1,), ("out",))
+ VALIDATIONS = dict.fromkeys(_KINDS, validation)
++VALIDATIONS["vision_attention"] = validation
++VALIDATIONS["vision_qkv_rotary_bias"] = validation
++VALIDATIONS["vision_bias_gelu_bf16"] = validation
++VALIDATIONS["vision_bias_add"] = validation
+ IMPLEMENTATIONS = tuple(
+     Implementation(
+         kind,
+@@ -63,3 +76,60 @@ IMPLEMENTATIONS += tuple(
+     )
+     for provider in ("cuda", "webgpu")
+ )
++
++IMPLEMENTATIONS += tuple(
++    Implementation(
++        kind,
++        "akas.ops.vision.kernel",
++        "bf16",
++        provider="cuda",
++        factory=kind.removeprefix("vision_"),
++        name=f"vision.bf16.{kind}",
++    )
++    for kind in ("vision_reindex", "vision_concat")
++)
++
++IMPLEMENTATIONS += (
++    Implementation(
++        "vision_attention",
++        "akas.ops.vision.kernel",
++        "bf16",
++        provider="cuda",
++        factory="attention",
++        defaults=(("block_m", 128), ("block_k", 32), ("threads", 128)),
++        semantic_keys=("r", "rows", "heads", "d", "padded_depth"),
++        space=(
++            ("block_m", (64, 128)),
++            ("block_k", (32, 64)),
++            ("threads", (128, 256)),
++        ),
++        name="vision.bf16.attention",
++    ),
++)
++
++IMPLEMENTATIONS += (
++    Implementation(
++        "vision_qkv_rotary_bias",
++        "akas.ops.vision.kernel",
++        "bf16",
++        provider="cuda",
++        factory="qkv_rotary_bias",
++        name="vision.bf16.qkv_rotary_bias",
++    ),
++    Implementation(
++        "vision_bias_gelu_bf16",
++        "akas.ops.vision.kernel",
++        "bf16",
++        provider="cuda",
++        factory="bias_gelu_bf16",
++        name="vision.bf16.bias_gelu",
++    ),
++    Implementation(
++        "vision_bias_add",
++        "akas.ops.vision.kernel",
++        "bf16",
++        provider="cuda",
++        factory="bias_add",
++        name="vision.bf16.bias_add",
++    ),
++)
+diff --git a/src/akas/ops/vision/kernel.py b/src/akas/ops/vision/kernel.py
+index 8b9a435c..1bbebacf 100644
+--- a/src/akas/ops/vision/kernel.py
++++ b/src/akas/ops/vision/kernel.py
+@@ -820,3 +820,226 @@ def refine_boxes(spec, schedule):
+         return out
+ 
+     return compute
++
++
++def attention(spec, schedule):
++    """Batched non-causal vision attention with internal head-channel padding."""
++    import tilelang.language as T
++
++    p = {**spec.parameters, **schedule}
++    patches, rows, heads, d = (p[k] for k in ("r", "rows", "heads", "d"))
++    bm, bk, threads = (
++        p.get("block_m", 128),
++        p.get("block_k", 32),
++        p.get("threads", 128),
++    )
++    padded = p.get("padded_depth", 96)
++    scale = d**-0.5
++
++    @kernel
++    def compute(
++        q: Tensor((rows * patches * heads * d,), "bfloat16"),
++        k: Tensor((rows * patches * heads * d,), "bfloat16"),
++        v: Tensor((rows * patches * heads * d,), "bfloat16"),
++    ) -> Tensor((rows * patches * heads * d,), "bfloat16"):
++        out = output((rows * patches * heads * d,), "bfloat16")
++        with T.Kernel(T.ceildiv(patches, bm), rows * heads, threads=threads) as (
++            query_tile,
++            flat,
++        ):
++            batch, head = flat // heads, flat % heads
++            query = T.alloc_shared((bm, padded), "bfloat16")
++            keys = T.alloc_shared((bk, padded), "bfloat16")
++            values = T.alloc_shared((bk, padded), "bfloat16")
++            probabilities = T.alloc_shared((bm, bk), "bfloat16")
++            scores = T.alloc_fragment((bm, bk), "float32")
++            result = T.alloc_fragment((bm, padded), "float32")
++            maximum = T.alloc_fragment((bm,), "float32")
++            total = T.alloc_fragment((bm,), "float32")
++            tile_max = T.alloc_fragment((bm,), "float32")
++            tile_sum = T.alloc_fragment((bm,), "float32")
++            T.fill(maximum, -1e30)
++            T.clear(total)
++            T.clear(result)
++            for i, j in T.Parallel(bm, padded):
++                row = query_tile * bm + i
++                query[i, j] = T.if_then_else(
++                    (row < patches) & (j < d),
++                    T.cast(
++                        q[(batch * patches + row) * heads * d + head * d + j],
++                        "bfloat16",
++                    ),
++                    0,
++                )
++            T.sync_threads()
++            for tile in T.serial(T.ceildiv(patches, bk)):
++                key_start = tile * bk
++                for i, j in T.Parallel(bk, padded):
++                    row = key_start + i
++                    keys[i, j] = T.if_then_else(
++                        (row < patches) & (j < d),
++                        T.cast(
++                            k[(batch * patches + row) * heads * d + head * d + j],
++                            "bfloat16",
++                        ),
++                        0,
++                    )
++                    values[i, j] = T.if_then_else(
++                        (row < patches) & (j < d),
++                        T.cast(
++                            v[(batch * patches + row) * heads * d + head * d + j],
++                            "bfloat16",
++                        ),
++                        0,
++                    )
++                T.sync_threads()
++                T.gemm(query, keys, scores, transpose_B=True, clear_accum=True)
++                for i, j in T.Parallel(bm, bk):
++                    query_row, key_row = query_tile * bm + i, key_start + j
++                    scores[i, j] = T.if_then_else(
++                        (query_row < patches) & (key_row < patches),
++                        scores[i, j] * scale,
++                        -1e30,
++                    )
++                T.copy(maximum, tile_max)
++                T.reduce_max(scores, maximum, dim=1, clear=False)
++                for i in T.Parallel(bm):
++                    tile_max[i] = T.exp2(
++                        (tile_max[i] - maximum[i]) * 1.4426950408889634
++                    )
++                    total[i] = total[i] * tile_max[i]
++                for i, j in T.Parallel(bm, bk):
++                    scores[i, j] = T.exp2(
++                        (scores[i, j] - maximum[i]) * 1.4426950408889634
++                    )
++                    probabilities[i, j] = T.cast(scores[i, j], "bfloat16")
++                T.reduce_sum(scores, tile_sum, dim=1)
++                for i in T.Parallel(bm):
++                    total[i] = total[i] + tile_sum[i]
++                for i, j in T.Parallel(bm, padded):
++                    result[i, j] = result[i, j] * tile_max[i]
++                T.gemm(probabilities, values, result)
++                T.sync_threads()
++            for i, j in T.Parallel(bm, d):
++                row = query_tile * bm + i
++                if row < patches:
++                    out[(batch * patches + row) * heads * d + head * d + j] = (
++                        result[i, j] / total[i]
++                    )
++        return out
++
++    return compute
++
++
++def qkv_rotary_bias(spec, schedule):
++    """Split a fused QKV projection, add bias and apply axial vision RoPE."""
++    import tilelang.language as T
++
++    p = {**spec.parameters, **schedule}
++    r, heads, d = (p[k] for k in ("r", "heads", "d"))
++    width = heads * d
++    pairs = d // 2
++
++    @kernel
++    def compute(
++        x: Tensor((r, 3 * width), "float32"),
++        bias: Tensor((3 * width,), "float32"),
++        cosine: Tensor((r, pairs), "float32"),
++        sine: Tensor((r, pairs), "float32"),
++    ) -> tuple[
++        Tensor((r * width,), "bfloat16"),
++        Tensor((r * width,), "bfloat16"),
++        Tensor((r * width,), "bfloat16"),
++    ]:
++        q = output((r * width,), "bfloat16")
++        k = output((r * width,), "bfloat16")
++        v = output((r * width,), "bfloat16")
++        with T.Kernel(r, heads, threads=64) as (row, head):
++            for j in T.Parallel(d):
++                qv = x[row, head * d + j] + bias[head * d + j]
++                kv = x[row, width + head * d + j] + bias[width + head * d + j]
++                vv = x[row, 2 * width + head * d + j] + bias[2 * width + head * d + j]
++                if j < pairs:
++                    q_right = x[row, head * d + j + pairs] + bias[head * d + j + pairs]
++                    k_right = (
++                        x[row, width + head * d + j + pairs]
++                        + bias[width + head * d + j + pairs]
++                    )
++                    c, s = cosine[row, j], sine[row, j]
++                    q[row * width + head * d + j] = qv * c - q_right * s
++                    k[row * width + head * d + j] = kv * c - k_right * s
++                else:
++                    q_left = x[row, head * d + j - pairs] + bias[head * d + j - pairs]
++                    k_left = (
++                        x[row, width + head * d + j - pairs]
++                        + bias[width + head * d + j - pairs]
++                    )
++                    c, s = cosine[row, j - pairs], sine[row, j - pairs]
++                    q[row * width + head * d + j] = q_left * s + qv * c
++                    k[row * width + head * d + j] = k_left * s + kv * c
++                v[row * width + head * d + j] = vv
++        return q, k, v
++
++    return compute
++
++
++def bias_gelu_bf16(spec, schedule):
++    """Fused bias and GELU followed by one BF16 rounding."""
++    import tilelang.language as T
++
++    p = {**spec.parameters, **schedule}
++    r, c = (p[k] for k in ("r", "c"))
++    approximate = p.get("approximate", "tanh")
++
++    @kernel
++    def compute(x: Tensor((r, c), "float32"), bias: Tensor((c,), "float32")) -> Tensor(
++        (r, c), "bfloat16"
++    ):
++        out = output((r, c), "bfloat16")
++        with T.Kernel(r, T.ceildiv(c, 256), threads=256) as (row, tile):
++            for lane in T.Parallel(256):
++                col = tile * 256 + lane
++                if col < c:
++                    value = x[row, col] + bias[col]
++                    if approximate == "tanh":
++                        value = (
++                            0.5
++                            * value
++                            * (
++                                1
++                                + T.tanh(
++                                    0.7978845608028654
++                                    * (value + 0.044715 * value * value * value)
++                                )
++                            )
++                        )
++                    else:
++                        value = 0.5 * value * (1 + T.erf(value * 0.7071067811865476))
++                    out[row, col] = value
++        return out
++
++    return compute
++
++
++def bias_add(spec, schedule):
++    """Add a column bias and a float32 residual in one pass."""
++    import tilelang.language as T
++
++    p = {**spec.parameters, **schedule}
++    r, c = (p[k] for k in ("r", "c"))
++
++    @kernel
++    def compute(
++        x: Tensor((r, c), "float32"),
++        bias: Tensor((c,), "float32"),
++        residual: Tensor((r, c), "float32"),
++    ) -> Tensor((r, c), "float32"):
++        out = output((r, c), "float32")
++        with T.Kernel(r, T.ceildiv(c, 256), threads=256) as (row, tile):
++            for lane in T.Parallel(256):
++                col = tile * 256 + lane
++                if col < c:
++                    out[row, col] = x[row, col] + bias[col] + residual[row, col]
++        return out
++
++    return compute
+diff --git a/src/akas/ops/vision/validation.py b/src/akas/ops/vision/validation.py
+index da29350d..7c41ba57 100644
+--- a/src/akas/ops/vision/validation.py
++++ b/src/akas/ops/vision/validation.py
+@@ -120,6 +120,39 @@ def _reference(kind, p, v):
+         ].reshape(-1)
+     if kind == "concat":
+         return np.concatenate((x, v["y"]), axis=1)
++    if kind == "bias_gelu_bf16":
++        value = x + v["bias"]
++        if p.get("approximate", "tanh") == "tanh":
++            result = (
++                0.5
++                * value
++                * (1 + np.tanh(0.7978845608028654 * (value + 0.044715 * value**3)))
++            )
++        else:
++            from math import erf
++
++            result = 0.5 * value * (1 + np.vectorize(erf)(value * 0.7071067811865476))
++        from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
++
++        return decode_bfloat16(encode_bfloat16(result.astype("float32")))
++    if kind == "bias_add":
++        return x + v["bias"] + v["residual"]
++    if kind == "attention":
++        patches, rows, heads, d = (p[k] for k in ("r", "rows", "heads", "d"))
++        qb = v["q"].reshape(rows, patches, heads, d).astype("float64")
++        kb = v["k"].reshape(rows, patches, heads, d).astype("float64")
++        vb = v["v"].reshape(rows, patches, heads, d).astype("float64")
++        result = np.empty_like(qb)
++        for batch in range(rows):
++            for head in range(heads):
++                scores = qb[batch, :, head] @ kb[batch, :, head].T * d**-0.5
++                probabilities = np.exp(scores - scores.max(axis=1, keepdims=True))
++                probabilities /= probabilities.sum(axis=1, keepdims=True)
++                result[batch, :, head] = probabilities @ vb[batch, :, head]
++        from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
++
++        result = decode_bfloat16(encode_bfloat16(result.astype("float32")))
++        return result.reshape(-1)
+     if kind == "unary":
+         return _unary(x, p)
+     if kind in ("resize", "depthwise", "sample"):
+@@ -172,18 +205,49 @@ def _reference(kind, p, v):
+ 
+ def validation(kind, p, signature):
+     values = sample_arguments(signature)
+-    if kind == "vision_qkv_rotary":
+-        r, h, d = (p[name] for name in ("r", "h", "d"))
++    if kind in ("vision_qkv_rotary", "vision_qkv_rotary_bias"):
++        r = p["r"]
++        h = p.get("h", p.get("heads"))
++        d = p["d"]
+         q, k, v = np.split(values["x"], 3, axis=-1)
++        if kind == "vision_qkv_rotary_bias":
++            bias = values["bias"]
++            q, k, v = (
++                q + bias[: h * d],
++                k + bias[h * d : 2 * h * d],
++                v + bias[2 * h * d :],
++            )
++
++        cosine = values["cosine" if "cosine" in values else "cos"]
++        sine = values["sine" if "sine" in values else "sin"]
++        if cosine.shape[-1] * 2 == d:
++            cosine = np.concatenate((cosine, cosine), axis=-1)
++            sine = np.concatenate((sine, sine), axis=-1)
+ 
+         def rotate(x):
+             x = x.reshape(r, h, d)
+             a, b = np.split(x, 2, axis=-1)
+             return (
+-                x * values["cos"][:, None]
+-                + np.concatenate((-b, a), axis=-1) * values["sin"][:, None]
++                x * cosine[:, None] + np.concatenate((-b, a), axis=-1) * sine[:, None]
+             ).reshape(r, h * d)
+ 
++        if kind == "vision_qkv_rotary_bias":
++            from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
++
++            def rounded(value):
++                return decode_bfloat16(encode_bfloat16(value.astype("float32")))
++
++            return ValidationCase(
++                values,
++                {
++                    **values,
++                    "q": rounded(rotate(q).reshape(-1)),
++                    "k": rounded(rotate(k).reshape(-1)),
++                    "v": rounded(v.reshape(-1)),
++                },
++                2e-3,
++                2e-3,
++            )
+         return ValidationCase(
+             values, {**values, "q": rotate(q), "k": rotate(k), "v": v}, 2e-4, 2e-5
+         )
+@@ -192,4 +256,6 @@ def validation(kind, p, signature):
+     )
+     expected = {key: value.copy() for key, value in values.items()}
+     expected["out"][:] = result
++    if kind in ("vision_bias_gelu_bf16", "vision_attention"):
++        return ValidationCase(values, expected, rtol=2e-3, atol=2e-3)
+     return ValidationCase(values, expected, rtol=2e-4, atol=2e-5)
+diff --git a/src/akas/ops/vocabulary/definition.py b/src/akas/ops/vocabulary/definition.py
+index a0fd0743..40f0dbf1 100644
+--- a/src/akas/ops/vocabulary/definition.py
++++ b/src/akas/ops/vocabulary/definition.py
+@@ -37,6 +37,8 @@ OUTPUT_ARGUMENTS = {
+ OUTPUT_ARGUMENTS["reference"].update(
+     {"embedding": OutputABI((-1,), ("out",)), "argmax": OutputABI((1,), ("out",))}
+ )
++OUTPUT_ARGUMENTS.setdefault("bf16", {})["embedding_f32"] = OutputABI((-1,), ("out",))
++VALIDATIONS["embedding_f32"] = VALIDATIONS["embedding"]
+ OUTPUT_ARGUMENTS["reference"]["dspark_block_embedding"] = OutputABI((-1,), ("out",))
+ VALIDATIONS["dspark_block_embedding"] = dspark_block_embedding_validation
+ IMPLEMENTATIONS = (
+@@ -119,6 +121,13 @@ IMPLEMENTATIONS += (
+         factory="native_embedding",
+         name="vocabulary.cuda.decode",
+     ),
++    Implementation(
++        "embedding_f32",
++        "akas.ops.vocabulary.kernel",
++        "bf16",
++        factory="embedding",
++        name="vocabulary.bf16.embedding_f32",
++    ),
+     Implementation(
+         "argmax",
+         "akas.ops.vocabulary.kernel",
+diff --git a/src/akas/ops/vocabulary/validation.py b/src/akas/ops/vocabulary/validation.py
+index bbdfd227..3181586f 100644
+--- a/src/akas/ops/vocabulary/validation.py
++++ b/src/akas/ops/vocabulary/validation.py
+@@ -74,7 +74,7 @@ def validation(kind, p, signature):
+         )
+         expected["predicted"][:] = np.where(values["active"] != 0, winners, -1)
+         return ValidationCase(values, expected, rtol=0, atol=0)
+-    if kind == "embedding":
++    if kind in ("embedding", "embedding_f32"):
+         v, start = (p.get("v", p.get("vocab")), p.get("start", 0))
+         token_name = "tokens" if "tokens" in values else "ids"
+         values[token_name][:] = start + np.arange(r) % v
+diff --git a/src/akas/optimization/context.py b/src/akas/optimization/context.py
+index 7d1a11d1..f294e2e2 100644
+--- a/src/akas/optimization/context.py
++++ b/src/akas/optimization/context.py
+@@ -101,6 +101,10 @@ def workload(value="standard-v1"):
+             raise ValueError(f"workload {key} must contain positive integers")
+         if len(set(values)) != len(values):
+             raise ValueError(f"duplicate workload {key}")
++    if data.get("decision"):
++        if data.get("output_tokens") != 1:
++            raise ValueError("decision workload needs one forward pass per request")
++        return data
+     if type(data.get("output_tokens")) is not int or data["output_tokens"] < 2:
+         raise ValueError("workload needs at least two output tokens")
+     for name in ("early_eos", "prefix_cache", "cpu_offload"):
+diff --git a/tools/baselines/__main__.py b/tools/baselines/__main__.py
+index 3b9e5c54..553534e0 100644
+--- a/tools/baselines/__main__.py
++++ b/tools/baselines/__main__.py
+@@ -54,7 +54,7 @@ def select_weight_format(model, runtime, requested=None):
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument(
+-        "runtime", choices=("vllm", "sglang", "llama", "akas", "inworld")
++        "runtime", choices=("vllm", "sglang", "llama", "akas", "inworld", "onejev")
+     )
+     parser.add_argument("model", help="ID or alias from benchmarks/models")
+     parser.add_argument("--models", type=Path, default=Path("benchmarks/models"))
+@@ -90,6 +90,16 @@ def main():
+         action="store_true",
+         help="measure concurrent token arrival times",
+     )
++    parser.add_argument(
++        "--decision",
++        action="store_true",
++        help="measure one forward decision pass per request",
++    )
++    parser.add_argument(
++        "--multimodal",
++        action="store_true",
++        help="include the model's vision tower and a 1024x1024 image",
++    )
+     parser.add_argument(
+         "--model-throughput-qualified",
+         action="store_true",
+@@ -167,7 +177,14 @@ def main():
+         if record["status"] != "passed":
+             raise SystemExit(1)
+         return
+-    native_text = args.runtime == "akas"
++    if args.decision:
++        if args.runtime not in ("akas", "onejev") or args.mtp or args.streaming:
++            parser.error("decision measurements require the AKAS or OneJev runtime")
++        if args.runtime == "akas" and (args.bundle is None or args.provider != "cuda"):
++            parser.error("AKAS decision measurements require CUDA and --bundle")
++        if args.runtime == "onejev" and args.bundle is not None:
++            parser.error("--bundle applies to AKAS decision measurements")
++    native_text = args.runtime == "akas" and not args.decision
+     if native_text and (
+         args.bundle is None
+         or not args.streaming
+@@ -180,10 +197,14 @@ def main():
+         args.provider == "cpu"
+         or args.binary is not None
+         or args.reference_run
+-        or (args.bundle is not None and not native_text)
++        or (
++            args.bundle is not None
++            and not native_text
++            and not (args.decision and args.runtime == "akas")
++        )
+     ):
+         parser.error("the selected backend or options require a speech model")
+-    mode = "mtp" if args.mtp else "ar"
++    mode = "decision" if args.decision else "mtp" if args.mtp else "ar"
+     if mode not in model["modes"]:
+         parser.error("the model definition does not declare this generation mode")
+     root = Path(__file__).resolve().parents[2]
+@@ -202,7 +223,7 @@ def main():
+     )
+     python = (
+         work / args.runtime / "bin/python"
+-        if args.runtime not in ("llama", "akas")
++        if args.runtime not in ("llama", "akas", "onejev")
+         else Path(sys.executable)
+     )
+     command = [
+@@ -235,7 +256,7 @@ def main():
+         checkpoint=str(checkpoint),
+         mode=mode,
+         provider=args.provider,
+-        output_tokens=STANDARD["output_tokens"],
++        output_tokens=1 if args.decision else STANDARD["output_tokens"],
+         shapes=[[1, 32], [4, 32], [1, 2048]],
+         runtime_options=model.get("runtime_options", {}).get(args.runtime, {}),
+         optimized=args.optimized,
+@@ -244,7 +265,30 @@ def main():
+         repeats=args.repeats or (3 if args.optimized else 1),
+         deadline_seconds=args.seconds,
+     )
+-    if args.optimized or args.workload:
++    if args.decision:
++        from akas.benchmarking.workload import load
++
++        requested = load(
++            args.workload
++            or ("decision-vision-v1" if args.multimodal else "decision-forward-v1")
++        )
++        if not requested.get("decision") or requested["output_tokens"] != 1:
++            parser.error("decision workloads require one forward pass per request")
++        config.update(
++            shapes=[
++                [b, p] for b in requested["batches"] for p in requested["prefix_tokens"]
++            ],
++            output_tokens=1,
++            decision=True,
++            multimodal=args.multimodal,
++            image_size=int(requested.get("image_size", 1024)),
++            image_tokens=int(requested.get("image_tokens", 0)),
++            microbatch=int(requested.get("microbatch", 0)) or None,
++            definition=model.get("runtime_options", {})
++            .get("akas", {})
++            .get("definition"),
++        )
++    elif args.optimized or args.workload:
+         from akas.optimization.context import workload
+ 
+         requested = workload(args.workload or "standard-v1")
+@@ -273,7 +317,7 @@ def main():
+                 ["git", "-C", str(work / "llama.cpp"), "rev-parse", "HEAD"], text=True
+             ).strip(),
+         )
+-    if native_text:
++    if native_text or (args.decision and args.runtime == "akas"):
+         from akas.artifacts.read import read_program
+         from tensor.runtime.cuda_target import matches_device
+ 
+@@ -301,12 +345,14 @@ def main():
+             name=gpu_name, uuid=gpu_uuid, driver=driver, memory_mib=int(memory_mib)
+         ),
+         purpose="comparison"
+-        if native_text
++        if native_text or (args.decision and args.runtime == "akas")
+         else "baseline"
+         if args.optimized
+         else "preflight",
+         command=command,
+-        protocol="client-stream-burst-v1"
++        protocol="decision-forward-v1"
++        if args.decision
++        else "client-stream-burst-v1"
+         if native_text
+         else "baseline-stream-burst-v1"
+         if args.streaming
+@@ -346,17 +392,25 @@ def main():
+             kv_dtype=program["model_options"]["kv_dtype"],
+             model_throughput_qualified=bool(args.model_throughput_qualified),
+         )
++    if args.decision:
++        metadata.update(
++            decision=True,
++            multimodal=args.multimodal,
++            image_size=config["image_size"],
++            image_tokens=config["image_tokens"],
++        )
+     if args.runtime == "llama":
+         metadata["runtime_binary_sha256"] = digest(config["binary"])
+     if runtime_sources:
+         metadata["runtime_source"] = str(runtime_sources[args.runtime])
+     if args.runtime not in ("llama", "akas"):
++        distribution = "qev" if args.runtime == "onejev" else args.runtime
+         frozen = subprocess.check_output(
+             [
+                 str(python),
+                 "-c",
+                 "import importlib.metadata as m,json,hashlib,sys;d=m.distribution(sys.argv[1]);print(json.dumps(dict(versions={p.metadata['Name']:p.version for p in m.distributions()},record_sha256=hashlib.sha256(d.read_text('RECORD').encode()).hexdigest(),wheel=d.read_text('WHEEL'))))",
+-                args.runtime,
++                distribution,
+             ],
+             text=True,
+             env=worker_env,
+@@ -382,7 +436,7 @@ def main():
+     result = dict(schema="akas.benchmark.v1", metadata=metadata, results=[])
+     process, status = None, "failed"
+     try:
+-        if native_text:
++        if native_text or (args.decision and args.runtime == "akas"):
+             run.program(config["bundle"])
+         with log.open("w") as output:
+             process = subprocess.Popen(
+diff --git a/tools/baselines/akas.py b/tools/baselines/akas.py
+index 9cd241ef..0644d677 100644
+--- a/tools/baselines/akas.py
++++ b/tools/baselines/akas.py
+@@ -7,7 +7,117 @@ from akas.benchmarking.streaming import engine_burst
+ from tools.baselines.common import main, measurements, synthetic_prompts
+ 
+ 
++def _decision(config):
++    """One non-autoregressive forward per request, batched at the compiled geometry."""
++    import time
++
++    import numpy as np
++    import tensor
++
++    from akas.execution.executor import Executor
++    from akas.memory.transfer import write_many
++    from akas.optimization.context import discover, symbol
++
++    checkpoint = config["checkpoint"]
++    definition = (
++        symbol(config["definition"])
++        if config.get("definition")
++        else symbol(discover(checkpoint))
++    )
++    with tensor.Device(provider="cuda") as device:
++        executor = Executor.from_program(
++            definition.checkpoint_type(checkpoint),
++            config["bundle"],
++            device,
++            graphs=config.get("optimized", False),
++        )
++        chunk = max(
++            phase["chunk"]
++            for phase in executor.program["phases"]
++            if phase["phase"] == "prefill"
++        )
++        multimodal = config.get("multimodal", False)
++        if multimodal:
++            vision = json_vision(checkpoint)
++            patches = (config["image_size"] // vision["patch_size"]) ** 2
++            patch_dim = 3 * vision["temporal_patch_size"] * vision["patch_size"] ** 2
++        try:
++
++            def invoke(batch, prefix):
++                micro = config.get("microbatch") or batch
++                if micro < 1 or micro > batch or batch % micro:
++                    micro = batch
++                if multimodal:
++                    prompts = [
++                        [vision["image_token_id"]] * config["image_tokens"]
++                        + row[config["image_tokens"] :]
++                        for row in synthetic_prompts(config["vocab"], batch, prefix)
++                    ]
++                else:
++                    prompts = synthetic_prompts(config["vocab"], batch, prefix)
++                elapsed = 0.0
++                predicted = []
++                for begin in range(0, batch, micro):
++                    group = prompts[begin : begin + micro]
++                    slots = [executor.admit() for _ in range(len(group))]
++                    if multimodal:
++                        frame = executor.batch(len(group), chunk)
++                        pixels = np.random.default_rng(
++                            17 + batch * 4099 + prefix + begin
++                        ).uniform(-1, 1, (len(group) * patches, patch_dim))
++                        write_many(
++                            executor.device,
++                            [(frame.buffers["pixels"], pixels.astype(np.float32))],
++                        )
++                    started = time.perf_counter()
++                    predicted.extend(executor.prefill(slots, group, chunk=chunk))
++                    executor.device.synchronize()
++                    elapsed += time.perf_counter() - started
++                    for slot in slots:
++                        executor.release(slot)
++                return [[token] for token in predicted], dict(
++                    phase_protocol="decision-forward-v1",
++                    forward_seconds=elapsed,
++                    prefill_tokens_per_second=batch * prefix / elapsed,
++                    decode_tokens_per_second=0.0,
++                    ttft_seconds=elapsed,
++                    microbatch=micro,
++                )
++
++            from tools.baselines.common import measurements
++
++            report = dict(
++                runtime="akas",
++                settings=dict(
++                    bundle=config["bundle"],
++                    decision=True,
++                    multimodal=multimodal,
++                    graphs=config.get("optimized", False),
++                ),
++                cases=[],
++            )
++            measurements(config, invoke, report)
++            return report
++        finally:
++            executor.close()
++
++
++def json_vision(checkpoint):
++    import json
++    from pathlib import Path
++
++    value = json.loads((Path(checkpoint) / "config.json").read_text())
++    vision = value["vision_config"]
++    return dict(
++        patch_size=vision["patch_size"],
++        temporal_patch_size=vision["temporal_patch_size"],
++        image_token_id=value["image_token_id"],
++    )
++
++
+ def run(config):
++    if config.get("decision"):
++        return _decision(config)
+     import tensor
+ 
+     from akas.artifacts.read import read_program
+diff --git a/tools/campaign_report.py b/tools/campaign_report.py
+index 2bc3ded3..479a7b57 100644
+--- a/tools/campaign_report.py
++++ b/tools/campaign_report.py
+@@ -823,7 +823,11 @@ def collect(campaign, history):
+             and candidate.get("completed_at")
+             and candidate["status"] != "running"
+             and candidate["metadata"].get("protocol")
+-            in ("baseline-burst-v3", "baseline-stream-burst-v1")
++            in (
++                "baseline-burst-v3",
++                "baseline-stream-burst-v1",
++                "decision-forward-v1",
++            )
+             and (candidate.get("completed_at") or candidate["started_at"])
+             <= state["created_at"]
+         ):
+@@ -879,7 +883,11 @@ def collect(campaign, history):
+             data = record(history, selected[key]) if key in selected else None
+             if data and (
+                 data["metadata"].get("protocol")
+-                not in ("baseline-burst-v3", "baseline-stream-burst-v1")
++                not in (
++                    "baseline-burst-v3",
++                    "baseline-stream-burst-v1",
++                    "decision-forward-v1",
++                )
+                 or (data.get("completed_at") or data["started_at"])
+                 > state["created_at"]
+             ):
+@@ -3392,10 +3400,13 @@ def export_runs(
+     lock = (
+         read(baseline_lock) if isinstance(baseline_lock, (str, Path)) else baseline_lock
+     )
++    baseline_runtimes = (
++        ("onejev",) if model["modes"] == ["decision"] else ("vllm", "sglang")
++    )
+     baselines = [
+         dict(runtime=runtime, provider="cuda", weight_format=weight, mode=mode)
+         for runtime, weight, mode in itertools.product(
+-            ("vllm", "sglang"), sorted(formats), model["modes"]
++            baseline_runtimes, sorted(formats), model["modes"]
+         )
+     ]
+     if lock is not None:

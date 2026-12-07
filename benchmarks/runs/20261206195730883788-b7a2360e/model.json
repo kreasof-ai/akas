@@ -1,0 +1,25 @@
+{
+  "schema": "akas.benchmark-model.v1",
+  "id": "elephant-1",
+  "model": "baselabs/elephant-1",
+  "aliases": ["elephant"],
+  "modes": ["decision"],
+  "weights": {
+    "bf16": {
+      "path": "build/checkpoints/elephant-1/bf16",
+      "source": {
+        "repo": "baselabs/elephant-1",
+        "revision": "2e80345f1e41b2c1eaff8ae2538c0ac657210c44"
+      }
+    }
+  },
+  "runtime_options": {
+    "akas": {
+      "definition": "akas.models.elephant1:Elephant1"
+    },
+    "onejev": {
+      "engine": "qev.engine:DecisionEngine",
+      "multimodal_engine": "qev.mm_engine:MMDecisionEngine"
+    }
+  }
+}

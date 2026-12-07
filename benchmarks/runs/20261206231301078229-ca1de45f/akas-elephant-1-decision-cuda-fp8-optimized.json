@@ -1,0 +1,105 @@
+{
+  "started_at": "2026-12-06T23:13:02.357938+00:00",
+  "runtime": "akas",
+  "settings": {
+    "bundle": "/home/sagemaker-user/akas/build/elephant-1/fp8-mm-b4-final",
+    "decision": true,
+    "multimodal": true,
+    "graphs": true
+  },
+  "cases": [
+    {
+      "batch": 16,
+      "prefix": 1152,
+      "output": 1,
+      "wall_seconds": 3.491317298998183,
+      "output_ids": [
+        [
+          58230
+        ],
+        [
+          220
+        ],
+        [
+          220
+        ],
+        [
+          248046
+        ],
+        [
+          220
+        ],
+        [
+          9343
+        ],
+        [
+          220
+        ],
+        [
+          8
+        ],
+        [
+          248046
+        ],
+        [
+          89
+        ],
+        [
+          220
+        ],
+        [
+          1403
+        ],
+        [
+          271
+        ],
+        [
+          220
+        ],
+        [
+          197
+        ],
+        [
+          248046
+        ]
+      ],
+      "samples": [
+        {
+          "wall_seconds": 3.4915429019965813,
+          "output_tokens_per_second": 4.58250133224789,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 2.322753417007334,
+          "prefill_tokens_per_second": 7935.4097017099775,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 2.322753417007334,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 3.4812730729972827,
+          "output_tokens_per_second": 4.596019807841282,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 2.3228581599905738,
+          "prefill_tokens_per_second": 7935.051875950445,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 2.3228581599905738,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 3.491317298998183,
+          "output_tokens_per_second": 4.58279744570656,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 2.324322086002212,
+          "prefill_tokens_per_second": 7930.054148262505,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 2.324322086002212,
+          "microbatch": 4
+        }
+      ],
+      "output_count": true,
+      "deterministic": true,
+      "status": "passed"
+    }
+  ],
+  "status": "passed",
+  "completed_at": "2026-12-06T23:13:21.317765+00:00"
+}

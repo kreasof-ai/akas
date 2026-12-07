@@ -1,0 +1,113 @@
+{
+  "schema": "akas.program.v1",
+  "provider": "cuda",
+  "target": "sm_89",
+  "config": {
+    "width": 4096,
+    "intermediate": 12288,
+    "vocab": 248320,
+    "layers": [
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention"
+    ],
+    "heads": 16,
+    "kv_heads": 4,
+    "head_dim": 256,
+    "key_heads": 16,
+    "value_heads": 32,
+    "key_dim": 128,
+    "value_dim": 128,
+    "epsilon": 1e-06,
+    "theta": 10000000.0,
+    "rotary_dim": 64,
+    "context_limit": 262144,
+    "tied_embeddings": false,
+    "attention_mask": "block_bidirectional",
+    "vision": {
+      "depth": 27,
+      "width": 1152,
+      "intermediate": 4304,
+      "heads": 16,
+      "patch": 16,
+      "temporal_patch": 2,
+      "spatial_merge": 2,
+      "position_grid": 48,
+      "out_width": 4096,
+      "rope_theta": 10000.0,
+      "epsilon": 1e-06
+    }
+  },
+  "max_requests": 4,
+  "max_context": 2048,
+  "phases": [
+    {
+      "phase": "prefill",
+      "rows": 4,
+      "chunk": 2048,
+      "path": "programs/f4fabf3c3d244308bd4f8f5aecb2d46e/phases/prefill-b4-t2048.json",
+      "sha256": "8bbe7570cd76af1c29cdf70620fccf353f170122cba7380ef01f5fd9b54201e2",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "positions": "position",
+        "lengths": "lengths",
+        "head_positions": "head_position",
+        "head_active": "head_active"
+      },
+      "prediction": "predicted",
+      "feedback": false,
+      "features": {
+        "hidden": "normal"
+      }
+    }
+  ],
+  "reset": {
+    "path": "programs/f4fabf3c3d244308bd4f8f5aecb2d46e/phases/reset.json",
+    "sha256": "24f5991d5f66070feabf6eae328461ac305ff90daf1bd2ae2ea7f8cd725cbea7",
+    "mapping": "mapping"
+  },
+  "rounds": [],
+  "upload_options": {
+    "branch": "text",
+    "multimodal": false,
+    "image_size": 1024,
+    "fp8": true
+  },
+  "model_options": {
+    "multimodal": false,
+    "image_size": 1024,
+    "kv_dtype": "bfloat16",
+    "fp8": true
+  },
+  "policy": {}
+}

@@ -1,0 +1,29 @@
+{
+  "device_name": "NVIDIA L40S",
+  "checkpoint": "/home/sagemaker-user/akas/build/checkpoints/elephant-1/bf16",
+  "mode": "decision",
+  "provider": "cuda",
+  "output_tokens": 1,
+  "shapes": [
+    [
+      64,
+      2048
+    ]
+  ],
+  "runtime_options": {
+    "definition": "akas.models.elephant1:Elephant1"
+  },
+  "optimized": true,
+  "streaming": false,
+  "warmup": 1,
+  "repeats": 3,
+  "deadline_seconds": 600,
+  "decision": true,
+  "multimodal": false,
+  "image_size": 1024,
+  "image_tokens": 0,
+  "microbatch": 4,
+  "definition": "akas.models.elephant1:Elephant1",
+  "vocab": 248320,
+  "bundle": "/home/sagemaker-user/akas/build/elephant-1/text-b4-final"
+}

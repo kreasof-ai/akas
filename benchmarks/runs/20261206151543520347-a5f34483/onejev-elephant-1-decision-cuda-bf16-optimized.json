@@ -1,0 +1,443 @@
+{
+  "started_at": "2026-12-06T15:15:44.542085+00:00",
+  "runtime": "onejev",
+  "version": "2.14.1+cu130",
+  "revision": "5.19.0",
+  "settings": {
+    "model": "/home/sagemaker-user/akas/build/checkpoints/elephant-1/bf16",
+    "multimodal": false,
+    "fork_mode": "batched",
+    "decision": true
+  },
+  "cases": [
+    {
+      "batch": 1,
+      "prefix": 2048,
+      "output": 1,
+      "wall_seconds": 0.2733389660006651,
+      "output_ids": [
+        [
+          0
+        ]
+      ],
+      "samples": [
+        {
+          "wall_seconds": 0.27339159899929655,
+          "output_tokens_per_second": 3.6577568720484828,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.27338346899978205,
+          "prefill_tokens_per_second": 7491.308847213555,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.27338346899978205,
+          "rendered_tokens": 2048
+        },
+        {
+          "wall_seconds": 0.2719209699998828,
+          "output_tokens_per_second": 3.677539102631294,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.2719137799995224,
+          "prefill_tokens_per_second": 7531.7992343146325,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.2719137799995224,
+          "rendered_tokens": 2048
+        },
+        {
+          "wall_seconds": 0.2733389660006651,
+          "output_tokens_per_second": 3.658461194287121,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.2733313459993951,
+          "prefill_tokens_per_second": 7492.737404529271,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.2733313459993951,
+          "rendered_tokens": 2048
+        }
+      ],
+      "output_count": true,
+      "deterministic": true,
+      "status": "passed"
+    },
+    {
+      "batch": 4,
+      "prefix": 2048,
+      "output": 1,
+      "wall_seconds": 1.0925302050000028,
+      "output_ids": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "samples": [
+        {
+          "wall_seconds": 1.0907291670000632,
+          "output_tokens_per_second": 3.6672715106735274,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 1.0907205280000198,
+          "prefill_tokens_per_second": 7510.631540987969,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 1.0907205280000198,
+          "rendered_tokens": 2048
+        },
+        {
+          "wall_seconds": 1.0925302050000028,
+          "output_tokens_per_second": 3.6612260070191742,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 1.0925227940006152,
+          "prefill_tokens_per_second": 7498.241725467731,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 1.0925227940006152,
+          "rendered_tokens": 2048
+        },
+        {
+          "wall_seconds": 1.0926602350000394,
+          "output_tokens_per_second": 3.6607903096243417,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 1.092651554999975,
+          "prefill_tokens_per_second": 7497.358112486453,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 1.092651554999975,
+          "rendered_tokens": 2048
+        }
+      ],
+      "output_count": true,
+      "deterministic": true,
+      "status": "passed"
+    },
+    {
+      "batch": 16,
+      "prefix": 2048,
+      "output": 1,
+      "wall_seconds": 4.375569585999983,
+      "output_ids": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "samples": [
+        {
+          "wall_seconds": 4.375569585999983,
+          "output_tokens_per_second": 3.6566667917231612,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 4.375560785999369,
+          "prefill_tokens_per_second": 7488.8686508136025,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 4.375560785999369,
+          "rendered_tokens": 2048
+        },
+        {
+          "wall_seconds": 4.388737589999437,
+          "output_tokens_per_second": 3.6456952989075964,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 4.388728289000028,
+          "prefill_tokens_per_second": 7466.399795615096,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 4.388728289000028,
+          "rendered_tokens": 2048
+        },
+        {
+          "wall_seconds": 4.375447935000011,
+          "output_tokens_per_second": 3.656768458381841,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 4.375438185000348,
+          "prefill_tokens_per_second": 7489.078491003157,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 4.375438185000348,
+          "rendered_tokens": 2048
+        }
+      ],
+      "output_count": true,
+      "deterministic": true,
+      "status": "passed"
+    },
+    {
+      "batch": 64,
+      "prefix": 2048,
+      "output": 1,
+      "wall_seconds": 17.57865871499962,
+      "output_ids": [
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "samples": [
+        {
+          "wall_seconds": 17.541222863999792,
+          "output_tokens_per_second": 3.648548364968813,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 17.54120998399958,
+          "prefill_tokens_per_second": 7472.232538095084,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 17.54120998399958,
+          "rendered_tokens": 2048
+        },
+        {
+          "wall_seconds": 17.57865871499962,
+          "output_tokens_per_second": 3.6407783459263423,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 17.578646874999322,
+          "prefill_tokens_per_second": 7456.319074616205,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 17.578646874999322,
+          "rendered_tokens": 2048
+        },
+        {
+          "wall_seconds": 17.624942677000035,
+          "output_tokens_per_second": 3.631217483817288,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 17.624924075999843,
+          "prefill_tokens_per_second": 7436.741255440808,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 17.624924075999843,
+          "rendered_tokens": 2048
+        }
+      ],
+      "output_count": true,
+      "deterministic": true,
+      "status": "passed"
+    }
+  ],
+  "status": "passed",
+  "completed_at": "2026-12-06T15:17:37.189295+00:00"
+}
