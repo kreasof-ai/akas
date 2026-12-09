@@ -163,7 +163,10 @@ def run(config):
     )
     report = dict(runtime="akas", settings=settings, cases=[])
     with (
-        tensor.Device(provider="cuda") as device,
+        tensor.Device(
+            provider=config["provider"],
+            **(dict(max_buffer_size=1024**3) if config["provider"] == "webgpu" else {}),
+        ) as device,
         Engine.from_checkpoint(
             definition,
             checkpoint,

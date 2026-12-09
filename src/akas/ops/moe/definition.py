@@ -1922,6 +1922,7 @@ for _contract in ("reference",):
             "quantized_routes": OutputABI((2, 3), ("counts", "routes")),
             "quantized_experts": OutputABI((-1,), ("out",)),
             "expert_tile_map": OutputABI((1, 2), ("tile_experts", "tile_rows")),
+            "majorana_decode_experts": OutputABI((-2, -1), ("work", "out")),
         }
     )
 
@@ -1952,6 +1953,18 @@ IMPLEMENTATIONS += tuple(
         "expert_tile_map",
     )
 )
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "majorana_decode_experts",
+        "akas.ops.moe.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="majorana_decode_experts",
+    ),
+)
+
+
 IMPLEMENTATIONS += (
     Implementation(
         "quantized_experts",
@@ -2570,6 +2583,14 @@ IMPLEMENTATIONS += (
         "akas.ops.moe.kernel",
         "reference",
         factory="routed_expert_sum",
+    ),
+    Implementation(
+        "routed_expert_sum",
+        "akas.ops.moe.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="routed_expert_sum",
+        priority=20,
     ),
     Implementation(
         "block_scaled_experts",

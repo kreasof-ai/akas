@@ -3,7 +3,7 @@
 from akas.kernels.spec import OutputABI
 from akas.ops.activation.validation import validation, sigmoid_bias_validation
 from akas.ops.activation.validation import column_activation_validation
-from akas.ops.activation.validation import softcap_validation
+from akas.ops.activation.validation import softcap_validation, split_softcap_validation
 from akas.kernels.spec import Implementation
 
 ROW_INDEPENDENT = ("swiglu",)
@@ -238,14 +238,16 @@ IMPLEMENTATIONS += (
 OUTPUT_ARGUMENTS["reference"]["head_gate_bf16"] = OutputABI((-1,), ("out",))
 VALIDATIONS["head_gate_bf16"] = gated_validation
 ROW_INDEPENDENT += ("head_gate_bf16",)
-IMPLEMENTATIONS += (
+IMPLEMENTATIONS += tuple(
     Implementation(
         "head_gate_bf16",
         "akas.ops.activation.kernel",
         "reference",
+        provider=provider,
         factory="head_gate_bf16",
         name="activation.head_gate_bf16",
-    ),
+    )
+    for provider in ("cuda", "webgpu")
 )
 
 IMPLEMENTATIONS += (
@@ -259,9 +261,43 @@ IMPLEMENTATIONS += (
     ),
 )
 
+OUTPUT_ARGUMENTS["reference"]["capped_expert_activation_f32"] = OutputABI(
+    (-1,), ("out",)
+)
+VALIDATIONS["capped_expert_activation_f32"] = softcap_validation
+IMPLEMENTATIONS += (
+    Implementation(
+        "capped_expert_activation_f32",
+        "akas.ops.activation.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="capped_expert_activation_f32",
+    ),
+)
+OUTPUT_ARGUMENTS["reference"]["capped_expert_activation_split"] = OutputABI(
+    (-1,), ("out",)
+)
+VALIDATIONS["capped_expert_activation_split"] = split_softcap_validation
+IMPLEMENTATIONS += (
+    Implementation(
+        "capped_expert_activation_split",
+        "akas.ops.activation.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="capped_expert_activation_split",
+    ),
+)
+
 for _kind in ("capped_expert_activation", "logit_softcap"):
     OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((-1,), ("out",))
     VALIDATIONS[_kind] = softcap_validation
-    IMPLEMENTATIONS += (
-        Implementation(_kind, "akas.ops.activation.kernel", "reference", factory=_kind),
+    IMPLEMENTATIONS += tuple(
+        Implementation(
+            _kind,
+            "akas.ops.activation.kernel",
+            "reference",
+            provider=provider,
+            factory=_kind,
+        )
+        for provider in ("cuda", "webgpu")
     )

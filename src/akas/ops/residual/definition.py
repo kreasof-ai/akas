@@ -97,9 +97,26 @@ for _kind in (
 ):
     OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((-1,), ("out",))
     VALIDATIONS[_kind] = block_mix_validation
-    IMPLEMENTATIONS += (
-        Implementation(_kind, "akas.ops.residual.kernel", "reference", factory=_kind),
+    IMPLEMENTATIONS += tuple(
+        Implementation(
+            _kind,
+            "akas.ops.residual.kernel",
+            "reference",
+            provider=provider,
+            factory=_kind,
+        )
+        for provider in ("cuda", "webgpu")
     )
+IMPLEMENTATIONS += (
+    Implementation(
+        "normalized_block_mix",
+        "akas.ops.residual.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=20,
+        factory="normalized_block_mix",
+    ),
+)
 
 # Fused concatenate -> normalized_block_mix -> rms decode kernel.
 OUTPUT_ARGUMENTS["reference"]["block_mix_rms"] = OutputABI((-1,), ("out",))

@@ -53,4 +53,12 @@ IMPLEMENTATIONS = (
 
 IMPLEMENTATIONS += (
     Implementation("mtp_cast", "akas.ops.mtp.kernel", "reference", factory="mtp_cast"),
+    Implementation(
+        "mtp_cast",
+        "akas.ops.mtp.kernel",
+        "reference",
+        provider="webgpu",
+        defaults=(("dtype", "float32"),),
+        factory="mtp_cast",
+    ),
 )

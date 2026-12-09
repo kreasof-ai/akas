@@ -278,6 +278,14 @@ for _kind, _history in (("residual_short_conv", 2), ("dynamic_residual_short_con
             "reference",
             factory="residual_short_conv",
         ),
+        Implementation(
+            _kind,
+            "akas.ops.convolution.webgpu",
+            "reference",
+            provider="webgpu",
+            factory="residual_short_conv",
+            priority=20,
+        ),
     )
 
 for _kind, _history in (

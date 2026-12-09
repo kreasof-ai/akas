@@ -5,6 +5,8 @@ import csv
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -51,6 +53,109 @@ def select_weight_format(model, runtime, requested=None):
     return selected
 
 
+def _nvidia_device():
+    output = subprocess.check_output(
+        [
+            "nvidia-smi",
+            "--query-gpu=name,compute_cap,uuid,driver_version,memory.total",
+            "--format=csv,noheader,nounits",
+        ],
+        text=True,
+        timeout=30,
+    )
+    rows = list(csv.reader(output.splitlines()))
+    if not rows or len(rows[0]) != 5:
+        raise RuntimeError("nvidia-smi returned an invalid GPU description")
+    return tuple(value.strip() for value in rows[0])
+
+
+def _vulkan_device(binary):
+    listing = subprocess.check_output(
+        [str(binary), "--list-devices"],
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=30,
+    )
+    for line in listing.splitlines():
+        match = re.match(
+            r"\s*Vulkan(\d+):\s*(.*?)\s*"
+            r"\(\s*(\d+)\s*MiB(?:,\s*\d+\s*MiB free)?\)\s*$",
+            line,
+        )
+        if match:
+            index, name, memory_mib = match.groups()
+            return name, "", f"Vulkan{index}", "Vulkan", int(memory_mib)
+    raise RuntimeError("requested Vulkan GPU is absent: " + listing)
+
+
+def _device_memory(provider):
+    """Best-effort whole-device memory sample for the active provider."""
+    if provider not in ("cuda", "vulkan", "webgpu"):
+        return None
+    if provider == "cuda":
+        try:
+            used = subprocess.check_output(
+                [
+                    "nvidia-smi",
+                    "--query-gpu=memory.used",
+                    "--format=csv,noheader,nounits",
+                ],
+                text=True,
+                timeout=5,
+            )
+            return int(used.splitlines()[0]) * 1024**2
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+            return None
+    if os.name == "nt":
+        command = (
+            "(Get-Counter '\\GPU Adapter Memory(*)\\Dedicated Usage' "
+            "-ErrorAction Stop).CounterSamples | ForEach-Object { "
+            "[Console]::WriteLine($_.CookedValue) }"
+        )
+        try:
+            output = subprocess.check_output(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
+                text=True,
+                timeout=15,
+                stderr=subprocess.DEVNULL,
+            )
+            values = [float(value) for value in output.split()]
+            return int(max(values)) if values else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+    if provider in ("vulkan", "webgpu"):
+        values = []
+        for path in Path("/sys/class/drm").glob("card*/device/mem_info_vram_used"):
+            try:
+                values.append(int(path.read_text().strip()))
+            except (OSError, ValueError):
+                pass
+        return max(values) if values else None
+    return None
+
+
+def _terminate(process):
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            capture_output=True,
+            timeout=15,
+        )
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+    process.wait()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -59,9 +164,18 @@ def main():
     parser.add_argument("model", help="ID or alias from benchmarks/models")
     parser.add_argument("--models", type=Path, default=Path("benchmarks/models"))
     parser.add_argument("--mtp", action="store_true")
-    parser.add_argument("--provider", choices=("cpu", "cuda", "vulkan"), default="cuda")
     parser.add_argument(
-        "--format", choices=(*NATIVE_FORMATS, "f32", "q4_0", "q4_k_m", "q8_0")
+        "--provider", choices=("cpu", "cuda", "vulkan", "webgpu"), default="cuda"
+    )
+    parser.add_argument(
+        "--format",
+        choices=(
+            *NATIVE_FORMATS,
+            "f32",
+            "q4_0",
+            "q4_k_m",
+            "q8_0",
+        ),
     )
     parser.add_argument(
         "--binary", type=Path, help="override the speech runtime executable"
@@ -189,10 +303,12 @@ def main():
         args.bundle is None
         or not args.streaming
         or not args.optimized
-        or args.provider != "cuda"
+        or args.provider not in ("cuda", "webgpu")
         or args.mtp
     ):
-        parser.error("AKAS text requires CUDA, --bundle, --optimized and --streaming")
+        parser.error(
+            "AKAS text requires CUDA/WebGPU, --bundle, --optimized and --streaming"
+        )
     if (
         args.provider == "cpu"
         or args.binary is not None
@@ -236,21 +352,34 @@ def main():
         "--out",
         str(raw),
     ]
-    detected = next(
-        csv.reader(
-            subprocess.check_output(
-                [
-                    "nvidia-smi",
-                    "--query-gpu=name,compute_cap,uuid,driver_version,memory.total",
-                    "--format=csv,noheader,nounits",
-                ],
-                text=True,
-            ).splitlines()
-        )
-    )
-    gpu_name, capability, gpu_uuid, driver, memory_mib = (
-        value.strip() for value in detected
-    )
+    if args.provider == "webgpu":
+        import tensor
+
+        with tensor.Device(provider="webgpu", max_buffer_size=1024**3) as device:
+            info = dict(device.info)
+        adapter = info.get("adapter", {})
+        gpu_name = info["name"]
+        capability = ""
+        gpu_uuid = str(adapter.get("device", "webgpu"))
+        driver = str(adapter.get("description", ""))
+        memory_mib = int(info.get("memory_mib", 0))
+        target = info["arch"]
+    else:
+        if args.provider == "cuda":
+            gpu_name, capability, gpu_uuid, driver, memory_mib = _nvidia_device()
+            target = "sm_" + capability.replace(".", "")
+        else:
+            try:
+                if shutil.which("nvidia-smi") is None:
+                    raise OSError("nvidia-smi is unavailable")
+                gpu_name, capability, gpu_uuid, driver, memory_mib = _nvidia_device()
+            except (OSError, RuntimeError, subprocess.SubprocessError):
+                if args.runtime != "llama":
+                    raise
+                gpu_name, capability, gpu_uuid, driver, memory_mib = _vulkan_device(
+                    work / f"llama.cpp/build-{args.provider}/bin/llama-server"
+                )
+            target = "vulkan"
     config = dict(
         device_name=gpu_name,
         checkpoint=str(checkpoint),
@@ -298,7 +427,9 @@ def main():
             ],
             output_tokens=requested["output_tokens"],
         )
-    if args.runtime == "llama" or (native_text and checkpoint.is_file()):
+    if model.get("vocab") is not None:
+        config["vocab"] = model["vocab"]
+    elif args.runtime == "llama" or (native_text and checkpoint.is_file()):
         from akas.checkpoints.gguf import GGUF
 
         gguf = GGUF(checkpoint)
@@ -323,10 +454,14 @@ def main():
 
         config["bundle"] = str(args.bundle.resolve())
         program = read_program(config["bundle"])
-        if program["provider"] != "cuda" or not matches_device(
+        if program["provider"] != args.provider:
+            parser.error("AKAS bundle provider does not match this run")
+        if args.provider == "cuda" and not matches_device(
             program["target"], "sm_" + capability.replace(".", "")
         ):
             parser.error("AKAS bundle must target this CUDA GPU")
+        if args.provider == "webgpu" and program["target"] != target:
+            parser.error("AKAS bundle must target this WebGPU adapter")
         if program["model_options"].get("kv_dtype") not in (
             "float16",
             "bfloat16",
@@ -338,9 +473,7 @@ def main():
         model=model["model"],
         mode=mode,
         provider=args.provider,
-        target="sm_" + capability.replace(".", "")
-        if args.provider == "cuda"
-        else "vulkan",
+        target=target,
         device=dict(
             name=gpu_name, uuid=gpu_uuid, driver=driver, memory_mib=int(memory_mib)
         ),
@@ -452,17 +585,10 @@ def main():
             while process.poll() is None:
                 if time.monotonic() >= until:
                     raise subprocess.TimeoutExpired(command, args.seconds)
-                measured = subprocess.check_output(
-                    [
-                        "nvidia-smi",
-                        "--query-gpu=memory.used",
-                        "--format=csv,noheader,nounits",
-                    ],
-                    text=True,
-                    timeout=5,
-                )
-                memory_samples.append(int(measured.splitlines()[0]) * 1024**2)
-                metadata["sampled_peak_device_bytes"] = max(memory_samples)
+                used = _device_memory(args.provider)
+                if used is not None:
+                    memory_samples.append(used)
+                    metadata["sampled_peak_device_bytes"] = max(memory_samples)
                 time.sleep(1)
             code = process.returncode
         data = json.loads(raw.read_text()) if raw.exists() else {}
@@ -532,12 +658,7 @@ def main():
         metadata["error"] = f"{type(error).__name__}: {error}"
     finally:
         if process is not None and process.poll() is None:
-            os.killpg(process.pid, signal.SIGTERM)
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
+            _terminate(process)
         if not result["results"] and raw.exists():
             partial = json.loads(raw.read_text())
             for row in partial.get("cases", []):

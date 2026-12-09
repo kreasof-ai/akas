@@ -151,3 +151,18 @@ def softcap_validation(kind, p, signature):
         )
         out = decode_bfloat16(encode_bfloat16(out))
     return ValidationCase(values, {**values, "out": out})
+
+
+def split_softcap_validation(kind, p, signature):
+    import numpy as np
+    from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    gate = decode_bfloat16(encode_bfloat16(values["gate"]))
+    up = decode_bfloat16(encode_bfloat16(values["up"]))
+    capped_gate = p["gate_cap"] * np.tanh(gate / p["gate_cap"])
+    capped_up = p["up_cap"] * np.tanh(up / p["up_cap"])
+    out = capped_gate / (1 + np.exp(-gate)) * capped_up * values["weights"][..., None]
+    out = decode_bfloat16(encode_bfloat16(out))
+    return ValidationCase(values, {**values, "out": out})

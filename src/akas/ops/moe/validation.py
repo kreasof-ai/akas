@@ -823,3 +823,12 @@ def block_scaled_expert_validation(kind, p, signature):
 
 VALIDATIONS["block_scaled_experts"] = block_scaled_expert_validation
 VALIDATIONS["routed_expert_sum"] = block_scaled_expert_validation
+
+
+def majorana_decode_validation(kind, p, signature):
+    from akas.quantization.weights.majorana.validation import validation_case
+
+    return validation_case(p, signature)
+
+
+VALIDATIONS["majorana_decode_experts"] = majorana_decode_validation

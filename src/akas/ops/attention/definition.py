@@ -4,6 +4,8 @@ from akas.kernels.spec import OutputABI
 from akas.ops.attention.validation import VALIDATIONS as VALIDATIONS
 from akas.ops.attention.validation import relative_cache_validation
 from akas.ops.attention.validation import relative_prefill_validation
+from akas.ops.attention.validation import relative_webgpu_validation
+from akas.ops.attention.validation import relative_controls_validation
 from akas.kernels.spec import Implementation
 from akas.quantization.kv import is_quantized
 
@@ -1899,6 +1901,13 @@ for _kind, _abi in (
     VALIDATIONS[_kind] = relative_cache_validation
     IMPLEMENTATIONS += (
         Implementation(_kind, "akas.ops.attention.kernel", "reference", factory=_kind),
+        Implementation(
+            _kind,
+            "akas.ops.attention.webgpu",
+            "reference",
+            provider="webgpu",
+            factory=_kind,
+        ),
     )
 
 IMPLEMENTATIONS += (
@@ -1913,6 +1922,27 @@ IMPLEMENTATIONS += (
         accepts=lambda p: p["d"] == 128 and p["splits"] >= 256,
         defaults=(("columns", 16),),
         space=(("columns", (16, 8, 32)),),
+    ),
+)
+
+OUTPUT_ARGUMENTS["reference"]["relative_controls"] = OutputABI((-1,), ("out",))
+VALIDATIONS["relative_controls"] = relative_controls_validation
+OUTPUT_ARGUMENTS["reference"]["relative_attention_webgpu"] = OutputABI((-1,), ("out",))
+VALIDATIONS["relative_attention_webgpu"] = relative_webgpu_validation
+IMPLEMENTATIONS += (
+    Implementation(
+        "relative_controls",
+        "akas.ops.attention.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="relative_controls",
+    ),
+    Implementation(
+        "relative_attention_webgpu",
+        "akas.ops.attention.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="relative_prefill_attention",
     ),
 )
 

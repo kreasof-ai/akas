@@ -27,8 +27,8 @@ def compose(
     from akas.quantization.weights import Weight
 
     config = checkpoint.config
-    if provider != "cuda" or kv_dtype != "bfloat16":
-        raise ValueError("Inkling 2 Mini text requires CUDA and BF16 KV")
+    if provider not in ("cuda", "webgpu") or kv_dtype not in ("bfloat16", "float16"):
+        raise ValueError("Inkling 2 Mini text requires CUDA or WebGPU and 16-bit KV")
     if weight_layout not in ("row-major", "tile-major"):
         raise ValueError("Inkling 2 Mini weight layout must be row-major or tile-major")
     if q8_weight_layout not in ("raw", "planar"):
@@ -46,6 +46,7 @@ def compose(
 
     graph = Graph(contract="reference", phase=phase or "forward")
     count, width = rows * chunk, config.width
+    activation_dtype = "float16" if provider == "webgpu" else "bfloat16"
     positions = graph.buffer("positions", (rows,), "int32", role="state")
     lengths = graph.buffer("active", (rows,), "int32", role="input")
     tokens = graph.buffer("tokens", (count,), "int32", role="input")
@@ -61,25 +62,51 @@ def compose(
             row_positions,
             row_active,
         )
+    control_values = None
+    if provider == "webgpu":
+        control_values = graph.buffer("relative_controls", (count,), "float32")
+        graph(
+            "relative_controls",
+            dict(r=count),
+            row_positions,
+            row_active,
+            control_values,
+        )
 
     def weight(name):
+        if hasattr(checkpoint, "graph_weight_for"):
+            return checkpoint.graph_weight_for(graph, name, provider=provider)
         return checkpoint.graph_weight(graph, name)
 
     projection_weight = getattr(checkpoint, "projection_weight", None)
+    projection_weight_for = getattr(checkpoint, "projection_weight_for", None)
     if q8_weight_layout != "raw" and projection_weight is None:
         raise ValueError("planar Q8_0 projections require an Inkling GGUF checkpoint")
 
     def cast(x, name):
-        if x.dtype == "bfloat16":
+        if x.dtype == activation_dtype:
             return x
-        out = graph.buffer(name, x.shape, "bfloat16")
-        graph("mtp_cast", dict(r=x.shape[0], c=x.shape[1]), x, out)
+        out = graph.buffer(name, x.shape, activation_dtype)
+        graph(
+            "mtp_cast",
+            dict(r=x.shape[0], c=x.shape[1], dtype=activation_dtype),
+            x,
+            out,
+        )
         return out
 
     def linear(x, name, dest, *, output_role="scratch", output_dtype="float32"):
         w = (
             weight(name)
-            if projection_weight is None
+            if projection_weight is None and projection_weight_for is None
+            else projection_weight_for(
+                graph,
+                name,
+                provider=provider,
+                expanded=expanded_prefill_q8 and chunk >= 512,
+                layout=q8_weight_layout,
+            )
+            if projection_weight_for is not None
             else projection_weight(
                 graph,
                 name,
@@ -88,9 +115,7 @@ def compose(
             )
         )
         if isinstance(w, Weight):
-            if output_dtype != "float32":
-                raise ValueError("encoded projections produce float32 outputs")
-            return encoded_projection(
+            projected = encoded_projection(
                 graph,
                 cast(x, dest + ".cast"),
                 w,
@@ -98,6 +123,11 @@ def compose(
                 name=dest,
                 role=output_role,
             )
+            if output_dtype == "float32":
+                return projected
+            if output_dtype not in ("bfloat16", "float16"):
+                raise ValueError("unsupported encoded projection output dtype")
+            return cast(projected, dest + ".rounded")
         inputs, columns = x.shape[1], w.shape[0]
         out = graph.buffer(dest, (x.shape[0], columns), output_dtype, role=output_role)
         parameters = dict(r=x.shape[0], k=inputs, o=columns)
@@ -112,7 +142,8 @@ def compose(
         )
         return out
 
-    def norm(x, name, dest, *, dtype="bfloat16"):
+    def norm(x, name, dest, *, dtype=None):
+        dtype = dtype or activation_dtype
         out = graph.buffer(dest, x.shape, dtype)
         graph(
             "rms",
@@ -122,7 +153,7 @@ def compose(
                 eps=config.epsilon,
                 flat=True,
                 input_dtype=x.dtype,
-                weight_dtype="bfloat16",
+                weight_dtype=weight(name).dtype,
                 output_dtype=dtype,
             ),
             x.view((prod(x.shape),)),
@@ -211,6 +242,8 @@ def compose(
         )
         if clip is not None:
             params["clip"] = clip
+        if scale is not None:
+            params["scale_dtype"] = weight(scale).dtype
         if position_scale:
             params.update(log_floor=config.log_floor, log_alpha=config.log_alpha)
         graph(
@@ -238,7 +271,7 @@ def compose(
             join(left, right, dest + ".pair"),
             control + "down_weight",
             dest + ".rank",
-            output_dtype="bfloat16",
+            output_dtype=activation_dtype,
         )
         forget = linear(rank, control + "forget_weight", dest + ".forget")
         gain = linear(rank, control + "gain_weight", dest + ".gain")
@@ -352,7 +385,10 @@ def compose(
         sinks = linear(qx, source + "attn_sink_proj.weight", dest + ".sinks")
         kc, vc = (
             graph.buffer(
-                dest + "." + name, (rows, kh, capacity, d), "bfloat16", role="state"
+                dest + "." + name,
+                (rows, kh, capacity, d),
+                "float16" if provider == "webgpu" else "bfloat16",
+                role="state",
             )
             for name in ("keys", "values")
         )
@@ -361,9 +397,32 @@ def compose(
         p = dict(r=count, h=h, kh=kh, d=d, capacity=capacity, chunk=chunk)
         attended = graph.buffer(dest + ".attended", (count, h * d), "float32")
         bias = weight(source + "rel_logits_proj.proj")
-        params = dict(**p, relative_dim=config.relative_dim, extent=extent)
+        params = dict(
+            **p,
+            relative_dim=config.relative_dim,
+            extent=extent,
+            **({"kv_dtype": "float16"} if provider == "webgpu" else {}),
+        )
         operands = (q, k, v, kc, vc, rel, bias, sinks, row_positions, row_active)
-        if chunk > 1:
+        if provider == "webgpu":
+            packed_qkv = join(
+                join(q, k, dest + ".qkv_qk"),
+                v,
+                dest + ".qkv",
+            )
+            packed_relative = join(rel, sinks, dest + ".relative_sinks")
+            graph(
+                "relative_attention_webgpu",
+                params,
+                packed_qkv,
+                kc,
+                vc,
+                packed_relative,
+                bias,
+                control_values,
+                attended,
+            )
+        elif chunk > 1:
             graph("relative_prefill_attention", params, *operands, attended)
         else:
             parts = graph.buffer(
@@ -382,17 +441,42 @@ def compose(
                 attended.view((count * h * d,)),
                 row_active,
             )
-        graph("commit_relative_cache", p, k, v, kc, vc, row_positions, row_active)
-        gate = linear(qx, source + "gate_attn.weight", dest + ".gate")
-        gated = graph.buffer(dest + ".gated", attended.shape, "bfloat16")
-        flat = (count * h * d,)
         graph(
-            "head_gate_bf16",
-            dict(r=count, h=h * d, d=1),
-            attended.view(flat),
-            gate.view(flat),
-            gated.view(flat),
+            "commit_relative_cache",
+            dict(p, **({"kv_dtype": "float16"} if provider == "webgpu" else {})),
+            k,
+            v,
+            kc,
+            vc,
+            row_positions,
+            row_active,
         )
+        gate = linear(qx, source + "gate_attn.weight", dest + ".gate")
+        gated = graph.buffer(dest + ".gated", attended.shape, activation_dtype)
+        flat = (count * h * d,)
+        if provider == "webgpu":
+            raw_gated = graph.buffer(dest + ".gated_raw", attended.shape, "float32")
+            graph(
+                "head_gate",
+                dict(r=count, h=h * d, d=1),
+                attended.view(flat),
+                gate.view(flat),
+                raw_gated.view(flat),
+            )
+            graph(
+                "mtp_cast",
+                dict(r=count, c=h * d, dtype=activation_dtype),
+                raw_gated,
+                gated,
+            )
+        else:
+            graph(
+                "head_gate_bf16",
+                dict(r=count, h=h * d, d=1),
+                attended.view(flat),
+                gate.view(flat),
+                gated.view(flat),
+            )
         return linear(gated, source + "wo_ud.weight", dest + ".projection")
 
     def moe(x, source, dest):
@@ -424,10 +508,113 @@ def compose(
         )
         graph("expert_tile_map", tile_params, counts, *tiles)
 
-        def project(input_, part, columns, depth, routed):
+        def project(input_, part, columns, depth, routed, native_slice=0):
             name = source + f"experts.{part}_weight"
             encoding = checkpoint.expert_format(name)
-            out = graph.buffer(dest + "." + part, (count, top, columns), "float32")
+            suffix = "" if part == "w2" else f".{native_slice}"
+            out = graph.buffer(
+                dest + "." + part + suffix, (count, top, columns), "float32"
+            )
+            if encoding == "majorana":
+                packed = weight(name)
+                bank = packed.bank
+
+                def shared(name, shape, dtype):
+                    return (
+                        graph.buffer_at(name)
+                        if name in graph.buffers
+                        else graph.buffer(name, shape, dtype, role="weight")
+                    )
+
+                def scratch(name, shape, dtype):
+                    return (
+                        graph.buffer_at(name)
+                        if name in graph.buffers
+                        else graph.buffer(name, shape, dtype)
+                    )
+
+                lut = shared(
+                    "majorana1.lut",
+                    (len(checkpoint.lut_codes) + 1, 65536, 4),
+                    "float16",
+                )
+                wave_name = "gate" if part == "w13" else "down"
+                wave = shared(
+                    "majorana1.wave." + wave_name,
+                    checkpoint.wave_maps[wave_name].shape,
+                    "int32",
+                )
+                if bank.fp4:
+                    fp4 = packed.buffers[2]
+                    fp4_shape = fp4.shape
+                else:
+                    fp4 = shared("majorana1.empty_fp4", (1, 1, 1), "float16")
+                    fp4_shape = (1, 1, 1)
+                workers = 16
+                work = scratch(
+                    "majorana1.scratch.work",
+                    (workers * columns * depth,),
+                    "float32",
+                )
+                decoded = scratch(
+                    "majorana1.scratch.decoded",
+                    (experts * columns * depth,),
+                    "float16",
+                )
+                graph(
+                    "majorana_decode_experts",
+                    dict(
+                        part=part
+                        if part == "w2"
+                        else ("gate" if native_slice == 0 else "up"),
+                        subpart=native_slice,
+                        experts=experts,
+                        columns=columns,
+                        depth=depth,
+                        m=checkpoint.shapes_for(part)[0],
+                        n=checkpoint.shapes_for(part)[1],
+                        workers=workers,
+                        block_in=bank.block_in,
+                        block_out=bank.block_out,
+                        native_bytes=bank.nbytes,
+                        native_words=bank.words,
+                        description_count=bank.descriptions.size,
+                        lut_rows=len(checkpoint.lut_codes) + 1,
+                        tiles=checkpoint.wave_maps[wave_name].size,
+                        fp4_shape=fp4_shape,
+                    ),
+                    packed.buffers[0],
+                    packed.buffers[1],
+                    lut,
+                    wave,
+                    counts,
+                    fp4,
+                    work,
+                    decoded,
+                )
+                graph(
+                    "quantized_experts",
+                    dict(
+                        **tile_params,
+                        o=columns,
+                        k=depth,
+                        routed_input=routed,
+                        input_dtype=input_.dtype,
+                        tile_map=count > 1,
+                        weight_parts=(
+                            dict(
+                                rows=experts * columns,
+                                format="ggml",
+                                options={"encoding": 1},
+                            ),
+                        ),
+                    ),
+                    input_,
+                    decoded,
+                    *((ids, counts) if count == 1 else (counts, routes, *tiles)),
+                    out,
+                )
+                return out
             if encoding == "ggml":
                 packed = weight(name)
                 graph(
@@ -474,21 +661,68 @@ def compose(
             )
             return out
 
-        gate_up = project(x, "w13", 2 * middle, width, False)
-        activated = graph.buffer(dest + ".activated", (count, top, middle), "bfloat16")
-        graph(
-            "capped_expert_activation",
-            dict(
-                r=count,
-                top=top,
-                c=middle,
-                gate_cap=config.gate_cap,
-                up_cap=config.up_cap,
-            ),
-            gate_up,
-            probability,
-            activated,
+        if provider == "webgpu":
+            expert_input = graph.buffer(dest + ".expert_input", x.shape, "float32")
+            graph(
+                "mtp_cast",
+                dict(
+                    r=x.shape[0],
+                    c=x.shape[1],
+                    dtype="float32",
+                    input_dtype=x.dtype,
+                ),
+                x,
+                expert_input,
+            )
+        else:
+            expert_input = x
+        native_w13 = (
+            checkpoint.expert_format(source + "experts.w13_weight") == "majorana"
         )
+        if native_w13:
+            gate = project(expert_input, "w13", middle, width, False, 0)
+            up = project(expert_input, "w13", middle, width, False, 1)
+            activated = graph.buffer(
+                dest + ".activated",
+                (count, top, middle),
+                "float32" if provider == "webgpu" else activation_dtype,
+            )
+            graph(
+                "capped_expert_activation_split",
+                dict(
+                    r=count,
+                    top=top,
+                    c=middle,
+                    gate_cap=config.gate_cap,
+                    up_cap=config.up_cap,
+                ),
+                gate,
+                up,
+                probability,
+                activated,
+            )
+        else:
+            gate_up = project(expert_input, "w13", 2 * middle, width, False)
+            activated = graph.buffer(
+                dest + ".activated",
+                (count, top, middle),
+                "float32" if provider == "webgpu" else activation_dtype,
+            )
+            graph(
+                "capped_expert_activation"
+                if provider == "cuda"
+                else "capped_expert_activation_f32",
+                dict(
+                    r=count,
+                    top=top,
+                    c=middle,
+                    gate_cap=config.gate_cap,
+                    up_cap=config.up_cap,
+                ),
+                gate_up,
+                probability,
+                activated,
+            )
         down = project(activated, "w2", width, middle, True)
         out = graph.buffer(dest + ".out", (count, width), "float32")
         graph(

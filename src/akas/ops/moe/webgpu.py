@@ -147,16 +147,20 @@ def register_experts(spec, schedule):
                             lhs[j, i] = value
                         else:
                             lhs[i, j] = value
-                    for i, j in T.Parallel(bn, bk):
-                        rhs[j, i] = T.if_then_else(
-                            bx * bn + i < columns and tile * bk + j < depth,
-                            read(
-                                (w,),
-                                expert * columns + T.min(bx * bn + i, columns - 1),
-                                T.min(tile * bk + j, depth - 1),
-                            ),
-                            0,
-                        )
+                    for base in T.serial(T.ceildiv(bn * bk, 128)):
+                        pair = base * 128 + tx
+                        if pair < bn * bk:
+                            i = pair // bk
+                            j = pair - i * bk
+                            rhs[j, i] = T.if_then_else(
+                                bx * bn + i < columns and tile * bk + j < depth,
+                                read(
+                                    (w,),
+                                    expert * columns + T.min(bx * bn + i, columns - 1),
+                                    T.min(tile * bk + j, depth - 1),
+                                ),
+                                0,
+                            )
                     T.sync_threads()
                     for kk in T.serial(bk // dot_width):
                         accumulate(lhs, rhs, accum, kk, tx)
@@ -291,17 +295,39 @@ def warp_experts(spec, schedule):
                         (w,), ids[0, rank] * columns + bx * 4 + warp, channel
                     )
             if T.call_extern("uint32", "tensor_subgroup_size") >= 32:
-                for step in T.unroll(5):
-                    accum += T.call_extern(
-                        "float32", "subgroupShuffleXor", accum, T.uint32(16 >> step)
-                    )
+                accum += T.call_extern(
+                    "float32", "subgroupShuffleXor", accum, T.uint32(16)
+                )
+                accum += T.call_extern(
+                    "float32", "subgroupShuffleXor", accum, T.uint32(8)
+                )
+                accum += T.call_extern(
+                    "float32", "subgroupShuffleXor", accum, T.uint32(4)
+                )
+                accum += T.call_extern(
+                    "float32", "subgroupShuffleXor", accum, T.uint32(2)
+                )
+                accum += T.call_extern(
+                    "float32", "subgroupShuffleXor", accum, T.uint32(1)
+                )
             else:
                 scratch[tx] = accum
                 T.sync_threads()
-                for step in T.unroll(5):
-                    if lane < 16 >> step:
-                        scratch[tx] += scratch[tx + (16 >> step)]
-                    T.sync_threads()
+                if lane < 16:
+                    scratch[tx] += scratch[tx + 16]
+                T.sync_threads()
+                if lane < 8:
+                    scratch[tx] += scratch[tx + 8]
+                T.sync_threads()
+                if lane < 4:
+                    scratch[tx] += scratch[tx + 4]
+                T.sync_threads()
+                if lane < 2:
+                    scratch[tx] += scratch[tx + 2]
+                T.sync_threads()
+                if lane < 1:
+                    scratch[tx] += scratch[tx + 1]
+                T.sync_threads()
                 accum = scratch[tx]
             if lane == 0 and bx * 4 + warp < columns:
                 out[0, rank, bx * 4 + warp] = T.if_then_else(
@@ -317,3 +343,41 @@ def packed_float_experts(spec, schedule):
     from .kernel import _packed_float_experts
 
     return _packed_float_experts(spec, schedule, provider="webgpu")
+
+
+def routed_expert_sum(spec, schedule):
+    """Sum routed FP32 contributions with the reference's BF16 rounding."""
+    import tilelang.language as T
+    from akas.kernels.kernel import Tensor, kernel, output
+    from akas.quantization.storage.rounding import round_values
+
+    p = {**spec.parameters, **schedule}
+    rows, top, width = (p[name] for name in ("r", "top", "c"))
+    rounded = round_values("bfloat16")
+
+    @kernel
+    def compute(
+        x: Tensor((rows, top, width), "float32"),
+        active: Tensor((rows,), "int32"),
+    ) -> Tensor((rows, width), "float32"):
+        out = output((rows, width), "float32")
+        with T.Kernel(rows, T.ceildiv(width, 128), threads=128) as (row, block):
+            for lane in T.Parallel(128):
+                col = block * 128 + lane
+                if col < width:
+                    total = T.alloc_var("float32")
+                    total = 0
+                    if active[row] != 0:
+                        for rank in T.unroll(top):
+                            total += rounded(x[row, rank, col])
+                    out[row, col] = rounded(total)
+        return out
+
+    return compute
+
+
+def majorana_decode_experts(spec, schedule):
+    """Decode a native Majorana bank through its weight codec."""
+    from akas.quantization.weights.majorana.webgpu import decode
+
+    return decode(spec, schedule)

@@ -512,7 +512,7 @@ def projected_head_norm(spec, schedule):
     shape = (r, heads * depth)
     scaled, mode = p["scaled"], p["mode"]
     scale_shape = (heads, depth) if scaled else shape
-    scale_dtype = "bfloat16" if scaled else "float32"
+    scale_dtype = p.get("scale_dtype", "bfloat16") if scaled else "float32"
     eps, clip = p["eps"], p.get("clip", 1.0)
     log_floor, log_alpha = p.get("log_floor", 1), p.get("log_alpha", 0.0)
 

@@ -11,9 +11,10 @@ def mtp_cast(spec: KernelSpec, schedule: Mapping[str, object]):
 
     r, c = (p["r"], p["c"])
     dtype = p.get("dtype", "bfloat16")
+    input_dtype = p.get("input_dtype", "float32")
 
     @kernel
-    def compute(x: Tensor((r, c), "float32")) -> Tensor((r, c), dtype):
+    def compute(x: Tensor((r, c), input_dtype)) -> Tensor((r, c), dtype):
         out = output((r, c), dtype)
         with T.Kernel(r, T.ceildiv(c, 256), threads=256) as (b, tile):
             for j in T.Parallel(256):

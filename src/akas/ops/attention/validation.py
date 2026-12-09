@@ -1893,6 +1893,17 @@ VALIDATIONS["window_attention_current"] = window_current_validation
 VALIDATIONS["window_cache_tail"] = window_tail_validation
 
 
+def relative_controls_validation(kind, p, signature):
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    expected = {
+        **values,
+        "out": (values["positions"] * 2 + values["enabled"]).astype("float32"),
+    }
+    return ValidationCase(values, expected, atol=0, rtol=0)
+
+
 def relative_cache_validation(kind, p, signature):
     import numpy as np
     from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
@@ -2066,6 +2077,88 @@ def relative_prefill_validation(kind, p, signature):
                 out[batch, head] = (prob @ vectors) / denominator[:, None]
     return ValidationCase(
         values, {**values, "out": out.reshape(values["q"].shape)}, atol=2e-4, rtol=0.008
+    )
+
+
+def relative_webgpu_validation(kind, p, signature):
+    """Reference for the packed WebGPU relative-attention ABI."""
+    import numpy as np
+    from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    rows, chunk, heads, kv_heads, depth, cap = (
+        p[name] for name in ("r", "chunk", "h", "kh", "d", "capacity")
+    )
+    slots = rows // chunk
+    bases = np.arange(slots, dtype="int32") * (cap // 2 + 1) + cap // 3
+    positions = (bases[:, None] + np.arange(chunk)).reshape(-1)
+    enabled = np.ones(rows, dtype="int32")
+    if slots > 1:
+        enabled[-chunk:] = 0
+    values["controls"][:] = (positions * 2 + enabled).astype("float32")
+
+    def bf16(array):
+        return decode_bfloat16(encode_bfloat16(array))
+
+    qkv = values["qkv"].reshape(rows, (heads + 2 * kv_heads) * depth)
+    relative_sinks = values["relative_sinks"].reshape(
+        rows, heads * (p["relative_dim"] + 1)
+    )
+    query = bf16(qkv[:, : heads * depth]).reshape(rows, heads, depth).astype("float64")
+    current_k = bf16(qkv[:, heads * depth : (heads + kv_heads) * depth]).reshape(
+        rows, kv_heads, depth
+    )
+    current_v = bf16(qkv[:, (heads + kv_heads) * depth :]).reshape(
+        rows, kv_heads, depth
+    )
+    relative = (
+        relative_sinks[:, : heads * p["relative_dim"]]
+        .reshape(rows, heads, p["relative_dim"])
+        .astype("float64")
+    )
+    sinks = bf16(relative_sinks[:, heads * p["relative_dim"] :])
+    weights = values["weights"]
+    kc, vc = bf16(values["kc"]), bf16(values["vc"])
+    out = np.zeros((rows, heads, depth), dtype="float32")
+    for slot, base in enumerate(bases):
+        start = slot * chunk
+        live_rows = np.flatnonzero(enabled[start : start + chunk]) + start
+        if not live_rows.size:
+            continue
+        row_positions = positions[live_rows]
+        live = np.arange(max(0, row_positions.min() + 1 - cap), row_positions.max() + 1)
+        cached = live[live < base] % cap
+        fresh = live[live >= base] - base + start
+        for head in range(heads):
+            kv_head = head // (heads // kv_heads)
+            keys = np.concatenate(
+                (kc[slot, kv_head, cached], current_k[fresh, kv_head])
+            ).astype("float64")
+            vectors = np.concatenate(
+                (vc[slot, kv_head, cached], current_v[fresh, kv_head])
+            ).astype("float64")
+            for first in range(0, live_rows.size, 32):
+                batch = live_rows[first : first + 32]
+                distances = positions[batch, None] - live
+                valid = (distances >= 0) & (distances < cap)
+                logits = query[batch, head] @ keys.T / np.sqrt(depth)
+                bias = relative[batch, head] @ weights
+                row_index, key_index = np.nonzero(valid & (distances < p["extent"]))
+                logits[row_index, key_index] += bias[
+                    row_index, distances[row_index, key_index]
+                ]
+                logits[~valid] = -np.inf
+                sink = sinks[batch, head]
+                peak = np.maximum(logits.max(axis=1), sink)
+                probability = np.exp(logits - peak[:, None])
+                denominator = probability.sum(axis=1) + np.exp(sink - peak)
+                out[batch, head] = (probability @ vectors) / denominator[:, None]
+    return ValidationCase(
+        values,
+        {**values, "out": out.reshape(rows, heads * depth)},
+        atol=2e-4,
+        rtol=0.008,
     )
 
 

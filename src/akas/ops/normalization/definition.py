@@ -556,4 +556,11 @@ IMPLEMENTATIONS += (
         "reference",
         factory="projected_head_norm",
     ),
+    Implementation(
+        "projected_head_norm",
+        "akas.ops.normalization.webgpu",
+        "reference",
+        provider="webgpu",
+        factory="projected_head_norm",
+    ),
 )

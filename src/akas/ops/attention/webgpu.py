@@ -1153,6 +1153,225 @@ def window_prefill(spec, schedule):
     return compute.with_attr("tirx.noalias", True)
 
 
+def relative_controls(spec, schedule):
+    """Pack absolute position and activity into one exact F32 control value."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows = p["r"]
+
+    @kernel
+    def compute(
+        positions: Tensor((rows,), "int32"),
+        enabled: Tensor((rows,), "int32"),
+    ) -> Tensor((rows,), "float32"):
+        out = output((rows,), "float32")
+        with T.Kernel(T.ceildiv(rows, 256), threads=256) as block:
+            for lane in T.Parallel(256):
+                row = block * 256 + lane
+                if row < rows:
+                    out[row] = T.cast(positions[row] * 2 + enabled[row], "float32")
+        return out
+
+    return compute
+
+
+def relative_prefill_attention(spec, schedule):
+    """Relative-bias causal attention for the fixed-pass text architecture.
+
+    The same kernel handles both a whole prefill chunk and a single decode
+    token: keys before the chunk's first position come from the circular cache,
+    while the current chunk is read directly from the projections.
+    """
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, chunk, heads, kv_heads, depth, capacity = (
+        p[name] for name in ("r", "chunk", "h", "kh", "d", "capacity")
+    )
+    relative_dim, extent = p["relative_dim"], p["extent"]
+    block = p.get("key_rows", 16)
+    cache_dtype = p.get("kv_dtype", "bfloat16")
+    cache_shape = (rows // chunk, kv_heads, capacity, depth)
+    q_shape = (rows, heads * depth)
+    kv_shape = (rows, kv_heads * depth)
+
+    from akas.quantization.storage.rounding import round_values
+
+    rounded = round_values("bfloat16")
+
+    @kernel
+    def compute(
+        qkv: Tensor((rows, (heads + 2 * kv_heads) * depth), "float32"),
+        kc: Tensor(cache_shape, cache_dtype),
+        vc: Tensor(cache_shape, cache_dtype),
+        relative_sinks: Tensor((rows, heads * (relative_dim + 1)), "float32"),
+        weights: Tensor((relative_dim, extent), "float16"),
+        controls: Tensor((rows,), "float32"),
+    ) -> Tensor(q_shape, "float32"):
+        out = output(q_shape, "float32")
+        with T.Kernel(rows * heads, threads=128) as index:
+            row, head = index // heads, index % heads
+            slot = row // chunk
+            kv_head = head // (heads // kv_heads)
+            control = controls[row]
+            position = T.cast(control * 0.5, "int32")
+            enabled = T.cast(control, "int32") - 2 * position
+            past_control = controls[slot * chunk]
+            past = T.cast(past_control * 0.5, "int32")
+            first = T.max(position + 1 - capacity, 0)
+            query = T.alloc_fragment((depth,), "float32")
+            for d in T.Parallel(depth):
+                query[d] = rounded(qkv[row, head * depth + d])
+            maximum = T.alloc_fragment((1,), "float32")
+            denominator = T.alloc_var("float32")
+            result = T.alloc_fragment((depth,), "float32")
+            for one in T.Parallel(1):
+                maximum[0] = rounded(relative_sinks[row, heads * relative_dim + head])
+            denominator = 1
+            for d in T.Parallel(depth):
+                result[d] = 0
+            if enabled != 0:
+                for step in T.serial(T.ceildiv(position + 1 - first, block)):
+                    start = first + step * block
+                    products = T.alloc_fragment((block, depth), "float32")
+                    scores = T.alloc_fragment((block,), "float32")
+                    for j, d in T.Parallel(block, depth):
+                        key_position = start + j
+                        cached = kc[
+                            slot,
+                            kv_head,
+                            T.min(T.max(key_position, 0), position) % capacity,
+                            d,
+                        ]
+                        fresh = qkv[
+                            slot * chunk
+                            + T.min(T.max(key_position - past, 0), chunk - 1),
+                            heads * depth + kv_head * depth + d,
+                        ]
+                        key = T.if_then_else(
+                            key_position <= position,
+                            T.if_then_else(key_position < past, cached, fresh),
+                            0,
+                        )
+                        products[j, d] = query[d] * rounded(key)
+                    T.reduce_sum(products, scores, dim=1)
+                    bias_products = T.alloc_fragment((block, relative_dim), "float32")
+                    bias = T.alloc_fragment((block,), "float32")
+                    for j, rd in T.Parallel(block, relative_dim):
+                        distance = position - (start + j)
+                        bias_products[j, rd] = T.if_then_else(
+                            start + j <= position and distance < extent,
+                            relative_sinks[row, head * relative_dim + rd]
+                            * T.cast(
+                                weights[rd, T.min(T.max(distance, 0), extent - 1)],
+                                "float32",
+                            ),
+                            0,
+                        )
+                    T.reduce_sum(bias_products, bias, dim=1)
+                    peak = T.alloc_fragment((1,), "float32")
+                    for j in T.Parallel(block):
+                        scores[j] = T.if_then_else(
+                            start + j <= position,
+                            scores[j] * depth**-0.5 + bias[j],
+                            -1e30,
+                        )
+                    T.reduce_max(scores, peak, dim=0)
+                    previous = T.alloc_var("float32")
+                    previous = maximum[0]
+                    maximum[0] = T.max(maximum[0], peak[0])
+                    rescale = T.exp(previous - maximum[0])
+                    for j in T.Parallel(block):
+                        scores[j] = T.if_then_else(
+                            scores[j] > -1e29,
+                            T.exp(scores[j] - maximum[0]),
+                            0,
+                        )
+                    total = T.alloc_fragment((1,), "float32")
+                    T.reduce_sum(scores, total, dim=0)
+                    denominator = denominator * rescale + total[0]
+                    weighted = T.alloc_fragment((depth, block), "float32")
+                    contribution = T.alloc_fragment((depth,), "float32")
+                    for d, j in T.Parallel(depth, block):
+                        key_position = start + j
+                        cached = vc[
+                            slot,
+                            kv_head,
+                            T.min(T.max(key_position, 0), position) % capacity,
+                            d,
+                        ]
+                        fresh = qkv[
+                            slot * chunk
+                            + T.min(T.max(key_position - past, 0), chunk - 1),
+                            (heads + kv_heads) * depth + kv_head * depth + d,
+                        ]
+                        value = T.if_then_else(
+                            key_position <= position,
+                            T.if_then_else(key_position < past, cached, fresh),
+                            0,
+                        )
+                        weighted[d, j] = scores[j] * rounded(value)
+                    T.reduce_sum(weighted, contribution, dim=1)
+                    for d in T.Parallel(depth):
+                        result[d] = result[d] * rescale + contribution[d]
+            for d in T.Parallel(depth):
+                out[row, head * depth + d] = T.if_then_else(
+                    enabled != 0, result[d] / denominator, 0
+                )
+        return out
+
+    return compute
+
+
+def relative_attention_partials(spec, schedule):
+    """Portable relative-attention partials for the circular cache."""
+    from akas.ops.attention.kernel import relative_attention_partials as implementation
+
+    return implementation(spec, schedule)
+
+
+def commit_relative_cache(spec, schedule):
+    """Commit the circular FP16 relative-attention cache after all reads."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    r, chunk, kh, d, cap = (p[n] for n in ("r", "chunk", "kh", "d", "capacity"))
+    cache = (r // chunk, kh, cap, d)
+    cache_dtype = p.get("kv_dtype", "bfloat16")
+
+    from akas.quantization.storage.rounding import round_values
+
+    rounded = round_values("bfloat16")
+
+    @kernel
+    def compute(
+        k: Tensor((r, kh * d), "float32"),
+        v: Tensor((r, kh * d), "float32"),
+        kc: Tensor(cache, cache_dtype),
+        vc: Tensor(cache, cache_dtype),
+        positions: Tensor((r,), "int32"),
+        enabled: Tensor((r,), "int32"),
+    ) -> tuple[Tensor(cache, cache_dtype), Tensor(cache, cache_dtype)]:
+        with T.Kernel(r, kh, threads=d) as (row, head):
+            channel = T.get_thread_binding()
+            latest = T.alloc_var("int32")
+            latest = 1
+            if row % chunk + cap < chunk:
+                latest = T.if_then_else(enabled[row + cap] == 0, 1, 0)
+            if enabled[row] != 0 and latest != 0:
+                position = positions[row] % cap
+                kc[row // chunk, head, position, channel] = rounded(
+                    k[row, head * d + channel]
+                )
+                vc[row // chunk, head, position, channel] = rounded(
+                    v[row, head * d + channel]
+                )
+        return kc, vc
+
+    return compute
+
+
 def window_merge(spec, schedule):
     """Merge split softmax statistics without fragment reductions."""
     import tilelang.language as T
