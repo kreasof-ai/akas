@@ -583,7 +583,7 @@ def compile_program(
             width = prod(spec.shape[1:])
             rows = reset_graph.view(name + ".rows", state, (max_requests, width))
             reset_graph(
-                "clear_rows",
+                "clear_rows_tiled" if width > 256 * 65535 else "clear_rows",
                 dict(rows=1, pool=max_requests, width=width, dtype=spec.dtype),
                 mapping,
                 rows,

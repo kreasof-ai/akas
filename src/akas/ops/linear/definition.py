@@ -314,9 +314,11 @@ def lower(graph, commit, settings, *, provider, target):
                     raise ValueError(
                         "input staging requires positional F32 projections"
                     )
-                staged = graph.buffer(
-                    f"pipeline.input.{index}", (p["r"] * p["k"],), "float16"
-                )
+                name = f"pipeline.input.{p['r']}x{p['k']}"
+                if name in graph.buffers:
+                    staged = graph.buffers[name]
+                else:
+                    staged = graph.buffer(name, (p["r"] * p["k"],), "float16")
                 calls.append(
                     Call(
                         "linear_half_input",
@@ -1224,7 +1226,7 @@ IMPLEMENTATIONS = (
         priority=40,
         accepts=lambda p: (
             p.get("ggml", False)
-            and (p["r"] != 1 or p["type"] not in (2, 14))
+            and (p["r"] != 1 or p["type"] not in (2, 12, 14))
             and p.get("type") != 0
         ),
         factory="kernel_linear",
@@ -1238,7 +1240,7 @@ IMPLEMENTATIONS = (
         priority=40,
         accepts=lambda p: (
             p.get("ggml", False)
-            and (p["r"] != 1 or p["type"] not in (2, 14))
+            and (p["r"] != 1 or p["type"] not in (2, 12, 14))
             and p.get("type") != 0
         ),
         factory="ffn",
@@ -1252,7 +1254,7 @@ IMPLEMENTATIONS = (
         priority=40,
         accepts=lambda p: (
             p.get("ggml", False)
-            and (p["r"] != 1 or p["type"] not in (2, 14))
+            and (p["r"] != 1 or p["type"] not in (2, 12, 14))
             and p.get("type") != 0
         ),
         factory="linear_add",
@@ -1780,7 +1782,7 @@ IMPLEMENTATIONS += tuple(
             p.get("ggml", False)
             and p.get("half_accum", False)
             and p["r"] > 1
-            and p["type"] in (1, 2, 14)
+            and p["type"] in (1, 2, 8, 12, 13, 14)
         ),
         name="linear.webgpu.short_half",
     )
@@ -1818,7 +1820,9 @@ IMPLEMENTATIONS += tuple(
         defaults=(("decode_layout", 0),),
         space=(("decode_layout", tuple(range(8))),),
         semantic_keys=("r", "k", "o", "type", "ggml"),
-        accepts=lambda p: p.get("ggml", False) and p["r"] == 1 and p["type"] in (2, 14),
+        accepts=lambda p: (
+            p.get("ggml", False) and p["r"] == 1 and p["type"] in (2, 12, 14)
+        ),
         variant="vector-decode",
         name="linear.webgpu.packed:vector-decode",
     )

@@ -37,6 +37,8 @@ OUTPUT_ARGUMENTS = {
 OUTPUT_ARGUMENTS["reference"].update(
     {"embedding": OutputABI((-1,), ("out",)), "argmax": OutputABI((1,), ("out",))}
 )
+OUTPUT_ARGUMENTS["reference"]["concat_parts"] = OutputABI((5,), ("out",))
+OUTPUT_ARGUMENTS["reference"]["embedding_offset"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS.setdefault("bf16", {})["embedding_f32"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS.setdefault("block-fp8", {})["embedding_f32"] = OutputABI(
     (-1,), ("out",)
@@ -222,6 +224,27 @@ IMPLEMENTATIONS += (
     ),
 )
 
+
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        "concat_parts",
+        "akas.ops.vocabulary.kernel",
+        "reference",
+        provider=provider,
+        factory="concat_parts",
+    )
+    for provider in ("cuda", "webgpu")
+)
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        "embedding_offset",
+        "akas.ops.vocabulary.kernel",
+        "reference",
+        provider=provider,
+        factory="embedding_offset",
+    )
+    for provider in ("cuda", "webgpu")
+)
 
 IMPLEMENTATIONS += tuple(
     Implementation(

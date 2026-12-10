@@ -283,6 +283,9 @@ def gemv_packed(p, paired=False, add_residual=False):
         )
     wide = q == 2 and p.get("sg") and (k % 256 == 0) and (min(k, o) >= 2048)
     lanes, threads, chains = (16 if q == 2 else 32, 128, 1)
+    if q in (12, 13):
+        lanes = p.get("gemv_lanes", 16)
+        threads = p.get("gemv_threads", 128)
     fast_q4 = q == 2 and k % 128 == 0
     if fast_q4:
         lanes, threads, chains = (
@@ -310,6 +313,8 @@ def gemv_packed(p, paired=False, add_residual=False):
         else k // 256
         if q == 14
         else k // 128
+        if q in (12, 13)
+        else k // 128
         if q in (0, 1) and k % 128 == 0
         else k // 32
     )
@@ -332,7 +337,7 @@ def gemv_packed(p, paired=False, add_residual=False):
         raise ValueError("packed dot schedule uses one accumulator")
     if unroll != 1 or independent != 1:
         if (
-            q not in (2, 14)
+            q not in (2, 12, 13, 14)
             or type(unroll) is not int
             or unroll not in (1, 2, 4, 8, 16)
             or (type(independent) is not int)
@@ -341,7 +346,7 @@ def gemv_packed(p, paired=False, add_residual=False):
             or (chains != 1)
             or tiles % unroll
         ):
-            raise ValueError("invalid packed decode unroll or accumulator chains")
+            raise ValueError(f"invalid packed decode unroll or accumulator chains: {p}")
         chains = independent
 
     def compute_slots(acc, x, weights, chunk, lane, row, bx):
@@ -460,9 +465,26 @@ def vector_decode(spec: KernelSpec, schedule: Mapping[str, object]):
         (128, 16, 1, 1, False),
         (512, 32, 2, 2, True),
         (128, 32, 4, 4, True),
+        (128, 16, 8, 8, True),
+        (256, 16, 8, 8, True),
+        (128, 16, 2, 2, True),
+        (256, 16, 2, 2, True),
+        (64, 16, 4, 4, True),
+        (64, 16, 8, 8, True),
+        (128, 16, 8, 4, True),
+        (256, 16, 8, 4, True),
+        (32, 16, 4, 4, True),
+        (32, 16, 8, 8, True),
+        (32, 16, 2, 2, True),
     )
     threads, lanes, unroll, chains, dot = layouts[p.get("decode_layout", 0)]
-    tiles = p["k"] // (lanes * 8) if p["type"] == 2 else p["k"] // 256
+    tiles = (
+        p["k"] // (lanes * 8)
+        if p["type"] == 2
+        else p["k"] // 128
+        if p["type"] == 12
+        else p["k"] // 256
+    )
     while tiles % unroll:
         unroll //= 2
     chains = min(chains, unroll)
@@ -882,6 +904,36 @@ HALF_TILE_LAYOUTS = (
     (128, 128, 8, 8, 256),
     (16, 32, 2, 2, 128),
     (16, 64, 2, 4, 128),
+    (128, 32, 4, 4, 256),
+    (128, 64, 4, 4, 512),
+    (256, 32, 4, 4, 512),
+    (256, 64, 4, 4, 1024),
+    (128, 32, 4, 4, 256),
+    (128, 16, 4, 4, 128),
+    (128, 64, 8, 4, 256),
+    (128, 64, 4, 8, 256),
+    (128, 32, 8, 4, 128),
+    (128, 48, 4, 4, 384),
+    (128, 24, 4, 4, 192),
+    (64, 32, 4, 4, 128),
+    (128, 32, 4, 4, 256),
+    (192, 16, 4, 4, 192),
+    (128, 16, 4, 4, 128),
+    (128, 24, 4, 4, 192),
+    (128, 40, 4, 4, 320),
+    (128, 48, 4, 4, 384),
+    (128, 56, 4, 4, 448),
+    (128, 80, 4, 4, 640),
+    (128, 96, 4, 4, 768),
+    (256, 16, 4, 4, 256),
+    (256, 24, 4, 4, 384),
+    (256, 32, 4, 4, 512),
+    (64, 32, 4, 4, 128),
+    (128, 32, 8, 4, 128),
+    (128, 32, 8, 8, 64),
+    (192, 16, 4, 4, 192),
+    (192, 32, 4, 4, 384),
+    (256, 64, 8, 4, 512),
 )
 
 

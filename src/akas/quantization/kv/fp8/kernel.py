@@ -341,3 +341,43 @@ def stage(spec, schedule, *, provider="webgpu"):
         return keys, values, scales
 
     return compute
+
+
+def q8_decoder():
+    """Signed 8-bit cache values with one scale per 128-channel block."""
+    import tilelang.language as T
+
+    @T.macro
+    def read(cache, metadata, slot, head, position, channel):
+        bits = cache[slot, head, position, channel // 4] >> (channel % 4 * 8) & 255
+        code = T.cast(bits, "int32")
+        value = T.cast((code ^ 128) - 128, "float32")
+        return value * metadata[slot, head, position, channel // 128]
+
+    return read
+
+
+def fast_decoder(*, provider="webgpu"):
+    """Bit-exact E4M3 to F32 conversion without transcendentals."""
+    import tilelang.language as T
+
+    @T.macro
+    def read(cache, metadata, slot, head, position, channel):
+        bits = cache[slot, head, position, channel // 4] >> (channel % 4 * 8) & 255
+        sign = (bits >> T.uint32(7)) & T.uint32(1)
+        exponent = (bits >> T.uint32(3)) & T.uint32(15)
+        fraction = bits & T.uint32(7)
+        normal = T.reinterpret(
+            "float32",
+            (sign << T.uint32(31))
+            | ((exponent + T.uint32(120)) << T.uint32(23))
+            | (fraction << T.uint32(20)),
+        )
+        subnormal = T.cast(fraction, "float32") * T.float32(1.0 / 512.0)
+        value = T.if_then_else(exponent == T.uint32(0), subnormal, normal)
+        return (
+            T.if_then_else(sign != T.uint32(0), -value, value)
+            * metadata[slot, head, position, channel // 128]
+        )
+
+    return read

@@ -751,3 +751,105 @@ def argmax_biased_partial(spec, schedule):
         return values, indices
 
     return compute
+
+
+def concat_parts(spec, schedule):
+    """Concatenate five row-partitioned projection results."""
+    import tilelang.language as T
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows = p["r"]
+    sizes = tuple(p["sizes"])
+    offsets = tuple(p["offsets"])
+    if len(sizes) != 5 or len(offsets) != 5 or offsets[0] != 0:
+        raise ValueError("concat_parts requires five ordered partitions")
+    total = sum(sizes)
+
+    @kernel
+    def compute(
+        x0: Tensor((rows * sizes[0],), "float32"),
+        x1: Tensor((rows * sizes[1],), "float32"),
+        x2: Tensor((rows * sizes[2],), "float32"),
+        x3: Tensor((rows * sizes[3],), "float32"),
+        x4: Tensor((rows * sizes[4],), "float32"),
+    ) -> Tensor((rows * total,), "float32"):
+        out = output((rows * total,), "float32")
+        with T.Kernel(rows, T.ceildiv(total, 256), threads=256) as (row, block):
+            for lane in T.Parallel(256):
+                column = block * 256 + lane
+                if column < total:
+                    value = T.alloc_var("float32")
+                    value = 0
+                    index = T.min(T.max(column - offsets[0], 0), sizes[0] - 1)
+                    value = T.if_then_else(
+                        (column >= offsets[0]) & (column < offsets[0] + sizes[0]),
+                        x0[row * sizes[0] + index],
+                        value,
+                    )
+                    index = T.min(T.max(column - offsets[1], 0), sizes[1] - 1)
+                    value = T.if_then_else(
+                        (column >= offsets[1]) & (column < offsets[1] + sizes[1]),
+                        x1[row * sizes[1] + index],
+                        value,
+                    )
+                    index = T.min(T.max(column - offsets[2], 0), sizes[2] - 1)
+                    value = T.if_then_else(
+                        (column >= offsets[2]) & (column < offsets[2] + sizes[2]),
+                        x2[row * sizes[2] + index],
+                        value,
+                    )
+                    index = T.min(T.max(column - offsets[3], 0), sizes[3] - 1)
+                    value = T.if_then_else(
+                        (column >= offsets[3]) & (column < offsets[3] + sizes[3]),
+                        x3[row * sizes[3] + index],
+                        value,
+                    )
+                    index = T.min(T.max(column - offsets[4], 0), sizes[4] - 1)
+                    value = T.if_then_else(
+                        (column >= offsets[4]) & (column < offsets[4] + sizes[4]),
+                        x4[row * sizes[4] + index],
+                        value,
+                    )
+                    out[row * total + column] = value
+        return out
+
+    return compute
+
+
+def embedding_offset(spec, schedule):
+    """Decode one row-partitioned GGML embedding matrix."""
+    from akas.quantization.weights import bind
+
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    r = p.get("r", 1)
+    c, q, v, start = (p["c"], p["type"], p["v"], p["start"])
+    provider = p.get("provider", "webgpu")
+    weights = bind(p, (v, c), provider=provider)
+    if weights.storage.metadata:
+        raise ValueError("this packed operation ABI requires embedded metadata")
+    count, dtype = (weights.storage.values.shape[0], weights.storage.values.dtype)
+    decoder = weights.read
+
+    @kernel
+    def compute(tokens: Tensor((r,), "int32"), w: Tensor((count,), dtype)) -> Tensor(
+        (r * c,), "float32"
+    ):
+        out = output((r * c,), "float32")
+        with T.Kernel(T.ceildiv(c, 256), r, threads=256) as (bx, row):
+            for lane in T.Parallel(256):
+                col = bx * 256 + lane
+                if col < c:
+                    token = tokens[row] - start
+                    index = T.min(T.max(token, 0), v - 1)
+                    out[row * c + col] = T.if_then_else(
+                        (token >= 0) & (token < v),
+                        decoder((w,), index, col),
+                        0,
+                    )
+        return out
+
+    return compute

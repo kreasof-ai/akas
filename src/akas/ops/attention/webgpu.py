@@ -1924,7 +1924,7 @@ def tiled_prefill(spec: KernelSpec, schedule: Mapping[str, object]):
 
     @T.macro
     def dot_tiles(queries, keys, dots, warp, lane):
-        for channel in T.serial(d // dot_width):
+        for channel in T.unroll(d // dot_width):
             right = T.alloc_var("float32x4" if dot_width == 4 else "float32")
             right = key_vector(keys, channel, lane)
             score_rows(dots, queries, right, warp, channel)
@@ -1951,7 +1951,7 @@ def tiled_prefill(spec: KernelSpec, schedule: Mapping[str, object]):
 
     @T.macro
     def value_tiles(accum, scores, values, warp, lane):
-        for key in T.serial(bk // dot_width):
+        for key in T.unroll(bk // dot_width):
             right0 = T.alloc_var("float32x4" if dot_width == 4 else "float32")
             right1 = T.alloc_var("float32x4" if dot_width == 4 else "float32")
             right0 = value_vector(values, key, lane)
@@ -2079,18 +2079,64 @@ def tiled_prefill(spec: KernelSpec, schedule: Mapping[str, object]):
                             T.call_extern("float32x2", "vec2<f32>", c, e),
                         )
                 else:
-                    for key, channel in T.Parallel(bk, d):
-                        position = tile * bk + key
-                        keys[channel, key] = T.if_then_else(
-                            position < length,
-                            read(kc, ks, slot, kv_head, position, channel),
-                            0,
-                        )
-                        values[key, channel] = T.if_then_else(
-                            position < length,
-                            read(vc, vs, slot, kv_head, position, channel),
-                            0,
-                        )
+                    if p["kv_dtype"] == "fp8":
+                        words = d // 4
+                        for load in T.unroll(T.ceildiv(bk * words, group * 32)):
+                            flat = load * (group * 32) + tx
+                            if flat < bk * words:
+                                key = flat // words
+                                word = flat % words
+                                position = tile * bk + key
+                                k_packed = T.if_then_else(
+                                    position < length,
+                                    kc[slot, kv_head, position, word],
+                                    0,
+                                )
+                                v_packed = T.if_then_else(
+                                    position < length,
+                                    vc[slot, kv_head, position, word],
+                                    0,
+                                )
+                                key_scale = T.if_then_else(
+                                    position < length,
+                                    ks[slot, kv_head, position, 0],
+                                    0,
+                                )
+                                value_scale = T.if_then_else(
+                                    position < length,
+                                    vs[slot, kv_head, position, 0],
+                                    0,
+                                )
+                                for i in T.serial(4):
+                                    k_code = T.cast(
+                                        (k_packed >> (i * 8)) & 255, "int32"
+                                    )
+                                    v_code = T.cast(
+                                        (v_packed >> (i * 8)) & 255, "int32"
+                                    )
+                                    k_value = T.cast(
+                                        (k_code ^ 128) - 128,
+                                        "float32",
+                                    )
+                                    v_value = T.cast(
+                                        (v_code ^ 128) - 128,
+                                        "float32",
+                                    )
+                                    keys[word * 4 + i, key] = k_value * key_scale
+                                    values[key, word * 4 + i] = v_value * value_scale
+                    else:
+                        for key, channel in T.Parallel(bk, d):
+                            position = tile * bk + key
+                            keys[channel, key] = T.if_then_else(
+                                position < length,
+                                read(kc, ks, slot, kv_head, position, channel),
+                                0,
+                            )
+                            values[key, channel] = T.if_then_else(
+                                position < length,
+                                read(vc, vs, slot, kv_head, position, channel),
+                                0,
+                            )
                 T.sync_threads()
                 make_probabilities(
                     queries,
@@ -4340,3 +4386,1015 @@ def projected_gate_merge(spec, schedule):
         return out
 
     return compute
+
+
+def window_prefill_g6(spec, schedule):
+    """Group-6 variant of circular KV tiling for Nanbeige GQA."""
+    import tilelang.language as T
+    from tensor.compiler.webgpu.schedules.registers import registers, vector
+
+    p = {**spec.parameters, **schedule}
+    rows, heads, kh, d, cap, chunk, window, splits = (
+        p[n] for n in ("r", "h", "kh", "d", "capacity", "chunk", "window", "splits")
+    )
+    bm, group = p.get("query_rows", 4), heads // kh
+    shared = 4 * bm * group * (d + 32) + 2 * d * 65
+    if (
+        d not in (64, 128)
+        or bm not in (1, 2, 4, 8)
+        or chunk % bm
+        or rows % chunk
+        or heads % kh
+        or group not in (1, 2, 4, 6, 8)
+        or shared > 32768
+        or p.get("key_rows", 32) != 32
+    ):
+        raise ValueError("unsupported tiled circular attention geometry")
+    shape = (rows // chunk, kh, cap, d)
+
+    @T.macro
+    def set_value(value: T.Ref, source):
+        value = source
+
+    def live_end(positions, enabled, row0, first):
+        last = first
+        for i in range(bm):
+            last = T.max(
+                last,
+                T.if_then_else(enabled[row0 + i] != 0, positions[row0 + i] + 1, first),
+            )
+        return last
+
+    def initialize(maxima):
+        for value in maxima.values():
+            set_value(value[0], -1e30)
+
+    def qvector(queries, i, head, channel):
+        return vector([queries[i, head, channel * 4 + j] for j in range(4)])
+
+    def kvector(keys, channel, lane):
+        return vector(
+            [T.cast(keys[channel * 4 + j, lane], "float32") for j in range(4)]
+        )
+
+    @T.macro
+    def add_score(value: T.Ref, queries, right, i, head, channel):
+        value += T.call_extern(
+            "float32", "dot", qvector(queries, i, head, channel), right
+        )
+
+    def score_rows(dots, queries, right, head, channel):
+        for i in range(bm):
+            add_score(dots[i,][0], queries, right, i, head, channel)
+
+    @T.macro
+    def dot_tiles(dots, queries, keys, head, lane):
+        for channel in T.serial(d // 4):
+            right = T.alloc_var("float32x4")
+            right = kvector(keys, channel, lane)
+            score_rows(dots, queries, right, head, channel)
+
+    def reduction(maximum):
+        @T.macro
+        def reduce(value: T.Ref, scratch, row, head, lane):
+            if T.call_extern("uint32", "tensor_subgroup_size") >= 32:
+                for step in T.unroll(5):
+                    other = T.call_extern(
+                        "float32", "subgroupShuffleXor", value, T.uint32(16 >> step)
+                    )
+                    if maximum:
+                        value = T.max(value, other)
+                    else:
+                        value = value + other
+            else:
+                scratch[row, head, lane] = value
+                T.sync_threads()
+                for step in T.unroll(5):
+                    if lane < (16 >> step):
+                        if maximum:
+                            scratch[row, head, lane] = T.max(
+                                scratch[row, head, lane],
+                                scratch[row, head, lane + (16 >> step)],
+                            )
+                        else:
+                            scratch[row, head, lane] += scratch[
+                                row, head, lane + (16 >> step)
+                            ]
+                    T.sync_threads()
+                value = scratch[row, head, 0]
+                T.sync_threads()
+
+        return reduce
+
+    reduce_max, reduce_sum = reduction(True), reduction(False)
+
+    @T.macro
+    def probabilities(
+        score: T.Ref,
+        maximum: T.Ref,
+        norm: T.Ref,
+        factor: T.Ref,
+        probs,
+        positions,
+        enabled,
+        row0,
+        base,
+        head,
+        lane,
+        i,
+    ):
+        row = row0 + i
+        live = (
+            (enabled[row] != 0)
+            & (base + lane <= positions[row])
+            & ((base + lane > positions[row] - window) if window else True)
+        )
+        score = T.if_then_else(live, score * d**-0.5, -1e30)
+        peak = T.alloc_var("float32")
+        peak = score
+        reduce_max(peak, probs, i, head, lane)
+        next_max = T.max(maximum, peak)
+        factor = T.exp(maximum - next_max)
+        probability = T.if_then_else(live, T.exp(score - next_max), 0)
+        total = T.alloc_var("float32")
+        total = probability
+        reduce_sum(total, probs, i, head, lane)
+        norm = norm * factor + total
+        maximum = next_max
+        probs[i, head, lane] = probability
+
+    def softmax_rows(
+        dots, maxima, norms, factors, probs, positions, enabled, row0, base, head, lane
+    ):
+        for i in range(bm):
+            probabilities(
+                dots[i,][0],
+                maxima[i,][0],
+                norms[i,][0],
+                factors[i,][0],
+                probs,
+                positions,
+                enabled,
+                row0,
+                base,
+                head,
+                lane,
+                i,
+            )
+
+    @T.macro
+    def rescale(value: T.Ref, factor):
+        value *= factor
+
+    def scale_rows(accum, factors):
+        for i in range(bm):
+            for side in range(d // 32):
+                rescale(accum[i, side][0], factors[i,][0])
+
+    def probability_vector(probs, i, head, key):
+        return vector([probs[i, head, key * 4 + j] for j in range(4)])
+
+    def value_vector(values, key, lane, side):
+        return vector(
+            [T.cast(values[key * 4 + j, lane + side * 32], "float32") for j in range(4)]
+        )
+
+    @T.macro
+    def add_value(value: T.Ref, probs, right, i, head, key):
+        value += T.call_extern(
+            "float32", "dot", probability_vector(probs, i, head, key), right
+        )
+
+    def value_rows(accum, probs, values, head, lane, key):
+        for side in range(d // 32):
+            right = value_vector(values, key, lane, side)
+            for i in range(bm):
+                add_value(accum[i, side][0], probs, right, i, head, key)
+
+    @T.macro
+    def value_tiles(accum, probs, values, head, lane):
+        for key in T.serial(8):
+            value_rows(accum, probs, values, head, lane, key)
+
+    @T.macro
+    def write_value(out, value, row0, head, part, lane, i, side):
+        offset = (((row0 + i) * heads + head) * splits + part) * (d + 2)
+        out[offset + lane + side * 32] = value
+
+    @T.macro
+    def write_stats(out, maximum, norm, row0, head, part, lane, i):
+        if lane == 0:
+            offset = (((row0 + i) * heads + head) * splits + part) * (d + 2)
+            out[offset + d] = maximum
+            out[offset + d + 1] = norm
+
+    def store_rows(out, accum, maxima, norms, row0, head, part, lane):
+        for i in range(bm):
+            for side in range(d // 32):
+                write_value(out, accum[i, side][0], row0, head, part, lane, i, side)
+            write_stats(out, maxima[i,][0], norms[i,][0], row0, head, part, lane, i)
+
+    @kernel
+    def compute(
+        q: Tensor((rows, heads * d), "float32"),
+        kc: Tensor(shape, "float16"),
+        vc: Tensor(shape, "float16"),
+        positions: Tensor((rows,), "int32"),
+        enabled: Tensor((rows,), "int32"),
+    ) -> Tensor((rows * heads * splits * (d + 2),), "float32"):
+        out = output((rows * heads * splits * (d + 2),), "float32")
+        with T.Kernel(kh, rows // bm, splits, threads=group * 32) as (
+            kv_head,
+            block,
+            part,
+        ):
+            tx = T.get_thread_binding()
+            head, lane = tx // 32, tx % 32
+            row0 = block * bm
+            first = T.max(0, positions[row0] - window + 1) if window else 0
+            last = live_end(positions, enabled, row0, first)
+            span = T.ceildiv(T.ceildiv(T.max(last - first, 0), 32), splits) * 32
+            begin, end = first + part * span, T.min(last, first + (part + 1) * span)
+            queries = T.alloc_shared((bm, group, d), "float32")
+            keys = T.alloc_shared((d, 33), "float16")
+            values = T.alloc_shared((32, d), "float16")
+            probs = T.alloc_shared((bm, group, 32), "float32")
+            maxima, norms, factors = (
+                registers((bm,)),
+                registers((bm,)),
+                registers((bm,)),
+            )
+            accum = registers((bm, d // 32))
+            initialize(maxima)
+            for i in T.unroll(bm):
+                for side in T.unroll(d // 32):
+                    queries[i, head, lane + side * 32] = q[
+                        row0 + i, (kv_head * group + head) * d + lane + side * 32
+                    ]
+            T.sync_threads()
+            for tile in T.serial(T.ceildiv(T.max(end - begin, 0), 32)):
+                base = begin + tile * 32
+                for key, channel in T.Parallel(32, d):
+                    keys[channel, key] = T.if_then_else(
+                        base + key < end,
+                        kc[row0 // chunk, kv_head, (base + key) % cap, channel],
+                        0,
+                    )
+                    values[key, channel] = T.if_then_else(
+                        base + key < end,
+                        vc[row0 // chunk, kv_head, (base + key) % cap, channel],
+                        0,
+                    )
+                T.sync_threads()
+                dots = registers((bm,))
+                dot_tiles(dots, queries, keys, head, lane)
+                softmax_rows(
+                    dots,
+                    maxima,
+                    norms,
+                    factors,
+                    probs,
+                    positions,
+                    enabled,
+                    row0,
+                    base,
+                    head,
+                    lane,
+                )
+                scale_rows(accum, factors)
+                T.sync_threads()
+                value_tiles(accum, probs, values, head, lane)
+                T.sync_threads()
+            store_rows(
+                out, accum, maxima, norms, row0, kv_head * group + head, part, lane
+            )
+        return out
+
+    return compute.with_attr("tirx.noalias", True)
+
+
+def tiled_prefill_fp8(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Nanbeige FP8 prefill: grouped-query tiling with packed controls."""
+    import tilelang.language as T
+    from tensor.compiler.webgpu.schedules.registers import registers, vector
+
+    p = {**spec.parameters, **schedule}
+    rows, heads, kh, d, cap = (p[n] for n in ("r", "h", "kh", "d", "capacity"))
+    chunk = p.get("chunk", 1)
+    group = heads // kh
+    splits = p.get("splits", 1)
+    bk, pad = p.get("block_k", 32), p.get("key_pad", 1)
+    dot_width = p.get("dot_width", 4)
+    dtype = p.get("shared_dtype", "float32")
+    packed = p.get("packed_shared", False)
+    quantized = (
+        p.get("kv_quant") == "q8"
+        and p["kv_dtype"] == "fp8"
+        and p.get("block_q", 1) == 1
+    )
+    q_stride = p.get("q_stride", heads * d)
+    if packed and not (
+        dtype == "float16" and p["kv_dtype"] == "float16" and p.get("unit_scales")
+    ):
+        raise ValueError("packed prefill staging requires unit-scale native F16 KV")
+    bm = p.get("block_q", min(8, chunk))
+    if dtype not in ("float16", "float32"):
+        raise ValueError("unsupported prefill staging dtype")
+    scalar_bytes = 2 if dtype == "float16" else 4
+
+    def shared_bytes(q):
+        if quantized:
+            buffers = 1
+            return (
+                4 * q * group * (d + 32 + d // 4 + 4)
+                + buffers * (4 * (d // 4) * (bk + pad) + scalar_bytes * bk * d)
+                + 4 * bk
+            )
+        return 4 * q * group * (d + 32) + scalar_bytes * (d * (bk + pad) + bk * d)
+
+    while "block_q" not in p and bm > 4 and shared_bytes(bm) > 32768:
+        bm //= 2
+    if (
+        d != 128
+        or group not in (1, 2, 4, 6, 8)
+        or bm not in (1, 4, 8, 16)
+        or chunk % bm
+        or rows % chunk
+        or bk not in (16, 32)
+        or pad not in (0, 1)
+        or dot_width not in (1, 4)
+        or shared_bytes(bm) > 32768
+    ):
+        raise ValueError("unsupported tiled WebGPU attention geometry")
+    from akas.ops.attention.definition import cache_storage
+    from akas.quantization.kv.fp8.kernel import q8_decoder
+
+    storage = cache_storage(p)
+    read = q8_decoder()
+    scale_shape = storage.metadata[0].shape
+
+    def reduction(maximum):
+        @T.macro
+        def reduce(value: T.Ref, scratch, row, head, lane):
+            if T.call_extern("uint32", "tensor_subgroup_size") >= 32:
+                for step in T.unroll(5):
+                    other = T.call_extern(
+                        "float32", "subgroupShuffleXor", value, T.uint32(16 >> step)
+                    )
+                    if maximum:
+                        value = T.max(value, other)
+                    else:
+                        value = value + other
+            else:
+                scratch[row, head, lane] = value
+                T.sync_threads()
+                for step in T.unroll(5):
+                    if lane < (16 >> step):
+                        if maximum:
+                            scratch[row, head, lane] = T.max(
+                                scratch[row, head, lane],
+                                scratch[row, head, lane + (16 >> step)],
+                            )
+                        else:
+                            scratch[row, head, lane] += scratch[
+                                row, head, lane + (16 >> step)
+                            ]
+                    T.sync_threads()
+                value = scratch[row, head, 0]
+                T.sync_threads()
+
+        return reduce
+
+    maximum, total = reduction(True), reduction(False)
+
+    def query_vector(queries, i, warp, channel):
+        return vector(
+            [queries[i, warp, channel * dot_width + j] for j in range(dot_width)]
+        )
+
+    def key_vector(keys, channel, lane, buffer):
+        if packed:
+            return vector(
+                [
+                    T.call_extern(
+                        "float32",
+                        "tensor_unpack_f16",
+                        keys[buffer, (channel * dot_width + j) // 2, lane]
+                        >> (((channel * dot_width + j) % 2) * 16),
+                    )
+                    for j in range(dot_width)
+                ]
+            )
+        return vector(
+            [
+                T.cast(keys[buffer, channel * dot_width + j, lane], "float32")
+                for j in range(dot_width)
+            ]
+        )
+
+    def probability_vector(scores, i, warp, key):
+        return vector([scores[i, warp, key * dot_width + j] for j in range(dot_width)])
+
+    def value_vector(values, key, lane, buffer, value_scales):
+        if quantized:
+            return vector(
+                [
+                    T.cast(
+                        (
+                            T.cast(
+                                (
+                                    values[buffer, lane // 4, key * dot_width + j]
+                                    >> ((lane % 4) * 8)
+                                )
+                                & 255,
+                                "int32",
+                            )
+                            ^ 128
+                        )
+                        - 128,
+                        "float32",
+                    )
+                    * value_scales[key * dot_width + j]
+                    for j in range(dot_width)
+                ]
+            )
+        if packed:
+            return vector(
+                [
+                    T.call_extern(
+                        "float32",
+                        "tensor_unpack_f16",
+                        values[buffer, key * dot_width + j, lane // 2]
+                        >> ((lane % 2) * 16),
+                    )
+                    for j in range(dot_width)
+                ]
+            )
+        return vector(
+            [
+                T.cast(values[buffer, key * dot_width + j, lane], "float32")
+                for j in range(dot_width)
+            ]
+        )
+
+    def span(controls, base):
+        last = T.int32(-1)
+        for i in range(bm):
+            row = T.min(base + i, rows - 1)
+            control = controls[row]
+            position = T.cast(control * 0.5, "int32")
+            enabled = T.cast(control, "int32") - 2 * position
+            last = T.max(last, T.if_then_else(enabled != 0, position, -1))
+        return T.max(0, T.min(last + 1, cap))
+
+    @T.macro
+    def probabilities(
+        score: T.Ref,
+        scores,
+        controls,
+        running_max: T.Ref,
+        normalizer: T.Ref,
+        correction: T.Ref,
+        base,
+        tile,
+        warp,
+        lane,
+        i,
+    ):
+        row = T.min(base + i, rows - 1)
+        control = controls[row]
+        position = T.cast(control * 0.5, "int32")
+        enabled = T.cast(control, "int32") - 2 * position
+        valid = (
+            base + i < rows
+            and enabled != 0
+            and lane < bk
+            and tile * bk + lane < cap
+            and tile * bk + lane <= position
+        )
+        score = T.if_then_else(valid, score * d**-0.5, -T.infinity("float32"))
+        peak = T.alloc_var("float32")
+        peak = score
+        maximum(peak, scores, i, warp, lane)
+        next_max = T.alloc_var("float32")
+        next_max = T.max(running_max, peak)
+        correction = T.if_then_else(
+            running_max == -T.infinity("float32"),
+            0,
+            T.exp2((running_max - next_max) * 1.4426950408889634),
+        )
+        probability = T.alloc_var("float32")
+        probability = T.if_then_else(
+            valid, T.exp2((score - next_max) * 1.4426950408889634), 0
+        )
+        norm = T.alloc_var("float32")
+        norm = probability
+        total(norm, scores, i, warp, lane)
+        normalizer = normalizer * correction + norm
+        running_max = next_max
+        scores[i, warp, lane] = probability
+
+    def make_probabilities(
+        queries,
+        keys,
+        scores,
+        controls,
+        maxima,
+        norms,
+        factors,
+        base,
+        tile,
+        warp,
+        lane,
+        q_codes,
+        q_scales,
+        key_scales,
+        buffer,
+    ):
+        dots = registers((bm,))
+        dot_tiles(
+            queries, keys, dots, warp, lane, q_codes, q_scales, key_scales, buffer
+        )
+        for i in range(bm):
+            probabilities(
+                dots[i,][0],
+                scores,
+                controls,
+                maxima[i,][0],
+                norms[i,][0],
+                factors[i,][0],
+                base,
+                tile,
+                warp,
+                lane,
+                i,
+            )
+
+    @T.macro
+    def add_score(acc: T.Ref, queries, right, warp, channel, i):
+        left = query_vector(queries, i, warp, channel)
+        if dot_width == 1:
+            acc += left * right
+        else:
+            acc += T.call_extern("float32", "dot", left, right)
+
+    def score_rows(dots, queries, right, warp, channel):
+        for i in range(bm):
+            add_score(dots[i,][0], queries, right, warp, channel, i)
+
+    @T.macro
+    def dot_tiles_quant(
+        keys, q_codes, q_scales, key_scales, dots, warp, lane, i, buffer
+    ):
+        for channel in T.unroll(d // dot_width):
+            packed_key = keys[buffer, channel, lane]
+            dots[i,][0] = (
+                dots[i,][0]
+                + T.cast(
+                    T.call_extern(
+                        "int32",
+                        "dot4I8Packed",
+                        packed_key,
+                        q_codes[i, warp, channel],
+                    ),
+                    "float32",
+                )
+                * q_scales[i, warp, channel // 8]
+            )
+        dots[i,][0] = dots[i,][0] * key_scales[lane]
+
+    @T.macro
+    def dot_tiles_float(queries, keys, dots, warp, lane, buffer):
+        for channel in T.unroll(d // dot_width):
+            right = T.alloc_var("float32x4" if dot_width == 4 else "float32")
+            right = key_vector(keys, channel, lane, buffer)
+            score_rows(dots, queries, right, warp, channel)
+
+    def dot_tiles(
+        queries, keys, dots, warp, lane, q_codes, q_scales, key_scales, buffer
+    ):
+        if quantized:
+            for i in range(bm):
+                dot_tiles_quant(
+                    keys, q_codes, q_scales, key_scales, dots, warp, lane, i, buffer
+                )
+        else:
+            dot_tiles_float(queries, keys, dots, warp, lane, buffer)
+
+    @T.macro
+    def rescale(acc: T.Ref, factor):
+        acc *= factor
+
+    @T.macro
+    def add_value(
+        acc0: T.Ref,
+        acc1: T.Ref,
+        acc2: T.Ref,
+        acc3: T.Ref,
+        scores,
+        right0,
+        right1,
+        right2,
+        right3,
+        warp,
+        key,
+        i,
+        buffer,
+    ):
+        left = probability_vector(scores, i, warp, key)
+        if dot_width == 1:
+            acc0 += left * right0
+            acc1 += left * right1
+            acc2 += left * right2
+            acc3 += left * right3
+        else:
+            acc0 += T.call_extern("float32", "dot", left, right0)
+            acc1 += T.call_extern("float32", "dot", left, right1)
+            acc2 += T.call_extern("float32", "dot", left, right2)
+            acc3 += T.call_extern("float32", "dot", left, right3)
+
+    def value_rows(accum, scores, right0, right1, right2, right3, warp, key, buffer):
+        for i in range(bm):
+            add_value(
+                accum[i, 0][0],
+                accum[i, 1][0],
+                accum[i, 2][0],
+                accum[i, 3][0],
+                scores,
+                right0,
+                right1,
+                right2,
+                right3,
+                warp,
+                key,
+                i,
+                buffer,
+            )
+
+    @T.macro
+    def value_tiles(accum, scores, values, warp, lane, buffer, value_scales):
+        for key in T.unroll(bk // dot_width):
+            right0 = T.alloc_var("float32x4" if dot_width == 4 else "float32")
+            right1 = T.alloc_var("float32x4" if dot_width == 4 else "float32")
+            right2 = T.alloc_var("float32x4" if dot_width == 4 else "float32")
+            right3 = T.alloc_var("float32x4" if dot_width == 4 else "float32")
+            right0 = value_vector(values, key, lane, buffer, value_scales)
+            right1 = value_vector(values, key, lane + 32, buffer, value_scales)
+            right2 = value_vector(values, key, lane + 64, buffer, value_scales)
+            right3 = value_vector(values, key, lane + 96, buffer, value_scales)
+            value_rows(accum, scores, right0, right1, right2, right3, warp, key, buffer)
+
+    def accumulate(accum, factors, scores, values, warp, lane, buffer, value_scales):
+        for i in range(bm):
+            for side in range(d // 32):
+                rescale(accum[i, side][0], factors[i,][0])
+        value_tiles(accum, scores, values, warp, lane, buffer, value_scales)
+
+    @T.macro
+    def store(out, controls, maximum, value, norm, base, head, lane, i, side, split):
+        row = base + i
+        if row < rows:
+            control = controls[row]
+            position = T.cast(control * 0.5, "int32")
+            enabled = T.cast(control, "int32") - 2 * position
+            if splits > 1:
+                offset = ((row * heads + head) * splits + split) * (d + 2)
+                out[offset + lane + side * 32] = value
+                if lane == 0:
+                    out[offset + d] = maximum
+                    out[offset + d + 1] = norm
+            else:
+                out[(row * heads + head) * d + lane + side * 32] = T.if_then_else(
+                    enabled != 0, value / T.max(norm, T.float32(1e-20)), 0
+                )
+
+    def stores(out, controls, accum, maxima, norms, base, head, lane, split):
+        for i in range(bm):
+            for side in range(d // 32):
+                store(
+                    out,
+                    controls,
+                    maxima[i,][0],
+                    accum[i, side][0],
+                    norms[i,][0],
+                    base,
+                    head,
+                    lane,
+                    i,
+                    side,
+                    split,
+                )
+
+    def initialize_maxima(maxima):
+        for i in range(bm):
+            set_maximum(maxima[i,][0])
+
+    @T.macro
+    def set_maximum(value: T.Ref):
+        value = -T.infinity("float32")
+
+    @T.macro
+    def load_tile(
+        kc,
+        vc,
+        ks,
+        vs,
+        keys,
+        values,
+        key_scales,
+        value_scales,
+        slot,
+        kv_head,
+        length,
+        tile,
+        buffer,
+    ):
+        tx = T.get_thread_binding()
+        if packed:
+            for load in T.serial(T.ceildiv(bk * (d // 2), group * 32)):
+                flat = load * (group * 32) + tx
+                key, pair = flat // (d // 2), flat % (d // 2)
+                position = tile * bk + key
+                a = T.if_then_else(
+                    position < length,
+                    read(kc, ks, slot, kv_head, position, pair * 2),
+                    0,
+                )
+                b = T.if_then_else(
+                    position < length,
+                    read(kc, ks, slot, kv_head, position, pair * 2 + 1),
+                    0,
+                )
+                c = T.if_then_else(
+                    position < length,
+                    read(vc, vs, slot, kv_head, position, pair * 2),
+                    0,
+                )
+                e = T.if_then_else(
+                    position < length,
+                    read(vc, vs, slot, kv_head, position, pair * 2 + 1),
+                    0,
+                )
+                keys[buffer, pair, key] = T.call_extern(
+                    "uint32",
+                    "pack2x16float",
+                    T.call_extern("float32x2", "vec2<f32>", a, b),
+                )
+                values[buffer, key, pair] = T.call_extern(
+                    "uint32",
+                    "pack2x16float",
+                    T.call_extern("float32x2", "vec2<f32>", c, e),
+                )
+        elif p["kv_dtype"] == "fp8":
+            words = d // 4
+            for load in T.unroll(T.ceildiv(bk * words, group * 32)):
+                flat = load * (group * 32) + tx
+                if flat < bk * words:
+                    key = flat // words
+                    word = flat % words
+                    position = tile * bk + key
+                    k_packed = T.if_then_else(
+                        position < length,
+                        kc[slot, kv_head, position, word],
+                        0,
+                    )
+                    v_packed = T.if_then_else(
+                        position < length,
+                        vc[slot, kv_head, position, word],
+                        0,
+                    )
+                    key_scale = T.if_then_else(
+                        position < length,
+                        ks[slot, kv_head, position, 0],
+                        0,
+                    )
+                    value_scale = T.if_then_else(
+                        position < length,
+                        vs[slot, kv_head, position, 0],
+                        0,
+                    )
+                    if quantized:
+                        keys[buffer, word, key] = k_packed
+                        values[buffer, word, key] = v_packed
+                        if word == 0:
+                            key_scales[key] = key_scale
+                            value_scales[key] = value_scale
+                    else:
+                        for i in T.serial(4):
+                            k_code = T.cast((k_packed >> (i * 8)) & 255, "int32")
+                            v_code = T.cast((v_packed >> (i * 8)) & 255, "int32")
+                            k_value = T.cast(
+                                (k_code ^ 128) - 128,
+                                "float32",
+                            )
+                            v_value = T.cast(
+                                (v_code ^ 128) - 128,
+                                "float32",
+                            )
+                            keys[buffer, word * 4 + i, key] = k_value * key_scale
+                            values[buffer, key, word * 4 + i] = v_value * value_scale
+        else:
+            for key, channel in T.Parallel(bk, d):
+                position = tile * bk + key
+                keys[buffer, channel, key] = T.if_then_else(
+                    position < length,
+                    read(kc, ks, slot, kv_head, position, channel),
+                    0,
+                )
+                values[buffer, key, channel] = T.if_then_else(
+                    position < length,
+                    read(vc, vs, slot, kv_head, position, channel),
+                    0,
+                )
+
+    out_width = rows * heads * (splits * (d + 2) if splits > 1 else d)
+
+    @kernel
+    def compute(
+        q: Tensor((rows * q_stride,), "float32"),
+        kc: Tensor(storage.values.shape, storage.values.dtype),
+        vc: Tensor(storage.values.shape, storage.values.dtype),
+        ks: Tensor(scale_shape, "float32"),
+        vs: Tensor(scale_shape, "float32"),
+        controls: Tensor((rows,), "float32"),
+    ) -> Tensor((out_width,), "float32"):
+        out = output((out_width,), "float32", position=5)
+        with T.Kernel(kh, T.ceildiv(rows, bm), splits, threads=group * 32) as (
+            kv_head,
+            block,
+            split,
+        ):
+            tx = T.get_thread_binding()
+            warp, lane = tx // 32, tx % 32
+            base = block * bm
+            slot = base // chunk
+            length = span(controls, base)
+            if quantized:
+                queries = T.alloc_shared((1,), "float32")
+            else:
+                queries = T.alloc_shared((bm, group, d), "float32")
+            buffer_count = 1
+            if quantized:
+                keys = T.alloc_shared((buffer_count, d // 4, bk + pad), "uint32")
+            else:
+                keys = T.alloc_shared(
+                    (buffer_count, d // 2 if packed else d, bk + pad),
+                    "uint32" if packed else dtype,
+                )
+            q_codes = T.alloc_shared((bm, group, d // 4), "uint32")
+            q_scales = T.alloc_shared((bm, group, 4), "float32")
+            key_scales = T.alloc_shared((bk,), "float32")
+            value_scales = T.alloc_shared((bk,), "float32")
+            if quantized:
+                values = T.alloc_shared((buffer_count, d // 4, bk + pad), "uint32")
+            else:
+                values = T.alloc_shared(
+                    (buffer_count, bk, d // 2 if packed else d),
+                    "uint32" if packed else dtype,
+                )
+            scores = T.alloc_shared((bm, group, 32), "float32")
+            maxima, norms, factors = (
+                registers((bm,)),
+                registers((bm,)),
+                registers((bm,)),
+            )
+            accum = registers((bm, d // 32))
+            initialize_maxima(maxima)
+            if quantized:
+                for row in T.serial(bm):
+                    peak = T.alloc_var("float32")
+                    peak = 0
+                    for component in T.serial(4):
+                        peak = T.max(
+                            peak,
+                            T.abs(
+                                q[
+                                    (base + row) * q_stride
+                                    + (kv_head * group + warp) * d
+                                    + lane * 4
+                                    + component
+                                ]
+                            ),
+                        )
+                    for step in T.unroll(3):
+                        other = T.call_extern(
+                            "float32",
+                            "subgroupShuffleXor",
+                            peak,
+                            T.uint32(1 << step),
+                        )
+                        peak = T.max(peak, other)
+                    q_scale = T.max(peak, T.float32(1e-12)) / 127.0
+                    if lane % 8 == 0:
+                        q_scales[row, warp, lane // 8] = q_scale
+                    packed_q = T.alloc_var("uint32")
+                    packed_q = 0
+                    for component in T.serial(4):
+                        code = T.max(
+                            -127,
+                            T.min(
+                                127,
+                                T.cast(
+                                    T.round(
+                                        q[
+                                            (base + row) * q_stride
+                                            + (kv_head * group + warp) * d
+                                            + lane * 4
+                                            + component,
+                                        ]
+                                        / q_scale
+                                    ),
+                                    "int32",
+                                ),
+                            ),
+                        )
+                        packed_q = packed_q | (
+                            T.cast(code & 255, "uint32") << (component * 8)
+                        )
+                    q_codes[row, warp, lane] = packed_q
+                T.sync_threads()
+            elif packed:
+                for load in T.serial(T.ceildiv(bm * group * d, group * 32)):
+                    flat = load * (group * 32) + tx
+                    i, channel = flat // d, flat % d
+                    if i < bm * group:
+                        queries[i // group, i % group, channel] = q[
+                            (base + i // group) * q_stride
+                            + (kv_head * group + i % group) * d
+                            + channel
+                        ]
+            else:
+                for i, channel in T.Parallel(bm * group, d):
+                    queries[i // group, i % group, channel] = q[
+                        (base + i // group) * q_stride
+                        + (kv_head * group + i % group) * d
+                        + channel
+                    ]
+            T.sync_threads()
+            tiles = T.truncdiv(length + bk - 1, bk)
+            per_split = T.ceildiv(tiles, splits)
+            active = T.ceildiv(tiles, per_split)
+            if split < active:
+                for tile in T.serial(
+                    T.min(split * per_split, tiles),
+                    T.min((split + 1) * per_split, tiles),
+                ):
+                    load_tile(
+                        kc,
+                        vc,
+                        ks,
+                        vs,
+                        keys,
+                        values,
+                        key_scales,
+                        value_scales,
+                        slot,
+                        kv_head,
+                        length,
+                        tile,
+                        0,
+                    )
+                    T.sync_threads()
+                    make_probabilities(
+                        queries,
+                        keys,
+                        scores,
+                        controls,
+                        maxima,
+                        norms,
+                        factors,
+                        base,
+                        tile,
+                        warp,
+                        lane,
+                        q_codes,
+                        q_scales,
+                        key_scales,
+                        0,
+                    )
+                    T.sync_threads()
+                    accumulate(
+                        accum,
+                        factors,
+                        scores,
+                        values,
+                        warp,
+                        lane,
+                        0,
+                        value_scales,
+                    )
+                    T.sync_threads()
+                stores(
+                    out,
+                    controls,
+                    accum,
+                    maxima,
+                    norms,
+                    base,
+                    kv_head * group + warp,
+                    lane,
+                    split,
+                )
+        return out
+
+    return compute.with_attr("tirx.noalias", True)

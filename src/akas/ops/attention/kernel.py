@@ -891,6 +891,384 @@ def attention(spec: KernelSpec, schedule: Mapping[str, object]):
     return compiled.with_attr("tirx.noalias", True) if p.get("optimized") else compiled
 
 
+def cache_write_single(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Write one key or value cache with at most six storage bindings."""
+    from akas.ops.attention.definition import cache_storage
+
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, d = (p["r"], p["d"])
+    kh, cap, chunk = (p["kh"], p["capacity"], p["chunk"])
+    storage = cache_storage(p)
+    shape, dtype = (storage.values.shape, storage.values.dtype)
+    scale_shape = storage.metadata[0].shape
+    quantized = p["kv_dtype"] not in ("float16", "float32")
+    quant = p.get("kv_quant", "e4m3")
+    if quantized:
+        if p["kv_dtype"] != "fp8" or p["provider"] != "webgpu":
+            raise ValueError("single-cache writing supports WebGPU FP8")
+        if quant not in ("e4m3", "q8"):
+            raise ValueError("unsupported single-cache quantization")
+        from akas.kernels.reductions import tree_reduce
+        from akas.quantization.storage.e4m3 import portable_scaling
+
+        portable_scale, encode_scaled = portable_scaling()
+        maximum = tree_reduce(128, "max")
+        blocks = (d + 127) // 128
+    elif p.get("provider") == "webgpu":
+        from akas.quantization.storage.rounding import round_values
+
+        rounded = round_values("float16")
+
+    @kernel
+    def compute(
+        values: Tensor((r, kh * d), "float32"),
+        cache: Tensor(shape, dtype),
+        scales: Tensor(scale_shape, "float32"),
+        positions: Tensor(r, "int32"),
+        enabled: Tensor(r, "int32"),
+    ) -> tuple[Tensor(shape, dtype), Tensor(scale_shape, "float32")]:
+        with T.Kernel(kh * r, threads=128) as flat_block:
+            head = flat_block % kh
+            row = flat_block // kh
+            tx = T.get_thread_binding()
+            if quantized:
+                scratch = T.alloc_shared((128,), "float32")
+                scale = T.alloc_shared((1,), "float32")
+                for block in T.serial(blocks):
+                    scratch[tx] = T.if_then_else(
+                        block * 128 + tx < d,
+                        T.abs(values[row, head * d + block * 128 + tx]),
+                        0,
+                    )
+                    T.sync_threads()
+                    maximum(scratch, tx)
+                    if tx == 0:
+                        if quant == "q8":
+                            scale[0] = T.max(scratch[0], T.float32(1e-12)) / 127.0
+                        else:
+                            scale[0] = portable_scale(scratch[0])
+                        if enabled[row] != 0:
+                            scales[row // chunk, head, positions[row], block] = scale[0]
+                    T.sync_threads()
+                    if tx < 32 and block * 128 + tx * 4 < d and enabled[row] != 0:
+                        word = T.alloc_var("uint32")
+                        word = 0
+                        for i in T.serial(4):
+                            if block * 128 + tx * 4 + i < d:
+                                value = values[row, head * d + block * 128 + tx * 4 + i]
+                                if quant == "q8":
+                                    code = T.max(
+                                        -127,
+                                        T.min(
+                                            127,
+                                            T.cast(T.round(value / scale[0]), "int32"),
+                                        ),
+                                    )
+                                    word = word | (
+                                        T.cast(code & 255, "uint32") << (i * 8)
+                                    )
+                                else:
+                                    word = word | (
+                                        encode_scaled(value, scale[0]) << i * 8
+                                    )
+                        cache[row // chunk, head, positions[row], block * 32 + tx] = (
+                            word
+                        )
+                    T.sync_threads()
+            elif enabled[row] != 0:
+                if tx == 0:
+                    scales[row // chunk, head, positions[row], 0] = 1
+                if tx < d:
+                    value = values[row, head * d + tx]
+                    cache[row // chunk, head, positions[row], tx] = (
+                        rounded(value) if p.get("provider") == "webgpu" else value
+                    )
+        return cache, scales
+
+    return compute
+
+
+def cache_write_pair(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Write Q8 key/value caches in one dispatch with at most eight bindings."""
+    from akas.ops.attention.definition import cache_storage
+
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, d = (p["r"], p["d"])
+    kh, cap, chunk = (p["kh"], p["capacity"], p["chunk"])
+    if p["kv_dtype"] != "fp8" or p.get("kv_quant") != "q8":
+        raise ValueError("paired cache writing requires the Q8 cache layout")
+    from akas.kernels.reductions import tree_reduce
+
+    storage = cache_storage(p)
+    shape, dtype = storage.values.shape, storage.values.dtype
+    scale_shape = storage.metadata[0].shape
+    maximum = tree_reduce(128, "max")
+    blocks = (d + 127) // 128
+
+    @kernel
+    def compute(
+        keys: Tensor((r, kh * d), "float32"),
+        values: Tensor((r, kh * d), "float32"),
+        kc: Tensor(shape, dtype),
+        vc: Tensor(shape, dtype),
+        ks: Tensor(scale_shape, "float32"),
+        vs: Tensor(scale_shape, "float32"),
+        controls: Tensor(r, "float32"),
+    ) -> tuple[
+        Tensor(shape, dtype),
+        Tensor(shape, dtype),
+        Tensor(scale_shape, "float32"),
+        Tensor(scale_shape, "float32"),
+    ]:
+        with T.Kernel(kh * r, threads=128) as flat_block:
+            head = flat_block % kh
+            row = flat_block // kh
+            tx = T.get_thread_binding()
+            control = controls[row]
+            position = T.cast(control * 0.5, "int32")
+            active = T.cast(control, "int32") - 2 * position
+            key_scratch = T.alloc_shared((128,), "float32")
+            value_scratch = T.alloc_shared((128,), "float32")
+            scales = T.alloc_shared((2,), "float32")
+            for block in T.serial(blocks):
+                key_scratch[tx] = T.if_then_else(
+                    block * 128 + tx < d,
+                    T.abs(keys[row, head * d + block * 128 + tx]),
+                    0,
+                )
+                value_scratch[tx] = T.if_then_else(
+                    block * 128 + tx < d,
+                    T.abs(values[row, head * d + block * 128 + tx]),
+                    0,
+                )
+                T.sync_threads()
+                maximum(key_scratch, tx)
+                maximum(value_scratch, tx)
+                if tx == 0:
+                    scales[0] = T.max(key_scratch[0], T.float32(1e-12)) / 127.0
+                    scales[1] = T.max(value_scratch[0], T.float32(1e-12)) / 127.0
+                    if active != 0:
+                        ks[row // chunk, head, position, block] = scales[0]
+                        vs[row // chunk, head, position, block] = scales[1]
+                T.sync_threads()
+                if tx < 32 and block * 128 + tx * 4 < d and active != 0:
+                    key_word = T.alloc_var("uint32")
+                    value_word = T.alloc_var("uint32")
+                    key_word = 0
+                    value_word = 0
+                    for i in T.serial(4):
+                        if block * 128 + tx * 4 + i < d:
+                            key_code = T.max(
+                                -127,
+                                T.min(
+                                    127,
+                                    T.cast(
+                                        T.round(
+                                            keys[
+                                                row,
+                                                head * d + block * 128 + tx * 4 + i,
+                                            ]
+                                            / scales[0]
+                                        ),
+                                        "int32",
+                                    ),
+                                ),
+                            )
+                            value_code = T.max(
+                                -127,
+                                T.min(
+                                    127,
+                                    T.cast(
+                                        T.round(
+                                            values[
+                                                row,
+                                                head * d + block * 128 + tx * 4 + i,
+                                            ]
+                                            / scales[1]
+                                        ),
+                                        "int32",
+                                    ),
+                                ),
+                            )
+                            key_word = key_word | (
+                                T.cast(key_code & 255, "uint32") << (i * 8)
+                            )
+                            value_word = value_word | (
+                                T.cast(value_code & 255, "uint32") << (i * 8)
+                            )
+                    kc[row // chunk, head, position, block * 32 + tx] = key_word
+                    vc[row // chunk, head, position, block * 32 + tx] = value_word
+                T.sync_threads()
+        return kc, vc, ks, vs
+
+    return compute
+
+
+def rotary_cache_q8(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Rotate Q in place and write Q8 K/V caches from a fused QKV projection."""
+    from akas.ops.attention.definition import cache_storage
+
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, hq, hk, d = (p[n] for n in ("r", "hq", "hk", "d"))
+    rot, cap, stride, blocks = (
+        p[n] for n in ("rotary", "capacity", "stride", "blocks")
+    )
+    chunk = p["chunk"]
+    if d != 128 or hq % hk:
+        raise ValueError("fused Q8 cache writing requires 128-wide grouped heads")
+    storage = cache_storage(p)
+    shape, dtype = storage.values.shape, storage.values.dtype
+    scale_shape = storage.metadata[0].shape
+    from akas.kernels.reductions import tree_reduce
+
+    maximum = tree_reduce(128, "max")
+    half = rot // 2
+    pair = d // 2 if p.get("full_head_pairs", False) else half
+    width = (hq + 2 * hk) * d
+
+    @T.macro
+    def rotate(source, row, base, dim, pos, rope):
+        frequency = dim % pair
+        c0, s0 = (
+            rope[pos % stride, frequency],
+            rope[pos % stride, frequency + half],
+        )
+        c1, s1 = (
+            rope[stride + pos // stride, frequency],
+            rope[stride + pos // stride, frequency + half],
+        )
+        cosine, sine = c0 * c1 - s0 * s1, s0 * c1 + c0 * s1
+        left, right = (
+            source[row * width + base + frequency],
+            source[row * width + base + frequency + pair],
+        )
+        return T.if_then_else(
+            dim % pair < half and dim < 2 * pair,
+            T.if_then_else(
+                dim < pair,
+                left * cosine - right * sine,
+                left * sine + right * cosine,
+            ),
+            source[row * width + base + dim],
+        )
+
+    @kernel
+    def compute(
+        qkv: Tensor((r * width,), "float32"),
+        kc: Tensor(shape, dtype),
+        vc: Tensor(shape, dtype),
+        ks: Tensor(scale_shape, "float32"),
+        vs: Tensor(scale_shape, "float32"),
+        controls: Tensor(r, "float32"),
+        rope: Tensor((stride + blocks, rot), "float32"),
+    ) -> tuple[
+        Tensor((r * width,), "float32"),
+        Tensor(shape, dtype),
+        Tensor(shape, dtype),
+        Tensor(scale_shape, "float32"),
+        Tensor(scale_shape, "float32"),
+    ]:
+        with T.Kernel(T.max(hq, hk) * r, threads=128) as flat:
+            head = flat % T.max(hq, hk)
+            row = flat // T.max(hq, hk)
+            tx = T.get_thread_binding()
+            control = controls[row]
+            position = T.cast(control * 0.5, "int32")
+            active = T.cast(control, "int32") - 2 * position
+            pos = T.min(T.max(position, 0), cap - 1)
+            q_stage = T.alloc_shared((128,), "float32")
+            if head < hk:
+                k_base = hq * d + head * d
+                v_base = (hq + hk) * d + head * d
+                k_value = rotate(qkv, row, k_base, tx, pos, rope)
+                v_value = qkv[row * width + v_base + tx]
+                key_scratch = T.alloc_shared((128,), "float32")
+                value_scratch = T.alloc_shared((128,), "float32")
+                rotated_k = T.alloc_shared((128,), "float32")
+                rotated_v = T.alloc_shared((128,), "float32")
+                scales = T.alloc_shared((2,), "float32")
+                rotated_k[tx] = k_value
+                rotated_v[tx] = v_value
+                key_scratch[tx] = T.abs(k_value)
+                value_scratch[tx] = T.abs(v_value)
+                T.sync_threads()
+                maximum(key_scratch, tx)
+                maximum(value_scratch, tx)
+                if tx == 0:
+                    scales[0] = T.max(key_scratch[0], T.float32(1e-12)) / 127.0
+                    scales[1] = T.max(value_scratch[0], T.float32(1e-12)) / 127.0
+                    if active != 0:
+                        ks[row // chunk, head, position, 0] = scales[0]
+                        vs[row // chunk, head, position, 0] = scales[1]
+                T.sync_threads()
+                if tx < 32 and active != 0:
+                    key_word = T.alloc_var("uint32")
+                    value_word = T.alloc_var("uint32")
+                    key_word = 0
+                    value_word = 0
+                    for i in T.serial(4):
+                        k_code = T.max(
+                            -127,
+                            T.min(
+                                127,
+                                T.cast(
+                                    T.round(rotated_k[tx * 4 + i] / scales[0]),
+                                    "int32",
+                                ),
+                            ),
+                        )
+                        v_code = T.max(
+                            -127,
+                            T.min(
+                                127,
+                                T.cast(
+                                    T.round(rotated_v[tx * 4 + i] / scales[1]),
+                                    "int32",
+                                ),
+                            ),
+                        )
+                        key_word = key_word | (
+                            T.cast(k_code & 255, "uint32") << (i * 8)
+                        )
+                        value_word = value_word | (
+                            T.cast(v_code & 255, "uint32") << (i * 8)
+                        )
+                    kc[row // chunk, head, position, tx] = key_word
+                    vc[row // chunk, head, position, tx] = value_word
+            if head < hq:
+                q_stage[tx] = qkv[row * width + head * d + tx]
+                T.sync_threads()
+                frequency = tx % pair
+                c0, s0 = (
+                    rope[pos % stride, frequency],
+                    rope[pos % stride, frequency + half],
+                )
+                c1, s1 = (
+                    rope[stride + pos // stride, frequency],
+                    rope[stride + pos // stride, frequency + half],
+                )
+                cosine, sine = c0 * c1 - s0 * s1, s0 * c1 + c0 * s1
+                left, right = q_stage[frequency], q_stage[frequency + pair]
+                qkv[row * width + head * d + tx] = T.if_then_else(
+                    tx % pair < half and tx < 2 * pair,
+                    T.if_then_else(
+                        tx < pair,
+                        left * cosine - right * sine,
+                        left * sine + right * cosine,
+                    ),
+                    q_stage[tx],
+                )
+        return qkv, kc, vc, ks, vs
+
+    return compute
+
+
 def cache_write(spec: KernelSpec, schedule: Mapping[str, object]):
     from akas.ops.attention.definition import cache_storage
 
@@ -967,6 +1345,78 @@ def cache_write(spec: KernelSpec, schedule: Mapping[str, object]):
                             row, head * d + tx
                         ]
         return (kc, vc, ks, vs)
+
+    return compute
+
+
+def rotary_pair(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Apply compact rotary reconstruction to query and key projections."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    r, d, rot, cap, stride, blocks = (
+        p[n] for n in ("r", "d", "rotary", "capacity", "stride", "blocks")
+    )
+    hq, hk = p["hq"], p["hk"]
+    half = rot // 2
+    pair = d // 2 if p.get("full_head_pairs", False) else half
+    width = (hq + hk) * d
+
+    @T.macro
+    def rotate(source, row, head_width, column, pos, fine, coarse):
+        dim = column % d
+        frequency = dim % pair
+        c0, s0 = (
+            fine[pos % stride, frequency],
+            fine[pos % stride, frequency + half],
+        )
+        c1, s1 = (
+            coarse[pos // stride, frequency],
+            coarse[pos // stride, frequency + half],
+        )
+        cosine, sine = c0 * c1 - s0 * s1, s0 * c1 + c0 * s1
+        base = column - dim
+        left, right = (
+            source[row * head_width + base + frequency],
+            source[row * head_width + base + frequency + pair],
+        )
+        return T.if_then_else(
+            dim % pair < half and dim < 2 * pair,
+            T.if_then_else(
+                dim < pair,
+                left * cosine - right * sine,
+                left * sine + right * cosine,
+            ),
+            source[row * head_width + column],
+        )
+
+    @kernel
+    def compute(
+        q: Tensor((r * hq * d,), "float32"),
+        k: Tensor((r * hk * d,), "float32"),
+        qr: Tensor((r, hq * d), "float32"),
+        kr: Tensor((r, hk * d), "float32"),
+        positions: Tensor((r,), "int32"),
+        fine: Tensor((stride, rot), "float32"),
+        coarse: Tensor((blocks, rot), "float32"),
+    ) -> tuple[Tensor((r, hq * d), "float32"), Tensor((r, hk * d), "float32")]:
+        with T.Kernel(T.ceildiv(r * width, 256), threads=256) as block:
+            for thread in T.Parallel(256):
+                index = block * 256 + thread
+                if index < r * width:
+                    row = index // width
+                    column = index % width
+                    pos = T.min(T.max(positions[row], 0), cap - 1)
+                    if column < hq * d:
+                        qr[row, column] = rotate(
+                            q, row, hq * d, column, pos, fine, coarse
+                        )
+                    else:
+                        source_column = column - hq * d
+                        kr[row, source_column] = rotate(
+                            k, row, hk * d, source_column, pos, fine, coarse
+                        )
+        return qr, kr
 
     return compute
 
@@ -2106,5 +2556,263 @@ def commit_relative_cache(spec, schedule):
                 kc[row // chunk, head, position, channel] = k[row, head * d + channel]
                 vc[row // chunk, head, position, channel] = v[row, head * d + channel]
         return kc, vc
+
+    return compute
+
+
+def merge_floating_wide_fp8(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Merge 128-channel floating attention partials."""
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, h, kh, d, cap = (p[n] for n in ("r", "h", "kh", "d", "capacity"))
+    if d != 128:
+        raise ValueError("wide floating attention requires 128-channel heads")
+    splits = p.get("splits", 16)
+    storage, read = cache_reader(p)
+
+    @kernel
+    def compute(
+        parts: Tensor(r * h * splits * (d + 2), "float32"),
+        controls: Tensor(r, "float32"),
+    ) -> Tensor(r * h * d, "float32"):
+        out = output(r * h * d, "float32", position=1)
+        with T.Kernel(h * r, threads=128) as index:
+            control = controls[index // h]
+            position = T.cast(control * 0.5, "int32")
+            enabled = T.cast(control, "int32") - 2 * position
+            maxima = T.alloc_fragment((splits,), "float32")
+            maximum = T.alloc_fragment((1,), "float32")
+            sums = T.alloc_fragment((splits,), "float32")
+            normalizer = T.alloc_fragment((1,), "float32")
+            products = T.alloc_fragment((splits, d), "float32")
+            result = T.alloc_fragment((d,), "float32")
+            for i in T.Parallel(splits):
+                maxima[i] = parts[(index * splits + i) * (d + 2) + d]
+            T.reduce_max(maxima, maximum, dim=0)
+            for i in T.Parallel(splits):
+                sums[i] = parts[(index * splits + i) * (d + 2) + d + 1] * T.exp(
+                    maxima[i] - maximum[0]
+                )
+            T.reduce_sum(sums, normalizer, dim=0)
+            for i, j in T.Parallel(splits, d):
+                products[i, j] = parts[(index * splits + i) * (d + 2) + j] * T.exp(
+                    maxima[i] - maximum[0]
+                )
+            T.reduce_sum(products, result, dim=0)
+            for j in T.Parallel(d):
+                out[index * d + j] = T.if_then_else(
+                    enabled != 0, result[j] / normalizer[0], 0
+                )
+        return out
+
+    return compute
+
+
+def partial_floating_wide_fp8(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Four-channel-per-lane decode partials for 128-wide attention heads."""
+
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, h, kh, d, cap = (p[n] for n in ("r", "h", "kh", "d", "capacity"))
+    splits = p.get("splits", 16)
+    from akas.ops.attention.definition import cache_storage
+    from akas.quantization.kv.fp8.kernel import q8_decoder
+
+    storage = cache_storage(p)
+    read = q8_decoder()
+    if p["provider"] == "webgpu":
+
+        @T.macro
+        def shuffle(value, offset):
+            return T.call_extern(
+                "float32", "subgroupShuffleXor", value, T.uint32(offset)
+            )
+
+        @T.macro
+        def broadcast(value):
+            tx = T.get_thread_binding()
+            size = T.call_extern("uint32", "tensor_subgroup_size")
+            return T.call_extern(
+                "float32",
+                "subgroupShuffle",
+                value,
+                T.cast(tx % size // 32 * 32, "uint32"),
+            )
+    else:
+
+        @T.macro
+        def shuffle(value, offset):
+            return T.shfl_down(value, offset)
+
+        @T.macro
+        def broadcast(value):
+            return T.shfl_sync(value, 0)
+
+    @kernel
+    def compute(
+        q: Tensor((r, h * d), "float32"),
+        kc: Tensor(storage.values.shape, storage.values.dtype),
+        vc: Tensor(storage.values.shape, storage.values.dtype),
+        ks: Tensor(storage.metadata[0].shape, "float32"),
+        vs: Tensor(storage.metadata[0].shape, "float32"),
+        controls: Tensor(r, "float32"),
+    ) -> Tensor(r * h * splits * (d + 2), "float32"):
+        out = output(r * h * splits * (d + 2), "float32", position=5)
+        with T.Kernel(h * r, splits, threads=128) as (index, split):
+            head, slot = (index % h, index // h)
+            tx = T.get_thread_binding()
+            lane, warp = (tx % 32, tx // 32)
+            control = controls[slot]
+            position = T.cast(control * 0.5, "int32")
+            enabled = T.cast(control, "int32") - 2 * position
+            length = T.if_then_else(enabled != 0, T.min(position + 1, cap), 0)
+            span = T.ceildiv(length, splits)
+            begin, end = (split * span, T.min((split + 1) * span, length))
+            maxima = T.alloc_shared((4,), "float32")
+            sums = T.alloc_shared((4,), "float32")
+            values = T.alloc_shared((4, d), "float32")
+            maximum = T.alloc_var("float32")
+            normalizer = T.alloc_var("float32")
+            a0 = T.alloc_var("float32")
+            a1 = T.alloc_var("float32")
+            a2 = T.alloc_var("float32")
+            a3 = T.alloc_var("float32")
+            maximum, normalizer, a0, a1, a2, a3 = (
+                -T.infinity("float32"),
+                0,
+                0,
+                0,
+                0,
+                0,
+            )
+            q0 = q[slot, head * d + lane]
+            q1 = q[slot, head * d + lane + 32]
+            q2 = q[slot, head * d + lane + 64]
+            q3 = q[slot, head * d + lane + 96]
+            for offset in T.serial(T.ceildiv(T.max(end - begin - warp, 0), 4)):
+                token = begin + warp + offset * 4
+                score = T.alloc_var("float32")
+                score = (
+                    q0 * read(kc, ks, slot, head // (h // kh), token, lane)
+                    + q1 * read(kc, ks, slot, head // (h // kh), token, lane + 32)
+                    + q2 * read(kc, ks, slot, head // (h // kh), token, lane + 64)
+                    + q3 * read(kc, ks, slot, head // (h // kh), token, lane + 96)
+                )
+                for step in T.unroll(5):
+                    score = score + shuffle(score, 16 >> step)
+                score = broadcast(score) * (d ** (-0.5))
+                next_max = T.max(maximum, score)
+                correction, probability = (
+                    T.exp(maximum - next_max),
+                    T.exp(score - next_max),
+                )
+                a0 = a0 * correction + probability * read(
+                    vc, vs, slot, head // (h // kh), token, lane
+                )
+                a1 = a1 * correction + probability * read(
+                    vc, vs, slot, head // (h // kh), token, lane + 32
+                )
+                a2 = a2 * correction + probability * read(
+                    vc, vs, slot, head // (h // kh), token, lane + 64
+                )
+                a3 = a3 * correction + probability * read(
+                    vc, vs, slot, head // (h // kh), token, lane + 96
+                )
+                normalizer = normalizer * correction + probability
+                maximum = next_max
+            values[warp, lane], values[warp, lane + 32] = (a0, a1)
+            values[warp, lane + 64], values[warp, lane + 96] = (a2, a3)
+            if lane == 0:
+                maxima[warp], sums[warp] = (maximum, normalizer)
+            T.sync_threads()
+            if warp == 0:
+                merged_max = T.max(
+                    T.max(maxima[0], maxima[1]), T.max(maxima[2], maxima[3])
+                )
+                total = T.alloc_var("float32")
+                result0 = T.alloc_var("float32")
+                result1 = T.alloc_var("float32")
+                result2 = T.alloc_var("float32")
+                result3 = T.alloc_var("float32")
+                total, result0, result1, result2, result3 = (0, 0, 0, 0, 0)
+                for other in T.unroll(4):
+                    factor = T.if_then_else(
+                        end > begin, T.exp(maxima[other] - merged_max), 0
+                    )
+                    total = total + sums[other] * factor
+                    result0 = result0 + values[other, lane] * factor
+                    result1 = result1 + values[other, lane + 32] * factor
+                    result2 = result2 + values[other, lane + 64] * factor
+                    result3 = result3 + values[other, lane + 96] * factor
+                base = (index * splits + split) * (d + 2)
+                out[base + lane], out[base + lane + 32] = (result0, result1)
+                out[base + lane + 64], out[base + lane + 96] = (result2, result3)
+                if lane == 0:
+                    out[base + d], out[base + d + 1] = (merged_max, total)
+        return out
+
+    return compute
+
+
+def merge_floating_tiled_fp8(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Merge split partials without a splits-by-depth register tile."""
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, h, d, splits = (p["r"], p["h"], p["d"], p.get("splits", 16))
+    bk = p.get("block_k", 32)
+
+    @kernel
+    def compute(
+        parts: Tensor(r * h * splits * (d + 2), "float32"),
+        controls: Tensor(r, "float32"),
+    ) -> Tensor(r * h * d, "float32"):
+        out = output(r * h * d, "float32", position=1)
+        with T.Kernel(h * r, threads=128) as index:
+            control = controls[index // h]
+            position = T.cast(control * 0.5, "int32")
+            enabled = T.cast(control, "int32") - 2 * position
+            length = T.if_then_else(enabled != 0, T.min(position + 1, p["capacity"]), 0)
+            tiles = T.truncdiv(length + bk - 1, bk)
+            per_split = T.ceildiv(tiles, splits)
+            active = T.ceildiv(tiles, per_split)
+            peak_shared = T.alloc_shared((1,), "float32")
+            total_shared = T.alloc_shared((1,), "float32")
+            factors = T.alloc_shared((splits,), "float32")
+            tx = T.get_thread_binding()
+            if tx == 0:
+                peak = T.alloc_var("float32")
+                peak = -T.infinity("float32")
+                for i in T.unroll(active):
+                    peak = T.max(peak, parts[(index * splits + i) * (d + 2) + d])
+                total = T.alloc_var("float32")
+                total = 0
+                for i in T.unroll(active):
+                    factor = T.exp2(
+                        (parts[(index * splits + i) * (d + 2) + d] - peak)
+                        * 1.4426950408889634
+                    )
+                    factors[i] = factor
+                    total = (
+                        total + parts[(index * splits + i) * (d + 2) + d + 1] * factor
+                    )
+                peak_shared[0] = peak
+                total_shared[0] = total
+            T.sync_threads()
+            for j in T.Parallel(d):
+                value = T.alloc_var("float32")
+                value = 0
+                for i in T.unroll(active):
+                    value = (
+                        value + parts[(index * splits + i) * (d + 2) + j] * factors[i]
+                    )
+                out[index * d + j] = T.if_then_else(
+                    enabled != 0,
+                    value / T.max(total_shared[0], T.float32(1e-30)),
+                    0,
+                )
+        return out
 
     return compute

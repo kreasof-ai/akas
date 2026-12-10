@@ -74,6 +74,13 @@ def run(config):
     ubatch = options.get("ubatch_size", 512)
     if type(ubatch) is not int or not 1 <= ubatch <= 2048:
         raise ValueError("llama.cpp microbatch size must be between 1 and 2048")
+    cache_types = {}
+    for option, flag in (("cache_type_k", "-ctk"), ("cache_type_v", "-ctv")):
+        value = options.get(option)
+        if value is not None:
+            if value not in ("f16", "bf16", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0"):
+                raise ValueError("unsupported llama.cpp KV cache type")
+            cache_types[flag] = value
     command = [
         config["binary"],
         "-m",
@@ -107,6 +114,8 @@ def run(config):
         "8817",
         "--no-webui",
     ]
+    for flag, value in cache_types.items():
+        command.extend([flag, value])
     if config.get("streaming"):
         command.extend(["--fit", "off"])
         if config["provider"] == "cuda":
