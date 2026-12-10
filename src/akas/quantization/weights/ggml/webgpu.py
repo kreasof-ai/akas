@@ -43,6 +43,135 @@ def gemv_terms(p, *, fast_q4, lanes, row_count, dot_q4, dot_q6):
     byte, half_value, word_value = packed_loads()
     decoder = weight_decoder(q, k, packed_words=True)
 
+    @T.macro
+    def q4k_term(acc: T.Ref, x, w, base, tile, lane, scale, minimum, d, dmin):
+        half = tile % 2
+        group = lane // 4
+        offset = base + 16 + half * 64 + group // 2 * 32 + (lane % 4) * 8
+        shift = 4 * (group % 2)
+        low = word_value(w, offset)
+        high = word_value(w, offset + 4)
+        index = tile * 128 + lane * 8
+        left0 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            x[index],
+            x[index + 1],
+            x[index + 2],
+            x[index + 3],
+        )
+        left1 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            x[index + 4],
+            x[index + 5],
+            x[index + 6],
+            x[index + 7],
+        )
+        q0 = T.cast((low >> shift) & 15, "float32")
+        q1 = T.cast((low >> 8 + shift) & 15, "float32")
+        q2 = T.cast((low >> 16 + shift) & 15, "float32")
+        q3 = T.cast((low >> 24 + shift) & 15, "float32")
+        q4 = T.cast((high >> shift) & 15, "float32")
+        q5 = T.cast((high >> 8 + shift) & 15, "float32")
+        q6 = T.cast((high >> 16 + shift) & 15, "float32")
+        q7 = T.cast((high >> 24 + shift) & 15, "float32")
+        right0 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            d * scale * q0 - dmin * minimum,
+            d * scale * q1 - dmin * minimum,
+            d * scale * q2 - dmin * minimum,
+            d * scale * q3 - dmin * minimum,
+        )
+        right1 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            d * scale * q4 - dmin * minimum,
+            d * scale * q5 - dmin * minimum,
+            d * scale * q6 - dmin * minimum,
+            d * scale * q7 - dmin * minimum,
+        )
+        acc = acc + T.call_extern("float32", "dot", left0, right0)
+        acc = acc + T.call_extern("float32", "dot", left1, right1)
+
+    @T.macro
+    def q5k_term(acc: T.Ref, x, w, base, tile, lane, scale, minimum, d, dmin):
+        group = (tile % 2) * 4 + lane // 4
+        offset = base + 48 + (group // 2) * 32 + (lane % 4) * 8
+        shift = 4 * (group % 2)
+        low = word_value(w, offset)
+        high = word_value(w, offset + 4)
+        high_bits = word_value(w, base + 16 + (lane % 4) * 8)
+        high_bits_hi = word_value(w, base + 20 + (lane % 4) * 8)
+        index = tile * 128 + lane * 8
+        left0 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            x[index],
+            x[index + 1],
+            x[index + 2],
+            x[index + 3],
+        )
+        left1 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            x[index + 4],
+            x[index + 5],
+            x[index + 6],
+            x[index + 7],
+        )
+        q0 = (
+            T.cast((low >> shift) & 15, "float32")
+            + T.cast((high_bits >> group) & 1, "float32") * 16
+        )
+        q1 = (
+            T.cast((low >> (8 + shift)) & 15, "float32")
+            + T.cast((high_bits >> (8 + group)) & 1, "float32") * 16
+        )
+        q2 = (
+            T.cast((low >> (16 + shift)) & 15, "float32")
+            + T.cast((high_bits >> (16 + group)) & 1, "float32") * 16
+        )
+        q3 = (
+            T.cast((low >> (24 + shift)) & 15, "float32")
+            + T.cast((high_bits >> (24 + group)) & 1, "float32") * 16
+        )
+        q4 = (
+            T.cast((high >> shift) & 15, "float32")
+            + T.cast((high_bits_hi >> group) & 1, "float32") * 16
+        )
+        q5 = (
+            T.cast((high >> (8 + shift)) & 15, "float32")
+            + T.cast((high_bits_hi >> (8 + group)) & 1, "float32") * 16
+        )
+        q6 = (
+            T.cast((high >> (16 + shift)) & 15, "float32")
+            + T.cast((high_bits_hi >> (16 + group)) & 1, "float32") * 16
+        )
+        q7 = (
+            T.cast((high >> (24 + shift)) & 15, "float32")
+            + T.cast((high_bits_hi >> (24 + group)) & 1, "float32") * 16
+        )
+        right0 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            d * scale * q0 - dmin * minimum,
+            d * scale * q1 - dmin * minimum,
+            d * scale * q2 - dmin * minimum,
+            d * scale * q3 - dmin * minimum,
+        )
+        right1 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            d * scale * q4 - dmin * minimum,
+            d * scale * q5 - dmin * minimum,
+            d * scale * q6 - dmin * minimum,
+            d * scale * q7 - dmin * minimum,
+        )
+        acc = acc + T.call_extern("float32", "dot", left0, right0)
+        acc = acc + T.call_extern("float32", "dot", left1, right1)
+
     def q4_terms(acc, x, index, scale, packed, slot):
         if dot_q4:
             for component in range(2):
@@ -64,9 +193,11 @@ def gemv_terms(p, *, fast_q4, lanes, row_count, dot_q4, dot_q6):
                 )
 
     def q6_terms(acc, x, w, base, tile, lane, slot, scale):
-        # A 16-lane subgroup owns both halves of the original 32-lane
-        # assignment, retaining all 256 coefficients without cross-subgroup
-        # workgroup barriers on Mali.
+        # A 16-lane subgroup owns both nibbles of each packed byte.
+        if dot_q6 and lanes == 16:
+            for half in range(2):
+                q6_pair(acc[slot][0], x, w, base, tile, lane, half, scale)
+            return
         for segment in range(32 // lanes):
             logical_lane = lane + segment * lanes
             if dot_q6:
@@ -118,6 +249,88 @@ def gemv_terms(p, *, fast_q4, lanes, row_count, dot_q4, dot_q6):
         acc = acc + x[tile * 256 + group * 32 + lane] * (
             scale * signed_scale * (T.cast(value, "float32") - 32)
         )
+
+    @T.macro
+    def q6_pair(acc: T.Ref, x, w, base, tile, lane, half, scale):
+        low = word_value(w, base + half * 64 + lane // 8 % 2 * 32 + lane % 8 * 4)
+        high = word_value(w, base + 128 + half * 32 + lane % 8 * 4)
+        j = tile * 256 + half * 128 + lane * 4
+        left0 = T.call_extern(
+            "float32x4", "vec4<f32>", x[j], x[j + 1], x[j + 2], x[j + 3]
+        )
+        left1 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            x[j + 64],
+            x[j + 65],
+            x[j + 66],
+            x[j + 67],
+        )
+        low_shift = lane // 16 * 4
+        high_shift = lane // 8 * 2
+        right0 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            T.cast(
+                (low >> low_shift) & 15 | ((high >> high_shift) & 3) << 4,
+                "float32",
+            )
+            - 32,
+            T.cast(
+                (low >> (8 + low_shift)) & 15 | ((high >> (8 + high_shift)) & 3) << 4,
+                "float32",
+            )
+            - 32,
+            T.cast(
+                (low >> (16 + low_shift)) & 15 | ((high >> (16 + high_shift)) & 3) << 4,
+                "float32",
+            )
+            - 32,
+            T.cast(
+                (low >> (24 + low_shift)) & 15 | ((high >> (24 + high_shift)) & 3) << 4,
+                "float32",
+            )
+            - 32,
+        )
+        right1 = T.call_extern(
+            "float32x4",
+            "vec4<f32>",
+            T.cast(
+                (low >> (low_shift + 4)) & 15 | ((high >> (high_shift + 4)) & 3) << 4,
+                "float32",
+            )
+            - 32,
+            T.cast(
+                (low >> (8 + low_shift + 4)) & 15
+                | ((high >> (8 + high_shift + 4)) & 3) << 4,
+                "float32",
+            )
+            - 32,
+            T.cast(
+                (low >> (16 + low_shift + 4)) & 15
+                | ((high >> (16 + high_shift + 4)) & 3) << 4,
+                "float32",
+            )
+            - 32,
+            T.cast(
+                (low >> (24 + low_shift + 4)) & 15
+                | ((high >> (24 + high_shift + 4)) & 3) << 4,
+                "float32",
+            )
+            - 32,
+        )
+        bits0 = byte(w, base + 192 + half * 8 + lane // 4)
+        bits1 = byte(w, base + 192 + half * 8 + 4 + lane // 4)
+        signed0 = T.cast(
+            (T.cast(bits0, "int32") ^ 128) - 128,
+            "float32",
+        )
+        signed1 = T.cast(
+            (T.cast(bits1, "int32") ^ 128) - 128,
+            "float32",
+        )
+        acc = acc + scale * signed0 * T.call_extern("float32", "dot", left0, right0)
+        acc = acc + scale * signed1 * T.call_extern("float32", "dot", left1, right1)
 
     @T.macro
     def q6_vector(acc: T.Ref, x, w, base, tile, lane, half, scale):
@@ -198,6 +411,58 @@ def gemv_terms(p, *, fast_q4, lanes, row_count, dot_q4, dot_q6):
                 packed = word_value(w, base + 2 + lane % 4 * 4)
             index = tile * (lanes * 8) + lane // 4 * 32 + lane % 4 * 4
             q4_terms(acc, x, index, scale, packed, slot)
+        elif q == 12:
+            base = ((bx * row_count + row) * (k // 256) + tile // 2) * 144
+            group = (tile % 2) * 4 + lane // 4
+            scale = T.if_then_else(
+                group < 4,
+                byte(w, base + 4 + group) & 63,
+                (byte(w, base + 8 + group) & 15) | (byte(w, base + group) >> 6 << 4),
+            )
+            minimum = T.if_then_else(
+                group < 4,
+                byte(w, base + 8 + group) & 63,
+                (byte(w, base + 8 + group) >> 4)
+                | (byte(w, base + 4 + group) >> 6 << 4),
+            )
+            q4k_term(
+                acc[slot][0],
+                x,
+                w,
+                base,
+                tile,
+                lane,
+                T.cast(scale, "float32"),
+                T.cast(minimum, "float32"),
+                half_value(w, base),
+                half_value(w, base + 2),
+            )
+        elif q == 13:
+            base = ((bx * row_count + row) * (k // 256) + tile // 2) * 176
+            group = (tile % 2) * 4 + lane // 4
+            scale = T.if_then_else(
+                group < 4,
+                byte(w, base + 4 + group) & 63,
+                (byte(w, base + 8 + group) & 15) | (byte(w, base + group) >> 6 << 4),
+            )
+            minimum = T.if_then_else(
+                group < 4,
+                byte(w, base + 8 + group) & 63,
+                (byte(w, base + 8 + group) >> 4)
+                | (byte(w, base + 4 + group) >> 6 << 4),
+            )
+            q5k_term(
+                acc[slot][0],
+                x,
+                w,
+                base,
+                tile,
+                lane,
+                T.cast(scale, "float32"),
+                T.cast(minimum, "float32"),
+                half_value(w, base),
+                half_value(w, base + 2),
+            )
         elif q == 14:
             base = ((bx * row_count + row) * (k // 256) + tile) * 210
             scale = half_value(w, base + 208)

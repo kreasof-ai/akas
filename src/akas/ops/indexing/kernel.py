@@ -30,6 +30,38 @@ def clear_rows(spec: KernelSpec, schedule: Mapping[str, object]):
     return compute
 
 
+def clear_rows_tiled(spec, schedule):
+    """Clear a large request-major state without exceeding grid dimensions."""
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+    from akas.kernels.kernel import Tensor, kernel
+
+    rows, pool, width = (p["rows"], p["pool"], p["width"])
+    dtype, threads = (p["dtype"], p.get("threads", 256))
+    if any((type(n) is not int or n < 1 for n in (rows, pool, width, threads))):
+        raise ValueError("row geometry must contain positive integers")
+    factor = max(1, (width + threads * 65535 - 1) // (threads * 65535))
+
+    @kernel
+    def compute(
+        mapping: Tensor((rows,), "int32"), state: Tensor((pool, width), dtype)
+    ) -> Tensor((pool, width), dtype):
+        with T.Kernel(rows, T.ceildiv(width, threads * factor), threads=threads) as (
+            row,
+            tile,
+        ):
+            request = mapping[row]
+            if (request >= 0) & (request < pool):
+                for step in T.serial(factor):
+                    for i in T.Parallel(threads):
+                        col = (tile * factor + step) * threads + i
+                        if col < width:
+                            state[request, col] = 0
+        return state
+
+    return compute
+
+
 def select_token(spec, schedule):
     """Gather one token per request from a flattened request/token matrix."""
     import tilelang.language as T

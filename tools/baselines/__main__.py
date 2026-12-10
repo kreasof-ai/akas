@@ -465,6 +465,7 @@ def main():
         if program["model_options"].get("kv_dtype") not in (
             "float16",
             "bfloat16",
+            "fp8",
             "nvfp4",
         ):
             parser.error("AKAS text measurements require a supported KV format")
@@ -514,7 +515,11 @@ def main():
         repeats=config["repeats"],
         graphs=args.optimized if args.runtime != "llama" else None,
         weight_format=weight_format,
-        kv_dtype="bfloat16" if args.runtime != "llama" else "float16",
+        kv_dtype="bfloat16"
+        if args.runtime != "llama"
+        else model.get("runtime_options", {})
+        .get("llama", {})
+        .get("cache_type_k", "float16"),
         prompts="deterministic uniform model-vocabulary IDs; seed=17+B*4099+P",
         sampling=dict(
             temperature=0, ignore_eos=True, output_tokens=config["output_tokens"]

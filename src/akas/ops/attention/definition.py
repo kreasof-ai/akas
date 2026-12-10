@@ -720,12 +720,19 @@ OUTPUT_ARGUMENTS = {
     "reference": {
         "rope": (1,),
         "cache_write": (2, 3, 4, 5),
+        "cache_write_pair": (2, 3, 4, 5),
+        "cache_write_single": (1, 2),
+        "attention_fp8": (5,),
+        "attention_partial_fp8": (5,),
+        "attention_merge_fp8": (1,),
         "attention": (5,),
         "attention_partial": (5,),
         "attention_adaptive_partial": (5,),
         "attention_merge": (1,),
         "attention_cache_extent": OutputABI((-1,), ("lengths",)),
         "attention_cache_pad": OutputABI((0, 1), ("kc", "vc")),
+        "rotary_pair": (2, 3),
+        "rotary_cache_q8": (0, 1, 2, 3, 4),
     }
 }
 OUTPUT_ARGUMENTS["block-fp8"] = {
@@ -1059,6 +1066,13 @@ IMPLEMENTATIONS = (
         name="attention.reference",
     ),
     Implementation(
+        "cache_write_single",
+        "akas.ops.attention.kernel",
+        "reference",
+        factory="cache_write_single",
+        name="attention.reference",
+    ),
+    Implementation(
         "attention",
         "akas.ops.attention.kernel",
         "reference",
@@ -1079,6 +1093,22 @@ IMPLEMENTATIONS = (
         "reference",
         provider="webgpu",
         factory="cache_write",
+        name="attention.reference",
+    ),
+    Implementation(
+        "cache_write_pair",
+        "akas.ops.attention.kernel",
+        "reference",
+        provider="webgpu",
+        factory="cache_write_pair",
+        name="attention.reference",
+    ),
+    Implementation(
+        "cache_write_single",
+        "akas.ops.attention.kernel",
+        "reference",
+        provider="webgpu",
+        factory="cache_write_single",
         name="attention.reference",
     ),
     Implementation(
@@ -1732,6 +1762,22 @@ IMPLEMENTATIONS += (
         factory="rotary_compact",
         name="attention.cuda.rotary_compact",
     ),
+    Implementation(
+        "rotary_pair",
+        "akas.ops.attention.kernel",
+        "reference",
+        provider="webgpu",
+        factory="rotary_pair",
+        name="attention.webgpu.rotary_pair",
+    ),
+    Implementation(
+        "rotary_cache_q8",
+        "akas.ops.attention.kernel",
+        "reference",
+        provider="webgpu",
+        factory="rotary_cache_q8",
+        name="attention.webgpu.rotary_cache_q8",
+    ),
 )
 
 
@@ -1768,6 +1814,45 @@ IMPLEMENTATIONS += tuple(
         ("window_attention", "webgpu", "window_prefill"),
         ("window_grouped", "webgpu", "window_decode"),
     )
+)
+IMPLEMENTATIONS += (
+    Implementation(
+        "window_attention",
+        "akas.ops.attention.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=20,
+        factory="window_prefill_g6",
+        name="attention.webgpu.window_prefill_g6",
+        accepts=lambda p: p["h"] % p["kh"] == 0 and p["h"] // p["kh"] == 6,
+    ),
+    Implementation(
+        "attention_fp8",
+        "akas.ops.attention.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=45,
+        factory="tiled_prefill_fp8",
+        name="attention.webgpu.nanbeige_fp8",
+    ),
+    Implementation(
+        "attention_partial_fp8",
+        "akas.ops.attention.kernel",
+        "reference",
+        provider="webgpu",
+        priority=45,
+        factory="partial_floating_wide_fp8",
+        name="attention.webgpu.nanbeige_fp8_partial",
+    ),
+    Implementation(
+        "attention_merge_fp8",
+        "akas.ops.attention.kernel",
+        "reference",
+        provider="webgpu",
+        priority=45,
+        factory="merge_floating_tiled_fp8",
+        name="attention.webgpu.nanbeige_fp8_merge",
+    ),
 )
 
 OUTPUT_ARGUMENTS["reference"]["full_attention"] = OutputABI((-1,), ("out",))

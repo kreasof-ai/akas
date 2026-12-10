@@ -4,7 +4,7 @@ from akas.kernels.spec import Implementation, OutputABI
 from akas.ops.indexing.validation import validation, feature_validation
 
 OUTPUT_ARGUMENTS = {}
-VALIDATIONS = {"clear_rows": validation}
+VALIDATIONS = {"clear_rows": validation, "clear_rows_tiled": validation}
 IMPLEMENTATIONS = (
     Implementation(
         "clear_rows",
@@ -22,6 +22,21 @@ IMPLEMENTATIONS = (
         space=(("threads", (64, 128, 256)),),
         factory="clear_rows",
         name="indexing.rows",
+    ),
+    Implementation(
+        "clear_rows_tiled",
+        "akas.ops.indexing.kernel",
+        "state",
+        factory="clear_rows_tiled",
+        name="indexing.rows_tiled",
+    ),
+    Implementation(
+        "clear_rows_tiled",
+        "akas.ops.indexing.kernel",
+        "state",
+        provider="webgpu",
+        factory="clear_rows_tiled",
+        name="indexing.rows_tiled",
     ),
 )
 
