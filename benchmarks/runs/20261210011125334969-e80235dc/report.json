@@ -1,0 +1,794 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "runtime": "llama",
+    "model": "Nanbeige/Nanbeige4.3-3B",
+    "mode": "ar",
+    "provider": "vulkan",
+    "target": "vulkan",
+    "device": {
+      "name": "AMD Radeon RX 6700 XT",
+      "uuid": "Vulkan0",
+      "driver": "Vulkan",
+      "memory_mib": 12272
+    },
+    "purpose": "preflight",
+    "command": [
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\.venv\\Scripts\\python.exe",
+      "-u",
+      "-m",
+      "tools.baselines.llama",
+      "--config",
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\baselines\\llama-nanbeige-4.3-3b-ar-vulkan-q4_k_m-streaming.config.json",
+      "--out",
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\baselines\\llama-nanbeige-4.3-3b-ar-vulkan-q4_k_m-streaming.json"
+    ],
+    "protocol": "baseline-stream-burst-v1",
+    "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\nanbeige-4.3-3b\\q4_k_m.gguf",
+    "checkpoint_sha256": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8",
+    "checkpoint_source": {
+      "repo": "Nanbeige/Nanbeige4.3-3B-GGUF",
+      "revision": "fe50591c889c2beeb957f0bc39a9bec23783846f",
+      "file": "Nanbeige4.3-3B-Q4_K_M.gguf"
+    },
+    "model_definition_sha256": "959475322cd643e551725699b0f5da1b2b96aed4cecb55306b99ac3f939a734e",
+    "environment": {
+      "CUDA_HOME": null,
+      "OMP_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "MAX_JOBS": null,
+      "VK_ICD_FILENAMES": null,
+      "LD_LIBRARY_PATH": null,
+      "CUDA_VISIBLE_DEVICES": null,
+      "VLLM_BATCH_INVARIANT": null,
+      "VLLM_USE_BREAKABLE_CUDAGRAPH": null
+    },
+    "warmup": 1,
+    "repeats": 1,
+    "graphs": null,
+    "weight_format": "q4_k_m",
+    "kv_dtype": "q8_0",
+    "prompts": "deterministic uniform model-vocabulary IDs; seed=17+B*4099+P",
+    "sampling": {
+      "temperature": 0,
+      "ignore_eos": true,
+      "output_tokens": 128
+    },
+    "runtime_binary_sha256": "d306ce4e0309e6359cd8539bc7a1b160c61a311ecf95956e9b022b765f932a50",
+    "runtime_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\baselines\\llama.cpp",
+    "sampled_peak_device_bytes": 7572201472,
+    "runtime_version": null,
+    "runtime_revision": "5c047dc1938421063ce75edcf35e1fb8e230b56f",
+    "configuration": [
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\baselines\\llama.cpp\\build-vulkan\\bin\\llama-server",
+      "-m",
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\nanbeige-4.3-3b\\q4_k_m.gguf",
+      "-ngl",
+      "99",
+      "--device",
+      "Vulkan0",
+      "-c",
+      "32896",
+      "-np",
+      "1",
+      "-b",
+      "2048",
+      "-ub",
+      "512",
+      "-t",
+      "2",
+      "-fa",
+      "on",
+      "--cache-ram",
+      "0",
+      "--ctx-checkpoints",
+      "0",
+      "--no-cache-idle-slots",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "8817",
+      "--no-webui",
+      "-ctk",
+      "q8_0",
+      "-ctv",
+      "q8_0",
+      "--fit",
+      "off"
+    ],
+    "error": null,
+    "returncode": 0,
+    "binary_sha256": "d306ce4e0309e6359cd8539bc7a1b160c61a311ecf95956e9b022b765f932a50"
+  },
+  "results": [
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 32768,
+        "generated": 128,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "wall_seconds": 2399.4690604999923,
+          "output_tokens_per_second": 0.05334513459962174,
+          "phase_protocol": "client-stream-burst-v1",
+          "prefill_tokens_per_second": 13.68168801264318,
+          "decode_tokens_per_second": 28.61463763986188,
+          "ttft_seconds": 2395.0261085999955,
+          "tpot_seconds": 0.034947148818929685,
+          "request_streams": [
+            {
+              "arrivals_seconds": [
+                2395.0261085999955,
+                2395.064330699999,
+                2395.099045099996,
+                2395.1337107,
+                2395.1684135999967,
+                2395.2031205999956,
+                2395.2380521999876,
+                2395.272993999999,
+                2395.3078639999876,
+                2395.3429157999926,
+                2395.378068699996,
+                2395.4129200999887,
+                2395.447795699991,
+                2395.482674499988,
+                2395.517570099997,
+                2395.552735599995,
+                2395.5877345999907,
+                2395.622592499989,
+                2395.6574974999967,
+                2395.692394499987,
+                2395.727303599997,
+                2395.762173899988,
+                2395.797008399997,
+                2395.8319317999994,
+                2395.8667977000005,
+                2395.901708199992,
+                2395.9365734999883,
+                2395.9714754000015,
+                2396.006371999989,
+                2396.041248900001,
+                2396.0761585,
+                2396.11106499999,
+                2396.145929899998,
+                2396.1808171999874,
+                2396.2157183999952,
+                2396.2506060000014,
+                2396.2854789999983,
+                2396.3203338999883,
+                2396.3555227999896,
+                2396.390482499992,
+                2396.425362599999,
+                2396.4602532999997,
+                2396.4951003999886,
+                2396.5299974999944,
+                2396.565044799994,
+                2396.6001648999954,
+                2396.6352370999957,
+                2396.6702970999904,
+                2396.7052647999953,
+                2396.740262499996,
+                2396.7751182999928,
+                2396.810011099995,
+                2396.844957699999,
+                2396.879892099998,
+                2396.9147735000006,
+                2396.9496883999964,
+                2396.9845755999995,
+                2397.0194776999997,
+                2397.0543697999965,
+                2397.089274099999,
+                2397.124244199993,
+                2397.1591052000003,
+                2397.19397149999,
+                2397.228845999998,
+                2397.2637202999904,
+                2397.298594599997,
+                2397.3335353,
+                2397.368713799995,
+                2397.403606299995,
+                2397.4384830999916,
+                2397.473398199989,
+                2397.5082736999902,
+                2397.54313559999,
+                2397.5780230999953,
+                2397.61291109999,
+                2397.6477994999877,
+                2397.6827320999873,
+                2397.717601299999,
+                2397.7524925999896,
+                2397.787617299997,
+                2397.8225303999934,
+                2397.8574739999895,
+                2397.892339099999,
+                2397.927239899989,
+                2397.9621116999915,
+                2397.9969771999895,
+                2398.031852199987,
+                2398.066736599998,
+                2398.1016143000015,
+                2398.1365552999923,
+                2398.1716758999974,
+                2398.206556099991,
+                2398.2414518000005,
+                2398.276355599999,
+                2398.3112384999986,
+                2398.3464801999944,
+                2398.3813384999958,
+                2398.416252099996,
+                2398.4511620999983,
+                2398.4860464999947,
+                2398.5209389999945,
+                2398.5558190999873,
+                2398.590698999993,
+                2398.6256192,
+                2398.6605477999983,
+                2398.6954467999894,
+                2398.730363399998,
+                2398.7652813999885,
+                2398.8001318999886,
+                2398.835003699991,
+                2398.8699645000015,
+                2398.9048123999964,
+                2398.939711599989,
+                2398.9746102999925,
+                2399.0094843999977,
+                2399.04437969999,
+                2399.079282299994,
+                2399.1141418999905,
+                2399.149022400001,
+                2399.1841521999886,
+                2399.2193076999974,
+                2399.2543701999966,
+                2399.2894156999973,
+                2399.324496000001,
+                2399.3596790999873,
+                2399.394620699997,
+                2399.4294972999924,
+                2399.4643964999996
+              ],
+              "chunks": [
+                {
+                  "seconds": 2395.0261085999955,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.064330699999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.099045099996,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.1337107,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.1684135999967,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.2031205999956,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.2380521999876,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.272993999999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.3078639999876,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.3429157999926,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.378068699996,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.4129200999887,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.447795699991,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.482674499988,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.517570099997,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.552735599995,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.5877345999907,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.622592499989,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.6574974999967,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.692394499987,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.727303599997,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.762173899988,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.797008399997,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.8319317999994,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.8667977000005,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.901708199992,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.9365734999883,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2395.9714754000015,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.006371999989,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.041248900001,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.0761585,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.11106499999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.145929899998,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.1808171999874,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.2157183999952,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.2506060000014,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.2854789999983,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.3203338999883,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.3555227999896,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.390482499992,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.425362599999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.4602532999997,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.4951003999886,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.5299974999944,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.565044799994,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.6001648999954,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.6352370999957,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.6702970999904,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.7052647999953,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.740262499996,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.7751182999928,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.810011099995,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.844957699999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.879892099998,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.9147735000006,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.9496883999964,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2396.9845755999995,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.0194776999997,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.0543697999965,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.089274099999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.124244199993,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.1591052000003,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.19397149999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.228845999998,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.2637202999904,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.298594599997,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.3335353,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.368713799995,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.403606299995,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.4384830999916,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.473398199989,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.5082736999902,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.54313559999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.5780230999953,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.61291109999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.6477994999877,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.6827320999873,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.717601299999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.7524925999896,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.787617299997,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.8225303999934,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.8574739999895,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.892339099999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.927239899989,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.9621116999915,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2397.9969771999895,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.031852199987,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.066736599998,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.1016143000015,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.1365552999923,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.1716758999974,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.206556099991,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.2414518000005,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.276355599999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.3112384999986,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.3464801999944,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.3813384999958,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.416252099996,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.4511620999983,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.4860464999947,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.5209389999945,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.5558190999873,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.590698999993,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.6256192,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.6605477999983,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.6954467999894,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.730363399998,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.7652813999885,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.8001318999886,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.835003699991,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.8699645000015,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.9048123999964,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.939711599989,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2398.9746102999925,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.0094843999977,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.04437969999,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.079282299994,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.1141418999905,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.149022400001,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.1841521999886,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.2193076999974,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.2543701999966,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.2894156999973,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.324496000001,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.3596790999873,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.394620699997,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.4294972999924,
+                  "tokens": 1
+                },
+                {
+                  "seconds": 2399.4643964999996,
+                  "tokens": 1
+                }
+              ],
+              "metadata": {
+                "cached_tokens": 0,
+                "server_timings": {
+                  "cache_n": 0,
+                  "prompt_n": 32768,
+                  "prompt_ms": 2395003.726,
+                  "prompt_per_token_ms": 73.08971331787109,
+                  "prompt_per_second": 13.681815875387914,
+                  "predicted_n": 128,
+                  "predicted_ms": 4438.407,
+                  "predicted_per_token_ms": 34.94808661417323,
+                  "predicted_per_second": 28.613869796077733
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "error": null,
+      "correctness": {
+        "output_count": true,
+        "deterministic": true,
+        "full_model_reference": false
+      }
+    }
+  ]
+}

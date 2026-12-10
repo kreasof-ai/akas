@@ -1,0 +1,176 @@
+{
+  "schema": "akas.program.v1",
+  "provider": "webgpu",
+  "target": "webgpu-portable-v1",
+  "config": {
+    "width": 3072,
+    "ff": 10752,
+    "heads": 48,
+    "kv_heads": 8,
+    "head_dim": 128,
+    "layers": [
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention",
+      "full_attention"
+    ],
+    "vocab": 166144,
+    "epsilon": 9.999999747378752e-06,
+    "max_context": 524288,
+    "theta": 120000000.0,
+    "rotary": 128,
+    "loops": 2,
+    "skip_loop_final_norm": false,
+    "tied": false
+  },
+  "max_requests": 1,
+  "max_context": 65536,
+  "phases": [
+    {
+      "phase": "decode",
+      "rows": 1,
+      "chunk": 1,
+      "path": "programs/7ce39d0847d44d2a89d81faf4dc813c0/phases/decode-b1-t1.json",
+      "sha256": "fbd3dcc33a91e4e805600fb9858e0952bd120bb24130cc2a091ea6a133efa556",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 32,
+      "path": "programs/7ce39d0847d44d2a89d81faf4dc813c0/phases/prefill-b1-t32.json",
+      "sha256": "bf164417f78d326a43ab6e6e6c318760fd13b3d8ab26ee32a3deaeee6cd5f0b3",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 32,
+      "path": "programs/7ce39d0847d44d2a89d81faf4dc813c0/phases/prefill-state-b1-t32.json",
+      "sha256": "bd01e92665b21c0b62a36b94092f5b02212149189efcc16311b6ce016f44a0f0",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 512,
+      "path": "programs/7ce39d0847d44d2a89d81faf4dc813c0/phases/prefill-b1-t512.json",
+      "sha256": "b85a134db1242fb9ab83ace476c341318e8dc406ec1c091f4ad1cf64be242dcc",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 512,
+      "path": "programs/7ce39d0847d44d2a89d81faf4dc813c0/phases/prefill-state-b1-t512.json",
+      "sha256": "56ed076b860e7c7840dd1d12a46db09317a072793bc202101b5f8767922f66f9",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    }
+  ],
+  "reset": {
+    "path": "programs/7ce39d0847d44d2a89d81faf4dc813c0/phases/reset.json",
+    "sha256": "904a009be88a2e75951562c7c5bc63994bce3412e870e76c07f0a3fc11ae9d1c",
+    "mapping": "mapping"
+  },
+  "rounds": [],
+  "upload_options": {
+    "rope_layout": {
+      "stride": 1024,
+      "blocks": 64
+    }
+  },
+  "model_options": {
+    "kv_dtype": "fp8",
+    "prefill_chunk": 512,
+    "decode_splits": 64,
+    "fuse_qkv": true
+  },
+  "policy": {
+    "linear": {
+      "stage_inputs": true
+    },
+    "vocabulary": {
+      "parallel_argmax": true,
+      "block": 1024
+    }
+  }
+}
