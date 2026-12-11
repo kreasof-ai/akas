@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import statistics
 
 from akas.benchmarking.provenance import digest
 from akas.benchmarking.history import records
@@ -19,9 +20,17 @@ def seed(history, graphs, *, provider, target, checkpoint_sha256, hardware):
             required.setdefault((kind, identity(parameters)), []).append(
                 (phase, graph.contract, parameters)
             )
-    entries, origins = {}, []
+    entries, entry_times, entry_origins = {}, {}, {}
     for record in reversed(
-        list(records(history, provider=provider, status="passed", runtime="akas", available_only=True))
+        list(
+            records(
+                history,
+                provider=provider,
+                status="passed",
+                runtime="akas",
+                available_only=True,
+            )
+        )
     ):
         meta = record["metadata"]
         if (
@@ -34,7 +43,7 @@ def seed(history, graphs, *, provider, target, checkpoint_sha256, hardware):
             compatible = []
             for entry in phase["profile"]["entries"]:
                 key = entry["operation"], identity(entry["parameters"])
-                if key in entries or key not in required:
+                if key not in required:
                     continue
                 contexts = required[key]
                 if not any(
@@ -68,10 +77,19 @@ def seed(history, graphs, *, provider, target, checkpoint_sha256, hardware):
             qualified = json.loads(path.read_text())
             if qualified.get("tuning", {}).get("profile") != phase["profile"]:
                 raise ValueError("historical incumbent differs from its qualification")
-            entries.update(compatible)
-            origins.append(
-                dict(run_id=record["id"], phase=phase["phase"], entries=len(compatible))
-            )
+            timings = {}
+            for operation in qualified.get("tuning", {}).get("operations", ()):
+                key = operation["kind"], identity(operation["parameters"])
+                values = operation.get("selected", {}).get("measurements", ())
+                if values:
+                    timings[key] = statistics.median(values)
+            for key, entry in compatible:
+                measured = timings.get(key, float("inf"))
+                if key in entries and measured >= entry_times[key]:
+                    continue
+                entries[key] = entry
+                entry_times[key] = measured
+                entry_origins[key] = dict(run_id=record["id"], phase=phase["phase"])
         if not record["search"]:
             from akas.optimization.context import source_root
 
@@ -91,9 +109,8 @@ def seed(history, graphs, *, provider, target, checkpoint_sha256, hardware):
                 except (OSError, ValueError):
                     continue
                 for conf in published.get("configurations", {}).values():
-                    if (
-                        conf.get("run_id") != record["id"]
-                        or not conf.get("verification_run_id")
+                    if conf.get("run_id") != record["id"] or not conf.get(
+                        "verification_run_id"
                     ):
                         continue
                     ordered_phases = sorted(
@@ -150,16 +167,23 @@ def seed(history, graphs, *, provider, target, checkpoint_sha256, hardware):
                                     ),
                                 )
                             )
-                        if compatible:
-                            entries.update(compatible)
-                            origins.append(
-                                dict(
-                                    run_id=record["id"],
-                                    verification_run_id=conf["verification_run_id"],
-                                    phase=phase["phase"],
-                                    entries=len(compatible),
-                                )
+                        for key, entry in compatible:
+                            entries[key] = entry
+                            entry_times[key] = float("inf")
+                            entry_origins[key] = dict(
+                                run_id=record["id"],
+                                verification_run_id=conf["verification_run_id"],
+                                phase=phase["phase"],
                             )
+    counts = {}
+    for origin in entry_origins.values():
+        signature = json.dumps(origin, sort_keys=True)
+        counts[signature] = counts.get(signature, 0) + 1
+    origins = []
+    for signature, count in counts.items():
+        origin = json.loads(signature)
+        origin["entries"] = count
+        origins.append(origin)
     profile = (
         None
         if not entries

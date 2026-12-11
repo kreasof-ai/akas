@@ -12,6 +12,7 @@ measurement rules, recovery and deployment.
 | `context.py` | Validate user intent and discover model declarations |
 | `planning.py` | Probe hardware, derive candidate programs and score complete workloads |
 | `incumbents.py` | Select compatible schedules from verified historical evidence |
+| `coverage.py` | Require complete kernel exploration and matched historical comparators |
 | `supervisor.py` | Persist campaign state, enforce deadlines, isolate failures and publish winners |
 | `worker.py` | Compile and qualify one candidate in a disposable process |
 | `evaluation.py` | Check model outputs and measure native phases, scheduling and HTTP serving |

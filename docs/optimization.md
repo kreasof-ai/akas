@@ -87,9 +87,15 @@ it. Loading and compilation are excluded from timed inference but included in
 the optimization budget.
 
 The compiler searches existing operation implementations and their declared
-schedule axes. Operation-owned policies offer alternative physical algorithms;
-this workflow does not invent new kernel source. Unsupported combinations and
-rejected candidates retain their reasons in campaign state and benchmark history.
+schedule axes. Performance searches set `cover_implementations=True`, which raises
+the per-operation budget so every registered implementation family gets a measured
+outcome or an explicit incompatibility record. Tuning traces retain the eligible
+and covered identifiers; incomplete coverage is not a qualified performance
+result. Historical seeding selects the fastest compatible schedule per operation,
+not merely the newest one. Operation-owned policies offer alternative physical
+algorithms; this workflow does not invent new kernel source. Unsupported
+combinations and rejected candidates retain their reasons in campaign state and
+benchmark history.
 Policies are discovered across prefill and decode geometries. Search retains
 each individual choice and also combines it with the first choice from other
 operation families, so prefill staging can be evaluated together with a decode

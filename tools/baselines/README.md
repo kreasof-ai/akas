@@ -259,5 +259,19 @@ empty-prefix-cache behavior. Keep the source immutable throughout a measurement;
 the recorder invalidates changed source trees. A separate frozen checkout lets
 development continue while a baseline runs.
 
+A performance comparison must name its historical comparator:
+
+```sh
+python -m tools.baselines akas MODEL --format fp8 --optimized --streaming \
+  --bundle build/candidate --workload concurrent-prefill-v1 \
+  --comparator-run PREVIOUS_PASSED_RUN_ID --require-speedup
+```
+
+`--comparator-run` records per-shape prefill, decode and complete-burst ratios
+against a passed run with the same model, checkpoint, hardware and protocol.
+`--require-speedup` fails the run if any canonical rate is slower. Adding
+`--model-throughput-qualified` also requires complete kernel exploration in every
+compiled phase; `search=False` or incomplete implementation coverage is rejected.
+
 First-use FlashInfer warmup also needs cuRAND development headers in the selected
 CUDA toolkit. Keep runtime environments isolated and measurements serial.

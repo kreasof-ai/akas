@@ -21,7 +21,7 @@ Before writing any script in `tools/` or `build/`, check the existing entry poin
 | Define workloads | `src/akas/benchmarking/workloads/*.json` (`standard-v1`, `concurrent-prefill-v1`, `single-user-long-context-v1`) | Do not hardcode ad-hoc batch/prefix lists in one-off scripts or mutate versioned workload JSONs. |
 | Declare models | `benchmarks/models/<model-id>.json` | Do not add model-name switches to runners or duplicate checkpoint metadata outside `benchmarks/models/`. |
 | Run vLLM / SGLang / llama.cpp baselines | `python -m tools.baselines <runtime> <model> [--format ...] [--optimized] [--streaming] [--workload ...]` | Do not write custom baseline wrappers, change baseline flags between AKAS trials, or re-measure baselines on every AKAS tuning run. Measure once, freeze, and lock (`baseline_lock`). |
-| Compile & tune a program | `akas compile` / `akas.compilation.compile:compile_checkpoint` (beam search is enabled by default) | Do not set `search=False` and write manual sweep scripts that bypass `akas.compilation.tuning` and independent operation validation. |
+| Compile & tune a program | `akas compile` / `akas.compilation.compile:compile_checkpoint` (beam search is enabled by default), with `SearchSettings(cover_implementations=True)` for performance work | Do not set `search=False` and write manual sweep scripts that bypass `akas.compilation.tuning` and independent operation validation. A single candidate is not a performance comparison. |
 | Seed from prior runs | `akas history seed RUN_ID --phase ... --batch ... --chunk ...` or `akas.optimization.incumbents:seed` | Do not manually copy/paste `.tbin` files across incompatible phases or skip requalification of seeded schedules. |
 | Optimize a deployment end-to-end | `akas optimize` / `akas.optimization.supervisor:optimize` | Do not promote isolated kernel winners without running full-model evaluation across all requested shapes (`akas.optimization.evaluation`). |
 | Run a campaign matrix | `python -m tools.campaign --spec benchmarks/campaigns/<spec>.json --budget ... --slice ... --out build/<dir>` | Do not write custom campaign loops or bypass campaign state/lock management. |
@@ -97,7 +97,39 @@ A profile in `benchmarks/reports/` carries `†` (`unqualified`) until all requi
 - **Independent Full-Model Qualification:** When qualifying a checkpoint/precision path against external baselines (e.g., `LFM2.5-24B-A2B-FP8`), verify three-way greedy agreement (BOS and chat probes) and logit RMS noise floor against vLLM, SGLang, and an FP64/precision-matched oracle (see archived run `20261101113717922004-dcb7262b` and `tests/support/native_fp8_reference.py`).
 - **Never** remove `†` by editing report text or weakening tolerances.
 
-### D. Cloud / Remote GPU Discipline (Modal, etc.)
+### D. Performance Exploration Gate (No Silent Weak Winners)
+A claim that a kernel, schedule, or program is faster, best, at peak, or at
+prefill/decode parity is invalid unless the following evidence is retained:
+
+1. **Search is enabled.** Use `akas optimize` or `akas compile` with beam search
+   enabled. `search=False` is only for exact reproduction or diagnostics; it
+   cannot be used as performance evidence or passed to
+   `--model-throughput-qualified`.
+2. **Every kernel choice is covered.** For every optimized operation, all
+   compatible registered implementations must have a measured outcome or an
+   explicit incompatibility record. Performance searches use
+   `SearchSettings(cover_implementations=True)`; the tuning trace must include
+   `eligible_implementations` and `coverage`.
+3. **The historical best is a comparator.** Seed from prior qualified schedules
+   through `akas.optimization.incumbents.seed`, which selects the fastest
+   compatible historical schedule per operation, and compare the composed
+   candidate against the best prior run on the same model, hardware, workload,
+   and timing protocol. A missing comparator must be recorded as missing; it
+   must never be treated as a win.
+4. **The whole workload is measured.** Isolated kernel timings are diagnostics.
+   Promotion requires the canonical full-model harness on every requested
+   shape, with all raw samples retained. Do not drop a slow shape or substitute
+   an estimate for a measurement.
+5. **The comparison is explicit.** Performance runs record
+   `comparator_run_id`, coverage, and per-shape prefill/decode/burst ratios.
+   Use `--require-speedup` for a best/peak/parity claim; a slower shape must be
+   reported, not silently accepted.
+
+If the budget cannot satisfy this gate, stop and report **incomplete
+exploration**. Keep the incumbent unchanged. A candidate is never a winner
+merely because it is the only candidate that was measured.
+
+### E. Cloud / Remote GPU Discipline (Modal, etc.)
 - Use the local GPU (e.g., L40S) for offline compilation, AST/IR inspection, unit tests, and small numerical checks before allocating paid remote GPUs (e.g., H200).
 - Verify checkpoint/volume readiness before launching a GPU container.
 - Run one GPU benchmark process at a time with explicit timeouts, reuse compiled/qualified caches across continuations, and ensure remote GPU containers are stopped immediately after the run finishes.

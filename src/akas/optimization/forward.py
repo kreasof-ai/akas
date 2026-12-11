@@ -172,7 +172,10 @@ def forward_candidate(job, output):
     program = root / "program"
     program.mkdir(exist_ok=True)
     settings = SearchSettings(
-        budget=context.get("operation_search_budget", 2), samples=1, repeats=3
+        budget=context.get("operation_search_budget", 2),
+        samples=1,
+        repeats=3,
+        cover_implementations=True,
     )
     meta = dict(
         protocol=workload["protocol"],

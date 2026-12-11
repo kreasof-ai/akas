@@ -219,6 +219,15 @@ def main():
         action="store_true",
         help="mark this timing run as covered by separate full-model qualification evidence",
     )
+    parser.add_argument(
+        "--comparator-run",
+        help="passed historical run for a matched performance comparison",
+    )
+    parser.add_argument(
+        "--require-speedup",
+        action="store_true",
+        help="fail unless every canonical rate matches or beats the comparator",
+    )
     args = parser.parse_args()
     if (
         args.seconds <= 0
@@ -226,6 +235,14 @@ def main():
         or (args.runtime in ("vllm", "sglang") and args.provider != "cuda")
     ):
         parser.error("a positive deadline and compatible provider are required")
+    if (
+        args.model_throughput_qualified
+        and args.runtime == "akas"
+        and not args.comparator_run
+    ):
+        parser.error("--model-throughput-qualified requires --comparator-run")
+    if args.require_speedup and not args.comparator_run:
+        parser.error("--require-speedup requires --comparator-run")
     if args.runtime == "llama" and args.mtp:
         parser.error("the llama.cpp probe currently measures AR")
     worker_env = os.environ.copy()
@@ -531,6 +548,26 @@ def main():
             kv_dtype=program["model_options"]["kv_dtype"],
             model_throughput_qualified=bool(args.model_throughput_qualified),
         )
+    comparator = None
+    if args.comparator_run:
+        from akas.benchmarking.history import load_record
+        from akas.optimization.coverage import validate_comparator
+
+        comparator = load_record(args.history, args.comparator_run)
+        metadata["comparator_run_id"] = args.comparator_run
+        try:
+            validate_comparator(metadata, comparator, config["shapes"])
+        except ValueError as error:
+            parser.error(str(error))
+    if args.model_throughput_qualified and args.runtime == "akas":
+        from akas.optimization.coverage import check_program
+
+        failures = check_program(config["bundle"])
+        if failures:
+            parser.error(
+                "throughput qualification requires complete kernel exploration: "
+                + "; ".join(failures)
+            )
     if args.decision:
         metadata.update(
             decision=True,
@@ -710,6 +747,17 @@ def main():
             cache = binary.parents[1] / "CMakeCache.txt"
             if cache.is_file():
                 run.artifact(cache, "CMakeCache.txt")
+        if comparator is not None:
+            from akas.optimization.coverage import compare_results
+
+            comparison = compare_results(metadata, result["results"], comparator)
+            metadata["comparison"] = comparison
+            if args.require_speedup and not comparison["all_faster"]:
+                status = "failed"
+                metadata["error"] = (
+                    "candidate did not match or beat comparator "
+                    f"{args.comparator_run} on every canonical rate"
+                )
         record = run.update(result, final=True, status=status)
         print(record["id"], record["status"], name, flush=True)
     if record["status"] != "passed":

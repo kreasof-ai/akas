@@ -261,10 +261,17 @@ def candidate(job, output):
                     search=need_gpu_search,
                     search_settings=(
                         SearchSettings(
-                            budget=1, width=1, warmup=0, samples=1, repeats=1
+                            budget=1,
+                            width=1,
+                            warmup=0,
+                            samples=1,
+                            repeats=1,
+                            cover_implementations=True,
                         )
                         if recipe["trials"] <= 1
-                        else SearchSettings(budget=recipe["trials"])
+                        else SearchSettings(
+                            budget=recipe["trials"], cover_implementations=True
+                        )
                     ),
                     schedules=schedules,
                     device=device,

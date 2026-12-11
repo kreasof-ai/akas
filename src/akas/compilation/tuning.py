@@ -69,12 +69,16 @@ def tune(
     catalog=None,
     baseline=None,
     checkpoint=None,
+    cover_implementations=False,
+    on_skip=None,
 ):
     """Minimize the worst slowdown versus the default on representative workloads.
 
     The measurer compiles, checks against a reference, times, and releases each
     candidate. Failed correctness rejects the candidate across the entire set.
     The returned target-bound profile can be passed directly to forward.plan.
+    When ``cover_implementations`` is true, the budget is raised to give every
+    registered implementation family at least one measured attempt.
     """
     from tensor.compiler.search import ScheduleSearch
 
@@ -95,6 +99,8 @@ def tune(
         raise ValueError("no compatible tuning candidates")
     if len({item.identifier for item in variants}) != len(variants):
         raise ValueError("tuning implementation identifiers must be unique")
+    if cover_implementations:
+        budget = max(budget, len(variants))
     baselines, baseline_modules = [], []
     for workload in workloads:
         p = {**parameters, **workload.parameters}
@@ -212,7 +218,12 @@ def tune(
         return best
     import os
 
-    if budget == 1 and os.environ.get("AKAS_SKIP_AUTOTUNE") == "1" and best is not None:
+    if (
+        budget == 1
+        and not cover_implementations
+        and os.environ.get("AKAS_SKIP_AUTOTUNE") == "1"
+        and best is not None
+    ):
         return best
     resumed = bool(events)
     trials = 0
@@ -242,6 +253,8 @@ def tune(
                     phase=phase,
                     target=target,
                 ):
+                    if on_skip is not None:
+                        on_skip(item)
                     break
                 measured = measure(item, p, workload)
                 if not measured.valid:
@@ -323,6 +336,7 @@ class SearchSettings:
     samples: int = 3
     repeats: int = 3
     cache_working_set_bytes: int = 0
+    cover_implementations: bool = False
 
     def __post_init__(self):
         for name in ("budget", "width", "samples", "repeats"):
@@ -335,6 +349,29 @@ class SearchSettings:
             or self.cache_working_set_bytes < 0
         ):
             raise ValueError("search cache working-set bytes must be nonnegative")
+        if type(self.cover_implementations) is not bool:
+            raise ValueError("search cover_implementations must be boolean")
+
+
+def coverage_gaps(tuning):
+    """Return eligible implementation identifiers with no measured outcome."""
+    gaps = {}
+    for operation in tuning.get("operations", ()):
+        eligible = set(operation.get("eligible_implementations", ()))
+        if "eligible_implementations" not in operation:
+            gaps[operation.get("key", operation.get("kind", "unknown"))] = [
+                "coverage evidence missing"
+            ]
+            continue
+        covered = {
+            row.get("identifier")
+            for row in operation.get("coverage", ())
+            if row.get("status") in ("passed", "rejected", "incompatible")
+        }
+        missing = sorted(eligible - covered)
+        if missing:
+            gaps[operation.get("key", operation.get("kind", "unknown"))] = missing
+    return gaps
 
 
 def qualify(bundle, out, *, settings=None, device=None):
@@ -493,6 +530,7 @@ def qualify(bundle, out, *, settings=None, device=None):
                 except (OSError, ValueError, KeyError, TypeError):
                     pass
             measurements = []
+            coverage_events = []
             case_cache = {}
 
             def measure_candidate(implementation, parameters, workload):
@@ -700,20 +738,28 @@ def qualify(bundle, out, *, settings=None, device=None):
                     measurements.append(
                         dict(
                             implementation=implementation.module,
+                            identifier=implementation.identifier,
                             parameters=parameters,
                             status="passed",
                             timing=timing,
                         )
+                    )
+                    coverage_events.append(
+                        dict(identifier=implementation.identifier, status="passed")
                     )
                     return Measurement(timing["median_seconds"], True)
                 except (AssertionError, ValueError, RuntimeError) as error:
                     measurements.append(
                         dict(
                             implementation=implementation.module,
+                            identifier=implementation.identifier,
                             parameters=parameters,
                             status="rejected",
                             reason=str(error),
                         )
+                    )
+                    coverage_events.append(
+                        dict(identifier=implementation.identifier, status="rejected")
                     )
                     return Measurement(float("inf"), False)
                 finally:
@@ -746,6 +792,10 @@ def qualify(bundle, out, *, settings=None, device=None):
                     checkpoint=out
                     / "search-cache"
                     / (resume_identity + ".progress.json"),
+                    cover_implementations=settings.cover_implementations,
+                    on_skip=lambda item: coverage_events.append(
+                        dict(identifier=item.identifier, status="incompatible")
+                    ),
                 )
             except ValueError as error:
                 rejected = [row for row in measurements if row["status"] == "rejected"]
@@ -773,6 +823,8 @@ def qualify(bundle, out, *, settings=None, device=None):
                 parameters=semantic,
                 selected=asdict(result),
                 candidates=measurements,
+                eligible_implementations=available_variants,
+                coverage=coverage_events,
             )
             entries.append(entry)
             trace.append(trace_row)
@@ -796,5 +848,7 @@ def qualify(bundle, out, *, settings=None, device=None):
             operations=trace,
             cache_hit=False,
         )
+        gaps = coverage_gaps(report)
+        report["coverage"] = dict(complete=not gaps, missing=gaps)
         publish(cache, report)
         return ScheduleProfile(profile_data), report
