@@ -6,8 +6,20 @@
   "output_tokens": 128,
   "shapes": [
     [
-      256,
-      32
+      1,
+      2048
+    ],
+    [
+      4,
+      2048
+    ],
+    [
+      16,
+      2048
+    ],
+    [
+      64,
+      2048
     ],
     [
       256,
@@ -18,8 +30,8 @@
   "optimized": true,
   "streaming": true,
   "warmup": 1,
-  "repeats": 1,
-  "deadline_seconds": 300,
+  "repeats": 3,
+  "deadline_seconds": 1800,
   "vocab": 128000,
-  "bundle": "/home/sagemaker-user/akas/build/lfm25-sealkv-mma"
+  "bundle": "/home/sagemaker-user/akas/build/lfm25-sealkv-final"
 }

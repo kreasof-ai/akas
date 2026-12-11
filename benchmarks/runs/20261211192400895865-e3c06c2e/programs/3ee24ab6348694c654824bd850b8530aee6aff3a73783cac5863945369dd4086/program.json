@@ -68,8 +68,8 @@
       "phase": "decode",
       "rows": 1,
       "chunk": 1,
-      "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/decode-b1-t1.json",
-      "sha256": "27db9fa17f6c78ea118d21cbcf57d8297b1d3fdef82426116bd39aa00c3e6b1f",
+      "path": "programs/7958008799044ceeb2293ea75c2375d4/phases/decode-b1-t1.json",
+      "sha256": "d596208259de1de5579cd5c0af77103fef439089162e83b725ee1fbc7c7d3a71",
       "inputs": {
         "tokens": "tokens",
         "mapping": "mapping",
@@ -85,8 +85,8 @@
       "phase": "decode",
       "rows": 4,
       "chunk": 1,
-      "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/decode-b4-t1.json",
-      "sha256": "ce3c90aa6769a252d7450dfd8f3bb0f6fc3a0a216862dde6583a04f5ee8439ec",
+      "path": "programs/7958008799044ceeb2293ea75c2375d4/phases/decode-b4-t1.json",
+      "sha256": "76d72304d0c31ae5d1f9a1757acb6829408b0f6e5dfa43c10e8e8791f11616c4",
       "inputs": {
         "tokens": "tokens",
         "mapping": "mapping",
@@ -102,8 +102,8 @@
       "phase": "decode",
       "rows": 16,
       "chunk": 1,
-      "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/decode-b16-t1.json",
-      "sha256": "73f1f1e380403c25191bf7a7908edb753fc0678a6f01abea0d73cb15f6f08c2e",
+      "path": "programs/7958008799044ceeb2293ea75c2375d4/phases/decode-b16-t1.json",
+      "sha256": "7bb540b3767b9aba179da771ab42fb71a2a53dbd1f5b47cb399ba8d1b4de74b0",
       "inputs": {
         "tokens": "tokens",
         "mapping": "mapping",
@@ -119,8 +119,8 @@
       "phase": "decode",
       "rows": 64,
       "chunk": 1,
-      "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/decode-b64-t1.json",
-      "sha256": "a43e915662d1791556fca58692a6a174ed20ea04b872f398482935c28ff0768b",
+      "path": "programs/7958008799044ceeb2293ea75c2375d4/phases/decode-b64-t1.json",
+      "sha256": "05f51d84950f1dd716cb3f3ee78bc02953e4fccbca6578fdfac53b9b278b8d6f",
       "inputs": {
         "tokens": "tokens",
         "mapping": "mapping",
@@ -136,8 +136,8 @@
       "phase": "decode",
       "rows": 256,
       "chunk": 1,
-      "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/decode-b256-t1.json",
-      "sha256": "a0c8db5172f5f19da1bfe5ff7f1fd1966b994512460068f656b181ceeb93ed10",
+      "path": "programs/7958008799044ceeb2293ea75c2375d4/phases/decode-b256-t1.json",
+      "sha256": "a37c632a68dbdc1245559e9387f51ccc5ad4a52a260cedd7dbe338655a54c9e3",
       "inputs": {
         "tokens": "tokens",
         "mapping": "mapping",
@@ -152,9 +152,40 @@
     {
       "phase": "prefill",
       "rows": 1,
+      "chunk": 256,
+      "path": "programs/d55f8737205d4732b49caafa22f6d736/phases/prefill-b1-t256.json",
+      "sha256": "abce7bab6a07185cb76c8fdab51d5a1c23fd3c0b0845b3deb127a696ec7923e1",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 256,
+      "path": "programs/d55f8737205d4732b49caafa22f6d736/phases/prefill-state-b1-t256.json",
+      "sha256": "205fb1ce488f72ecd476bf51467ea2a75a6fb93e8db8f8933c6c36507f8e50e6",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
       "chunk": 2048,
-      "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/prefill-b1-t2048.json",
-      "sha256": "b6b5df19a572616d184caf89f261404c119afdac8869074e3964910c18a0e763",
+      "path": "programs/d55f8737205d4732b49caafa22f6d736/phases/prefill-b1-t2048.json",
+      "sha256": "8f909f718ad69854a093d38fae597f26d6c60c080cef5a954c1e7b00e5f4e174",
       "inputs": {
         "tokens": "prefill_tokens",
         "mapping": "mapping",
@@ -170,8 +201,8 @@
       "phase": "prefill_state",
       "rows": 1,
       "chunk": 2048,
-      "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/prefill-state-b1-t2048.json",
-      "sha256": "7a3656daf5c422b4453eeb0cc3051c666f90d6453b4bc957eb8c166fca380b4f",
+      "path": "programs/d55f8737205d4732b49caafa22f6d736/phases/prefill-state-b1-t2048.json",
+      "sha256": "cbd739ba60d38cfc33de236f6f4eca55200271d36e194174687cf032f18b61f2",
       "inputs": {
         "tokens": "prefill_tokens",
         "mapping": "mapping",
@@ -184,8 +215,8 @@
       "phase": "prefill",
       "rows": 4,
       "chunk": 2048,
-      "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/prefill-b4-t2048.json",
-      "sha256": "5a251cf4b42050243b56686f6d9eb2cc17d79d55f6ce3b79ba590cf319b6601d",
+      "path": "programs/d55f8737205d4732b49caafa22f6d736/phases/prefill-b4-t2048.json",
+      "sha256": "845cc8dce01c24dc803a1d80da5156c8ac959d9852d27a31c92bedfd99488371",
       "inputs": {
         "tokens": "prefill_tokens",
         "mapping": "mapping",
@@ -201,8 +232,8 @@
       "phase": "prefill_state",
       "rows": 4,
       "chunk": 2048,
-      "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/prefill-state-b4-t2048.json",
-      "sha256": "c639ec3b758cf66f4a3a433c427cb08ec62ba18133a38b19d0986c0c85b04d93",
+      "path": "programs/d55f8737205d4732b49caafa22f6d736/phases/prefill-state-b4-t2048.json",
+      "sha256": "bf9a4286d678394707d2ef03a18a30289050474a1b0b6cc11f37bad8ee82204d",
       "inputs": {
         "tokens": "prefill_tokens",
         "mapping": "mapping",
@@ -213,8 +244,8 @@
     }
   ],
   "reset": {
-    "path": "programs/2f322310103e43808e0617781d3ebc2b/phases/reset.json",
-    "sha256": "13a4ca17f8588c5acf136e44286a406286284f63f62cbbaa5aab9de03e055212",
+    "path": "programs/7958008799044ceeb2293ea75c2375d4/phases/reset.json",
+    "sha256": "e14167f77a50e53f58d4ead81842a9c47734570cdab2c6ee919d65b7f6c43b0d",
     "mapping": "mapping"
   },
   "rounds": [],
@@ -223,5 +254,39 @@
     "kv_dtype": "sealkv",
     "optimized": true
   },
-  "policy": {}
+  "policy": {
+    "moe": {
+      "block_m": 32,
+      "fused_swiglu": true,
+      "max_block_m": 128,
+      "fused_quantize_minimum_rows": 9,
+      "intermediate_dtype": "bfloat16",
+      "activation_dtype": "bfloat16",
+      "packed": true,
+      "packed_minimum_rows": 2048
+    },
+    "linear": {
+      "stage_inputs": true,
+      "floating_matmul": true,
+      "partitions": 1,
+      "minimum_split_groups": null,
+      "minimum_rows": 9,
+      "columns": 128,
+      "block_m": 32,
+      "threads": 256,
+      "stages": 2,
+      "packed_copy": true
+    },
+    "normalization": {
+      "fused_residual": true,
+      "fused_staging": true
+    },
+    "convolution": {
+      "fused_staging": true
+    },
+    "attention": {
+      "decode_precision": "float16",
+      "minimum_split_groups": 256
+    }
+  }
 }
