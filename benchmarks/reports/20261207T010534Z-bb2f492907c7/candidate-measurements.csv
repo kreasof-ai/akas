@@ -1,9 +1,0 @@
-configuration,recipe,candidate_status,batch,prefix,output,status,qualification,phase_protocol,prefill_tok_s,decode_tok_s,native_output_tok_s,engine_output_tok_s,burst_output_tok_s,ttft_ms,tpot_ms,repetitions,run_id,error
-elephant-1-bf16-cuda-bfloat16-decision,retained-20261207010534029355-716053fa,passed,1,2048,1,ok,passed,decision-forward-v1,11208.586652993788,0.0,5.463532160320003,,,,,3,20261207010534029355-716053fa,
-elephant-1-bf16-cuda-bfloat16-decision,retained-20261207010723838565-615c5861,passed,4,2048,1,ok,passed,decision-forward-v1,10779.132102925225,0.0,5.255007164282213,,,,,3,20261207010723838565-615c5861,
-elephant-1-bf16-cuda-bfloat16-decision,retained-20261207010748903117-f56d516d,passed,16,2048,1,ok,passed,decision-forward-v1,10677.192811296367,0.0,5.205581944355848,,,,,3,20261207010748903117-f56d516d,
-elephant-1-bf16-cuda-bfloat16-decision,retained-20261207010822110391-516f91cc,passed,64,2048,1,ok,passed,decision-forward-v1,10383.443526158164,0.0,5.0626789956639415,,,,,3,20261207010822110391-516f91cc,
-elephant-1-fp8-cuda-bfloat16-decision,retained-20261207010934142031-713dd26e,passed,1,2048,1,ok,passed,decision-forward-v1,14283.324200746143,0.0,6.958323836021049,,,,,3,20261207010934142031-713dd26e,
-elephant-1-fp8-cuda-bfloat16-decision,retained-20261207011008449755-c77937fa,passed,4,2048,1,ok,passed,decision-forward-v1,13510.010540140125,0.0,6.583403932244066,,,,,3,20261207011008449755-c77937fa,
-elephant-1-fp8-cuda-bfloat16-decision,retained-20261207011019395832-2d6bcb93,passed,16,2048,1,ok,passed,decision-forward-v1,13500.53929793804,0.0,6.579478796612959,,,,,3,20261207011019395832-2d6bcb93,
-elephant-1-fp8-cuda-bfloat16-decision,retained-20261207011037358965-452bb28e,passed,64,2048,1,ok,passed,decision-forward-v1,13461.054344431164,0.0,6.560510390619853,,,,,3,20261207011037358965-452bb28e,
