@@ -1,10 +1,11 @@
 """Check the matched-burst input contract for the native speech figure."""
 
+import json
 from copy import deepcopy
 
 import pytest
 
-from tools.plot_comparison import _native_stream_points
+from tools.plot_comparison import _load_run_profile, _native_stream_points
 
 
 @pytest.fixture
@@ -62,3 +63,54 @@ def test_native_stream_points_require_comparable_complete_bursts(reports, mismat
         akas["results"][0]["failed"] = 1
     with pytest.raises(ValueError):
         _native_stream_points(akas, native)
+
+
+def test_sealkv_run_profile_uses_retained_stream_samples(tmp_path):
+    run = tmp_path / "run.json"
+    run.write_text(
+        json.dumps(
+            {
+                "schema": "akas.benchmark-run.v1",
+                "metadata": {
+                    "runtime": "akas",
+                    "protocol": "client-stream-burst-v1",
+                    "kv_dtype": "sealkv",
+                },
+                "results": [
+                    {
+                        "case": {"batch": 4, "depth": 0, "mixed": False},
+                        "status": "ok",
+                        "samples": [
+                            {
+                                "prefill_tokens_per_second": 10.0,
+                                "decode_tokens_per_second": 20.0,
+                            },
+                            {
+                                "prefill_tokens_per_second": 14.0,
+                                "decode_tokens_per_second": 24.0,
+                            },
+                        ],
+                    }
+                ],
+            }
+        )
+    )
+    profile = _load_run_profile(run)
+    assert profile["runtime"] == "akas-sealkv"
+    assert profile["measurements"] == [
+        {
+            "batch": 4,
+            "prefill_tok_s": 12.0,
+            "decode_tok_s": 22.0,
+            "samples": [
+                {
+                    "prefill_tokens_per_second": 10.0,
+                    "decode_tokens_per_second": 20.0,
+                },
+                {
+                    "prefill_tokens_per_second": 14.0,
+                    "decode_tokens_per_second": 24.0,
+                },
+            ],
+        }
+    ]

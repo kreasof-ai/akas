@@ -1,6 +1,6 @@
 """Render README benchmark figures from retained campaign or speech reports.
 
-Run: python -m tools.plot_comparison REPORT_JSON OUTPUT_SVG
+Run: python -m tools.plot_comparison REPORT_JSON OUTPUT_SVG [--sealkv-report RUN_JSON]
 """
 
 import argparse
@@ -27,6 +27,46 @@ def _load_report(report):
         ROOT / "benchmarks", "reports", DEFAULT_REPORT_ID, "report.json"
     )
     return json.loads(raw)
+
+
+def _load_run_profile(report):
+    """Expose one retained AKAS streaming run as a campaign-style profile."""
+    path = Path(report)
+    if path.is_dir():
+        path = path / "run.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("schema") != "akas.benchmark-run.v1":
+        raise ValueError("SealKV plot input must be an AKAS benchmark run")
+    metadata = data.get("metadata", {})
+    if (
+        metadata.get("runtime") != "akas"
+        or metadata.get("protocol") != "client-stream-burst-v1"
+        or metadata.get("kv_dtype") != "sealkv"
+    ):
+        raise ValueError("SealKV plot input must be a streaming SealKV run")
+    measurements = []
+    for row in data.get("results", []):
+        samples = row.get("samples", [])
+        if row.get("status") != "ok" or not samples:
+            continue
+        case = row["case"]
+        if case.get("depth", 0) or case.get("mixed", False):
+            continue
+        measurements.append(
+            dict(
+                batch=case["batch"],
+                prefill_tok_s=median(s["prefill_tokens_per_second"] for s in samples),
+                decode_tok_s=median(s["decode_tokens_per_second"] for s in samples),
+                samples=samples,
+            )
+        )
+    if not measurements:
+        raise ValueError("SealKV plot run has no completed streaming cases")
+    return dict(
+        runtime="akas-sealkv",
+        kv_dtype="sealkv",
+        measurements=measurements,
+    )
 
 
 def _style_axis(axis):
@@ -540,6 +580,7 @@ def plot(
     *,
     native_baseline=None,
     decision_vision=None,
+    sealkv_report=None,
     title=None,
     subtitle=None,
     footer=None,
@@ -547,6 +588,7 @@ def plot(
     akas_label=None,
     vllm_label=None,
     sglang_label=None,
+    sealkv_label=None,
 ):
     import matplotlib
 
@@ -559,6 +601,14 @@ def plot(
     decision = any(
         profile.get("mode") == "decision" for profile in data.get("profiles", ())
     )
+    if sealkv_report is not None:
+        if speech or decision:
+            raise ValueError("SealKV runs apply only to language-model plots")
+        data = dict(data)
+        data["profiles"] = [
+            *data.get("profiles", ()),
+            _load_run_profile(sealkv_report),
+        ]
     plt.rcParams.update(
         {
             "font.family": "DejaVu Sans",
@@ -595,6 +645,16 @@ def plot(
         ("vllm", vllm_label or "vLLM · BF16 KV", "#ea580c", "s", "--"),
         ("sglang", sglang_label or "SGLang · BF16 KV", "#0d9488", "^", ":"),
     )
+    if sealkv_report is not None:
+        series += (
+            (
+                "akas-sealkv",
+                sealkv_label or "AKAS · SealKV K4V4",
+                "#7c3aed",
+                "D",
+                "-.",
+            ),
+        )
     phases = (
         ("prefill_tok_s", "prefill_tokens_per_second", "Prefill"),
         ("decode_tok_s", "decode_tokens_per_second", "Decode"),
@@ -656,7 +716,7 @@ def plot(
         labels,
         loc="lower left",
         bbox_to_anchor=(0.06, 0.15),
-        ncol=3,
+        ncol=len(series),
         frameon=False,
         columnspacing=2.5,
     )
@@ -694,6 +754,11 @@ def main():
         type=Path,
         help="vision decision report for a two-panel Elephant-style plot",
     )
+    parser.add_argument(
+        "--sealkv-report",
+        type=Path,
+        help="retained SealKV benchmark run for a fourth language-model series",
+    )
     parser.add_argument("--title", help="plot title for language-model reports")
     parser.add_argument("--subtitle", help="plot subtitle for language-model reports")
     parser.add_argument("--footer", help="plot footer for language-model reports")
@@ -701,12 +766,14 @@ def main():
     parser.add_argument("--akas-label", help="AKAS legend label")
     parser.add_argument("--vllm-label", help="vLLM legend label")
     parser.add_argument("--sglang-label", help="SGLang legend label")
+    parser.add_argument("--sealkv-label", help="SealKV legend label")
     args = parser.parse_args()
     out = plot(
         args.report_opt or args.report,
         args.output_opt or args.output,
         native_baseline=args.native_baseline,
         decision_vision=args.decision_vision,
+        sealkv_report=args.sealkv_report,
         title=args.title,
         subtitle=args.subtitle,
         footer=args.footer,
@@ -714,6 +781,7 @@ def main():
         akas_label=args.akas_label,
         vllm_label=args.vllm_label,
         sglang_label=args.sglang_label,
+        sealkv_label=args.sealkv_label,
     )
     print(out)
 

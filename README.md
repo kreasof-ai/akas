@@ -239,43 +239,54 @@ command if your shell does not support command substitution.
 **LFM2.5-24B-A2B-FP8 · Block-scaled FP8 weights · NVIDIA L40S (46,068 MiB) · CUDA**
 
 Results from the [November 1, 2026 comparison](https://github.com/kreasof-ai/akas/blob/f19575adf59fa682eb15ac3756de0f62a8320728/benchmarks/reports/20261101T074055Z-ad51ac551826/COMPARISON.md),
-across concurrent batch sizes 1 through 256 with 2,048 prompt tokens and 128 total
-output tokens per request. All runtimes use identical official checkpoint bytes,
-deterministic synthetic prompt IDs, pure autoregressive decoding and 16-bit KV
-(AKAS FP16 KV; vLLM 0.31.0 and SGLang 0.5.21 BF16 KV). Rates are medians of three
-retained repetitions after one warmup.
+with the [qualified SealKV K4V4 run](https://github.com/kreasof-ai/akas/blob/8686bb7f179a95a8bf95ddcd7fdd61cc6b397266/benchmarks/runs/20261211222707860152-c1001d42/run.json)
+added as a fourth configuration, across concurrent batch sizes 1 through 256 with
+2,048 prompt tokens and 128 total output tokens per request. All four
+configurations use identical official checkpoint bytes, deterministic synthetic
+prompt IDs and pure autoregressive decoding. AKAS FP16, vLLM 0.31.0 and SGLang
+0.5.21 use 16-bit KV; SealKV K4V4 uses a BF16 sink/window and CPTC-4 sealed blocks.
+Rates are medians of three retained repetitions after one warmup.
 
-![LFM2.5-24B-A2B-FP8 prefill and decode throughput with observed sample ranges across concurrent requests 1 through 256, comparing AKAS, vLLM and SGLang on NVIDIA L40S.](https://raw.githubusercontent.com/kreasof-ai/akas/e41c218b4304cb70299ec767f0f8c5613f8c0e4b/benchmarks/runs/20261101114644970547-04a3dc56/figures/throughput.svg)
+![LFM2.5-24B-A2B-FP8 prefill and decode throughput with observed sample ranges across concurrent requests 1 through 256, comparing AKAS FP16, AKAS SealKV K4V4, vLLM and SGLang on NVIDIA L40S.](docs/assets/lfm2.5-24b-a2b-fp8-l40s/throughput.svg)
 
 <details>
 <summary>Measurements (tokens per second) and median TTFT</summary>
 
-| Concurrent requests | AKAS prefill tok/s | vLLM prefill tok/s | SGLang prefill tok/s | AKAS decode tok/s | vLLM decode tok/s | SGLang decode tok/s | AKAS TTFT ms | vLLM TTFT ms | SGLang TTFT ms |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 26,018.8 | 28,016.3 | 25,915.5 | 140.2 | 159.7 | 146.7 | 78.7 | 73.1 | 79.0 |
-| 4 | 31,975.3 | 27,059.3 | 27,521.3 | 201.2 | 357.0 | 316.6 | 256.2 | 302.7 | 297.7 |
-| 16 | 31,990.3 | 28,078.3 | 28,033.2 | 722.5 | 600.2 | 550.6 | 1,024.3 | 1,167.0 | 1,168.9 |
-| 64 | 31,888.5 | 27,312.1 | 28,369.9 | 1,627.9 | 1,169.9 | 905.4 | 4,110.3 | 4,799.0 | 4,620.1 |
-| 256 | 31,797.5 | 23,224.5 | 28,358.3 | 3,698.0 | 2,890.9 | 1,266.4 | 16,488.4 | 22,574.7 | 18,488.0 |
+| Concurrent requests | AKAS prefill tok/s | SealKV prefill tok/s | vLLM prefill tok/s | SGLang prefill tok/s | AKAS decode tok/s | SealKV decode tok/s | vLLM decode tok/s | SGLang decode tok/s | AKAS TTFT ms | SealKV TTFT ms | vLLM TTFT ms | SGLang TTFT ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 26,018.8 | 23,054.3 | 28,016.3 | 25,915.5 | 140.2 | 130.8 | 159.7 | 146.7 | 78.7 | 88.8 | 73.1 | 79.0 |
+| 4 | 31,975.3 | 27,758.5 | 27,059.3 | 27,521.3 | 201.2 | 194.1 | 357.0 | 316.6 | 256.2 | 295.1 | 302.7 | 297.7 |
+| 16 | 31,990.3 | 27,694.0 | 28,078.3 | 28,033.2 | 722.5 | 653.3 | 600.2 | 550.6 | 1,024.3 | 1,183.2 | 1,167.0 | 1,168.9 |
+| 64 | 31,888.5 | 27,605.3 | 27,312.1 | 28,369.9 | 1,627.9 | 1,460.1 | 1,169.9 | 905.4 | 4,110.3 | 4,748.1 | 4,799.0 | 4,620.1 |
+| 256 | 31,797.5 | 27,278.6 | 23,224.5 | 28,358.3 | 3,698.0 | 3,453.6 | 2,890.9 | 1,266.4 | 16,488.4 | 19,219.7 | 22,574.7 | 18,488.0 |
 
 </details>
 
-AKAS prefill medians exceed both vLLM and SGLang at **B=4 through B=256** (by
+AKAS FP16 prefill medians exceed both vLLM and SGLang at **B=4 through B=256** (by
 **12.1–16.2%** over the faster baseline), with lower median TTFT at **4/5 batch
 sizes**. Decode medians exceed both baselines at **B=16 (+20.4%), B=64 (+39.1%)
 and B=256 (+27.9%)**, while trailing at B=1 and B=4.
 
-All three runtimes are measured through `client-stream-burst-v1`: TTFT includes
+SealKV K4V4 trades throughput for capacity. At C256 it uses **30.48 GiB** versus
+**36.89 GiB** for the [matched local FP16 control](https://github.com/kreasof-ai/akas/blob/c3763e984088ad5dd8a785b7b5f93a5cc99b34f3/benchmarks/runs/20261211202245481404-408aa3bc/run.json),
+a **6.41 GiB (17.4%) reduction**. Its [C512 run](https://github.com/kreasof-ai/akas/blob/8686bb7f179a95a8bf95ddcd7fdd61cc6b397266/benchmarks/runs/20261211224622937917-87725ba6/run.json)
+reaches 27,265.7 prefill and 4,457.3 decode tok/s; [C1024 remains OOM](https://github.com/kreasof-ai/akas/blob/8d5e8e2a9a2760805098a67379e3c04bda273130/benchmarks/runs/20261211203921602423-fe690f45/run.json).
+
+All four configurations are measured through `client-stream-burst-v1`: TTFT includes
 queueing and token delivery, prefill rate is total prompt tokens divided by maximum
 TTFT, and decode counts the remaining 127 output tokens after the first prediction.
-Model loading and compilation are excluded. Three-way numerical qualification
-matches **16/16** greedy first tokens across BOS-prefixed and chat-template probes
-with matching FP8 Tensor Core logit noise floor across all three engines. See the
+Model loading and compilation are excluded. The original three-way numerical
+qualification matches **16/16** greedy first tokens across BOS-prefixed and
+chat-template probes with matching FP8 Tensor Core logit noise floor across all
+three engines. See the
 [campaign report](https://github.com/kreasof-ai/akas/blob/f19575adf59fa682eb15ac3756de0f62a8320728/benchmarks/reports/20261101T074055Z-ad51ac551826/README.md)
 and [three-way numerical qualification](https://github.com/kreasof-ai/akas/blob/8ce8c3da31b2c74f0cd757be3bf152b2e25bc239/benchmarks/runs/20261101113717922004-dcb7262b/report.json)
-for raw samples, selected kernel schedules and logit comparisons.
+for raw samples, selected kernel schedules and logit comparisons. SealKV's
+[separate numerical qualification](https://github.com/kreasof-ai/akas/blob/8686bb7f179a95a8bf95ddcd7fdd61cc6b397266/benchmarks/runs/20261211222033204592-0c04a050/run.json)
+also matches **16/16** BOS/chat first tokens against the same retained references.
 
-Regenerate the plot with `uv run python tools/plot_comparison.py`.
+Regenerate the plot with `uv run python tools/plot_comparison.py REPORT_JSON
+OUTPUT_SVG --sealkv-report SEAL_KV_RUN_JSON`.
 
 **LFM2.5-24B-A2B-FP8 · Block-scaled FP8 weights · NVIDIA H200 (143,771 MiB) · CUDA**
 
