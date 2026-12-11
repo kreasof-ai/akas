@@ -1,8 +1,29 @@
 diff --git a/src/akas/models/lfm2/_composition.py b/src/akas/models/lfm2/_composition.py
-index 180894c8..649d97d4 100644
+index 180894c8..bc68adff 100644
 --- a/src/akas/models/lfm2/_composition.py
 +++ b/src/akas/models/lfm2/_composition.py
-@@ -290,7 +290,10 @@ def compose(
+@@ -281,6 +281,20 @@ def compose(
+                 **{"chunk": chunk} if chunk > 1 else {},
+                 **{"optimized": True} if optimized else {},
+             )
++            if optimized and chunk == 1:
++                # Archived tuning selected fewer, larger split-K tiles as the
++                # batch grows; keep the same schedule on both cache formats.
++                params["splits"] = {
++                    1: 16,
++                    4: 8,
++                    16: 2,
++                    64: 1,
++                    256: 1,
++                    512: 1,
++                    1024: 1,
++                }.get(b, 1)
++                if kv_dtype in ("float16", "float32"):
++                    params["decode_precision"] = "float16"
+             storage = cache_storage(params)
+             kc, vc = [
+                 plan.buffer(
+@@ -290,19 +304,53 @@ def compose(
              ]
              ks, vs = [
                  plan.buffer(
@@ -14,7 +35,22 @@ index 180894c8..649d97d4 100644
                  )
                  for name in ("ks", "vs")
              ]
-@@ -300,9 +303,27 @@ def compose(
++            if kv_dtype == "sealkv" and (chunk > 256 or chunk == 1):
++                plan(
++                    "seal",
++                    params,
++                    kr,
++                    v,
++                    kc,
++                    vc,
++                    ks,
++                    vs,
++                    row_positions,
++                    row_active,
++                )
+             plan(
+                 "cache_write", params, kr, v, kc, vc, ks, vs, row_positions, row_active
+             )
              mixed = scratch(p + "attended", c)
              from akas.ops.attention.definition import floating_attention
  
@@ -43,8 +79,21 @@ index 180894c8..649d97d4 100644
              mixed = linear(p + "operator_output", mixed, p + "attn_output.weight", c, c)
          hidden = residual(p + "residual", hidden, mixed)
          normalized = norm(p + "ffn_normalized", hidden, p + "ffn_norm.weight")
+diff --git a/src/akas/ops/attention/definition.py b/src/akas/ops/attention/definition.py
+index ce311f9f..16f6ee4c 100644
+--- a/src/akas/ops/attention/definition.py
++++ b/src/akas/ops/attention/definition.py
+@@ -159,7 +159,7 @@ def fp8_prefill_attention(ctx, block):
+ def floating_attention(plan, p, q, kc, vc, ks, vs, out, positions, active):
+     """Bind partitioned decode or tiled prefill through the floating cache ABI."""
+     if p.get("optimized") and p.get("chunk", 1) == 1:
+-        p = {**p, "splits": 16}
++        p = {**p, "splits": p.get("splits", 16)}
+         parts = plan.buffer(
+             out.name + ".parts",
+             (p["r"] * p["h"] * p["splits"] * (p["d"] + 2),),
 diff --git a/src/akas/ops/attention/validation.py b/src/akas/ops/attention/validation.py
-index 4fe555c4..c3b411d7 100644
+index 4fe555c4..2f4ea028 100644
 --- a/src/akas/ops/attention/validation.py
 +++ b/src/akas/ops/attention/validation.py
 @@ -187,6 +187,14 @@ def canonical_validation(kind, p, signature):
@@ -62,7 +111,7 @@ index 4fe555c4..c3b411d7 100644
      values = sample_arguments(signature)
      r, d = (p["r"], p["d"])
      if kind == "rope":
-@@ -1778,6 +1786,15 @@ VALIDATIONS = {
+@@ -1778,6 +1786,24 @@ VALIDATIONS = {
          "attention_kv",
      )
  }
@@ -75,6 +124,15 @@ index 4fe555c4..c3b411d7 100644
 +
 +
 +VALIDATIONS["rht"] = sealkv_rht_validation
++
++
++def sealkv_seal_validation(kind, parameters, signature):
++    from akas.quantization.kv.sealkv.validation import canonical_validation
++
++    return canonical_validation(kind, parameters, signature)
++
++
++VALIDATIONS["seal"] = sealkv_seal_validation
  VALIDATIONS["attention_cache_extent"] = extent_validation
  VALIDATIONS["attention_cache_pad"] = pad_validation
  VALIDATIONS.update(

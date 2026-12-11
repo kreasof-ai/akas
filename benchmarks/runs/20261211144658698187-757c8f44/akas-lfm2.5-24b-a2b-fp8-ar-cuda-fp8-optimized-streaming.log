@@ -1,0 +1,83 @@
+CASE 1 2048 failed CudaError: cuFuncSetAttribute: CUDA_ERROR_INVALID_VALUE (1): invalid argument
+Traceback (most recent call last):
+  File "/home/sagemaker-user/akas/tools/baselines/common.py", line 117, in main
+    report.update(run(config))
+                  ^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/tools/baselines/akas.py", line 189, in run
+    measurements(config, invoke, report)
+  File "/home/sagemaker-user/akas/tools/baselines/common.py", line 48, in measurements
+    invoke(batch, prefix)
+  File "/home/sagemaker-user/akas/tools/baselines/akas.py", line 181, in invoke
+    return asyncio.run(
+           ^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/benchmarking/streaming.py", line 118, in engine_burst
+    return await stream_burst(prompts, generate, output_tokens)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/benchmarking/streaming.py", line 56, in stream_burst
+    rows = await asyncio.gather(*tasks)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/benchmarking/streaming.py", line 38, in request
+    async for current, metadata in generate(index, prompt):
+  File "/home/sagemaker-user/akas/src/akas/benchmarking/streaming.py", line 98, in generate
+    raise row
+  File "/home/sagemaker-user/akas/src/akas/benchmarking/streaming.py", line 111, in drive
+    engine.step()
+  File "/home/sagemaker-user/akas/src/akas/engine.py", line 79, in step
+    return self.scheduler.turn()
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/scheduling/scheduler.py", line 206, in turn
+    tokens = self.engine.prefill_batch(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/execution/executor.py", line 251, in prefill_batch
+    return self.prefill(
+           ^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/execution/executor.py", line 355, in prefill
+    result = self._prefill_groups(
+             ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/execution/executor.py", line 268, in _prefill_groups
+    self.run_batch(slots[start:stop], sequences[start:stop], chunk=chunk)
+  File "/home/sagemaker-user/akas/src/akas/execution/executor.py", line 112, in run_batch
+    return self._execute_batch(slots, sequences, chunk, phase=phase, read=read)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/execution/executor.py", line 465, in _execute_batch
+    frame = self.batches.select(len(slots), chunk, phase=phase)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/execution/batch.py", line 278, in select
+    self.frames[key] = self._load(record)
+                       ^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/execution/batch.py", line 352, in _load
+    forward = Forward(
+              ^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/execution/forward.py", line 42, in __init__
+    self.graph = self.plan.capture(
+                 ^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/execution/plan.py", line 35, in capture
+    return capture(self.device, self, resources=resources)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/tensor/executor.py", line 29, in capture
+    return CudaGraph(device, lambda: submit(device, calls), resources=resources)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/opencode/tensor-exact/src/tensor/providers/cuda/graph.py", line 43, in __init__
+    submit()
+  File "/home/sagemaker-user/akas/src/akas/tensor/executor.py", line 29, in <lambda>
+    return CudaGraph(device, lambda: submit(device, calls), resources=resources)
+                                     ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sagemaker-user/akas/src/akas/tensor/executor.py", line 17, in submit
+    entry[1].launch()
+  File "/tmp/opencode/tensor-exact/src/tensor/runtime/abi.py", line 252, in launch
+    self.executable.device._launch(self.executable, self)
+  File "/tmp/opencode/tensor-exact/src/tensor/providers/cuda/device.py", line 211, in _launch
+    self.driver.call("cuFuncSetAttribute", executable.function, 8, shared)
+  File "/tmp/opencode/tensor-exact/src/tensor/providers/cuda/driver.py", line 126, in call
+    raise error
+tensor.providers.cuda.driver.CudaError: cuFuncSetAttribute: CUDA_ERROR_INVALID_VALUE (1): invalid argument
+
