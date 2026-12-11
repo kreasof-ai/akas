@@ -1,0 +1,44 @@
+{
+  "metadata": {
+    "runtime": "akas",
+    "purpose": "numerical-qualification",
+    "provider": "cuda",
+    "target": "sm_89",
+    "model": "LiquidAI/LFM2.5-24B-A2B-FP8",
+    "weight_format": "fp8",
+    "kv_dtype": "sealkv",
+    "bundle": "/home/sagemaker-user/akas/build/lfm25-sealkv-qualified-final",
+    "reference_run_id": "20261101113717922004-dcb7262b",
+    "qualified_program_sha256": "51d821601fab7765734d5314a59fc6a0ada19d2b5b80a535a2ba095e9391a95c",
+    "device": {
+      "ordinal": 0,
+      "name": "NVIDIA L40S",
+      "arch": "sm_89",
+      "provider": "cuda"
+    },
+    "summary": {
+      "nobos_vllm_first_token_agreement": "6/8",
+      "nobos_mean_logit_rms_vs_vllm": 1.2036467679452036,
+      "nobos_sglang_first_token_agreement": "6/8",
+      "nobos_mean_logit_rms_vs_sglang": 1.468377412683419,
+      "nobos_akas_first_token_agreement": "4/8",
+      "nobos_mean_logit_rms_vs_akas": 1.0019324141717658,
+      "bos_vllm_first_token_agreement": "8/8",
+      "bos_mean_logit_rms_vs_vllm": 0.6050145662703019,
+      "bos_sglang_first_token_agreement": "8/8",
+      "bos_mean_logit_rms_vs_sglang": 0.5765406607639887,
+      "bos_akas_first_token_agreement": "8/8",
+      "bos_mean_logit_rms_vs_akas": 0.6015732318717131,
+      "chat_vllm_first_token_agreement": "8/8",
+      "chat_mean_logit_rms_vs_vllm": 0.4924502454653472,
+      "chat_sglang_first_token_agreement": "8/8",
+      "chat_mean_logit_rms_vs_sglang": 0.565141300941002,
+      "chat_akas_first_token_agreement": "8/8",
+      "chat_mean_logit_rms_vs_akas": 0.44676682771555226,
+      "nobos_mean_logit_rms_vs_fp64_reference": 1.320668156226916,
+      "nobos_fp64_first_token_agreement": "6/8"
+    },
+    "qualification_status": "passed"
+  },
+  "results": []
+}
