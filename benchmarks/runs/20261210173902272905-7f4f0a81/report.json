@@ -1,0 +1,59 @@
+{
+  "metadata": {
+    "runtime": "akas",
+    "model": "LiquidAI/LFM2.5-24B-A2B-FP8",
+    "mode": "ar",
+    "provider": "cuda",
+    "target": "sm_89",
+    "device": {
+      "name": "NVIDIA L40S",
+      "uuid": "GPU-2544548a-f88a-6cae-056d-ce06114f7f86",
+      "driver": "595.112.07",
+      "memory_mib": 46068
+    },
+    "purpose": "comparison",
+    "command": [
+      "/home/sagemaker-user/akas/.venv/bin/python",
+      "-u",
+      "-m",
+      "tools.baselines.akas",
+      "--config",
+      "/home/sagemaker-user/akas/build/baselines/akas-lfm2.5-24b-a2b-fp8-ar-cuda-fp8-optimized-streaming.config.json",
+      "--out",
+      "/home/sagemaker-user/akas/build/baselines/akas-lfm2.5-24b-a2b-fp8-ar-cuda-fp8-optimized-streaming.json"
+    ],
+    "protocol": "client-stream-burst-v1",
+    "checkpoint": "/home/sagemaker-user/akas/build/checkpoints/lfm2.5-24b-a2b-fp8",
+    "checkpoint_sha256": "dff2336439834c4ce4e2c6f0f7b6cd829987f7e9d57ec8074354e0b2cacb2830",
+    "checkpoint_source": {
+      "repo": "LiquidAI/LFM2.5-24B-A2B-FP8",
+      "revision": "f54bf39547fd5b7955abb9fe8d1b151e31fbbddb"
+    },
+    "model_definition_sha256": "69f524c516d6d4a7210aaaf02b29c3f1035bc2fa52b863c980bad9e099c1143d",
+    "environment": {
+      "CUDA_HOME": null,
+      "OMP_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "MAX_JOBS": null,
+      "VK_ICD_FILENAMES": null,
+      "LD_LIBRARY_PATH": "/usr/local/cuda/lib64",
+      "CUDA_VISIBLE_DEVICES": null,
+      "VLLM_BATCH_INVARIANT": null,
+      "VLLM_USE_BREAKABLE_CUDAGRAPH": null
+    },
+    "warmup": 1,
+    "repeats": 3,
+    "graphs": true,
+    "weight_format": "fp8",
+    "kv_dtype": "sealkv",
+    "prompts": "deterministic uniform model-vocabulary IDs; seed=17+B*4099+P",
+    "sampling": {
+      "temperature": 0,
+      "ignore_eos": true,
+      "output_tokens": 128
+    },
+    "model_throughput_qualified": false,
+    "error": "Worker process ended before the run was sealed; marked interrupted during archive preparation."
+  },
+  "results": []
+}
