@@ -33,7 +33,7 @@ def arguments(parser):
     )
     parser.add_argument(
         "--kv-cache",
-        choices=("float16", "bfloat16", "fp8"),
+        choices=("float16", "bfloat16", "fp8", "sealkv"),
         help="required cache precision; defaults to the model declaration",
     )
     parser.add_argument("--out", type=Path, required=True)

@@ -159,7 +159,7 @@ def fp8_prefill_attention(ctx, block):
 def floating_attention(plan, p, q, kc, vc, ks, vs, out, positions, active):
     """Bind partitioned decode or tiled prefill through the floating cache ABI."""
     if p.get("optimized") and p.get("chunk", 1) == 1:
-        p = {**p, "splits": 16}
+        p = {**p, "splits": p.get("splits", 16)}
         parts = plan.buffer(
             out.name + ".parts",
             (p["r"] * p["h"] * p["splits"] * (p["d"] + 2),),

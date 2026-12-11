@@ -23,6 +23,11 @@ This K/V pairing convenience is not part of the generic format contract.
 pair conversions on CUDA and WebGPU. Native prepared-key writing and packed
 attention loads are additional CUDA capabilities with explicit geometry limits.
 
+[SealKV K4V4](sealkv/README.md) stores a BF16 sink/window and seals complete
+16-token blocks with RHT, INT4 block means and CPTC-4 trellis codes. It owns
+cache writes and attention reads on CUDA and currently requires 64-channel
+heads.
+
 Attention owns masks, rotary transforms, cache positions and computation.
 Quantization owns payload packing, scales, rounding and access. Add a package
 with a local `FORMAT`; no central format-name table needs editing.

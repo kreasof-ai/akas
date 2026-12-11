@@ -187,6 +187,14 @@ def canonical_validation(kind, p, signature):
     from akas.validation import ValidationCase, sample_arguments
     from akas.quantization.host import decode_storage, encode_storage
 
+    if p.get("kv_dtype") == "sealkv" and kind in (
+        "cache_write",
+        "attention",
+        "attention_partial",
+    ):
+        from akas.quantization.kv.sealkv.validation import canonical_validation
+
+        return canonical_validation(kind, p, signature)
     values = sample_arguments(signature)
     r, d = (p["r"], p["d"])
     if kind == "rope":
@@ -1778,6 +1786,24 @@ VALIDATIONS = {
         "attention_kv",
     )
 }
+
+
+def sealkv_rht_validation(kind, parameters, signature):
+    from akas.quantization.kv.sealkv.validation import validation
+
+    return validation("rht", parameters, signature)
+
+
+VALIDATIONS["rht"] = sealkv_rht_validation
+
+
+def sealkv_seal_validation(kind, parameters, signature):
+    from akas.quantization.kv.sealkv.validation import canonical_validation
+
+    return canonical_validation(kind, parameters, signature)
+
+
+VALIDATIONS["seal"] = sealkv_seal_validation
 VALIDATIONS["attention_cache_extent"] = extent_validation
 VALIDATIONS["attention_cache_pad"] = pad_validation
 VALIDATIONS.update(

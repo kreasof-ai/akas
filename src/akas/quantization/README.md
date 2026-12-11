@@ -30,6 +30,7 @@ lives in [activations/_shared](activations/_shared).
 | [Weight FP8](weights/fp8/README.md) | Dequantize, fused scalar/tile reads; specialized operand widening | Dequantize, fused scalar/tile reads |
 | [Weight GGML](weights/ggml/README.md) | Dequantize, fused scalar/tile reads; qualified pair/dot specializations | Dequantize, fused scalar/tile reads; retained packed GEMV/integer helpers |
 | [KV FP8](kv/fp8/README.md) | Pair conversions, inline reads/writes and tile reads; qualified native pair/packed access | Pair conversions, inline reads/writes and tile reads |
+| [KV SealKV K4V4](kv/sealkv/README.md) | RHT, INT4 block means, CPTC-4 sealing and fused attention reads | Not supported |
 
 These are codec capabilities. Model support, attention geometry, native FP8 matrix
 instructions, and a faster implementation for every shape are separate matters.

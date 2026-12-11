@@ -147,10 +147,16 @@ def run(config):
     group = max(
         (phase["rows"] for phase in prefill if phase["chunk"] == chunk), default=1
     )
+    # The compiled phase rows are the kernel's slot geometry.  Admission and
+    # token budgets follow the program's request capacity, matching the
+    # archived serving harness rather than throttling each burst to one tile.
+    requests = max(group, program.get("max_requests", group))
     prefill_priority = os.environ.get("AKAS_PREFILL_PRIORITY", "1") == "1"
     engine_config = EngineConfig(
         prefill_chunk=chunk,
-        prefill_requests=group,
+        prefill_requests=requests,
+        prefill_token_budget=chunk * requests,
+        decode_prefill_token_budget=requests,
         prefill_priority=prefill_priority,
     )
     settings = dict(
@@ -158,7 +164,9 @@ def run(config):
         max_requests=program["max_requests"],
         max_context=program["max_context"],
         prefill_chunk=chunk,
-        prefill_requests=group,
+        prefill_requests=requests,
+        prefill_token_budget=chunk * requests,
+        decode_prefill_token_budget=requests,
         graphs=True,
     )
     report = dict(runtime="akas", settings=settings, cases=[])

@@ -57,6 +57,7 @@ class KernelPlan:
         if self.parameters is not None:
             parameters = self.parameters(kind, parameters)
         from akas.graph import Graph
+
         if isinstance(self.plan, Graph):
             self.plan(kind, parameters, *arguments, label=label, **bindings)
             if self.on_write is not None and "out" in bindings:

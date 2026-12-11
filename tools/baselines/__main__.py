@@ -467,6 +467,7 @@ def main():
             "bfloat16",
             "fp8",
             "nvfp4",
+            "sealkv",
         ):
             parser.error("AKAS text measurements require a supported KV format")
     metadata = dict(

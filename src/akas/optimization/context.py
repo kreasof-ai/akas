@@ -144,6 +144,7 @@ class Context:
             "bfloat16",
             "fp8",
             "nvfp4",
+            "sealkv",
         ):
             raise ValueError("invalid generation mode or cache precision")
         if self.mode == "vision":

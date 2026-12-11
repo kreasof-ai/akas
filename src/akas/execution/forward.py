@@ -10,8 +10,17 @@ from akas.execution.workspace import Workspace
 
 class Forward:
     def __init__(
-        self, directory, device, buffers, *, filename="forward.json", graphs=False,
-        scratch_pool=None, kernel_cache=None, manifest=None, allocate_io=False,
+        self,
+        directory,
+        device,
+        buffers,
+        *,
+        filename="forward.json",
+        graphs=False,
+        scratch_pool=None,
+        kernel_cache=None,
+        manifest=None,
+        allocate_io=False,
     ):
         self.device, self.closed = device, False
         self.owns_kernels = kernel_cache is None
@@ -25,8 +34,12 @@ class Forward:
         self.buffers = dict(buffers)
         try:
             self.workspace = Workspace(
-                self.definition, device, buffers, manifest.get("allocations"),
-                scratch_pool=scratch_pool, allocate_io=allocate_io,
+                self.definition,
+                device,
+                buffers,
+                manifest.get("allocations"),
+                scratch_pool=scratch_pool,
+                allocate_io=allocate_io,
             )
             self.buffers = self.workspace.buffers
             self.owned = self.workspace.owned

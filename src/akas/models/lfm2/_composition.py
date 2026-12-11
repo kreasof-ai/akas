@@ -281,6 +281,20 @@ def compose(
                 **{"chunk": chunk} if chunk > 1 else {},
                 **{"optimized": True} if optimized else {},
             )
+            if optimized and chunk == 1:
+                # Archived tuning selected fewer, larger split-K tiles as the
+                # batch grows; keep the same schedule on both cache formats.
+                params["splits"] = {
+                    1: 16,
+                    4: 8,
+                    16: 2,
+                    64: 1,
+                    256: 1,
+                    512: 1,
+                    1024: 1,
+                }.get(b, 1)
+                if kv_dtype in ("float16", "float32"):
+                    params["decode_precision"] = "float16"
             storage = cache_storage(params)
             kc, vc = [
                 plan.buffer(
@@ -290,19 +304,107 @@ def compose(
             ]
             ks, vs = [
                 plan.buffer(
-                    p + name, storage.metadata[0].shape, "float32", role="state"
+                    p + name,
+                    storage.metadata[0].shape,
+                    storage.metadata[0].dtype,
+                    role="state",
                 )
                 for name in ("ks", "vs")
             ]
+            kv_prerotated = kv_dtype == "sealkv" and chunk > 256
+            if kv_prerotated:
+                kr_rht = scratch(p + "kr_rht", kh * d, matrix=True)
+                v_rht = scratch(p + "v_rht", kh * d, matrix=True)
+                plan(
+                    "rht",
+                    dict(r=b, h=kh, d=d, inverse=False, matrix=True),
+                    kr,
+                    kr_rht,
+                )
+                plan(
+                    "rht",
+                    dict(r=b, h=kh, d=d, inverse=False, matrix=True),
+                    v,
+                    v_rht,
+                )
+            else:
+                kr_rht, v_rht = kr, v
+            if kv_dtype == "sealkv" and (chunk > 256 or chunk == 1):
+                plan(
+                    "seal",
+                    {**params, "prerotated": kv_prerotated},
+                    kr_rht,
+                    v_rht,
+                    kc,
+                    vc,
+                    ks,
+                    vs,
+                    row_positions,
+                    row_active,
+                )
             plan(
-                "cache_write", params, kr, v, kc, vc, ks, vs, row_positions, row_active
+                "cache_write",
+                {**params, "prerotated": kv_prerotated},
+                kr_rht,
+                v_rht,
+                kc,
+                vc,
+                ks,
+                vs,
+                row_positions,
+                row_active,
             )
             mixed = scratch(p + "attended", c)
             from akas.ops.attention.definition import floating_attention
 
-            floating_attention(
-                plan, params, qr, kc, vc, ks, vs, mixed, row_positions, row_active
-            )
+            if kv_dtype == "sealkv" and chunk > 256:
+                # Prompt tokens already have dense K/V, so prefill attention can
+                # consume them directly while the SealKV cache is sealed for
+                # subsequent decode steps.  The unused ABI slots carry row
+                # activity and are ignored by the dense implementation.
+                plan(
+                    "attention",
+                    {**params, "dense_prefill": True},
+                    qr,
+                    kr,
+                    v,
+                    row_active,
+                    row_active,
+                    mixed,
+                    row_positions,
+                    row_active,
+                )
+            else:
+                query = qr
+                if kv_dtype == "sealkv":
+                    query = scratch(p + "qr_rht", h * d, matrix=True)
+                    plan(
+                        "rht",
+                        dict(r=b, h=h, d=d, inverse=False, matrix=True),
+                        qr,
+                        query,
+                    )
+                floating_attention(
+                    plan,
+                    params,
+                    query,
+                    kc,
+                    vc,
+                    ks,
+                    vs,
+                    mixed,
+                    row_positions,
+                    row_active,
+                )
+                if kv_dtype == "sealkv":
+                    unrotated = scratch(p + "attended_rht", c)
+                    plan(
+                        "rht",
+                        dict(r=b, h=h, d=d, inverse=True, matrix=False),
+                        mixed,
+                        unrotated,
+                    )
+                    mixed = unrotated
             mixed = linear(p + "operator_output", mixed, p + "attn_output.weight", c, c)
         hidden = residual(p + "residual", hidden, mixed)
         normalized = norm(p + "ffn_normalized", hidden, p + "ffn_norm.weight")
