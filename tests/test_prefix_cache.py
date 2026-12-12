@@ -296,6 +296,49 @@ def test_benchmark_separates_prefill_decode_and_end_to_end_rates():
     assert metrics["throughput_tokens_per_second"] == pytest.approx(2 / 0.6)
 
 
+def test_benchmark_separates_prefill_decode_and_end_to_end_rates():
+    from akas.benchmarking.cache import request_metrics
+    from akas.requests import Request
+
+    request = Request([1, 2, 3], 2)
+    request.submitted_at = 10.0
+    request.admitted_at = 10.1
+    request.first_token_at = 10.4
+    request.finished_at = 10.6
+    request.output = [4, 5]
+    metrics = request_metrics(request, computed_tokens=3)
+    assert metrics["prefill_seconds"] == pytest.approx(0.3)
+    assert metrics["prefill_tokens_per_second"] == pytest.approx(10.0)
+    assert metrics["decode_seconds"] == pytest.approx(0.2)
+    assert metrics["decode_tokens_per_second"] == pytest.approx(5.0)
+    assert metrics["throughput_tokens_per_second"] == pytest.approx(2 / 0.6)
+
+
+def test_record_accepts_tier_annotated_metrics(tmp_path):
+    from akas.benchmarking.cache import record
+
+    metrics = dict(
+        tier="gpu",
+        prompt_tokens=2,
+        completion_tokens=1,
+        prompt_tokens_computed=0,
+        cached_tokens=2,
+        restored_bytes=0,
+        queue_seconds=0.1,
+        prefill_seconds=0.0,
+        prefill_tokens_per_second=0.0,
+        ttft_seconds=0.1,
+        decode_seconds=0.1,
+        decode_tokens_per_second=0.0,
+        total_seconds=0.2,
+        throughput_tokens_per_second=5.0,
+        peak_gpu_bytes=0,
+        peak_host_rss_bytes=0,
+    )
+    recorder = record(tmp_path, {"protocol": "cache-tier-v1"}, {"gpu": metrics})
+    assert recorder.record["status"] == "passed"
+
+
 def test_multiturn_restores_turn_boundary_and_prefills_only_suffix():
     model = FakeExecutor()
     engine = Engine(

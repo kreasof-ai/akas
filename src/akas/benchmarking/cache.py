@@ -186,6 +186,9 @@ def record(history, metadata, results, *, dependency_sources=None, change=None):
     )
     rows = []
     for tier, metrics in results.items():
+        row = {
+            key: value for key, value in metrics.items() if key != "tier"
+        }
         rows.append(
             dict(
                 case=dict(
@@ -197,7 +200,7 @@ def record(history, metadata, results, *, dependency_sources=None, change=None):
                 ),
                 status="ok",
                 tier=tier,
-                **metrics,
+                **row,
             )
         )
     report = dict(

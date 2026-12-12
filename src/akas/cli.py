@@ -512,8 +512,10 @@ def _cache_benchmark(args):
                 with Engine(
                     model,
                     config=EngineConfig(
-                        prefill_chunk=min(128, max(lengths)),
+                        prefill_chunk=max(lengths),
                         prefill_requests=1,
+                        prefill_token_budget=max(lengths),
+                        prefill_priority=True,
                     ),
                     cache=cache,
                 ) as engine:
@@ -523,10 +525,8 @@ def _cache_benchmark(args):
     for length in lengths:
         prompt = [(index * 7 + 1) % 1000 for index in range(length)]
         tiers = {
-            "cold": engine_for("cold"),
-            "gpu": engine_for("gpu"),
-            "ram": engine_for("ram"),
-            "ssd": engine_for("ssd"),
+            tier: partial(engine_for, tier)
+            for tier in ("cold", "gpu", "ram", "ssd")
         }
         measured = compare_tiers(
             tiers,

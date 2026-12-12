@@ -2,9 +2,9 @@
   "schema": "akas.cache-workload.v1",
   "id": "multi-turn-cache-v1",
   "description": "Repeated prompt and multi-turn continuation with cold, GPU-resident, RAM-restored, and SSD-restored requests.",
-  "prompt_tokens": [256, 2048],
-  "output_tokens": 32,
-  "turns": 3,
+  "prompt_tokens": [2048],
+  "output_tokens": 64,
+  "turns": 2,
   "tiers": ["cold", "gpu", "ram", "ssd"],
   "cache": {
     "gpu_slots": 2,

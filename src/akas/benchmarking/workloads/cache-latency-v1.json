@@ -1,0 +1,29 @@
+{
+  "schema": "akas.cache-workload.v1",
+  "id": "cache-latency-v1",
+  "description": "Repeated 2048-token prompts with 128 generated tokens for cold, GPU-resident, RAM-restored, and SSD-restored request latency.",
+  "prompt_tokens": [2048],
+  "output_tokens": 128,
+  "turns": 1,
+  "tiers": ["cold", "gpu", "ram", "ssd"],
+  "cache": {
+    "gpu_slots": 2,
+    "ram_bytes": 8589934592,
+    "ssd_bytes": 68719476736,
+    "policy": "value"
+  },
+  "timing": "Owner-thread scheduler wall time after an untimed setup request; TTFT includes admission and restore, decode starts at the first emitted token.",
+  "metrics": [
+    "prompt_tokens_computed",
+    "restored_bytes",
+    "queue_seconds",
+    "prefill_seconds",
+    "prefill_tokens_per_second",
+    "ttft_seconds",
+    "decode_seconds",
+    "decode_tokens_per_second",
+    "throughput_tokens_per_second",
+    "peak_gpu_bytes",
+    "peak_host_rss_bytes"
+  ]
+}
