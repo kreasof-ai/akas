@@ -83,15 +83,27 @@ def request_metrics(request, *, cache=None, computed_tokens=0, started=None):
         raise ValueError("request did not produce tokens")
     start = request.submitted_at if started is None else started
     restored = 0 if cache is None else int(cache.stats.get("restored_bytes", 0))
+    admitted = request.admitted_at or start
+    prefill_seconds = max(0.0, first - admitted)
+    decode_tokens = max(0, len(request.output) - 1)
     return dict(
         prompt_tokens=len(request.prompt),
         completion_tokens=len(request.output),
         prompt_tokens_computed=int(computed_tokens),
         cached_tokens=int(request.cached_tokens),
         restored_bytes=restored,
-        queue_seconds=max(0.0, (request.admitted_at or start) - start),
+        queue_seconds=max(0.0, admitted - start),
+        prefill_seconds=prefill_seconds,
+        prefill_tokens_per_second=(
+            int(computed_tokens) / prefill_seconds
+            if computed_tokens and prefill_seconds > 0
+            else 0.0
+        ),
         ttft_seconds=max(0.0, first - start),
         decode_seconds=max(0.0, finished - first),
+        decode_tokens_per_second=(
+            decode_tokens / (finished - first) if finished > first else 0.0
+        ),
         total_seconds=max(0.0, finished - start),
         throughput_tokens_per_second=(
             len(request.output) / (finished - start) if finished > start else 0.0

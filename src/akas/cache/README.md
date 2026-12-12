@@ -66,6 +66,6 @@ synchronous-loader stability check.
 
 `akas cache-bench` uses the versioned `multi-turn-cache-v1` workload and records
 through `Recorder`. It reports prompt tokens actually computed, cached/restored
-bytes, queue delay, TTFT, decode time, throughput, and peak GPU/host memory for
-cold, GPU-resident, RAM-restored, and SSD-restored requests, including the
-multi-turn continuation.
+bytes, queue delay, TTFT, prefill tokens/s, decode tokens/s, end-to-end output
+throughput, and peak GPU/host memory for cold, GPU-resident, RAM-restored, and
+SSD-restored requests, including the multi-turn continuation.

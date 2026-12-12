@@ -17,8 +17,11 @@
     "prompt_tokens_computed",
     "restored_bytes",
     "queue_seconds",
+    "prefill_seconds",
+    "prefill_tokens_per_second",
     "ttft_seconds",
     "decode_seconds",
+    "decode_tokens_per_second",
     "throughput_tokens_per_second",
     "peak_gpu_bytes",
     "peak_host_rss_bytes"
