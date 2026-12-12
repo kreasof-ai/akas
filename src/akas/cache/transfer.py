@@ -40,6 +40,47 @@ def read_region(device, buffer, offset, nbytes):
     return _storage_bytes(buffer)[offset : offset + nbytes]
 
 
+def copy_region(device, source, source_offset, destination, destination_offset, nbytes):
+    """Copy one byte range, using device-to-device DMA when available."""
+    if source_offset < 0 or destination_offset < 0 or nbytes < 0:
+        raise ValueError("invalid checkpoint region")
+    if (
+        source_offset + nbytes > _buffer_nbytes(source)
+        or destination_offset + nbytes > _buffer_nbytes(destination)
+    ):
+        raise ValueError("checkpoint region exceeds its state buffer")
+    if device.info.get("provider") == "cuda":
+        device.driver.call(
+            "cuMemcpyDtoDAsync_v2",
+            destination.pointer + destination_offset,
+            source.pointer + source_offset,
+            nbytes,
+            device.stream,
+        )
+        device.synchronize()
+        return
+    data = read_region(device, source, source_offset, nbytes)
+    write_region(device, destination, destination_offset, data)
+
+
+def copy_slot(executor, source, destination, layout):
+    """Copy a complete slot while keeping both slots' lifecycle unchanged."""
+    if not 0 <= source < executor.capacity or not 0 <= destination < executor.capacity:
+        raise ValueError("invalid checkpoint slot")
+    for block in layout.blocks:
+        source_buffer = executor.batches.states[block.name]
+        destination_buffer = executor.batches.states[block.name]
+        copy_region(
+            executor.device,
+            source_buffer,
+            source * block.nbytes,
+            destination_buffer,
+            destination * block.nbytes,
+            block.nbytes,
+        )
+    executor.positions[destination] = executor.positions[source]
+
+
 def write_region(device, buffer, offset, data):
     """Write a contiguous byte range into a device buffer."""
     if isinstance(data, (bytes, bytearray, memoryview)):

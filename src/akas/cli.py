@@ -457,6 +457,8 @@ def _benchmark(args):
 
 def _cache_benchmark(args):
     from contextlib import contextmanager
+    import tempfile
+    from uuid import uuid4
 
     from akas.benchmarking.cache import compare_tiers, load_workload, record
 
@@ -475,6 +477,11 @@ def _cache_benchmark(args):
     options = dict(args.config)
     if args.context is not None:
         options["context"] = args.context
+    ssd_root = (
+        Path(args.ssd_path)
+        if args.ssd_path is not None
+        else Path(tempfile.mkdtemp(prefix="akas-cache-bench-"))
+    )
 
     @contextmanager
     def engine_for(tier):
@@ -493,12 +500,10 @@ def _cache_benchmark(args):
         elif tier == "ram":
             cache = CacheConfig(gpu_slots=0, ram_bytes=args.ram_bytes)
         elif tier == "ssd":
-            if args.ssd_path is None:
-                raise ValueError("SSD tier requires --ssd-path")
             cache = CacheConfig(
                 gpu_slots=0,
                 ram_bytes=0,
-                ssd_path=str(args.ssd_path),
+                ssd_path=str(ssd_root / uuid4().hex),
                 ssd_bytes=args.ssd_bytes,
             )
         with tensor.Device(
@@ -548,6 +553,7 @@ def _cache_benchmark(args):
         workload=workload["id"],
         prompt_tokens=lengths,
         output_tokens=output_tokens,
+        ssd_root=str(ssd_root),
         revision=revision(),
         timing=workload["timing"],
     )

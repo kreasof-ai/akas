@@ -520,37 +520,12 @@ class CacheManager:
                 return None
         if not executor.has_free_slot():
             return None
-        reclaimed = False
-        try:
-            self._reclaim(executor, slot, entry.generation)
-            reclaimed = True
-            state = executor.export_state(slot, self.layout)
-            entry.generation = self._retain(executor, slot)
-            reclaimed = False
-        except (OSError, RuntimeError, ValueError, KeyError):
-            if reclaimed:
-                try:
-                    entry.generation = self._retain(executor, slot)
-                except (OSError, RuntimeError, ValueError, KeyError):
-                    pass
-            return None
-        checkpoint = make_checkpoint(
-            namespace=self.namespace,
-            model=self.model,
-            layout=self.layout,
-            tokens=entry.tokens,
-            position=entry.position,
-            next_token=entry.next_token,
-            kind=entry.key.kind,
-            state=state,
-            value=float(entry.position),
-            created_at=time.time(),
-            auxiliary=entry.auxiliary,
-        )
         try:
             destination = self.owner.admit()
-            executor.restore_state(destination, checkpoint)
-            self._restore_auxiliary(destination, checkpoint.auxiliary)
+            from akas.cache.transfer import copy_slot
+
+            copy_slot(executor, slot, destination, self.layout)
+            self._restore_auxiliary(destination, entry.auxiliary)
         except (OSError, RuntimeError, ValueError, KeyError):
             try:
                 self._release(executor, destination)
