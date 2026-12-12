@@ -1,0 +1,98 @@
+diff --git a/src/akas/cache/manager.py b/src/akas/cache/manager.py
+index 1a896f5e..68431b82 100644
+--- a/src/akas/cache/manager.py
++++ b/src/akas/cache/manager.py
+@@ -520,37 +520,12 @@ class CacheManager:
+                 return None
+         if not executor.has_free_slot():
+             return None
+-        reclaimed = False
+-        try:
+-            self._reclaim(executor, slot, entry.generation)
+-            reclaimed = True
+-            state = executor.export_state(slot, self.layout)
+-            entry.generation = self._retain(executor, slot)
+-            reclaimed = False
+-        except (OSError, RuntimeError, ValueError, KeyError):
+-            if reclaimed:
+-                try:
+-                    entry.generation = self._retain(executor, slot)
+-                except (OSError, RuntimeError, ValueError, KeyError):
+-                    pass
+-            return None
+-        checkpoint = make_checkpoint(
+-            namespace=self.namespace,
+-            model=self.model,
+-            layout=self.layout,
+-            tokens=entry.tokens,
+-            position=entry.position,
+-            next_token=entry.next_token,
+-            kind=entry.key.kind,
+-            state=state,
+-            value=float(entry.position),
+-            created_at=time.time(),
+-            auxiliary=entry.auxiliary,
+-        )
+         try:
+             destination = self.owner.admit()
+-            executor.restore_state(destination, checkpoint)
+-            self._restore_auxiliary(destination, checkpoint.auxiliary)
++            from akas.cache.transfer import copy_slot
++
++            copy_slot(executor, slot, destination, self.layout)
++            self._restore_auxiliary(destination, entry.auxiliary)
+         except (OSError, RuntimeError, ValueError, KeyError):
+             try:
+                 self._release(executor, destination)
+diff --git a/src/akas/cache/transfer.py b/src/akas/cache/transfer.py
+index bb53171f..0a3ed770 100644
+--- a/src/akas/cache/transfer.py
++++ b/src/akas/cache/transfer.py
+@@ -40,6 +40,47 @@ def read_region(device, buffer, offset, nbytes):
+     return _storage_bytes(buffer)[offset : offset + nbytes]
+ 
+ 
++def copy_region(device, source, source_offset, destination, destination_offset, nbytes):
++    """Copy one byte range, using device-to-device DMA when available."""
++    if source_offset < 0 or destination_offset < 0 or nbytes < 0:
++        raise ValueError("invalid checkpoint region")
++    if (
++        source_offset + nbytes > _buffer_nbytes(source)
++        or destination_offset + nbytes > _buffer_nbytes(destination)
++    ):
++        raise ValueError("checkpoint region exceeds its state buffer")
++    if device.info.get("provider") == "cuda":
++        device.driver.call(
++            "cuMemcpyDtoDAsync_v2",
++            destination.pointer + destination_offset,
++            source.pointer + source_offset,
++            nbytes,
++            device.stream,
++        )
++        device.synchronize()
++        return
++    data = read_region(device, source, source_offset, nbytes)
++    write_region(device, destination, destination_offset, data)
++
++
++def copy_slot(executor, source, destination, layout):
++    """Copy a complete slot while keeping both slots' lifecycle unchanged."""
++    if not 0 <= source < executor.capacity or not 0 <= destination < executor.capacity:
++        raise ValueError("invalid checkpoint slot")
++    for block in layout.blocks:
++        source_buffer = executor.batches.states[block.name]
++        destination_buffer = executor.batches.states[block.name]
++        copy_region(
++            executor.device,
++            source_buffer,
++            source * block.nbytes,
++            destination_buffer,
++            destination * block.nbytes,
++            block.nbytes,
++        )
++    executor.positions[destination] = executor.positions[source]
++
++
+ def write_region(device, buffer, offset, data):
+     """Write a contiguous byte range into a device buffer."""
+     if isinstance(data, (bytes, bytearray, memoryview)):

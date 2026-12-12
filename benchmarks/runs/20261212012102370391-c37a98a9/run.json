@@ -1,13 +1,13 @@
 {
   "schema": "akas.benchmark-run.v1",
-  "id": "20261212011214137820-972a66d0",
-  "started_at": "2026-12-12T01:12:14.137820Z",
-  "completed_at": "2026-12-12T01:12:15.186662Z",
+  "id": "20261212012102370391-c37a98a9",
+  "started_at": "2026-12-12T01:21:02.370391Z",
+  "completed_at": "2026-12-12T01:21:03.414613Z",
   "status": "passed",
   "source": {
-    "revision": "75f9f2f3a0690ed672c62975c33d5123c0cc2e85",
+    "revision": "ed4b7bcea32e9893973ecdcee2fa802c1605ed1e",
     "dirty": true,
-    "tree_sha256": "b78a37ac918734b8d71f86b5584ee346577c78b43e981ce64e8ada480e1b23fd",
+    "tree_sha256": "1b077f08d9e18cdae49d6a368a2c42262fd0edcbd28678331f3b3303049cb7be",
     "files": {
       "MANIFEST.in": "8afdb8a7eb227704fa0b2cb64afa1ca9866eff4ba997350d7f9512760c47198d",
       "examples/graphs/residual/config.py": "62db23515fac60c8331c3de4f7029e301eb6a97d887b7ec8c082360a5cbdccd2",
@@ -72,8 +72,8 @@
       "src/akas/cache/checkpoint.py": "09bf85b0e8e3873acb068a9b680a07cdba7f41af75250de7b0b4a70828397670",
       "src/akas/cache/cost.py": "5840fccbb7822365d5a576674854a3a82ceecbdfd14695dc6f31f3836b85aaa0",
       "src/akas/cache/index.py": "ed0053348efaf7d56794e95e569427bb9e94984544b0a1faa07af68923104847",
-      "src/akas/cache/manager.py": "3d0767121d70174e5a84a9af74cafceccb079a720c4122ffcc82589990bfec77",
-      "src/akas/cache/transfer.py": "36d33ec4b62eac2178c92c257efe0633d45db653ec19707cbce6cd13d1d9c9f3",
+      "src/akas/cache/manager.py": "24d4905e908e0cd7399c5973fd66e5ce8798919e3cbbeee6f565f1c1a0334206",
+      "src/akas/cache/transfer.py": "314d005087da42e8b1a9e4fdde2cd6c3df1279dea1920297104d4f1f53ae84c9",
       "src/akas/checkpoints/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "src/akas/checkpoints/gguf.py": "f53b4ba96bc8065211e5f4cb2709dfe63d9e2cf06c5de58068582755f59ac990",
       "src/akas/checkpoints/identity.py": "051cf1be028eca29389025bfbf298d2ba12fbcb900bf677c62fe378e6c435621",
@@ -778,7 +778,7 @@
       "tools/vulkan_tune.py": "7851139ff0aadc9b95e25468b78c51ec67f1d2869bf625a0b8971920967be266",
       "uv.lock": "bbde4f9ad7b3577d28a9ac20ecd6b04d26ffb055733070391992c187e914e041"
     },
-    "captured_at": "2026-12-12T01:12:14.137820Z",
+    "captured_at": "2026-12-12T01:21:02.370391Z",
     "changed_during_run": false
   },
   "metadata": {
@@ -796,7 +796,7 @@
       2048
     ],
     "output_tokens": 128,
-    "revision": "75f9f2f3a0690ed672c62975c33d5123c0cc2e85",
+    "revision": "ed4b7bcea32e9893973ecdcee2fa802c1605ed1e",
     "timing": "Owner-thread scheduler wall time after an untimed setup request; TTFT includes admission and restore, decode starts at the first emitted token."
   },
   "change": {
@@ -994,16 +994,16 @@
       "prompt_tokens_computed": 2048,
       "cached_tokens": 0,
       "restored_bytes": 0,
-      "queue_seconds": 0.0005123300070408732,
-      "prefill_seconds": 0.08930880299885757,
-      "prefill_tokens_per_second": 22931.67001718966,
-      "ttft_seconds": 0.08982113300589845,
-      "decode_seconds": 0.9705180239980109,
-      "decode_tokens_per_second": 130.85795097017208,
-      "total_seconds": 1.0603391570039093,
-      "throughput_tokens_per_second": 120.71609272798749,
+      "queue_seconds": 0.0006951249961275607,
+      "prefill_seconds": 0.08963818800111767,
+      "prefill_tokens_per_second": 22847.40517037743,
+      "ttft_seconds": 0.09033331299724523,
+      "decode_seconds": 0.9726850989973173,
+      "decode_tokens_per_second": 130.56640852308388,
+      "total_seconds": 1.0630184119945625,
+      "throughput_tokens_per_second": 120.41183723227434,
       "peak_gpu_bytes": 36047602548,
-      "peak_host_rss_bytes": 3500953600,
+      "peak_host_rss_bytes": 3508682752,
       "cache_ram_bytes": 0,
       "cache_ssd_bytes": 0,
       "output_ids": [
@@ -1153,16 +1153,16 @@
       "prompt_tokens_computed": 0,
       "cached_tokens": 2048,
       "restored_bytes": 0,
-      "queue_seconds": 0.011718761001247913,
-      "prefill_seconds": 8.810005965642631e-06,
+      "queue_seconds": 0.0025008829979924485,
+      "prefill_seconds": 6.909001967869699e-06,
       "prefill_tokens_per_second": 0.0,
-      "ttft_seconds": 0.011727571007213555,
-      "decode_seconds": 0.9720232499967096,
-      "decode_tokens_per_second": 130.65531097165618,
-      "total_seconds": 0.9837508210039232,
-      "throughput_tokens_per_second": 130.11424973386582,
+      "ttft_seconds": 0.002507791999960318,
+      "decode_seconds": 0.9764915129926521,
+      "decode_tokens_per_second": 130.05745396678697,
+      "total_seconds": 0.9789993049926125,
+      "throughput_tokens_per_second": 130.74575165399725,
       "peak_gpu_bytes": 36050010580,
-      "peak_host_rss_bytes": 3726426112,
+      "peak_host_rss_bytes": 3727441920,
       "cache_ram_bytes": 0,
       "cache_ssd_bytes": 0,
       "output_ids": [
@@ -1312,16 +1312,16 @@
       "prompt_tokens_computed": 0,
       "cached_tokens": 2048,
       "restored_bytes": 19423236,
-      "queue_seconds": 0.006107045992393978,
-      "prefill_seconds": 9.709998266771436e-06,
+      "queue_seconds": 0.006294308012002148,
+      "prefill_seconds": 7.929993444122374e-06,
       "prefill_tokens_per_second": 0.0,
-      "ttft_seconds": 0.006116755990660749,
-      "decode_seconds": 0.9748652429989306,
-      "decode_tokens_per_second": 130.27441578419194,
-      "total_seconds": 0.9809819989895914,
-      "throughput_tokens_per_second": 130.48149724647305,
+      "ttft_seconds": 0.00630223800544627,
+      "decode_seconds": 0.9741562300041551,
+      "decode_tokens_per_second": 130.36923245818414,
+      "total_seconds": 0.9804584680096013,
+      "throughput_tokens_per_second": 130.55116986224706,
       "peak_gpu_bytes": 36050010580,
-      "peak_host_rss_bytes": 3762180096,
+      "peak_host_rss_bytes": 3759345664,
       "cache_ram_bytes": 38846980,
       "cache_ssd_bytes": 0,
       "output_ids": [
@@ -1471,16 +1471,16 @@
       "prompt_tokens_computed": 0,
       "cached_tokens": 2048,
       "restored_bytes": 19423236,
-      "queue_seconds": 0.010163420010940172,
-      "prefill_seconds": 8.129994967021048e-06,
+      "queue_seconds": 0.00898287798918318,
+      "prefill_seconds": 6.980000762268901e-06,
       "prefill_tokens_per_second": 0.0,
-      "ttft_seconds": 0.010171550005907193,
-      "decode_seconds": 0.9774126019910909,
-      "decode_tokens_per_second": 129.93489110053198,
-      "total_seconds": 0.9875841519969981,
-      "throughput_tokens_per_second": 129.6092082291627,
+      "ttft_seconds": 0.008989857989945449,
+      "decode_seconds": 0.9723107930039987,
+      "decode_tokens_per_second": 130.6166720700772,
+      "total_seconds": 0.9813006509939441,
+      "throughput_tokens_per_second": 130.4391267552414,
       "peak_gpu_bytes": 32473350144,
-      "peak_host_rss_bytes": 3790012416,
+      "peak_host_rss_bytes": 3794796544,
       "cache_ram_bytes": 0,
       "cache_ssd_bytes": 38867750,
       "output_ids": [
@@ -1620,18 +1620,18 @@
   "artifacts": [
     {
       "path": "source.tar.gz",
-      "sha256": "7b78fe06be790b3f857121e747cf6d71f076c9f07669f4b7e984792e2e1be1e1",
-      "bytes": 1548527
+      "sha256": "d2833b33082c0a4636b91c53e5e8576136195ab498f0f41e1bcdf99b90b1bb2f",
+      "bytes": 1548670
     },
     {
       "path": "source.patch",
-      "sha256": "968e3c810cae3bb70831170b15daf464fca705971e6207382ad2e786587a6644",
-      "bytes": 4628
+      "sha256": "c0f3a2fe6fbbb65cfb54d492a423d7229e832e3d146c41895beb02b7b0914d34",
+      "bytes": 4012
     },
     {
       "path": "report.json",
-      "sha256": "ec86ab06fa939b0468cce45692d807c726938eb8a9eb68c9f598352db185ae37",
-      "bytes": 11088
+      "sha256": "e0f05077812bed675f39944895cd076445e8a24ee622d30ae9fdfc6aad06cbe0",
+      "bytes": 11086
     }
   ],
   "dependency_sources": {}
