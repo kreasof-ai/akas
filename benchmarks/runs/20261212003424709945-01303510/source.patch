@@ -1,0 +1,796 @@
+diff --git a/src/akas/cli.py b/src/akas/cli.py
+index befc7df4..5e6dd644 100644
+--- a/src/akas/cli.py
++++ b/src/akas/cli.py
+@@ -111,6 +111,26 @@ def main():
+     _benchmark_arguments(
+         commands.add_parser("bench", help="native prefill/decode performance matrix")
+     )
++    cache = commands.add_parser(
++        "cache-bench", help="cold, GPU-resident, RAM-restored and SSD-restored requests"
++    )
++    cache.add_argument("--definition", required=True, type=_factory)
++    cache.add_argument("--checkpoint", required=True, type=Path)
++    cache.add_argument("--bundle", required=True, type=Path)
++    cache.add_argument("--workload", type=Path)
++    cache.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
++    cache.add_argument("--device", type=int, default=0)
++    cache.add_argument("--config", type=_settings, default={})
++    cache.add_argument("--context", type=int)
++    cache.add_argument("--max-tokens", type=int)
++    cache.add_argument("--prompt-tokens", type=int, action="append")
++    cache.add_argument("--ram-bytes", type=int, default=8 * 1024**3)
++    cache.add_argument("--ssd-bytes", type=int, default=64 * 1024**3)
++    cache.add_argument("--ssd-path", type=Path)
++    cache.add_argument("--history", type=Path, default=Path("benchmarks"))
++    cache.add_argument("--no-history", dest="history", action="store_const", const=None)
++    cache.add_argument("--tensor-source", type=Path)
++    cache.set_defaults(run=_cache_benchmark)
+     from akas.benchmarking.history import arguments as history_arguments
+ 
+     history_arguments(
+@@ -435,6 +455,117 @@ def _benchmark(args):
+             recorder.update(report, final=True, status=outcome)
+ 
+ 
++def _cache_benchmark(args):
++    from contextlib import contextmanager
++
++    from akas.benchmarking.cache import compare_tiers, load_workload, record
++
++    workload = (
++        load_workload(args.workload)
++        if args.workload is not None
++        else load_workload(
++            Path(__file__).resolve().parents[1]
++            / "benchmarking/workloads/multi-turn-cache-v1.json"
++        )
++    )
++    lengths = args.prompt_tokens or workload["prompt_tokens"]
++    output_tokens = args.max_tokens or workload["output_tokens"]
++    if any(type(n) is not int or n < 1 for n in lengths) or output_tokens < 1:
++        raise ValueError("cache benchmark sizes must be positive integers")
++    options = dict(args.config)
++    if args.context is not None:
++        options["context"] = args.context
++
++    @contextmanager
++    def engine_for(tier):
++        import tensor
++        from akas import Engine, EngineConfig
++        from akas.cache import CacheConfig
++
++        cache = None
++        if tier == "gpu":
++            cache = CacheConfig(
++                gpu_slots=int(
++                    workload.get("cache", {}).get("gpu_slots", 2)
++                ),
++                ram_bytes=0,
++            )
++        elif tier == "ram":
++            cache = CacheConfig(gpu_slots=0, ram_bytes=args.ram_bytes)
++        elif tier == "ssd":
++            if args.ssd_path is None:
++                raise ValueError("SSD tier requires --ssd-path")
++            cache = CacheConfig(
++                gpu_slots=0,
++                ram_bytes=0,
++                ssd_path=str(args.ssd_path),
++                ssd_bytes=args.ssd_bytes,
++            )
++        with tensor.Device(
++            args.device,
++            provider=args.provider,
++            max_buffer_size=args.config.get("max_buffer_size"),
++        ) as device:
++            with args.definition(
++                args.checkpoint, args.bundle, device, **options
++            ) as model:
++                with Engine(
++                    model,
++                    config=EngineConfig(
++                        prefill_chunk=min(128, max(lengths)),
++                        prefill_requests=1,
++                    ),
++                    cache=cache,
++                ) as engine:
++                    yield engine
++
++    results = {}
++    for length in lengths:
++        prompt = [(index * 7 + 1) % 1000 for index in range(length)]
++        tiers = {
++            "cold": engine_for("cold"),
++            "gpu": engine_for("gpu"),
++            "ram": engine_for("ram"),
++            "ssd": engine_for("ssd"),
++        }
++        measured = compare_tiers(
++            tiers,
++            prompt,
++            max_tokens=output_tokens,
++            warmup=True,
++            turns=int(workload.get("turns", 1)),
++        )
++        for tier, metrics in measured.items():
++            results[f"{tier}-p{length}"] = metrics
++    metadata = dict(
++        runtime="akas",
++        protocol="cache-tier-v1",
++        definition=args.definition.__module__ + ":" + args.definition.__name__,
++        checkpoint=str(args.checkpoint.resolve()),
++        checkpoint_sha256=checkpoint_digest(args.checkpoint),
++        provider=args.provider,
++        device=dict(ordinal=args.device),
++        workload=workload["id"],
++        prompt_tokens=lengths,
++        output_tokens=output_tokens,
++        revision=revision(),
++        timing=workload["timing"],
++    )
++    if args.history is not None:
++        sources = None
++        if args.tensor_source is not None:
++            sources = {"tensor": args.tensor_source}
++        recorder = record(
++            args.history,
++            metadata,
++            results,
++            dependency_sources=sources,
++            change="automatic prefix cache tier comparison",
++        )
++        print("RUN", recorder.id)
++    print(json.dumps(results, indent=2, sort_keys=True))
++
++
+ def _benchmark_run(args, *, start, measured, program):
+     import tensor
+ 
+diff --git a/src/akas/config.py b/src/akas/config.py
+index 42bb8603..1d1439f8 100644
+--- a/src/akas/config.py
++++ b/src/akas/config.py
+@@ -9,6 +9,9 @@ class EngineConfig:
+     prefill_requests: int = 32
+     prefill_token_budget: int | None = None
+     decode_prefill_token_budget: int | None = None
++    # Automatic per-request checkpoint reuse/offload. None preserves the
++    # historical empty-cache behavior.
++    cache: object = None
+     # Burst workloads should finish the admitted prefill wave before decoding
+     # resumes; first-token delivery is held to the same barrier so early
+     # requests do not report the rest of the wave as decode latency.
+diff --git a/src/akas/engine.py b/src/akas/engine.py
+index 4712728a..8769fc4e 100644
+--- a/src/akas/engine.py
++++ b/src/akas/engine.py
+@@ -2,6 +2,7 @@
+ 
+ from collections import deque
+ from threading import get_ident
++
+ from akas.config import EngineConfig
+ from akas.requests import Request
+ from akas.scheduling.scheduler import Scheduler
+@@ -15,12 +16,14 @@ class Engine:
+     capability, so independent handles do not imply native batching.
+     """
+ 
+-    def __init__(self, model, *, config=None, publish=None):
++    def __init__(self, model, *, config=None, publish=None, cache=None):
+         self.thread = get_ident()
+         self.model = model
+         self.config = config or EngineConfig()
+         self.events = deque()
+         self.closed = False
++        selected = cache if cache is not None else self.config.cache
++        self.cache = self._build_cache(selected) if selected is not None else None
+         self.scheduler = Scheduler(
+             model,
+             publish if publish is not None else self.events.extend,
+@@ -29,8 +32,23 @@ class Engine:
+             prefill_token_budget=self.config.prefill_token_budget,
+             decode_prefill_token_budget=self.config.decode_prefill_token_budget,
+             prefill_priority=self.config.prefill_priority,
++            lifecycle=self if self.cache is not None else None,
+         )
+ 
++    def _build_cache(self, selected):
++        from akas.cache.manager import CacheManager
++
++        if isinstance(selected, CacheManager):
++            return selected
++        if not hasattr(selected, "build"):
++            raise TypeError("cache must be a CacheConfig or CacheManager")
++        executor = self.model
++        if not hasattr(executor, "export_state"):
++            executor = getattr(self.model, "target", None)
++        if executor is None or not hasattr(executor, "export_state"):
++            raise TypeError("cache requires an executor with per-slot state export")
++        return selected.build(executor, owner=self.model)
++
+     @classmethod
+     def from_checkpoint(
+         cls,
+@@ -42,17 +60,36 @@ class Engine:
+         adapter=None,
+         config=None,
+         publish=None,
++        cache=None,
+         **options,
+     ):
+         """Load caller-selected resources and optionally adapt their request API."""
+         model = definition(checkpoint, bundle, device, **options)
+         try:
+             scheduled = model if adapter is None else adapter(model)
+-            return cls(scheduled, config=config, publish=publish)
++            return cls(scheduled, config=config, publish=publish, cache=cache)
+         except BaseException:
+             model.close()
+             raise
+ 
++    def admit_request(self, request):
++        if self.cache is None:
++            request.slot = self.model.admit()
++            request.offset = 0
++            return request.slot, None
++        return self.cache.admit_request(request)
++
++    def checkpoint_request(self, request, token):
++        if self.cache is not None:
++            self.cache.checkpoint_request(request, token)
++
++    def finish_request(self, request, *, cancelled=False):
++        if self.cache is None:
++            if request.slot is not None:
++                self.model.release(request.slot)
++            return
++        self.cache.finish_request(request, cancelled=cancelled)
++
+     def submit(self, prompt, *, max_tokens):
+         prompt = list(prompt)
+         if not prompt or any(
+@@ -94,18 +131,27 @@ class Engine:
+             return
+         self.scheduler.stopped.set()
+         try:
+-            for request in (*self.scheduler.prefilling, *self.scheduler.decoding):
++            for request in (
++                *self.scheduler.prefilling,
++                *self.scheduler.decoding,
++                *(request for request, _ in self.scheduler.ready),
++            ):
+                 if request.slot is not None:
+                     self.scheduler._finish(request, cancelled=True)
+             self.scheduler.prefilling.clear()
+             self.scheduler.decoding.clear()
++            self.scheduler.ready.clear()
+             self.scheduler.pending.clear()
+         finally:
+-            self.model.close()
+-            self.closed = True
++            try:
++                if self.cache is not None:
++                    self.cache.close()
++            finally:
++                self.model.close()
++                self.closed = True
+ 
+     def __enter__(self):
+         return self
+ 
+     def __exit__(self, *error):
+-        self.close()
++        self.close()
+\ No newline at end of file
+diff --git a/src/akas/execution/executor.py b/src/akas/execution/executor.py
+index 6513312c..5240b9aa 100644
+--- a/src/akas/execution/executor.py
++++ b/src/akas/execution/executor.py
+@@ -93,8 +93,8 @@ class Executor(DeviceOwner):
+ 
+     def admit(self):
+         self._check()
+-        free = np.flatnonzero(~self.occupied)
+-        if not free.size:
++        free = self.state.free_slots()
++        if not free:
+             raise ValueError("request capacity exhausted")
+         return self.admit_at(int(free[0]))
+ 
+@@ -102,6 +102,55 @@ class Executor(DeviceOwner):
+         self._check()
+         return self.state.reserve(slot, reset=self._admit_slot)
+ 
++    def has_free_slot(self):
++        self._check()
++        return bool(self.state.free_slots())
++
++    def retain(self, slot):
++        """Keep a completed slot's state as a GPU-resident cache entry."""
++        self._check()
++        self._slot(slot)
++        return self.state.retain(slot)
++
++    def reclaim(self, slot, generation):
++        """Reuse a retained slot without touching its preserved state."""
++        self._check()
++        return self.state.reclaim(slot, generation)
++
++    def discard_retained(self, slot, generation):
++        """Evict a retained GPU slot and reset its state."""
++        self._check()
++        self.state.discard_retained(
++            slot, generation, release=self._release_slot
++        )
++
++    def export_state(self, slot, layout):
++        """Read one committed slot into raw per-buffer storage bytes."""
++        self._check()
++        self._slot(slot)
++        if slot in self.pending:
++            raise ValueError("cannot export uncommitted verification state")
++        self._materialize([slot])
++        from akas.cache.transfer import export_slot
++
++        return export_slot(self, layout, slot)
++
++    def restore_state(self, slot, checkpoint):
++        """Install a checkpoint into a freshly admitted slot."""
++        self._check()
++        self._slot(slot)
++        if slot in self.pending:
++            raise ValueError("cannot restore over uncommitted verification state")
++        from akas.cache.checkpoint import StateLayout
++        from akas.cache.transfer import restore_slot
++
++        layout = StateLayout.from_executor(self)
++        if layout.digest() != checkpoint.manifest["layout"]["digest"]:
++            raise ValueError("checkpoint state layout differs from this executor")
++        restore_slot(self, layout, slot, checkpoint.payload)
++        self.positions[slot] = checkpoint.position
++        self._synchronize()
++
+     def release(self, slot):
+         self._check()
+         self.state.free(slot, release=self._release_slot)
+diff --git a/src/akas/execution/state.py b/src/akas/execution/state.py
+index c9e2abe2..90b2603f 100644
+--- a/src/akas/execution/state.py
++++ b/src/akas/execution/state.py
+@@ -11,6 +11,7 @@ class StatePool:
+         self.positions = np.zeros(capacity,dtype="int32")
+         self.occupied = np.zeros(capacity,dtype=bool)
+         self.generations = np.zeros(capacity, dtype="uint64")
++        self.retained = {}
+         self.pending = {}
+ 
+     def check(self, slot):
+@@ -18,7 +19,12 @@ class StatePool:
+             raise ValueError("request is not owned")
+ 
+     def reserve(self, slot, *, reset):
+-        if type(slot) is not int or not 0 <= slot < self.capacity or self.occupied[slot]:
++        if (
++            type(slot) is not int
++            or not 0 <= slot < self.capacity
++            or self.occupied[slot]
++            or slot in self.retained
++        ):
+             raise ValueError("request slot is unavailable")
+         reset(slot)
+         self.positions[slot] = 0
+@@ -34,10 +40,45 @@ class StatePool:
+         self.occupied[slot] = False
+         self.positions[slot] = 0
+ 
++    def retain(self, slot):
++        """Mark an occupied slot free while preserving its state for reuse."""
++        self.check(slot)
++        if slot in self.pending:
++            raise ValueError("discard pending verification before retaining its request")
++        self.retained[slot] = int(self.generations[slot])
++        self.occupied[slot] = False
++        return int(self.generations[slot])
++
++    def reclaim(self, slot, generation):
++        """Reclaim a retained slot without resetting its preserved state."""
++        if type(slot) is not int or not 0 <= slot < self.capacity:
++            raise ValueError("invalid retained slot")
++        if self.occupied[slot] or self.retained.get(slot) != generation:
++            raise ValueError("retained slot generation mismatch")
++        del self.retained[slot]
++        self.occupied[slot] = True
++        return slot
++
++    def discard_retained(self, slot, generation, *, release):
++        """Reset and release a retained slot that the cache no longer needs."""
++        if self.retained.get(slot) != generation:
++            raise ValueError("retained slot generation mismatch")
++        release(slot)
++        del self.retained[slot]
++        self.positions[slot] = 0
++
++    def free_slots(self):
++        return [
++            slot
++            for slot in range(self.capacity)
++            if not self.occupied[slot] and slot not in self.retained
++        ]
++
+     def clear(self):
+         self.generations += 1
+         self.occupied.fill(False)
+         self.positions.fill(0)
++        self.retained.clear()
+         self.pending.clear()
+ 
+ 
+diff --git a/src/akas/execution/workspace.py b/src/akas/execution/workspace.py
+index 79c1c0a8..03b20048 100644
+--- a/src/akas/execution/workspace.py
++++ b/src/akas/execution/workspace.py
+@@ -20,6 +20,10 @@ class DeviceOwner:
+             if self.generation != self.device._generation:
+                 raise RuntimeError("execution belongs to an expired device session")
+ 
++    def _synchronize(self):
++        if self.device is not None:
++            self.device.synchronize()
++
+ 
+ def release(*, graphs=(), kernels=(), buffers=()):
+     """Release explicitly owned resources, graphs before referenced allocations."""
+diff --git a/src/akas/generation/speculative/decoding.py b/src/akas/generation/speculative/decoding.py
+index d50a5921..55beb8e6 100644
+--- a/src/akas/generation/speculative/decoding.py
++++ b/src/akas/generation/speculative/decoding.py
+@@ -34,6 +34,31 @@ class SpeculativeDecoder:
+         self.target.release(slot)
+         self.proposer.release(slot)
+ 
++    def retain(self, slot):
++        """Retain verifier state and drop disposable proposal state."""
++        generation = self.target.retain(slot)
++        self.proposer.release(slot)
++        return generation
++
++    def reclaim(self, slot, generation):
++        self.target.reclaim(slot, generation)
++        self.proposer.admit(slot)
++        return slot
++
++    def discard_retained(self, slot, generation):
++        self.target.discard_retained(slot, generation)
++
++    def export_cache_state(self, slot):
++        export = getattr(self.proposer, "cache_state", None)
++        if export is None:
++            return {}
++        return dict(export(slot) or {})
++
++    def restore_cache_state(self, slot, state):
++        restore = getattr(self.proposer, "restore_cache_state", None)
++        if restore is not None:
++            restore(slot, dict(state or {}))
++
+     def prefill_geometry(self, requested=32):
+         records = getattr(getattr(self.target, "batches", None), "records", ())
+         phase = getattr(self.proposer, "phase", None)
+diff --git a/src/akas/generation/speculative/proposer.py b/src/akas/generation/speculative/proposer.py
+index bc40dc68..ed1a2269 100644
+--- a/src/akas/generation/speculative/proposer.py
++++ b/src/akas/generation/speculative/proposer.py
+@@ -45,5 +45,30 @@ class LookupProposer:
+             for token in sequence:
+                 self.history[request.slot].append(token)
+ 
++    def cache_state(self, slot):
++        import json
++
++        history = self.history.get(slot)
++        if history is None:
++            return {}
++        payload = dict(
++            history=list(history.history),
++            entries=[
++                [list(key), value[0], value[1]]
++                for key, value in history.entries.items()
++            ],
++        )
++        return {"lookup": json.dumps(payload, separators=(",", ":")).encode()}
++
++    def restore_cache_state(self, slot, state):
++        import json
++
++        payload = json.loads(state["lookup"])
++        history = self.history[slot]
++        history.history = list(payload["history"])
++        history.entries.clear()
++        for key, token, count in payload["entries"]:
++            history.entries[tuple(key)] = (int(token), int(count))
++
+     def close(self):
+         self.history.clear()
+diff --git a/src/akas/models/dspark/proposer.py b/src/akas/models/dspark/proposer.py
+index d0ef0dc6..30848247 100644
+--- a/src/akas/models/dspark/proposer.py
++++ b/src/akas/models/dspark/proposer.py
+@@ -289,6 +289,50 @@ class DSparkProposer:
+                 raise ValueError("Inkling DSpark repair needs an accepted token")
+             self._anchor_indices[request.slot] = len(output) - 1
+ 
++    def cache_state(self, slot):
++        import json
++
++        from akas.cache.checkpoint import StateLayout
++        from akas.cache.transfer import export_slot
++
++        layout = StateLayout.from_executor(self.draft)
++        state = {
++            f"state:{name}": data
++            for name, data in export_slot(self.draft, layout, slot).items()
++        }
++        state["layout"] = json.dumps(
++            layout.manifest(), separators=(",", ":")
++        ).encode()
++        state["position"] = np.asarray(
++            [self.draft.positions[slot]], dtype=np.int64
++        ).tobytes()
++        state["anchor"] = np.asarray(
++            [self._anchor_indices.get(slot, -1)], dtype=np.int64
++        ).tobytes()
++        return state
++
++    def restore_cache_state(self, slot, state):
++        import json
++
++        from akas.cache.checkpoint import StateLayout
++        from akas.cache.transfer import restore_slot
++
++        layout = StateLayout.from_manifest(json.loads(state["layout"]))
++        if StateLayout.from_executor(self.draft).digest() != layout.digest():
++            raise ValueError("DSpark draft state layout mismatch")
++        payload = {
++            name[len("state:") :]: data
++            for name, data in state.items()
++            if name.startswith("state:")
++        }
++        restore_slot(self.draft, layout, slot, payload)
++        self.draft.positions[slot] = int(
++            np.frombuffer(state["position"], dtype=np.int64)[0]
++        )
++        self._anchor_indices[slot] = int(
++            np.frombuffer(state["anchor"], dtype=np.int64)[0]
++        )
++
+     def close(self):
+         if self.closed:
+             return
+diff --git a/src/akas/models/qwen35/mtp.py b/src/akas/models/qwen35/mtp.py
+index 1edabb81..54e51ebf 100644
+--- a/src/akas/models/qwen35/mtp.py
++++ b/src/akas/models/qwen35/mtp.py
+@@ -85,5 +85,26 @@ class MTPHead:
+         )
+         self.cached.update(zip(slots, repaired))
+ 
++    def cache_state(self, slot):
++        import json
++
++        cached = self.cached.get(slot)
++        return {
++            "positions": np.asarray([self.positions[slot]], dtype=np.int32).tobytes(),
++            "cached": json.dumps(cached).encode(),
++        }
++
++    def restore_cache_state(self, slot, state):
++        import json
++
++        self.positions[slot] = int(
++            np.frombuffer(state["positions"], dtype=np.int32)[0]
++        )
++        cached = json.loads(state["cached"])
++        if cached is None:
++            self.cached.pop(slot, None)
++        else:
++            self.cached[slot] = int(cached)
++
+     def close(self):
+         self.cached.clear()
+diff --git a/src/akas/optimization/deployment.py b/src/akas/optimization/deployment.py
+index e4e7b5d6..d46bc447 100644
+--- a/src/akas/optimization/deployment.py
++++ b/src/akas/optimization/deployment.py
+@@ -35,7 +35,7 @@ def load(path, *, candidate=False):
+ 
+ 
+ @contextmanager
+-def service(path, *, candidate=False):
++def service(path, *, candidate=False, cache=None):
+     import tensor
+     from akas.config import EngineConfig
+     from akas.engine import Engine
+@@ -89,6 +89,7 @@ def service(path, *, candidate=False):
+                     prefill_token_budget=recipe.get("prefill_token_budget"),
+                     decode_prefill_token_budget=recipe.get("decode_prefill_token_budget"),
+                 ),
++                cache=cache,
+             ) as engine:
+                 tokenizer = getattr(target.checkpoint, "tokenizer", None)
+                 yield Service(
+diff --git a/src/akas/requests.py b/src/akas/requests.py
+index 926de33e..8a28db64 100644
+--- a/src/akas/requests.py
++++ b/src/akas/requests.py
+@@ -2,6 +2,7 @@
+ 
+ from dataclasses import dataclass, field
+ from threading import Event
++import time
+ 
+ 
+ @dataclass
+@@ -14,3 +15,10 @@ class Request:
+     offset: int = 0
+     output: list[int] = field(default_factory=list)
+     published: int = 0
++    cached_tokens: int = 0
++    cache_prompt_key: object = field(default=None, compare=False)
++    cache_prompt_checkpoint: object = field(default=None, compare=False, repr=False)
++    submitted_at: float = field(default_factory=time.perf_counter, compare=False)
++    admitted_at: float | None = field(default=None, compare=False)
++    first_token_at: float | None = field(default=None, compare=False)
++    finished_at: float | None = field(default=None, compare=False)
+diff --git a/src/akas/scheduling/scheduler.py b/src/akas/scheduling/scheduler.py
+index a10e7861..e32aca93 100644
+--- a/src/akas/scheduling/scheduler.py
++++ b/src/akas/scheduling/scheduler.py
+@@ -3,6 +3,7 @@
+ from collections import deque
+ from queue import Empty, Queue
+ from threading import Event
++import time
+ 
+ 
+ class Scheduler:
+@@ -22,6 +23,7 @@ class Scheduler:
+         prefill_token_budget=None,
+         decode_prefill_token_budget=None,
+         prefill_priority=False,
++        lifecycle=None,
+     ):
+         if prefill_chunk <= 0 or prefill_requests <= 0:
+             raise ValueError("invalid prefill budget")
+@@ -44,6 +46,7 @@ class Scheduler:
+             raise ValueError("decode prefill token budget must be a positive integer")
+         self.decode_prefill_token_budget = decode_prefill_token_budget
+         self.prefill_priority = bool(prefill_priority)
++        self.lifecycle = lifecycle
+         self.incoming = Queue()
+         self.pending = deque()
+         self.prefilling = deque()
+@@ -65,6 +68,7 @@ class Scheduler:
+             max_active=0,
+             capacity_counts={},
+             prefill_tokens=0,
++            prompt_tokens_computed=0,
+             max_prefill_tokens_per_turn=0,
+             max_prefill_tokens_with_decoding=0,
+         )
+@@ -76,10 +80,30 @@ class Scheduler:
+ 
+     def _finish(self, request, *, cancelled=False):
+         if request.slot is not None:
+-            self.engine.release(request.slot)
++            if self.lifecycle is None:
++                self.engine.release(request.slot)
++            else:
++                self.lifecycle.finish_request(request, cancelled=cancelled)
+             request.slot = None
++        if request.finished_at is None:
++            request.finished_at = time.perf_counter()
+         self.stats["cancelled" if cancelled else "completed"] += 1
+ 
++    def _admit(self, request):
++        if self.lifecycle is None:
++            request.slot = self.engine.admit()
++            request.offset = 0
++            token = None
++        else:
++            slot, token = self.lifecycle.admit_request(request)
++            request.slot = slot
++        request.admitted_at = time.perf_counter()
++        return token
++
++    def _checkpoint(self, request, token):
++        if self.lifecycle is not None:
++            self.lifecycle.checkpoint_request(request, token)
++
+     def _emit(self, requests, tokens):
+         return self._emit_sequences(requests, [[token] for token in tokens])
+ 
+@@ -93,7 +117,12 @@ class Scheduler:
+                 raise ValueError("invalid generated token count")
+             request.output.extend(tokens)
+             self.stats["tokens"] += len(tokens)
++            now = time.perf_counter()
++            if request.first_token_at is None:
++                request.first_token_at = now
+             finished = len(request.output) >= request.limit
++            if finished:
++                request.finished_at = now
+             # Publish the first token immediately. Later chunks amortize HTTP
+             # overhead; they still contain actual newly generated token IDs.
+             if (
+@@ -109,6 +138,7 @@ class Scheduler:
+                             meta_info=dict(
+                                 prompt_tokens=len(request.prompt),
+                                 completion_tokens=len(request.output),
++                                cached_tokens=request.cached_tokens,
+                                 finish_reason=(
+                                     dict(type="length", length=request.limit)
+                                     if finished
+@@ -149,8 +179,17 @@ class Scheduler:
+             request = self.pending.popleft()
+             if request.cancelled.is_set():
+                 continue
+-            request.slot = self.engine.admit()
+-            self.prefilling.append(request)
++            token = self._admit(request)
++            if request.offset == len(request.prompt):
++                if token is None:
++                    self._finish(request, cancelled=True)
++                    raise ValueError("cached full prompt has no next token")
++                if self.prefill_priority:
++                    self.ready.append((request, token))
++                else:
++                    self.decoding.extend(self._emit([request], [token]))
++            else:
++                self.prefilling.append(request)
+         self.stats["max_active"] = max(
+             self.stats["max_active"],
+             len(self.decoding) + len(self.prefilling) + len(self.ready),
+@@ -216,6 +255,7 @@ class Scheduler:
+             self.stats["prefill_rounds"] += 1
+             live_tokens = sum(map(len, sequences))
+             self.stats["prefill_tokens"] += live_tokens
++            self.stats["prompt_tokens_computed"] += live_tokens
+             self.stats["max_prefill_tokens_per_turn"] = max(
+                 self.stats["max_prefill_tokens_per_turn"], live_tokens
+             )
+@@ -230,6 +270,7 @@ class Scheduler:
+                 if request.offset == len(request.prompt):
+                     finished.append(request)
+                     first.append(token)
++                    self._checkpoint(request, token)
+                 else:
+                     self.prefilling.append(request)
+             if self.prefill_priority:
+@@ -260,6 +301,10 @@ class Scheduler:
+                     except Empty:
+                         pass
+         finally:
+-            for request in (*self.prefilling, *self.decoding):
++            for request in (
++                *self.prefilling,
++                *self.decoding,
++                *(request for request, _ in self.ready),
++            ):
+                 if request.slot is not None:
+                     self._finish(request, cancelled=True)
+diff --git a/src/akas/serving/http.py b/src/akas/serving/http.py
+index af2ae66a..fff76485 100644
+--- a/src/akas/serving/http.py
++++ b/src/akas/serving/http.py
+@@ -145,6 +145,9 @@ def create_app(factory):
+                 "vocab": model.config.vocab,
+                 "speculative": hasattr(model, "decode_many"),
+                 "stats": engine.scheduler.stats,
++                "cache_stats": (
++                    engine.cache.stats if engine.cache is not None else None
++                ),
+                 "speculation_stats": getattr(model, "stats", None),
+             }
+         )
