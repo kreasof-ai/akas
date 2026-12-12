@@ -1,0 +1,1111 @@
+{
+  "schema": "akas.cache-benchmark.v1",
+  "metadata": {
+    "runtime": "akas",
+    "protocol": "cache-scaling-v1",
+    "definition": "akas.models.lfm2.model:LFM2MoE",
+    "checkpoint": "/home/sagemaker-user/akas/build/checkpoints/lfm2.5-24b-a2b-fp8",
+    "checkpoint_sha256": "dff2336439834c4ce4e2c6f0f7b6cd829987f7e9d57ec8074354e0b2cacb2830",
+    "bundle": "/home/sagemaker-user/akas/build/lfm25-sealkv-long-fast",
+    "provider": "cuda",
+    "device": {
+      "ordinal": 0
+    },
+    "kv_dtype": "sealkv",
+    "lengths": [
+      512,
+      1024,
+      2048,
+      4096,
+      8192,
+      16384,
+      32768,
+      65536,
+      131072
+    ],
+    "timing": "untimed prefill geometry warmup, then cold prefill and full-prefix restore latency; the longest case is prefill-only when it fills the compiled context",
+    "revision": "5e8b2105f1f7c1690c9ec8c803d9b56909929a6d"
+  },
+  "results": [
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 512,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "cold-p512",
+      "prompt_tokens": 512,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 512,
+      "cached_tokens": 0,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.06363206999958493,
+      "prefill_tokens_per_second": 8046.257178233236,
+      "ttft_seconds": 0.06363206999958493,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.06363206999958493,
+      "throughput_tokens_per_second": 15.71534605123679,
+      "peak_gpu_bytes": 42685933716,
+      "peak_host_rss_bytes": 3506917376,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        302
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 512,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "gpu-p512",
+      "prompt_tokens": 512,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 512,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.0038982369878795,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.0038982369878795,
+      "throughput_tokens_per_second": 256.5262202142215,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 3506917376,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        302
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 512,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-p512",
+      "prompt_tokens": 512,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 512,
+      "restored_bytes": 814705412,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.06754042700049467,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.06754042700049467,
+      "throughput_tokens_per_second": 14.80594725870886,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 3506917376,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        302
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 512,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-p512",
+      "prompt_tokens": 512,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 512,
+      "restored_bytes": 814705412,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 1.3387688570073806,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 1.3387688570073806,
+      "throughput_tokens_per_second": 0.7469549315894245,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 3506917376,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        302
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 1024,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "cold-p1024",
+      "prompt_tokens": 1024,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 1024,
+      "cached_tokens": 0,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.1018819619785063,
+      "prefill_tokens_per_second": 10050.846883141394,
+      "ttft_seconds": 0.1018819619785063,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.1018819619785063,
+      "throughput_tokens_per_second": 9.815280159317767,
+      "peak_gpu_bytes": 42685933716,
+      "peak_host_rss_bytes": 3506917376,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        105
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 1024,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "gpu-p1024",
+      "prompt_tokens": 1024,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 1024,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.004143900005146861,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.004143900005146861,
+      "throughput_tokens_per_second": 241.31856433745187,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 3506917376,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        105
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 1024,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-p1024",
+      "prompt_tokens": 1024,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 1024,
+      "restored_bytes": 814707460,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.06855706201167777,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.06855706201167777,
+      "throughput_tokens_per_second": 14.586389361750413,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 3506917376,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        105
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 1024,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-p1024",
+      "prompt_tokens": 1024,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 1024,
+      "restored_bytes": 814707460,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 1.0152087679889519,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 1.0152087679889519,
+      "throughput_tokens_per_second": 0.9850190734472485,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 3968696320,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        105
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "cold-p2048",
+      "prompt_tokens": 2048,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 2048,
+      "cached_tokens": 0,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.1854461769980844,
+      "prefill_tokens_per_second": 11043.635588244859,
+      "ttft_seconds": 0.1854461769980844,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.1854461769980844,
+      "throughput_tokens_per_second": 5.392400189572685,
+      "peak_gpu_bytes": 42685933716,
+      "peak_host_rss_bytes": 3968696320,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        337
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "gpu-p2048",
+      "prompt_tokens": 2048,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 2048,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.0047234259836841375,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.0047234259836841375,
+      "throughput_tokens_per_second": 211.71073781069995,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 3968696320,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        337
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-p2048",
+      "prompt_tokens": 2048,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 2048,
+      "restored_bytes": 814711556,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.06798769402666949,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.06798769402666949,
+      "throughput_tokens_per_second": 14.708544161061422,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4012822528,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        337
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-p2048",
+      "prompt_tokens": 2048,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 2048,
+      "restored_bytes": 814711556,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.18610849999822676,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.18610849999822676,
+      "throughput_tokens_per_second": 5.373209713739716,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4012822528,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        337
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 4096,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "cold-p4096",
+      "prompt_tokens": 4096,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 4096,
+      "cached_tokens": 0,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.37782641500234604,
+      "prefill_tokens_per_second": 10840.957215695378,
+      "ttft_seconds": 0.37782641500234604,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.37782641500234604,
+      "throughput_tokens_per_second": 2.6467180702381294,
+      "peak_gpu_bytes": 42685933716,
+      "peak_host_rss_bytes": 4012822528,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        673
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 4096,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "gpu-p4096",
+      "prompt_tokens": 4096,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 4096,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.004885399015620351,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.004885399015620351,
+      "throughput_tokens_per_second": 204.69157110865373,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4012822528,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        673
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 4096,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-p4096",
+      "prompt_tokens": 4096,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 4096,
+      "restored_bytes": 814719748,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.06813431699993089,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.06813431699993089,
+      "throughput_tokens_per_second": 14.67689182238393,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4012822528,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        673
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 4096,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-p4096",
+      "prompt_tokens": 4096,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 4096,
+      "restored_bytes": 814719748,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.5937589679961093,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.5937589679961093,
+      "throughput_tokens_per_second": 1.6841850883952505,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        673
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 8192,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "cold-p8192",
+      "prompt_tokens": 8192,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 8192,
+      "cached_tokens": 0,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.7913428680039942,
+      "prefill_tokens_per_second": 10352.023542794666,
+      "ttft_seconds": 0.7913428680039942,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.7913428680039942,
+      "throughput_tokens_per_second": 1.263674748876302,
+      "peak_gpu_bytes": 42685933716,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        304
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 8192,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "gpu-p8192",
+      "prompt_tokens": 8192,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 8192,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.006135092000477016,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.006135092000477016,
+      "throughput_tokens_per_second": 162.9967407044993,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        304
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 8192,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-p8192",
+      "prompt_tokens": 8192,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 8192,
+      "restored_bytes": 814736132,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.07028571900445968,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.07028571900445968,
+      "throughput_tokens_per_second": 14.227641321226995,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        304
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 8192,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-p8192",
+      "prompt_tokens": 8192,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 8192,
+      "restored_bytes": 814736132,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.1809854759776499,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.1809854759776499,
+      "throughput_tokens_per_second": 5.525305246723174,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        304
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 16384,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "cold-p16384",
+      "prompt_tokens": 16384,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 16384,
+      "cached_tokens": 0,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 1.7345127589942422,
+      "prefill_tokens_per_second": 9445.880357490289,
+      "ttft_seconds": 1.7345127589942422,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 1.7345127589942422,
+      "throughput_tokens_per_second": 0.5765307835382256,
+      "peak_gpu_bytes": 42685933716,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        276
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 16384,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "gpu-p16384",
+      "prompt_tokens": 16384,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 16384,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.009056301991222426,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.009056301991222426,
+      "throughput_tokens_per_second": 110.42034607163308,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        276
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 16384,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-p16384",
+      "prompt_tokens": 16384,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 16384,
+      "restored_bytes": 814768900,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.07101116600097157,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.07101116600097157,
+      "throughput_tokens_per_second": 14.082292353660522,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        276
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 16384,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-p16384",
+      "prompt_tokens": 16384,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 16384,
+      "restored_bytes": 814768900,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.5656449029920623,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.5656449029920623,
+      "throughput_tokens_per_second": 1.7678935931542072,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        276
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 32768,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "cold-p32768",
+      "prompt_tokens": 32768,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 32768,
+      "cached_tokens": 0,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 4.078346802998567,
+      "prefill_tokens_per_second": 8034.628142929784,
+      "ttft_seconds": 4.078346802998567,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 4.078346802998567,
+      "throughput_tokens_per_second": 0.24519739205718336,
+      "peak_gpu_bytes": 42685933716,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        8
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 32768,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "gpu-p32768",
+      "prompt_tokens": 32768,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 32768,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.012370529002510011,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.012370529002510011,
+      "throughput_tokens_per_second": 80.83728673180407,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        8
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 32768,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-p32768",
+      "prompt_tokens": 32768,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 32768,
+      "restored_bytes": 814834436,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.07653340700198896,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.07653340700198896,
+      "throughput_tokens_per_second": 13.066189513476276,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        8
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 32768,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-p32768",
+      "prompt_tokens": 32768,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 32768,
+      "restored_bytes": 814834436,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.6201821200083941,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.6201821200083941,
+      "throughput_tokens_per_second": 1.612429587596729,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        8
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 65536,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "cold-p65536",
+      "prompt_tokens": 65536,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 65536,
+      "cached_tokens": 0,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 10.606876607023878,
+      "prefill_tokens_per_second": 6178.6332044818955,
+      "ttft_seconds": 10.606876607023878,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 10.606876607023878,
+      "throughput_tokens_per_second": 0.09427846076174767,
+      "peak_gpu_bytes": 42685933716,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        8
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 65536,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "gpu-p65536",
+      "prompt_tokens": 65536,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 65536,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.02041025899234228,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.02041025899234228,
+      "throughput_tokens_per_second": 48.99496867605599,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        8
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 65536,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-p65536",
+      "prompt_tokens": 65536,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 65536,
+      "restored_bytes": 814965508,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.08878588999505155,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.08878588999505155,
+      "throughput_tokens_per_second": 11.263050920092535,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        8
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 65536,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-p65536",
+      "prompt_tokens": 65536,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 65536,
+      "restored_bytes": 814965508,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.5931702030065935,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.5931702030065935,
+      "throughput_tokens_per_second": 1.6858567657837733,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        8
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 131072,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "cold-p131072",
+      "prompt_tokens": 131072,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 131072,
+      "cached_tokens": 0,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 31.048692249984015,
+      "prefill_tokens_per_second": 4221.4982500613205,
+      "ttft_seconds": 31.048692249984015,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 31.048692249984015,
+      "throughput_tokens_per_second": 0.032207475662699284,
+      "peak_gpu_bytes": 42685933716,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        850
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 131072,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "gpu-p131072",
+      "prompt_tokens": 131072,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 131072,
+      "restored_bytes": 0,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.03590891099884175,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.03590891099884175,
+      "throughput_tokens_per_second": 27.848240789932486,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        850
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 131072,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-p131072",
+      "prompt_tokens": 131072,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 131072,
+      "restored_bytes": 815227652,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.1049210189958103,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.1049210189958103,
+      "throughput_tokens_per_second": 9.530978726387817,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        850
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 131072,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-p131072",
+      "prompt_tokens": 131072,
+      "completion_tokens": 1,
+      "prompt_tokens_computed": 0,
+      "cached_tokens": 131072,
+      "restored_bytes": 815227652,
+      "queue_seconds": 0.0,
+      "prefill_seconds": 0.0,
+      "prefill_tokens_per_second": 0.0,
+      "ttft_seconds": 0.6036721889977343,
+      "decode_seconds": 0.0,
+      "decode_tokens_per_second": 0.0,
+      "total_seconds": 0.6036721889977343,
+      "throughput_tokens_per_second": 1.6565281923294848,
+      "peak_gpu_bytes": 42686425240,
+      "peak_host_rss_bytes": 4806946816,
+      "kv_dtype": "sealkv",
+      "output_ids": [
+        850
+      ]
+    }
+  ]
+}

@@ -1,0 +1,220 @@
+{
+  "schema": "akas.cache-benchmark.v1",
+  "metadata": {
+    "runtime": "akas",
+    "protocol": "cache-layer-streaming-v1",
+    "model": "LFM2.5-24B-A2B-FP8",
+    "kv_dtype": "sealkv",
+    "bundle": "build/lfm25-sealkv-qualified-final",
+    "prefix_tokens": 1024,
+    "suffix_tokens": 1024,
+    "output_tokens": 4,
+    "timing": "owner-thread scheduler; untimed prefix warmup; full versus layer-prefetched restore"
+  },
+  "results": [
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 4,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "stream-1",
+      "prompt_tokens": 2048,
+      "completion_tokens": 4,
+      "prompt_tokens_computed": 1024,
+      "cached_tokens": 1024,
+      "restored_bytes": 19419140,
+      "queue_seconds": 0.01404999899386894,
+      "prefill_seconds": 0.10928653900919016,
+      "prefill_tokens_per_second": 9369.863930944775,
+      "ttft_seconds": 0.1233365380030591,
+      "decode_seconds": 0.023506452998844907,
+      "decode_tokens_per_second": 127.6245293216896,
+      "total_seconds": 0.146842991001904,
+      "throughput_tokens_per_second": 27.239979060002494,
+      "peak_gpu_bytes": 36051976676,
+      "peak_host_rss_bytes": 3384659968,
+      "cache_ram_bytes": 77680680,
+      "cache_ssd_bytes": 0,
+      "output_ids": [
+        24714,
+        39,
+        229,
+        969
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 4,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "stream-2",
+      "prompt_tokens": 2048,
+      "completion_tokens": 4,
+      "prompt_tokens_computed": 1024,
+      "cached_tokens": 1024,
+      "restored_bytes": 19419140,
+      "queue_seconds": 0.0021110329980729148,
+      "prefill_seconds": 0.09490677299618255,
+      "prefill_tokens_per_second": 10789.535537586853,
+      "ttft_seconds": 0.09701780599425547,
+      "decode_seconds": 0.023644726010388695,
+      "decode_tokens_per_second": 126.87818834026248,
+      "total_seconds": 0.12066253200464416,
+      "throughput_tokens_per_second": 33.15030717112786,
+      "peak_gpu_bytes": 36052959724,
+      "peak_host_rss_bytes": 3384659968,
+      "cache_ram_bytes": 116523068,
+      "cache_ssd_bytes": 0,
+      "output_ids": [
+        492,
+        39,
+        6,
+        1942
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 4,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "stream-3",
+      "prompt_tokens": 2048,
+      "completion_tokens": 4,
+      "prompt_tokens_computed": 1024,
+      "cached_tokens": 1024,
+      "restored_bytes": 19419140,
+      "queue_seconds": 0.0018592990090837702,
+      "prefill_seconds": 0.0932149869913701,
+      "prefill_tokens_per_second": 10985.357967113192,
+      "ttft_seconds": 0.09507428600045387,
+      "decode_seconds": 0.02360367600340396,
+      "decode_tokens_per_second": 127.09884678841382,
+      "total_seconds": 0.11867796200385783,
+      "throughput_tokens_per_second": 33.704656976414654,
+      "peak_gpu_bytes": 36053942772,
+      "peak_host_rss_bytes": 3384659968,
+      "cache_ram_bytes": 155365456,
+      "cache_ssd_bytes": 0,
+      "output_ids": [
+        6702,
+        2096,
+        4222,
+        22
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 4,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "full-1",
+      "prompt_tokens": 2048,
+      "completion_tokens": 4,
+      "prompt_tokens_computed": 1024,
+      "cached_tokens": 1024,
+      "restored_bytes": 19419140,
+      "queue_seconds": 0.005695389001630247,
+      "prefill_seconds": 0.10237159099779092,
+      "prefill_tokens_per_second": 10002.775086518846,
+      "ttft_seconds": 0.10806697999942116,
+      "decode_seconds": 0.023269364988664165,
+      "decode_tokens_per_second": 128.92487618211632,
+      "total_seconds": 0.13133634498808533,
+      "throughput_tokens_per_second": 30.45615439018708,
+      "peak_gpu_bytes": 36051976676,
+      "peak_host_rss_bytes": 3686813696,
+      "cache_ram_bytes": 77684776,
+      "cache_ssd_bytes": 0,
+      "output_ids": [
+        24714,
+        39,
+        229,
+        969
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 4,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "full-2",
+      "prompt_tokens": 2048,
+      "completion_tokens": 4,
+      "prompt_tokens_computed": 1024,
+      "cached_tokens": 1024,
+      "restored_bytes": 19419140,
+      "queue_seconds": 0.0059627049922710285,
+      "prefill_seconds": 0.08228916399821173,
+      "prefill_tokens_per_second": 12443.92275053679,
+      "ttft_seconds": 0.08825186899048276,
+      "decode_seconds": 0.023585401009768248,
+      "decode_tokens_per_second": 127.19732849814616,
+      "total_seconds": 0.11183727000025101,
+      "throughput_tokens_per_second": 35.76625216254852,
+      "peak_gpu_bytes": 36052959724,
+      "peak_host_rss_bytes": 3686813696,
+      "cache_ram_bytes": 116531260,
+      "cache_ssd_bytes": 0,
+      "output_ids": [
+        492,
+        39,
+        6,
+        1942
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 4,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "full-3",
+      "prompt_tokens": 2048,
+      "completion_tokens": 4,
+      "prompt_tokens_computed": 1024,
+      "cached_tokens": 1024,
+      "restored_bytes": 19419140,
+      "queue_seconds": 0.005915774003369734,
+      "prefill_seconds": 0.08372615299595054,
+      "prefill_tokens_per_second": 12230.348145214868,
+      "ttft_seconds": 0.08964192699932028,
+      "decode_seconds": 0.023429887995007448,
+      "decode_tokens_per_second": 128.04158520259483,
+      "total_seconds": 0.11307181499432772,
+      "throughput_tokens_per_second": 35.37574770689461,
+      "peak_gpu_bytes": 36053942772,
+      "peak_host_rss_bytes": 3686813696,
+      "cache_ram_bytes": 155377744,
+      "cache_ssd_bytes": 0,
+      "output_ids": [
+        6702,
+        2096,
+        4222,
+        22
+      ]
+    }
+  ]
+}
