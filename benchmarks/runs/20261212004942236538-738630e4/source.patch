@@ -1,0 +1,92 @@
+diff --git a/src/akas/benchmarking/cache.py b/src/akas/benchmarking/cache.py
+index 48f389eb..dfd24285 100644
+--- a/src/akas/benchmarking/cache.py
++++ b/src/akas/benchmarking/cache.py
+@@ -83,15 +83,27 @@ def request_metrics(request, *, cache=None, computed_tokens=0, started=None):
+         raise ValueError("request did not produce tokens")
+     start = request.submitted_at if started is None else started
+     restored = 0 if cache is None else int(cache.stats.get("restored_bytes", 0))
++    admitted = request.admitted_at or start
++    prefill_seconds = max(0.0, first - admitted)
++    decode_tokens = max(0, len(request.output) - 1)
+     return dict(
+         prompt_tokens=len(request.prompt),
+         completion_tokens=len(request.output),
+         prompt_tokens_computed=int(computed_tokens),
+         cached_tokens=int(request.cached_tokens),
+         restored_bytes=restored,
+-        queue_seconds=max(0.0, (request.admitted_at or start) - start),
++        queue_seconds=max(0.0, admitted - start),
++        prefill_seconds=prefill_seconds,
++        prefill_tokens_per_second=(
++            int(computed_tokens) / prefill_seconds
++            if computed_tokens and prefill_seconds > 0
++            else 0.0
++        ),
+         ttft_seconds=max(0.0, first - start),
+         decode_seconds=max(0.0, finished - first),
++        decode_tokens_per_second=(
++            decode_tokens / (finished - first) if finished > first else 0.0
++        ),
+         total_seconds=max(0.0, finished - start),
+         throughput_tokens_per_second=(
+             len(request.output) / (finished - start) if finished > start else 0.0
+diff --git a/src/akas/benchmarking/workloads/multi-turn-cache-v1.json b/src/akas/benchmarking/workloads/multi-turn-cache-v1.json
+index b8cf7556..274875b6 100644
+--- a/src/akas/benchmarking/workloads/multi-turn-cache-v1.json
++++ b/src/akas/benchmarking/workloads/multi-turn-cache-v1.json
+@@ -17,8 +17,11 @@
+     "prompt_tokens_computed",
+     "restored_bytes",
+     "queue_seconds",
++    "prefill_seconds",
++    "prefill_tokens_per_second",
+     "ttft_seconds",
+     "decode_seconds",
++    "decode_tokens_per_second",
+     "throughput_tokens_per_second",
+     "peak_gpu_bytes",
+     "peak_host_rss_bytes"
+diff --git a/src/akas/cache/README.md b/src/akas/cache/README.md
+index eeeedfd0..66667b2b 100644
+--- a/src/akas/cache/README.md
++++ b/src/akas/cache/README.md
+@@ -66,6 +66,6 @@ synchronous-loader stability check.
+ 
+ `akas cache-bench` uses the versioned `multi-turn-cache-v1` workload and records
+ through `Recorder`. It reports prompt tokens actually computed, cached/restored
+-bytes, queue delay, TTFT, decode time, throughput, and peak GPU/host memory for
+-cold, GPU-resident, RAM-restored, and SSD-restored requests, including the
+-multi-turn continuation.
++bytes, queue delay, TTFT, prefill tokens/s, decode tokens/s, end-to-end output
++throughput, and peak GPU/host memory for cold, GPU-resident, RAM-restored, and
++SSD-restored requests, including the multi-turn continuation.
+diff --git a/tests/test_prefix_cache.py b/tests/test_prefix_cache.py
+index 6c412ad3..223d6cd4 100644
+--- a/tests/test_prefix_cache.py
++++ b/tests/test_prefix_cache.py
+@@ -278,6 +278,24 @@ def test_ram_and_ssd_restore_match_cold_output(tmp_path):
+     assert computed == 0
+ 
+ 
++def test_benchmark_separates_prefill_decode_and_end_to_end_rates():
++    from akas.benchmarking.cache import request_metrics
++    from akas.requests import Request
++
++    request = Request([1, 2, 3], 2)
++    request.submitted_at = 10.0
++    request.admitted_at = 10.1
++    request.first_token_at = 10.4
++    request.finished_at = 10.6
++    request.output = [4, 5]
++    metrics = request_metrics(request, computed_tokens=3)
++    assert metrics["prefill_seconds"] == pytest.approx(0.3)
++    assert metrics["prefill_tokens_per_second"] == pytest.approx(10.0)
++    assert metrics["decode_seconds"] == pytest.approx(0.2)
++    assert metrics["decode_tokens_per_second"] == pytest.approx(5.0)
++    assert metrics["throughput_tokens_per_second"] == pytest.approx(2 / 0.6)
++
++
+ def test_multiturn_restores_turn_boundary_and_prefills_only_suffix():
+     model = FakeExecutor()
+     engine = Engine(
