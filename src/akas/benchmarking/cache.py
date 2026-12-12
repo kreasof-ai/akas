@@ -154,8 +154,14 @@ def compare_tiers(factories, prompt, *, max_tokens, warmup=True, turns=1):
     results = {}
     for tier, factory in factories.items():
         with factory() as engine:
-            if warmup and tier != "cold":
-                measure_request(engine, prompt, max_tokens=max_tokens)
+            if warmup:
+                warm_prompt = prompt
+                if tier == "cold":
+                    vocab = engine.model.config.vocab
+                    warm_prompt = [
+                        (int(token) + 1) % vocab for token in prompt
+                    ]
+                measure_request(engine, warm_prompt, max_tokens=max_tokens)
             current = list(prompt)
             for turn in range(turns):
                 row = measure_request(engine, current, max_tokens=max_tokens)

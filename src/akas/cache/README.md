@@ -68,4 +68,6 @@ synchronous-loader stability check.
 through `Recorder`. It reports prompt tokens actually computed, cached/restored
 bytes, queue delay, TTFT, prefill tokens/s, decode tokens/s, end-to-end output
 throughput, and peak GPU/host memory for cold, GPU-resident, RAM-restored, and
-SSD-restored requests, including the multi-turn continuation.
+SSD-restored requests, including the multi-turn continuation. Cold runs perform
+an untimed setup request first; their rates remain specific to the configured
+request shape and are not canonical peak-throughput claims.
