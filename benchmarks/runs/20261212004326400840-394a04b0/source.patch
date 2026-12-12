@@ -557,10 +557,10 @@ index bc40dc68..ed1a2269 100644
      def close(self):
          self.history.clear()
 diff --git a/src/akas/models/dspark/proposer.py b/src/akas/models/dspark/proposer.py
-index d0ef0dc6..30848247 100644
+index d0ef0dc6..3d93fbb1 100644
 --- a/src/akas/models/dspark/proposer.py
 +++ b/src/akas/models/dspark/proposer.py
-@@ -289,6 +289,50 @@ class DSparkProposer:
+@@ -289,6 +289,48 @@ class DSparkProposer:
                  raise ValueError("Inkling DSpark repair needs an accepted token")
              self._anchor_indices[request.slot] = len(output) - 1
  
@@ -575,9 +575,7 @@ index d0ef0dc6..30848247 100644
 +            f"state:{name}": data
 +            for name, data in export_slot(self.draft, layout, slot).items()
 +        }
-+        state["layout"] = json.dumps(
-+            layout.manifest(), separators=(",", ":")
-+        ).encode()
++        state["layout"] = json.dumps(layout.manifest(), separators=(",", ":")).encode()
 +        state["position"] = np.asarray(
 +            [self.draft.positions[slot]], dtype=np.int64
 +        ).tobytes()
@@ -612,10 +610,10 @@ index d0ef0dc6..30848247 100644
          if self.closed:
              return
 diff --git a/src/akas/models/qwen35/mtp.py b/src/akas/models/qwen35/mtp.py
-index 1edabb81..54e51ebf 100644
+index 1edabb81..f739a880 100644
 --- a/src/akas/models/qwen35/mtp.py
 +++ b/src/akas/models/qwen35/mtp.py
-@@ -85,5 +85,26 @@ class MTPHead:
+@@ -85,5 +85,24 @@ class MTPHead:
          )
          self.cached.update(zip(slots, repaired))
  
@@ -631,9 +629,7 @@ index 1edabb81..54e51ebf 100644
 +    def restore_cache_state(self, slot, state):
 +        import json
 +
-+        self.positions[slot] = int(
-+            np.frombuffer(state["positions"], dtype=np.int32)[0]
-+        )
++        self.positions[slot] = int(np.frombuffer(state["positions"], dtype=np.int32)[0])
 +        cached = json.loads(state["cached"])
 +        if cached is None:
 +            self.cached.pop(slot, None)
