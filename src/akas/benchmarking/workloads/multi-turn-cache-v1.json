@@ -1,0 +1,26 @@
+{
+  "schema": "akas.cache-workload.v1",
+  "id": "multi-turn-cache-v1",
+  "description": "Repeated prompt and multi-turn continuation with cold, GPU-resident, RAM-restored, and SSD-restored requests.",
+  "prompt_tokens": [256, 2048],
+  "output_tokens": 32,
+  "turns": 3,
+  "tiers": ["cold", "gpu", "ram", "ssd"],
+  "cache": {
+    "gpu_slots": 2,
+    "ram_bytes": 8589934592,
+    "ssd_bytes": 68719476736,
+    "policy": "value"
+  },
+  "timing": "Owner-thread scheduler wall time; TTFT includes admission and restore, decode begins at the first emitted token.",
+  "metrics": [
+    "prompt_tokens_computed",
+    "restored_bytes",
+    "queue_seconds",
+    "ttft_seconds",
+    "decode_seconds",
+    "throughput_tokens_per_second",
+    "peak_gpu_bytes",
+    "peak_host_rss_bytes"
+  ]
+}

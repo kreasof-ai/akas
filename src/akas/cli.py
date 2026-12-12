@@ -111,6 +111,26 @@ def main():
     _benchmark_arguments(
         commands.add_parser("bench", help="native prefill/decode performance matrix")
     )
+    cache = commands.add_parser(
+        "cache-bench", help="cold, GPU-resident, RAM-restored and SSD-restored requests"
+    )
+    cache.add_argument("--definition", required=True, type=_factory)
+    cache.add_argument("--checkpoint", required=True, type=Path)
+    cache.add_argument("--bundle", required=True, type=Path)
+    cache.add_argument("--workload", type=Path)
+    cache.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
+    cache.add_argument("--device", type=int, default=0)
+    cache.add_argument("--config", type=_settings, default={})
+    cache.add_argument("--context", type=int)
+    cache.add_argument("--max-tokens", type=int)
+    cache.add_argument("--prompt-tokens", type=int, action="append")
+    cache.add_argument("--ram-bytes", type=int, default=8 * 1024**3)
+    cache.add_argument("--ssd-bytes", type=int, default=64 * 1024**3)
+    cache.add_argument("--ssd-path", type=Path)
+    cache.add_argument("--history", type=Path, default=Path("benchmarks"))
+    cache.add_argument("--no-history", dest="history", action="store_const", const=None)
+    cache.add_argument("--tensor-source", type=Path)
+    cache.set_defaults(run=_cache_benchmark)
     from akas.benchmarking.history import arguments as history_arguments
 
     history_arguments(
@@ -433,6 +453,117 @@ def _benchmark(args):
                 ]
                 outcome = "failed"
             recorder.update(report, final=True, status=outcome)
+
+
+def _cache_benchmark(args):
+    from contextlib import contextmanager
+
+    from akas.benchmarking.cache import compare_tiers, load_workload, record
+
+    workload = (
+        load_workload(args.workload)
+        if args.workload is not None
+        else load_workload(
+            Path(__file__).resolve().parents[1]
+            / "benchmarking/workloads/multi-turn-cache-v1.json"
+        )
+    )
+    lengths = args.prompt_tokens or workload["prompt_tokens"]
+    output_tokens = args.max_tokens or workload["output_tokens"]
+    if any(type(n) is not int or n < 1 for n in lengths) or output_tokens < 1:
+        raise ValueError("cache benchmark sizes must be positive integers")
+    options = dict(args.config)
+    if args.context is not None:
+        options["context"] = args.context
+
+    @contextmanager
+    def engine_for(tier):
+        import tensor
+        from akas import Engine, EngineConfig
+        from akas.cache import CacheConfig
+
+        cache = None
+        if tier == "gpu":
+            cache = CacheConfig(
+                gpu_slots=int(
+                    workload.get("cache", {}).get("gpu_slots", 2)
+                ),
+                ram_bytes=0,
+            )
+        elif tier == "ram":
+            cache = CacheConfig(gpu_slots=0, ram_bytes=args.ram_bytes)
+        elif tier == "ssd":
+            if args.ssd_path is None:
+                raise ValueError("SSD tier requires --ssd-path")
+            cache = CacheConfig(
+                gpu_slots=0,
+                ram_bytes=0,
+                ssd_path=str(args.ssd_path),
+                ssd_bytes=args.ssd_bytes,
+            )
+        with tensor.Device(
+            args.device,
+            provider=args.provider,
+            max_buffer_size=args.config.get("max_buffer_size"),
+        ) as device:
+            with args.definition(
+                args.checkpoint, args.bundle, device, **options
+            ) as model:
+                with Engine(
+                    model,
+                    config=EngineConfig(
+                        prefill_chunk=min(128, max(lengths)),
+                        prefill_requests=1,
+                    ),
+                    cache=cache,
+                ) as engine:
+                    yield engine
+
+    results = {}
+    for length in lengths:
+        prompt = [(index * 7 + 1) % 1000 for index in range(length)]
+        tiers = {
+            "cold": engine_for("cold"),
+            "gpu": engine_for("gpu"),
+            "ram": engine_for("ram"),
+            "ssd": engine_for("ssd"),
+        }
+        measured = compare_tiers(
+            tiers,
+            prompt,
+            max_tokens=output_tokens,
+            warmup=True,
+            turns=int(workload.get("turns", 1)),
+        )
+        for tier, metrics in measured.items():
+            results[f"{tier}-p{length}"] = metrics
+    metadata = dict(
+        runtime="akas",
+        protocol="cache-tier-v1",
+        definition=args.definition.__module__ + ":" + args.definition.__name__,
+        checkpoint=str(args.checkpoint.resolve()),
+        checkpoint_sha256=checkpoint_digest(args.checkpoint),
+        provider=args.provider,
+        device=dict(ordinal=args.device),
+        workload=workload["id"],
+        prompt_tokens=lengths,
+        output_tokens=output_tokens,
+        revision=revision(),
+        timing=workload["timing"],
+    )
+    if args.history is not None:
+        sources = None
+        if args.tensor_source is not None:
+            sources = {"tensor": args.tensor_source}
+        recorder = record(
+            args.history,
+            metadata,
+            results,
+            dependency_sources=sources,
+            change="automatic prefix cache tier comparison",
+        )
+        print("RUN", recorder.id)
+    print(json.dumps(results, indent=2, sort_keys=True))
 
 
 def _benchmark_run(args, *, start, measured, program):

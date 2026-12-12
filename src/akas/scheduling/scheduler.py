@@ -3,6 +3,7 @@
 from collections import deque
 from queue import Empty, Queue
 from threading import Event
+import time
 
 
 class Scheduler:
@@ -22,6 +23,7 @@ class Scheduler:
         prefill_token_budget=None,
         decode_prefill_token_budget=None,
         prefill_priority=False,
+        lifecycle=None,
     ):
         if prefill_chunk <= 0 or prefill_requests <= 0:
             raise ValueError("invalid prefill budget")
@@ -44,6 +46,7 @@ class Scheduler:
             raise ValueError("decode prefill token budget must be a positive integer")
         self.decode_prefill_token_budget = decode_prefill_token_budget
         self.prefill_priority = bool(prefill_priority)
+        self.lifecycle = lifecycle
         self.incoming = Queue()
         self.pending = deque()
         self.prefilling = deque()
@@ -65,6 +68,7 @@ class Scheduler:
             max_active=0,
             capacity_counts={},
             prefill_tokens=0,
+            prompt_tokens_computed=0,
             max_prefill_tokens_per_turn=0,
             max_prefill_tokens_with_decoding=0,
         )
@@ -76,9 +80,29 @@ class Scheduler:
 
     def _finish(self, request, *, cancelled=False):
         if request.slot is not None:
-            self.engine.release(request.slot)
+            if self.lifecycle is None:
+                self.engine.release(request.slot)
+            else:
+                self.lifecycle.finish_request(request, cancelled=cancelled)
             request.slot = None
+        if request.finished_at is None:
+            request.finished_at = time.perf_counter()
         self.stats["cancelled" if cancelled else "completed"] += 1
+
+    def _admit(self, request):
+        if self.lifecycle is None:
+            request.slot = self.engine.admit()
+            request.offset = 0
+            token = None
+        else:
+            slot, token = self.lifecycle.admit_request(request)
+            request.slot = slot
+        request.admitted_at = time.perf_counter()
+        return token
+
+    def _checkpoint(self, request, token):
+        if self.lifecycle is not None:
+            self.lifecycle.checkpoint_request(request, token)
 
     def _emit(self, requests, tokens):
         return self._emit_sequences(requests, [[token] for token in tokens])
@@ -93,7 +117,12 @@ class Scheduler:
                 raise ValueError("invalid generated token count")
             request.output.extend(tokens)
             self.stats["tokens"] += len(tokens)
+            now = time.perf_counter()
+            if request.first_token_at is None:
+                request.first_token_at = now
             finished = len(request.output) >= request.limit
+            if finished:
+                request.finished_at = now
             # Publish the first token immediately. Later chunks amortize HTTP
             # overhead; they still contain actual newly generated token IDs.
             if (
@@ -109,6 +138,7 @@ class Scheduler:
                             meta_info=dict(
                                 prompt_tokens=len(request.prompt),
                                 completion_tokens=len(request.output),
+                                cached_tokens=request.cached_tokens,
                                 finish_reason=(
                                     dict(type="length", length=request.limit)
                                     if finished
@@ -149,8 +179,17 @@ class Scheduler:
             request = self.pending.popleft()
             if request.cancelled.is_set():
                 continue
-            request.slot = self.engine.admit()
-            self.prefilling.append(request)
+            token = self._admit(request)
+            if request.offset == len(request.prompt):
+                if token is None:
+                    self._finish(request, cancelled=True)
+                    raise ValueError("cached full prompt has no next token")
+                if self.prefill_priority:
+                    self.ready.append((request, token))
+                else:
+                    self.decoding.extend(self._emit([request], [token]))
+            else:
+                self.prefilling.append(request)
         self.stats["max_active"] = max(
             self.stats["max_active"],
             len(self.decoding) + len(self.prefilling) + len(self.ready),
@@ -216,6 +255,7 @@ class Scheduler:
             self.stats["prefill_rounds"] += 1
             live_tokens = sum(map(len, sequences))
             self.stats["prefill_tokens"] += live_tokens
+            self.stats["prompt_tokens_computed"] += live_tokens
             self.stats["max_prefill_tokens_per_turn"] = max(
                 self.stats["max_prefill_tokens_per_turn"], live_tokens
             )
@@ -230,6 +270,7 @@ class Scheduler:
                 if request.offset == len(request.prompt):
                     finished.append(request)
                     first.append(token)
+                    self._checkpoint(request, token)
                 else:
                     self.prefilling.append(request)
             if self.prefill_priority:
@@ -260,6 +301,10 @@ class Scheduler:
                     except Empty:
                         pass
         finally:
-            for request in (*self.prefilling, *self.decoding):
+            for request in (
+                *self.prefilling,
+                *self.decoding,
+                *(request for request, _ in self.ready),
+            ):
                 if request.slot is not None:
                     self._finish(request, cancelled=True)

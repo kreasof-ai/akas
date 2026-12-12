@@ -20,10 +20,14 @@ def lfm2(
     provider="cuda",
     device=0,
     graphs=True,
+    cache=None,
 ):
     import tensor
     from akas.models.lfm2.model import LFM2
+    from akas.cache import CacheConfig
 
+    if isinstance(cache, dict):
+        cache = CacheConfig(**cache)
     with tensor.Device(device, provider=provider) as gpu:
         with Engine.from_checkpoint(
             LFM2,
@@ -33,6 +37,7 @@ def lfm2(
             capacity=capacity,
             context=context,
             graphs=graphs,
+            cache=cache,
         ) as engine:
             tokenizer = engine.model.checkpoint.tokenizer
             yield Service(
@@ -41,7 +46,7 @@ def lfm2(
                 {
                     "model": str(checkpoint),
                     "provider": provider,
-                    "prefix_cache": False,
+                    "prefix_cache": cache is not None,
                     "quality_qualified": False,
                 },
             )

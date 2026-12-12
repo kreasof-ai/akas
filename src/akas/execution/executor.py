@@ -93,14 +93,63 @@ class Executor(DeviceOwner):
 
     def admit(self):
         self._check()
-        free = np.flatnonzero(~self.occupied)
-        if not free.size:
+        free = self.state.free_slots()
+        if not free:
             raise ValueError("request capacity exhausted")
         return self.admit_at(int(free[0]))
 
     def admit_at(self, slot):
         self._check()
         return self.state.reserve(slot, reset=self._admit_slot)
+
+    def has_free_slot(self):
+        self._check()
+        return bool(self.state.free_slots())
+
+    def retain(self, slot):
+        """Keep a completed slot's state as a GPU-resident cache entry."""
+        self._check()
+        self._slot(slot)
+        return self.state.retain(slot)
+
+    def reclaim(self, slot, generation):
+        """Reuse a retained slot without touching its preserved state."""
+        self._check()
+        return self.state.reclaim(slot, generation)
+
+    def discard_retained(self, slot, generation):
+        """Evict a retained GPU slot and reset its state."""
+        self._check()
+        self.state.discard_retained(
+            slot, generation, release=self._release_slot
+        )
+
+    def export_state(self, slot, layout):
+        """Read one committed slot into raw per-buffer storage bytes."""
+        self._check()
+        self._slot(slot)
+        if slot in self.pending:
+            raise ValueError("cannot export uncommitted verification state")
+        self._materialize([slot])
+        from akas.cache.transfer import export_slot
+
+        return export_slot(self, layout, slot)
+
+    def restore_state(self, slot, checkpoint):
+        """Install a checkpoint into a freshly admitted slot."""
+        self._check()
+        self._slot(slot)
+        if slot in self.pending:
+            raise ValueError("cannot restore over uncommitted verification state")
+        from akas.cache.checkpoint import StateLayout
+        from akas.cache.transfer import restore_slot
+
+        layout = StateLayout.from_executor(self)
+        if layout.digest() != checkpoint.manifest["layout"]["digest"]:
+            raise ValueError("checkpoint state layout differs from this executor")
+        restore_slot(self, layout, slot, checkpoint.payload)
+        self.positions[slot] = checkpoint.position
+        self._synchronize()
 
     def release(self, slot):
         self._check()

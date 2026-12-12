@@ -45,5 +45,30 @@ class LookupProposer:
             for token in sequence:
                 self.history[request.slot].append(token)
 
+    def cache_state(self, slot):
+        import json
+
+        history = self.history.get(slot)
+        if history is None:
+            return {}
+        payload = dict(
+            history=list(history.history),
+            entries=[
+                [list(key), value[0], value[1]]
+                for key, value in history.entries.items()
+            ],
+        )
+        return {"lookup": json.dumps(payload, separators=(",", ":")).encode()}
+
+    def restore_cache_state(self, slot, state):
+        import json
+
+        payload = json.loads(state["lookup"])
+        history = self.history[slot]
+        history.history = list(payload["history"])
+        history.entries.clear()
+        for key, token, count in payload["entries"]:
+            history.entries[tuple(key)] = (int(token), int(count))
+
     def close(self):
         self.history.clear()

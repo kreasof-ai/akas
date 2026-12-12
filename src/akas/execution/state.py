@@ -11,6 +11,7 @@ class StatePool:
         self.positions = np.zeros(capacity,dtype="int32")
         self.occupied = np.zeros(capacity,dtype=bool)
         self.generations = np.zeros(capacity, dtype="uint64")
+        self.retained = {}
         self.pending = {}
 
     def check(self, slot):
@@ -18,7 +19,12 @@ class StatePool:
             raise ValueError("request is not owned")
 
     def reserve(self, slot, *, reset):
-        if type(slot) is not int or not 0 <= slot < self.capacity or self.occupied[slot]:
+        if (
+            type(slot) is not int
+            or not 0 <= slot < self.capacity
+            or self.occupied[slot]
+            or slot in self.retained
+        ):
             raise ValueError("request slot is unavailable")
         reset(slot)
         self.positions[slot] = 0
@@ -34,10 +40,45 @@ class StatePool:
         self.occupied[slot] = False
         self.positions[slot] = 0
 
+    def retain(self, slot):
+        """Mark an occupied slot free while preserving its state for reuse."""
+        self.check(slot)
+        if slot in self.pending:
+            raise ValueError("discard pending verification before retaining its request")
+        self.retained[slot] = int(self.generations[slot])
+        self.occupied[slot] = False
+        return int(self.generations[slot])
+
+    def reclaim(self, slot, generation):
+        """Reclaim a retained slot without resetting its preserved state."""
+        if type(slot) is not int or not 0 <= slot < self.capacity:
+            raise ValueError("invalid retained slot")
+        if self.occupied[slot] or self.retained.get(slot) != generation:
+            raise ValueError("retained slot generation mismatch")
+        del self.retained[slot]
+        self.occupied[slot] = True
+        return slot
+
+    def discard_retained(self, slot, generation, *, release):
+        """Reset and release a retained slot that the cache no longer needs."""
+        if self.retained.get(slot) != generation:
+            raise ValueError("retained slot generation mismatch")
+        release(slot)
+        del self.retained[slot]
+        self.positions[slot] = 0
+
+    def free_slots(self):
+        return [
+            slot
+            for slot in range(self.capacity)
+            if not self.occupied[slot] and slot not in self.retained
+        ]
+
     def clear(self):
         self.generations += 1
         self.occupied.fill(False)
         self.positions.fill(0)
+        self.retained.clear()
         self.pending.clear()
 
 

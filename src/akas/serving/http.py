@@ -145,6 +145,9 @@ def create_app(factory):
                 "vocab": model.config.vocab,
                 "speculative": hasattr(model, "decode_many"),
                 "stats": engine.scheduler.stats,
+                "cache_stats": (
+                    engine.cache.stats if engine.cache is not None else None
+                ),
                 "speculation_stats": getattr(model, "stats", None),
             }
         )

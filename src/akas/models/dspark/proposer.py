@@ -289,6 +289,48 @@ class DSparkProposer:
                 raise ValueError("Inkling DSpark repair needs an accepted token")
             self._anchor_indices[request.slot] = len(output) - 1
 
+    def cache_state(self, slot):
+        import json
+
+        from akas.cache.checkpoint import StateLayout
+        from akas.cache.transfer import export_slot
+
+        layout = StateLayout.from_executor(self.draft)
+        state = {
+            f"state:{name}": data
+            for name, data in export_slot(self.draft, layout, slot).items()
+        }
+        state["layout"] = json.dumps(layout.manifest(), separators=(",", ":")).encode()
+        state["position"] = np.asarray(
+            [self.draft.positions[slot]], dtype=np.int64
+        ).tobytes()
+        state["anchor"] = np.asarray(
+            [self._anchor_indices.get(slot, -1)], dtype=np.int64
+        ).tobytes()
+        return state
+
+    def restore_cache_state(self, slot, state):
+        import json
+
+        from akas.cache.checkpoint import StateLayout
+        from akas.cache.transfer import restore_slot
+
+        layout = StateLayout.from_manifest(json.loads(state["layout"]))
+        if StateLayout.from_executor(self.draft).digest() != layout.digest():
+            raise ValueError("DSpark draft state layout mismatch")
+        payload = {
+            name[len("state:") :]: data
+            for name, data in state.items()
+            if name.startswith("state:")
+        }
+        restore_slot(self.draft, layout, slot, payload)
+        self.draft.positions[slot] = int(
+            np.frombuffer(state["position"], dtype=np.int64)[0]
+        )
+        self._anchor_indices[slot] = int(
+            np.frombuffer(state["anchor"], dtype=np.int64)[0]
+        )
+
     def close(self):
         if self.closed:
             return

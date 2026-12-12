@@ -34,6 +34,31 @@ class SpeculativeDecoder:
         self.target.release(slot)
         self.proposer.release(slot)
 
+    def retain(self, slot):
+        """Retain verifier state and drop disposable proposal state."""
+        generation = self.target.retain(slot)
+        self.proposer.release(slot)
+        return generation
+
+    def reclaim(self, slot, generation):
+        self.target.reclaim(slot, generation)
+        self.proposer.admit(slot)
+        return slot
+
+    def discard_retained(self, slot, generation):
+        self.target.discard_retained(slot, generation)
+
+    def export_cache_state(self, slot):
+        export = getattr(self.proposer, "cache_state", None)
+        if export is None:
+            return {}
+        return dict(export(slot) or {})
+
+    def restore_cache_state(self, slot, state):
+        restore = getattr(self.proposer, "restore_cache_state", None)
+        if restore is not None:
+            restore(slot, dict(state or {}))
+
     def prefill_geometry(self, requested=32):
         records = getattr(getattr(self.target, "batches", None), "records", ())
         phase = getattr(self.proposer, "phase", None)

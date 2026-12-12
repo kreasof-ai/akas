@@ -85,5 +85,24 @@ class MTPHead:
         )
         self.cached.update(zip(slots, repaired))
 
+    def cache_state(self, slot):
+        import json
+
+        cached = self.cached.get(slot)
+        return {
+            "positions": np.asarray([self.positions[slot]], dtype=np.int32).tobytes(),
+            "cached": json.dumps(cached).encode(),
+        }
+
+    def restore_cache_state(self, slot, state):
+        import json
+
+        self.positions[slot] = int(np.frombuffer(state["positions"], dtype=np.int32)[0])
+        cached = json.loads(state["cached"])
+        if cached is None:
+            self.cached.pop(slot, None)
+        else:
+            self.cached[slot] = int(cached)
+
     def close(self):
         self.cached.clear()

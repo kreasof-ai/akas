@@ -20,6 +20,10 @@ class DeviceOwner:
             if self.generation != self.device._generation:
                 raise RuntimeError("execution belongs to an expired device session")
 
+    def _synchronize(self):
+        if self.device is not None:
+            self.device.synchronize()
+
 
 def release(*, graphs=(), kernels=(), buffers=()):
     """Release explicitly owned resources, graphs before referenced allocations."""

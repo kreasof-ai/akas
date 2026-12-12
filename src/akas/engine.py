@@ -2,6 +2,7 @@
 
 from collections import deque
 from threading import get_ident
+
 from akas.config import EngineConfig
 from akas.requests import Request
 from akas.scheduling.scheduler import Scheduler
@@ -15,12 +16,14 @@ class Engine:
     capability, so independent handles do not imply native batching.
     """
 
-    def __init__(self, model, *, config=None, publish=None):
+    def __init__(self, model, *, config=None, publish=None, cache=None):
         self.thread = get_ident()
         self.model = model
         self.config = config or EngineConfig()
         self.events = deque()
         self.closed = False
+        selected = cache if cache is not None else self.config.cache
+        self.cache = self._build_cache(selected) if selected is not None else None
         self.scheduler = Scheduler(
             model,
             publish if publish is not None else self.events.extend,
@@ -29,7 +32,24 @@ class Engine:
             prefill_token_budget=self.config.prefill_token_budget,
             decode_prefill_token_budget=self.config.decode_prefill_token_budget,
             prefill_priority=self.config.prefill_priority,
+            lifecycle=self if self.cache is not None else None,
         )
+
+    def _build_cache(self, selected):
+        from akas.cache.manager import CacheConfig, CacheManager
+
+        if isinstance(selected, dict):
+            selected = CacheConfig(**selected)
+        if isinstance(selected, CacheManager):
+            return selected
+        if not hasattr(selected, "build"):
+            raise TypeError("cache must be a CacheConfig or CacheManager")
+        executor = self.model
+        if not hasattr(executor, "export_state"):
+            executor = getattr(self.model, "target", None)
+        if executor is None or not hasattr(executor, "export_state"):
+            raise TypeError("cache requires an executor with per-slot state export")
+        return selected.build(executor, owner=self.model)
 
     @classmethod
     def from_checkpoint(
@@ -42,16 +62,35 @@ class Engine:
         adapter=None,
         config=None,
         publish=None,
+        cache=None,
         **options,
     ):
         """Load caller-selected resources and optionally adapt their request API."""
         model = definition(checkpoint, bundle, device, **options)
         try:
             scheduled = model if adapter is None else adapter(model)
-            return cls(scheduled, config=config, publish=publish)
+            return cls(scheduled, config=config, publish=publish, cache=cache)
         except BaseException:
             model.close()
             raise
+
+    def admit_request(self, request):
+        if self.cache is None:
+            request.slot = self.model.admit()
+            request.offset = 0
+            return request.slot, None
+        return self.cache.admit_request(request)
+
+    def checkpoint_request(self, request, token):
+        if self.cache is not None:
+            self.cache.checkpoint_request(request, token)
+
+    def finish_request(self, request, *, cancelled=False):
+        if self.cache is None:
+            if request.slot is not None:
+                self.model.release(request.slot)
+            return
+        self.cache.finish_request(request, cancelled=cancelled)
 
     def submit(self, prompt, *, max_tokens):
         prompt = list(prompt)
@@ -94,15 +133,24 @@ class Engine:
             return
         self.scheduler.stopped.set()
         try:
-            for request in (*self.scheduler.prefilling, *self.scheduler.decoding):
+            for request in (
+                *self.scheduler.prefilling,
+                *self.scheduler.decoding,
+                *(request for request, _ in self.scheduler.ready),
+            ):
                 if request.slot is not None:
                     self.scheduler._finish(request, cancelled=True)
             self.scheduler.prefilling.clear()
             self.scheduler.decoding.clear()
+            self.scheduler.ready.clear()
             self.scheduler.pending.clear()
         finally:
-            self.model.close()
-            self.closed = True
+            try:
+                if self.cache is not None:
+                    self.cache.close()
+            finally:
+                self.model.close()
+                self.closed = True
 
     def __enter__(self):
         return self

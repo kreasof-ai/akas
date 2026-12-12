@@ -9,6 +9,9 @@ class EngineConfig:
     prefill_requests: int = 32
     prefill_token_budget: int | None = None
     decode_prefill_token_budget: int | None = None
+    # Automatic per-request checkpoint reuse/offload. None preserves the
+    # historical empty-cache behavior.
+    cache: object = None
     # Burst workloads should finish the admitted prefill wave before decoding
     # resumes; first-token delivery is held to the same barrier so early
     # requests do not report the rest of the wave as decode latency.

@@ -35,7 +35,7 @@ def load(path, *, candidate=False):
 
 
 @contextmanager
-def service(path, *, candidate=False):
+def service(path, *, candidate=False, cache=None):
     import tensor
     from akas.config import EngineConfig
     from akas.engine import Engine
@@ -89,6 +89,7 @@ def service(path, *, candidate=False):
                     prefill_token_budget=recipe.get("prefill_token_budget"),
                     decode_prefill_token_budget=recipe.get("decode_prefill_token_budget"),
                 ),
+                cache=cache,
             ) as engine:
                 tokenizer = getattr(target.checkpoint, "tokenizer", None)
                 yield Service(

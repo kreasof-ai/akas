@@ -1,0 +1,333 @@
+"""Immutable per-slot state checkpoints and compatibility identities."""
+
+from dataclasses import dataclass, field
+import hashlib
+import json
+import time
+
+import numpy as np
+
+
+STATE_FORMAT = "akas.slot-checkpoint.v1"
+TOKENS_FIELD = "\x00tokens"
+AUXILIARY_PREFIX = "\x00aux:"
+
+
+def digest_tokens(tokens):
+    values = np.ascontiguousarray(tokens, dtype=np.int32)
+    return hashlib.sha256(values.tobytes()).hexdigest()
+
+
+@dataclass(frozen=True)
+class CacheKey:
+    """Exact checkpoint identity; prefix search lives above this contract."""
+
+    namespace: str
+    model: str
+    layout: str
+    length: int
+    digest: str
+    kind: str
+
+    def __post_init__(self):
+        if not self.namespace or not self.model or not self.layout:
+            raise ValueError("cache key requires namespace, model, and layout")
+        if type(self.length) is not int or self.length < 0:
+            raise ValueError("cache key length must be a nonnegative integer")
+        if self.kind not in ("prompt", "turn"):
+            raise ValueError("unsupported checkpoint kind")
+        if len(self.digest) != 64:
+            raise ValueError("cache key digest must be a SHA-256 hex string")
+
+    def token(self):
+        return (
+            f"{self.namespace}:{self.model}:{self.layout}:{self.length}:"
+            f"{self.kind}:{self.digest}"
+        )
+
+
+@dataclass(frozen=True)
+class StateBlock:
+    name: str
+    shape: tuple
+    dtype: str
+    nbytes: int
+
+
+@dataclass(frozen=True)
+class StateLayout:
+    """Per-slot state layout shared by live export and storage restore."""
+
+    blocks: tuple
+    version: str = STATE_FORMAT
+
+    @classmethod
+    def from_executor(cls, executor):
+        states = getattr(getattr(executor, "batches", None), "states", {})
+        capacity = executor.capacity
+        if not states:
+            states = cls._program_states(executor)
+        blocks = []
+        for name, buffer in states.items():
+            shape = tuple(
+                buffer.shape if hasattr(buffer, "shape") else buffer["shape"]
+            )
+            if not shape:
+                raise ValueError(f"state buffer {name} is not slot-major")
+            dtype = str(
+                buffer.dtype if hasattr(buffer, "dtype") else buffer["dtype"]
+            )
+            itemsize = 2 if dtype == "bfloat16" else np.dtype(dtype).itemsize
+            if shape[0] == capacity:
+                per_slot = shape[1:]
+            elif len(shape) == 1 and shape[0] % capacity == 0:
+                # Flattened slot-major state retains one contiguous region per
+                # request even though its logical dimensions are not exposed.
+                per_slot = (shape[0] // capacity,)
+            else:
+                raise ValueError(f"state buffer {name} is not slot-major")
+            nbytes = int(itemsize)
+            for extent in per_slot:
+                nbytes *= extent
+            blocks.append(StateBlock(name, per_slot, dtype, nbytes))
+        if not blocks:
+            raise ValueError("executor has no exportable state")
+        return cls(tuple(sorted(blocks, key=lambda block: block.name)))
+
+    @staticmethod
+    def _program_states(executor):
+        """Read the union of persistent state declarations without allocating."""
+        import json
+        from pathlib import Path
+
+        bundle = getattr(executor, "bundle", None)
+        program = getattr(executor, "program", None)
+        if bundle is None or program is None:
+            return {}
+        states = {}
+        for record in program.get("phases", ()):
+            path = Path(bundle) / record["path"]
+            try:
+                manifest = json.loads(path.read_text())
+            except (OSError, ValueError):
+                continue
+            declared = manifest.get("forward", {}).get("buffers", ())
+            values = declared.values() if isinstance(declared, dict) else declared
+            for spec in values:
+                if spec.get("role") != "state" or spec.get("alias_of") is not None:
+                    continue
+                name = spec.get("name")
+                if name is None and isinstance(declared, dict):
+                    name = next(
+                        key for key, value in declared.items() if value is spec
+                    )
+                previous = states.setdefault(name, spec)
+                if (
+                    tuple(previous["shape"]), previous["dtype"]
+                ) != (tuple(spec["shape"]), spec["dtype"]):
+                    raise ValueError("state layout differs across program phases")
+        return states
+
+    def digest(self):
+        payload = dict(
+            version=self.version,
+            blocks=[
+                dict(name=b.name, shape=b.shape, dtype=b.dtype, nbytes=b.nbytes)
+                for b in self.blocks
+            ],
+        )
+        return hashlib.sha256(
+            json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+
+    def manifest(self):
+        return dict(
+            version=self.version,
+            digest=self.digest(),
+            blocks=[
+                dict(name=b.name, shape=b.shape, dtype=b.dtype, nbytes=b.nbytes)
+                for b in self.blocks
+            ],
+        )
+
+    @classmethod
+    def from_manifest(cls, data):
+        if data.get("version") != STATE_FORMAT:
+            raise ValueError("unsupported state checkpoint format")
+        return cls(
+            tuple(
+                StateBlock(
+                    block["name"],
+                    tuple(block["shape"]),
+                    block["dtype"],
+                    int(block["nbytes"]),
+                )
+                for block in data["blocks"]
+            ),
+            data["version"],
+        )
+
+    @property
+    def nbytes(self):
+        return sum(block.nbytes for block in self.blocks)
+
+
+@dataclass
+class Checkpoint:
+    """Immutable host checkpoint: manifest plus raw per-slot state bytes."""
+
+    key: CacheKey
+    manifest: dict
+    payload: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        if set(self.payload) != {
+            TOKENS_FIELD,
+            *self.array_names,
+            *(AUXILIARY_PREFIX + name for name in self.auxiliary_names),
+        }:
+            raise ValueError("checkpoint payload does not match its manifest")
+        if self.nbytes <= 0:
+            raise ValueError("checkpoint has no payload")
+
+    @property
+    def array_names(self):
+        return tuple(self.manifest.get("arrays", ()))
+
+    @property
+    def auxiliary_names(self):
+        return tuple(self.manifest.get("auxiliary", ()))
+
+    @property
+    def auxiliary(self):
+        return {
+            name: self.payload[AUXILIARY_PREFIX + name]
+            for name in self.auxiliary_names
+        }
+
+    @property
+    def tokens(self):
+        return np.frombuffer(self.payload[TOKENS_FIELD], dtype=np.int32)
+
+    @property
+    def position(self):
+        return int(self.manifest["position"])
+
+    @property
+    def next_token(self):
+        value = self.manifest.get("next_token")
+        return None if value is None else int(value)
+
+    @property
+    def nbytes(self):
+        return sum(len(value) for value in self.payload.values())
+
+    @property
+    def value(self):
+        return float(self.manifest.get("value", self.position))
+
+    def touch(self):
+        self.manifest["last_used"] = time.time()
+
+
+def key_for(namespace, model, layout, tokens, kind, *, position=None):
+    tokens = np.ascontiguousarray(tokens, dtype=np.int32)
+    if tokens.ndim != 1:
+        raise ValueError("checkpoint tokens must be one-dimensional")
+    return CacheKey(
+        namespace=namespace,
+        model=model,
+        layout=layout.digest(),
+        length=len(tokens),
+        digest=digest_tokens(tokens),
+        kind=kind,
+    )
+
+
+def make_checkpoint(
+    *,
+    namespace,
+    model,
+    layout,
+    tokens,
+    position,
+    next_token,
+    kind,
+    state,
+    value=None,
+    created_at=0.0,
+    auxiliary=None,
+):
+    """Build a checkpoint from raw per-slot state blocks."""
+    tokens = np.ascontiguousarray(tokens, dtype=np.int32)
+    if position < 0 or len(tokens) != position:
+        raise ValueError("checkpoint position must equal its committed token count")
+    expected = {block.name: block.nbytes for block in layout.blocks}
+    if set(state) != set(expected):
+        raise ValueError("checkpoint state does not match its layout")
+    for name, size in expected.items():
+        if len(state[name]) != size:
+            raise ValueError(f"checkpoint state size mismatch for {name}")
+    payload = {
+        TOKENS_FIELD: tokens.tobytes(),
+        **{name: bytes(data) for name, data in state.items()},
+        **{
+            AUXILIARY_PREFIX + name: bytes(data)
+            for name, data in (auxiliary or {}).items()
+        },
+    }
+    key = key_for(namespace, model, layout, tokens, kind)
+    manifest = dict(
+        version=STATE_FORMAT,
+        key=dict(
+            namespace=namespace,
+            model=model,
+            layout=layout.digest(),
+            length=len(tokens),
+            digest=key.digest,
+            kind=kind,
+        ),
+        position=int(position),
+        next_token=None if next_token is None else int(next_token),
+        value=float(position if value is None else value),
+        created_at=float(created_at),
+        last_used=float(created_at),
+        arrays={name: len(data) for name, data in state.items()},
+        auxiliary={
+            name: len(data) for name, data in (auxiliary or {}).items()
+        },
+        layout=layout.manifest(),
+    )
+    return Checkpoint(key, manifest, payload)
+
+
+def checkpoint_from_serialized(manifest, payload):
+    """Validate a checkpoint read from a backend."""
+    if manifest.get("version") != STATE_FORMAT:
+        raise ValueError("unsupported checkpoint version")
+    key_data = manifest["key"]
+    key = CacheKey(**key_data)
+    layout = StateLayout.from_manifest(manifest["layout"])
+    if key.layout != layout.digest():
+        raise ValueError("checkpoint layout identity mismatch")
+    expected = {TOKENS_FIELD, *manifest.get("arrays", ())}
+    expected |= {
+        AUXILIARY_PREFIX + name for name in manifest.get("auxiliary", ())
+    }
+    if set(payload) != expected:
+        raise ValueError("checkpoint payload is incomplete")
+    for name, size in manifest["arrays"].items():
+        if len(payload[name]) != size:
+            raise ValueError(f"checkpoint payload size mismatch for {name}")
+    for name, size in manifest.get("auxiliary", {}).items():
+        if len(payload[AUXILIARY_PREFIX + name]) != size:
+            raise ValueError(f"checkpoint payload size mismatch for {name}")
+    checkpoint = Checkpoint(key, manifest, payload)
+    tokens = checkpoint.tokens
+    if (
+        len(tokens) != key.length
+        or checkpoint.position != key.length
+        or digest_tokens(tokens) != key.digest
+    ):
+        raise ValueError("checkpoint token identity mismatch")
+    return checkpoint

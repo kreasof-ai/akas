@@ -263,6 +263,36 @@ class BatchBank:
                 else ScratchPool(device, capacities)
             )
 
+    def load_states(self):
+        """Materialize each distinct persistent state layout once."""
+        import json
+        from pathlib import Path
+
+        for record in self.records:
+            key = (record["phase"], record["rows"], record["chunk"])
+            if key in self.frames:
+                continue
+            try:
+                manifest = json.loads(
+                    (Path(self.directory) / record["path"]).read_text()
+                )
+                declared = manifest.get("forward", {}).get("buffers", ())
+                values = (
+                    declared.values() if isinstance(declared, dict) else declared
+                )
+                needed = {
+                    spec["name"]
+                    for spec in values
+                    if spec.get("role") == "state"
+                    and spec.get("alias_of") is None
+                }
+            except (OSError, ValueError, KeyError):
+                needed = None
+            if needed is not None and needed <= self.states.keys():
+                continue
+            self._load(record)
+        return self.states
+
     def select(self, count, chunk, *, phase=None):
         phase = ("decode" if chunk == 1 else "prefill") if phase is None else phase
         choices = [
