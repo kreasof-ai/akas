@@ -725,7 +725,9 @@ OUTPUT_ARGUMENTS = {
         "attention_fp8": (5,),
         "attention_partial_fp8": (5,),
         "attention_merge_fp8": (1,),
-        "attention": (5,),
+        "attention": lambda call: (
+            (7,) if call.parameters.get("mixed_prefill", False) else (5,)
+        ),
         "attention_partial": (5,),
         "attention_adaptive_partial": (5,),
         "attention_merge": (1,),

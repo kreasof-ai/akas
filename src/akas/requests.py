@@ -18,6 +18,7 @@ class Request:
     cached_tokens: int = field(default=0, compare=False)
     cache_prompt_key: object = field(default=None, compare=False)
     cache_prompt_checkpoint: object = field(default=None, compare=False, repr=False)
+    cache_stream: object = field(default=None, compare=False, repr=False)
     submitted_at: float = field(default_factory=time.perf_counter, compare=False)
     admitted_at: float | None = field(default=None, compare=False)
     first_token_at: float | None = field(default=None, compare=False)

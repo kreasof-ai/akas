@@ -25,6 +25,7 @@ def compose(
     expert_weight_layout="raw",
     dense_weight_layout="raw",
     auxiliary_layers=(),
+    prefill_start=False,
 ):
     from akas.models.lfm2._composition import program
 
@@ -46,6 +47,7 @@ def compose(
         dense_weight_layout=dense_weight_layout,
         auxiliary_layers=auxiliary_layers,
         phase=phase,
+        prefill_start=prefill_start,
     )
     return Composition(*result) if isinstance(result, tuple) else Composition(result)
 

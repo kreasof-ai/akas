@@ -9,12 +9,15 @@ import numpy as np
 from akas.cache.backend import RamBackend, SSDBackend
 from akas.cache.checkpoint import (
     CacheKey,
+    PendingRestore,
     StateLayout,
     key_for,
     make_checkpoint,
 )
 from akas.cache.cost import CostModel, TierCost
 from akas.cache.index import PrefixIndex
+from akas.cache.small import SmallStateStore
+from akas.cache.transfer import PinnedAllocation
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,12 @@ class CacheConfig:
     arrival_rate: float = 0.0
     write_through: bool = False
     policy: str = "value"
+    layer_streaming: bool = True
+    streaming_group_layers: int = 5
+    streaming_min_suffix: int = 256
+    streaming_min_kv_bytes: int = 32 * 1024**2
+    streaming_tiers: tuple = ("ssd",)
+    small_gpu_bytes: int = 64 * 1024**2
 
     def __post_init__(self):
         if self.policy not in ("value", "lru"):
@@ -53,6 +62,25 @@ class CacheConfig:
             type(self.gpu_bytes) is not int or self.gpu_bytes < 0
         ):
             raise ValueError("GPU cache capacity must be nonnegative")
+        if type(self.small_gpu_bytes) is not int or self.small_gpu_bytes < 0:
+            raise ValueError("small-state GPU capacity must be nonnegative")
+        if (
+            type(self.streaming_group_layers) is not int
+            or self.streaming_group_layers < 1
+        ):
+            raise ValueError("streaming prefetch group must be positive")
+        if (
+            type(self.streaming_min_suffix) is not int
+            or self.streaming_min_suffix < 0
+        ):
+            raise ValueError("streaming suffix threshold must be nonnegative")
+        if (
+            type(self.streaming_min_kv_bytes) is not int
+            or self.streaming_min_kv_bytes < 0
+        ):
+            raise ValueError("streaming KV threshold must be nonnegative")
+        if any(tier not in ("ram", "ssd") for tier in self.streaming_tiers):
+            raise ValueError("streaming tiers must be RAM and/or SSD")
 
     def build(self, executor, *, owner=None):
         return CacheManager(executor, self, owner=owner)
@@ -91,6 +119,8 @@ class CacheManager:
         self.locations = {}
         self.metadata = {}
         self.gpu = {}
+        self.small_gpu = None
+        self.staging = {}
         self.stats = dict(
             hits=0,
             misses=0,
@@ -103,6 +133,7 @@ class CacheManager:
             recomputes=0,
             restore_failures=0,
             gpu_copies=0,
+            small_gpu_hits=0,
         )
         self.ram = RamBackend(
             self.config.ram_bytes,
@@ -201,6 +232,10 @@ class CacheManager:
             load_states()
         self.layout = StateLayout.from_executor(self.executor)
         self.cost = self._cost_model()
+        if self.small_gpu is None:
+            self.small_gpu = SmallStateStore(
+                self.executor, self.layout, self.config.small_gpu_bytes
+            )
         self._scan_ssd()
 
     def _scan_ssd(self):
@@ -290,6 +325,8 @@ class CacheManager:
             self.ssd.put(checkpoint.key, checkpoint)
             if checkpoint.key in self.ssd:
                 self._add_location(checkpoint.key, "ssd", checkpoint)
+        if self.small_gpu is not None:
+            self.small_gpu.put(checkpoint.key, checkpoint.payload)
 
     def get(self, key):
         checkpoint = self.ram.get(key)
@@ -309,6 +346,25 @@ class CacheManager:
         self._drop_location(key, "ram")
         return None, None
 
+    def stat(self, name):
+        """Return one cache counter without exposing mutable internals."""
+        return self.stats[name]
+
+    def discard(self, key):
+        """Remove a checkpoint from every tier and the prefix index."""
+        self.ram.discard(key)
+        if self.ssd is not None:
+            self.ssd.discard(key)
+        if self.small_gpu is not None:
+            self.small_gpu.discard(key)
+        for slot, entry in tuple(self.gpu.items()):
+            if entry.key == key:
+                self.gpu.pop(slot, None)
+                self._release(self.executor, slot)
+        self._drop_location(key, "gpu")
+        self._drop_location(key, "ram")
+        self._drop_location(key, "ssd")
+
     def _export_auxiliary(self, slot):
         export = getattr(self.owner, "export_cache_state", None)
         if export is None:
@@ -319,6 +375,58 @@ class CacheManager:
         restore = getattr(self.owner, "restore_cache_state", None)
         if restore is not None:
             restore(slot, dict(auxiliary or {}))
+
+    def _restore_small(self, executor, slot, checkpoint):
+        """Restore recurrent/linear state first; KV can stream afterwards."""
+        if self.small_gpu is not None and self.small_gpu.restore(
+            executor, checkpoint.key, slot
+        ):
+            executor.positions[slot] = checkpoint.position
+            self.stats["small_gpu_hits"] += 1
+            return
+        names = [block.name for block in self.layout.small_blocks]
+        if names:
+            executor.restore_state(slot, checkpoint, blocks=names)
+        executor.positions[slot] = checkpoint.position
+        if self.small_gpu is not None:
+            self.small_gpu.put(checkpoint.key, checkpoint.payload)
+
+    def _staging_for(self, slot):
+        if self.executor.device.info.get("provider") != "cuda":
+            return None
+        if slot not in self.staging:
+            nbytes = sum(
+                block.nbytes
+                for blocks in self.layout.kv_layers().values()
+                for block in blocks
+            )
+            self.staging[slot] = (
+                PinnedAllocation(self.executor.device, nbytes)
+                if nbytes
+                else None
+            )
+        return self.staging[slot]
+
+    def _restore_checkpoint(self, executor, slot, checkpoint):
+        """Restore all state, using the GPU small-state pool when possible."""
+        if (
+            self.small_gpu is not None
+            and getattr(executor, "supports_layer_streaming", False)
+            and self.small_gpu.restore(executor, checkpoint.key, slot)
+        ):
+            names = [
+                block.name
+                for blocks in self.layout.kv_layers().values()
+                for block in blocks
+            ]
+            if names:
+                executor.restore_state(slot, checkpoint, blocks=names)
+            executor.positions[slot] = checkpoint.position
+            self.stats["small_gpu_hits"] += 1
+            return
+        executor.restore_state(slot, checkpoint)
+        if self.small_gpu is not None:
+            self.small_gpu.put(checkpoint.key, checkpoint.payload)
 
     def _capture(self, executor, request, token, *, prompt):
         self._ensure_layout()
@@ -603,7 +711,28 @@ class CacheManager:
             try:
                 admitted = self.owner.admit()
                 slot = admitted
-                executor.restore_state(slot, checkpoint)
+                streaming = (
+                    self.config.layer_streaming
+                    and self.owner is self.executor
+                    and getattr(executor, "supports_layer_streaming", False)
+                    and bool(self.layout.kv_layers())
+                    and checkpoint.position < len(tokens)
+                    and len(tokens) - checkpoint.position
+                    >= self.config.streaming_min_suffix
+                    and tier in self.config.streaming_tiers
+                    and self.layout.nbytes
+                    >= self.config.streaming_min_kv_bytes
+                )
+                if streaming:
+                    self._restore_small(executor, slot, checkpoint)
+                    request.cache_stream = PendingRestore(
+                        checkpoint,
+                        self.layout,
+                        self._staging_for(slot),
+                        self.config.streaming_group_layers,
+                    )
+                else:
+                    self._restore_checkpoint(executor, slot, checkpoint)
                 self._restore_auxiliary(slot, checkpoint.auxiliary)
             except (OSError, RuntimeError, ValueError, KeyError):
                 self.stats["restore_failures"] += 1
@@ -613,6 +742,7 @@ class CacheManager:
                     except (ValueError, RuntimeError):
                         pass
                 request.slot = None
+                request.cache_stream = None
             else:
                 request.offset = checkpoint.position
                 request.cached_tokens = checkpoint.position
@@ -710,6 +840,8 @@ class CacheManager:
             except (UnboundLocalError, ValueError, RuntimeError):
                 pass
             return False
+        if self.small_gpu is not None:
+            self.small_gpu.put(key, checkpoint.payload)
         return self._gpu_add(
             executor,
             slot,
@@ -718,6 +850,33 @@ class CacheManager:
             checkpoint.next_token,
             auxiliary=checkpoint.auxiliary,
         )
+
+    def warm_gpu(self, checkpoint):
+        """Install an immutable checkpoint as a retained GPU cache entry."""
+        self._ensure_layout()
+        if self._gpu_has_key(checkpoint.key):
+            return checkpoint.key
+        self._make_room(self.executor)
+        slot = self.owner.admit()
+        try:
+            self.executor.restore_state(slot, checkpoint)
+            self._restore_auxiliary(slot, checkpoint.auxiliary)
+            if self.small_gpu is not None:
+                self.small_gpu.put(checkpoint.key, checkpoint.payload)
+        except BaseException:
+            self._release(self.executor, slot)
+            raise
+        if not self._gpu_add(
+            self.executor,
+            slot,
+            checkpoint.key,
+            checkpoint.tokens,
+            checkpoint.next_token,
+            auxiliary=checkpoint.auxiliary,
+        ):
+            self._release(self.executor, slot)
+            raise ValueError("GPU cache cannot retain the checkpoint")
+        return checkpoint.key
 
     def complete(self, executor, request, *, cancelled=False):
         slot = request.slot
@@ -800,6 +959,12 @@ class CacheManager:
         for slot, entry in list(self.gpu.items()):
             self._evict_gpu(slot, entry)
         self.gpu.clear()
+        if self.small_gpu is not None:
+            self.small_gpu.close()
+        for staging in self.staging.values():
+            if staging is not None:
+                staging.close()
+        self.staging.clear()
         self.ram.close()
         if self.ssd is not None:
             self.ssd.close()

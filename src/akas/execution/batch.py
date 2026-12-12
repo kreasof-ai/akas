@@ -129,7 +129,7 @@ class Batch:
             raise ValueError("batch has no request owner")
         self.owner.discard(self.slots)
 
-    def run(self, slots, sequences, positions=None):
+    def run(self, slots, sequences, positions=None, *, runner=None):
         if positions is None:
             if self.owner is None:
                 raise ValueError("batch has no request owner")
@@ -162,7 +162,10 @@ class Batch:
         )
         if not use_feedback or getattr(self, "_feedback_state", None) != cur_state:
             self.prepare(slots, sequences, positions)
-        self.forward.run()
+        if runner is None:
+            self.forward.run()
+        else:
+            runner(self.forward)
         values = self.forward.buffers[self.prediction].to_numpy()[: len(slots)]
         if values.dtype == np.int32:
             result = [int(value) for value in values]

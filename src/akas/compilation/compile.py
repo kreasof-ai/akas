@@ -18,6 +18,7 @@ def build(
     search=True,
     search_settings=None,
     device=None,
+    latency_history=None,
 ):
     """Build any profile's kernel declarations through one common pipeline."""
     out = Path(out)
@@ -36,7 +37,11 @@ def build(
             from akas.graph import Graph
 
             schedules, report = qualify(
-                bundle, out, settings=search_settings, device=device
+                bundle,
+                out,
+                settings=search_settings,
+                device=device,
+                latency_history=latency_history,
             )
             graph = Graph.from_metadata(manifest["forward"])
             mappings = {
@@ -288,6 +293,7 @@ def compile_program(
     device=None,
     policy=None,
     catalog=None,
+    latency_history=None,
 ):
     """Compile all model-supplied phase graphs through the common pipeline.
 
@@ -347,6 +353,13 @@ def compile_program(
         if (phase, rows, chunk) in identities:
             raise ValueError("duplicate program geometry")
         identities.add((phase, rows, chunk))
+        # A position-zero prefill can use dense current-chunk attention while
+        # continuation chunks use the compressed-history kernel.  Keep the
+        # runtime phase distinct so the executor can select it by position.
+        definition_phase = "prefill" if phase == "prefill_start" else phase
+        definition_options = dict(model_options)
+        if phase == "prefill_start":
+            definition_options["prefill_start"] = True
         composed = definition(
             checkpoint,
             rows=rows,
@@ -354,8 +367,8 @@ def compile_program(
             max_requests=max_requests,
             max_context=max_context,
             provider=provider,
-            **model_options,
-            **({"phase": purpose} if purpose is not None else {}),
+            **definition_options,
+            **({"phase": definition_phase} if purpose is not None else {}),
         )
         from akas.models.definition import Composition
 
@@ -367,10 +380,11 @@ def compile_program(
             )
         from akas.compilation.policy import lower, resolve
 
+        policy_phase = "prefill" if phase == "prefill_start" else phase
         phase_policy = resolve(
             policy,
             schedules,
-            dict(phase=phase, rows=rows, chunk=chunk),
+            dict(phase=policy_phase, rows=rows, chunk=chunk),
             provider=provider,
             target=target,
         )
@@ -417,7 +431,12 @@ def compile_program(
             f"{generation}/phases/{phase}-b{rows}-t{chunk}/kernels"
         )
         built = build(
-            bundle, out, search=search, search_settings=search_settings, device=device
+            bundle,
+            out,
+            search=search,
+            search_settings=search_settings,
+            device=device,
+            latency_history=latency_history,
         )
         record = dict(
             phase=phase,

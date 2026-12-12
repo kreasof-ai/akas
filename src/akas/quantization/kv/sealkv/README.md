@@ -10,15 +10,20 @@ symbols. K and V use separate payloads and metadata; the mean record reserves
 72 bytes per role per block (144 bytes per K/V block including padding), which
 keeps the K4V4 bit accounting at 4.41 bits/value for 128-channel heads.
 
-This provider requires 64-channel heads, matching LFM2. LFM2's long-prefill
-path consumes the dense K/V projections directly for attention while the
-cache is sealed for decode. The cache-native prefill kernel reads the sink,
-window, and sealed regions in one pass and reconstructs values in registers;
-it never writes a decompressed cache to HBM. Decode uses a tensor-core grouped
-split kernel: sealed tiles are staged through a packed payload tile and a
-shared codebook, dense sink/ring tiles bypass the payload, and the same
-online-softmax partial ABI feeds the standard merge. WebGPU has no SealKV
-provider.
+This provider requires 64-channel heads, matching LFM2.  Prefill executes in
+compiled chunks (for example 512, 1024, or 2048 tokens) and carries the exact
+SealKV state from one chunk to the next; the compiled state capacity, not the
+chunk size, is the context limit.  Each chunk seals its new complete blocks
+directly from that chunk's dense K/V, normalized to the same BF16 precision as
+the ring so crossing and interior blocks produce identical payloads.  Mixed
+prefill attention then reads the compressed prefix from SealKV and the current
+chunk directly from its dense K/V, so there is no full-prefix dense
+materialization and no chunk re-encoding at a boundary.  The cache-native prefill kernel reconstructs values in
+registers; it never writes a decompressed cache to HBM.  Decode uses a
+tensor-core grouped split kernel:
+sealed tiles are staged through a packed payload tile and a shared codebook,
+dense sink/ring tiles bypass the payload, and the same online-softmax partial
+ABI feeds the standard merge.  WebGPU has no SealKV provider.
 
 The codec owns `cache_write`, the `seal` block sealer, prefill `attention`,
 decode `attention_partial`, and the `rht` operation. Decode invokes `seal`

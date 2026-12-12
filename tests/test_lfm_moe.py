@@ -49,6 +49,43 @@ def test_packed_moe_declaration_and_backend_graphs(tmp_path, dense_layers):
             assert caches and all(spec.dtype == "float16" for spec in caches)
 
 
+def test_sealkv_large_prefill_chunks_use_cache_aware_attention(tmp_path):
+    path = fixture(tmp_path / "moe.gguf", context=512)
+    checkpoint = LFM2MoE.checkpoint_type(path, tokenizer=False)
+    graph = LFM2MoE.compose(
+        checkpoint,
+        rows=1,
+        chunk=512,
+        max_requests=1,
+        max_context=512,
+        provider="cuda",
+        kv_dtype="sealkv",
+    ).graph
+    attention = [call for call in graph.calls if call.kind == "attention"]
+    assert attention
+    assert all(call.parameters.get("mixed_prefill", False) for call in attention)
+    assert all(not call.parameters.get("dense_prefill", False) for call in attention)
+    assert any(call.kind == "seal" for call in graph.calls)
+
+    start = LFM2MoE.compose(
+        checkpoint,
+        rows=1,
+        chunk=512,
+        max_requests=1,
+        max_context=512,
+        provider="cuda",
+        kv_dtype="sealkv",
+        prefill_start=True,
+    ).graph
+    start_attention = [call for call in start.calls if call.kind == "attention"]
+    assert start_attention
+    assert all(call.parameters.get("dense_prefill", False) for call in start_attention)
+    assert not any(
+        call.kind == "rht" and call.parameters.get("inverse", False)
+        for call in start.calls
+    )
+
+
 @pytest.mark.parametrize(
     "mutation",
     [
@@ -121,8 +158,10 @@ CASES = [
             r=8, h=4, kh=1, d=64, capacity=64, chunk=4, kv_dtype="fp8", optimized=True
         ),
     ),
-    *(("rope", dict(r=4, h=32, d=64, theta=10000000.0, position_limit=limit))
-      for limit in (2048, 8192, 130945, 131072)),
+    *(
+        ("rope", dict(r=4, h=32, d=64, theta=10000000.0, position_limit=limit))
+        for limit in (2048, 8192, 130945, 131072)
+    ),
 ] + [
     (
         "quantized_experts",
@@ -173,7 +212,12 @@ def test_moe_kernel_device_qualification(tmp_path, provider, kind, parameters):
     case = validation(kind, parameters, meta["arguments"])
     if kind == "rope":
         limit = parameters["position_limit"]
-        case.arguments["positions"][:] = [0, min(8191, limit - 1), min(65535, limit - 1), limit - 1]
+        case.arguments["positions"][:] = [
+            0,
+            min(8191, limit - 1),
+            min(65535, limit - 1),
+            limit - 1,
+        ]
         x = case.arguments["x"].reshape(4, 32, 64).astype("float64")
         angles = case.arguments["positions"][:, None, None] * 10000000.0 ** (
             -2 * np.arange(32)[None, None, :] / 64
@@ -535,8 +579,21 @@ def test_floating_attention_split_policy_resizes_producer_and_consumer(provider)
 
 @pytest.mark.parametrize("provider", ["cuda", "webgpu"])
 @pytest.mark.parametrize("cap,enabled", [(19, True), (257, True), (31, False)])
-@pytest.mark.parametrize("staging", ["full", "half-vector", "blocked2", "blocked4", "blocked8",
-                                     "channel16", "channel32", "adaptive16", "adaptive32", "adaptive32g128"])
+@pytest.mark.parametrize(
+    "staging",
+    [
+        "full",
+        "half-vector",
+        "blocked2",
+        "blocked4",
+        "blocked8",
+        "channel16",
+        "channel32",
+        "adaptive16",
+        "adaptive32",
+        "adaptive32g128",
+    ],
+)
 def test_grouped_decode_partial_tail_scales_and_inactive(
     tmp_path, provider, cap, enabled, staging
 ):
@@ -568,12 +625,16 @@ def test_grouped_decode_partial_tail_scales_and_inactive(
         if staging == "half-vector":
             p.update(shared_dtype="float16", dot_width=4)
         elif staging.startswith("channel"):
-            p.update(key_rows=int(staging[len("channel"):]), unit_scales=True)
+            p.update(key_rows=int(staging[len("channel") :]), unit_scales=True)
             preferred = "attention.webgpu.channel_decode"
         elif staging.startswith("adaptive"):
-            shape = staging[len("adaptive"):].split("g")
-            p.update(key_rows=int(shape[0]), unit_scales=True, splits=64,
-                     granule=int(shape[1]) if len(shape) > 1 else 512)
+            shape = staging[len("adaptive") :].split("g")
+            p.update(
+                key_rows=int(shape[0]),
+                unit_scales=True,
+                splits=64,
+                granule=int(shape[1]) if len(shape) > 1 else 512,
+            )
             preferred = "attention.webgpu.adaptive_decode"
             kind = "attention_adaptive_partial"
         else:

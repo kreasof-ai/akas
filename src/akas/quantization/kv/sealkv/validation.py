@@ -1260,6 +1260,8 @@ def canonical_validation(kind, parameters, signature):
         capacity = p["capacity"]
         r = p["r"]
         chunk = p.get("chunk", 1)
+        if p.get("mixed_prefill", False):
+            return _mixed_attention(p, values, large)
         if p.get("dense_prefill", False):
             return _dense_attention(p, values)
         if large:
@@ -1297,6 +1299,135 @@ def canonical_validation(kind, parameters, signature):
                     values[name][:, :, fields["flags"] + block] = 1
         return _attention_reference(p, values)
     raise ValueError(f"SealKV validation does not support {kind}")
+
+
+def _mixed_attention(parameters, values, large):
+    """Reference for compressed-prefix plus dense-current-chunk prefill."""
+    from akas.validation import ValidationCase
+
+    from akas.quantization.kv.sealkv.definition import geometry
+
+    p = parameters
+    r, h, kh, depth, capacity = (
+        p["r"],
+        p["h"],
+        p["kh"],
+        p["d"],
+        p["capacity"],
+    )
+    chunk = p.get("chunk", 1)
+    slots = max(1, r // chunk)
+    group = h // kh
+    fields = geometry(capacity, depth)
+    start = min(max(0, 1000), max(0, capacity - chunk))
+    values["positions"][:] = np.arange(r, dtype=np.int32) % chunk + start
+    values["enabled"][:] = 1
+    if r > 1:
+        values["enabled"][-1] = 0
+    values["ks"][:] = 0
+    values["vs"][:] = 0
+    if fields["sealed"]:
+        scale_bits = int(bf16_bits(np.float32(1.0)))
+        for name in ("ks", "vs"):
+            values[name][
+                :, :, fields["scales"] : fields["scales"] + 2 * fields["sealed"] : 2
+            ] = scale_bits & 255
+            values[name][
+                :, :, fields["scales"] + 1 : fields["scales"] + 2 * fields["sealed"] : 2
+            ] = (scale_bits >> 8) & 255
+            for block in range(min(4, fields["sealed"] // 16)):
+                values[name][:, :, fields["flags"] + block] = 1
+    dense_keys = values["keys"].reshape(r, kh, depth)
+    dense_values = values["values"].reshape(r, kh, depth)
+    queries = values["q"].reshape(r, h, depth)
+    positions = values["positions"]
+    enabled = values["enabled"]
+    rows = (
+        sorted(
+            {
+                row
+                for slot in range(slots)
+                for row in (slot * chunk, min(slot * chunk + chunk - 1, r - 1))
+            }
+        )
+        if large
+        else list(range(r))
+    )
+    expected = dict(values)
+    expected["out"] = np.zeros_like(values["out"])
+
+    def compare(actual, reference):
+        for row in rows:
+            slot = row // chunk
+            if not enabled[row]:
+                start_offset = row * h * depth
+                np.testing.assert_array_equal(
+                    actual[start_offset : start_offset + h * depth],
+                    np.zeros(h * depth, dtype=actual.dtype),
+                )
+                continue
+            position = min(int(positions[row]), capacity - 1)
+            end = position + 1
+            chunk_start = int(positions[slot * chunk])
+            if chunk_start:
+                keys = decode_slot(
+                    values["kc"],
+                    values["ks"],
+                    slot,
+                    capacity,
+                    depth,
+                    min(end, chunk_start),
+                )
+                vals = decode_slot(
+                    values["vc"],
+                    values["vs"],
+                    slot,
+                    capacity,
+                    depth,
+                    min(end, chunk_start),
+                )
+            for head in range(h):
+                kv_head = head // group
+                scores = np.zeros(end, dtype=np.float64)
+                for index in range(end):
+                    if index < chunk_start:
+                        key = keys[kv_head, index]
+                    else:
+                        key = dense_keys[slot * chunk + index - chunk_start, kv_head]
+                    scores[index] = (
+                        np.dot(
+                            queries[row, head].astype(np.float64),
+                            key.astype(np.float64),
+                        )
+                        * depth**-0.5
+                    )
+                scores -= scores.max()
+                probabilities = np.exp(scores)
+                probabilities /= probabilities.sum()
+                result = np.zeros(depth, dtype=np.float64)
+                for index in range(end):
+                    if index < chunk_start:
+                        value = vals[kv_head, index]
+                    else:
+                        value = dense_values[
+                            slot * chunk + index - chunk_start, kv_head
+                        ]
+                    result += probabilities[index] * value
+                offset = (row * h + head) * depth
+                np.testing.assert_allclose(
+                    actual[offset : offset + depth],
+                    result.astype(np.float32),
+                    rtol=0.03,
+                    atol=0.03,
+                )
+
+    return ValidationCase(
+        values,
+        expected,
+        rtol=0.03,
+        atol=0.03,
+        comparators={"out": compare},
+    )
 
 
 def validation(kind, parameters, signature):

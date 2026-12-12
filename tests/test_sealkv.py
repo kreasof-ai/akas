@@ -34,6 +34,14 @@ def test_sealkv_storage_and_balanced_hadamard_roundtrip():
     np.testing.assert_allclose(restored, values, rtol=1e-6, atol=1e-6)
 
 
+def test_sealkv_long_context_storage_is_not_limited_to_small_strides():
+    shape = (1, 8, 131072, 64)
+    storage = get("sealkv").storage(shape, provider="cuda")
+    assert storage.values.shape == (1, 8, 130688, 32)
+    assert storage.metadata[0].shape == (1, 8, 906808)
+    assert storage.metadata[0].dtype == "uint8"
+
+
 def test_sealkv_host_block_seal_roundtrips_storage():
     capacity, depth = 512, 64
     fields = geometry(capacity, depth)

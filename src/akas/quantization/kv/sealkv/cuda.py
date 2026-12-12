@@ -48,6 +48,10 @@ def attention_blocked(spec, schedule):
     return _kernel.attention_blocked(spec, schedule)
 
 
+def attention_mixed(spec, schedule):
+    return _kernel.attention_mixed(spec, schedule)
+
+
 def attention_partial(spec, schedule):
     return _kernel.attention_partial(spec, schedule)
 

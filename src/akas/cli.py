@@ -131,6 +131,22 @@ def main():
     cache.add_argument("--no-history", dest="history", action="store_const", const=None)
     cache.add_argument("--tensor-source", type=Path)
     cache.set_defaults(run=_cache_benchmark)
+    scale = commands.add_parser(
+        "cache-scale", help="prefix-length scaling for cold and tiered restore"
+    )
+    scale.add_argument("--definition", required=True, type=_factory)
+    scale.add_argument("--checkpoint", required=True, type=Path)
+    scale.add_argument("--bundle", required=True, type=Path)
+    scale.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
+    scale.add_argument("--device", type=int, default=0)
+    scale.add_argument("--config", type=_settings, default={})
+    scale.add_argument("--length", type=int, action="append", dest="lengths")
+    scale.add_argument("--kv-dtype", default="")
+    scale.add_argument("--ssd-path", type=Path)
+    scale.add_argument("--history", type=Path, default=Path("benchmarks"))
+    scale.add_argument("--no-history", dest="history", action="store_const", const=None)
+    scale.add_argument("--tensor-source", type=Path)
+    scale.set_defaults(run=_cache_scaling)
     from akas.benchmarking.history import arguments as history_arguments
 
     history_arguments(
@@ -567,6 +583,66 @@ def _cache_benchmark(args):
             results,
             dependency_sources=sources,
             change="automatic prefix cache tier comparison",
+        )
+        print("RUN", recorder.id)
+    print(json.dumps(results, indent=2, sort_keys=True))
+
+
+def _cache_scaling(args):
+    import tensor
+
+    from akas.benchmarking.cache import record
+    from akas.benchmarking.scaling import sweep
+
+    lengths = args.lengths or [
+        512,
+        1024,
+        2048,
+        4096,
+        8192,
+        16384,
+        32768,
+        65536,
+        131072,
+    ]
+    with tensor.Device(
+        args.device,
+        provider=args.provider,
+        max_buffer_size=args.config.get("max_buffer_size"),
+    ) as device:
+        with args.definition(
+            args.checkpoint, args.bundle, device, **args.config
+        ) as model:
+            results = sweep(
+                model,
+                lengths,
+                ssd_root=args.ssd_path,
+                kv_dtype=args.kv_dtype,
+            )
+    metadata = dict(
+        runtime="akas",
+        protocol="cache-scaling-v1",
+        definition=args.definition.__module__ + ":" + args.definition.__name__,
+        checkpoint=str(args.checkpoint.resolve()),
+        checkpoint_sha256=checkpoint_digest(args.checkpoint),
+        bundle=str(args.bundle.resolve()),
+        provider=args.provider,
+        device=dict(ordinal=args.device),
+        kv_dtype=args.kv_dtype,
+        lengths=lengths,
+        timing="untimed prefill geometry warmup, then cold prefill and full-prefix restore latency; the longest case is prefill-only when it fills the compiled context",
+        revision=revision(),
+    )
+    if args.history is not None:
+        sources = None
+        if args.tensor_source is not None:
+            sources = {"tensor": args.tensor_source}
+        recorder = record(
+            args.history,
+            metadata,
+            results,
+            dependency_sources=sources,
+            change="prefix length scaling for cold and tiered restore",
         )
         print("RUN", recorder.id)
     print(json.dumps(results, indent=2, sort_keys=True))

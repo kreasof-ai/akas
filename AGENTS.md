@@ -129,7 +129,21 @@ If the budget cannot satisfy this gate, stop and report **incomplete
 exploration**. Keep the incumbent unchanged. A candidate is never a winner
 merely because it is the only candidate that was measured.
 
-### E. Cloud / Remote GPU Discipline (Modal, etc.)
+### E. Operation-Level Latency Winners (Cross-Model)
+
+- Operation tuning records the winning latency configuration in
+  `akas.optimization.latency.OperationLatencyHistory`, keyed by operation kind,
+  semantic parameters, provider, target, and device. Model/checkpoint identity
+  is deliberately excluded so another workload or model with the same operation
+  signature can reuse the winner.
+- `tuning.qualify` records each correctness-qualified winner and seeds later
+  searches from exact signature matches. `OperationLatencyHistory.profile()`
+  exports matching winners as a Tensor `ScheduleProfile` for explicit reuse.
+- Keep this history under `build/operation-latency` by default (or
+  `AKAS_OPERATION_LATENCY`); tests use temporary roots. Never substitute these
+  operation winners for model-level `incumbents.seed` qualification.
+
+### F. Cloud / Remote GPU Discipline (Modal, etc.)
 - Use the local GPU (e.g., L40S) for offline compilation, AST/IR inspection, unit tests, and small numerical checks before allocating paid remote GPUs (e.g., H200).
 - Verify checkpoint/volume readiness before launching a GPU container.
 - Run one GPU benchmark process at a time with explicit timeouts, reuse compiled/qualified caches across continuations, and ensure remote GPU containers are stopped immediately after the run finishes.

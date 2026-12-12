@@ -71,3 +71,11 @@ throughput, and peak GPU/host memory for cold, GPU-resident, RAM-restored, and
 SSD-restored requests, including the multi-turn continuation. Cold runs perform
 an untimed setup request first; their rates remain specific to the configured
 request shape and are not canonical peak-throughput claims.
+
+For RAM/SSD partial-prefix hits, AKAS restores the small recurrent/linear state
+first and streams KV by transformer layer. A bounded prefetch window (five
+layers by default) overlaps pinned-memory HtoD copies with earlier-layer
+compute, while CUDA graph segments are captured before replay. Small state is
+also kept in a byte-bounded GPU pool; the backend retains a fallback copy.
+Streaming defaults to SSD-tier hits with at least 256 suffix tokens; RAM hits,
+short suffixes, and compressed KV below 32 MiB use the faster full restore.

@@ -42,7 +42,7 @@ def _host_rss_bytes():
     return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) * 1024
 
 
-class _PeakMemory:
+class PeakMemory:
     """Sample device occupancy while preserving an allocation-only fallback."""
 
     def __init__(self, device):
@@ -119,7 +119,7 @@ def measure_request(engine, prompt, *, max_tokens, monitor_memory=True):
     before_computed = engine.scheduler.stats["prefill_tokens"]
     before_restored = 0 if cache is None else cache.stats["restored_bytes"]
     request = engine.submit(list(prompt), max_tokens=max_tokens)
-    with _PeakMemory(getattr(engine.model, "device", None) if monitor_memory else None) as peak:
+    with PeakMemory(getattr(engine.model, "device", None) if monitor_memory else None) as peak:
         while engine.step():
             pass
     if request.finished_at is None:
@@ -195,7 +195,7 @@ def record(history, metadata, results, *, dependency_sources=None, change=None):
                     batch=1,
                     prompt=metrics["prompt_tokens"],
                     generated=metrics["completion_tokens"],
-                    depth=0,
+                    depth=int(metrics.get("cached_tokens", 0)),
                     mixed=False,
                 ),
                 status="ok",

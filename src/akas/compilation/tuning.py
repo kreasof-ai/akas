@@ -1,6 +1,7 @@
 """Correctness-qualified beam search over operation-owned spaces and workloads."""
 
 import math
+import statistics
 from dataclasses import dataclass, field
 
 from akas.kernels.registry import candidates, select
@@ -71,6 +72,8 @@ def tune(
     checkpoint=None,
     cover_implementations=False,
     on_skip=None,
+    latency_history=None,
+    device=None,
 ):
     """Minimize the worst slowdown versus the default on representative workloads.
 
@@ -156,6 +159,27 @@ def tune(
                 dict(family=family, **incumbent),
                 *(seed for seed in seeds if seed["family"] != family),
             ]
+    if latency_history is not None:
+        winner = latency_history.best(
+            kind,
+            parameters,
+            provider=provider,
+            target=target,
+            device=device,
+        )
+        if winner is not None:
+            family = winner["schedule"].get("implementation")
+            if family in spaces:
+                axes = spaces[family]
+                candidate = {
+                    axis: winner["schedule"].get(axis, values[0])
+                    for axis, values in axes.items()
+                }
+                if all(candidate[axis] in axes[axis] for axis in axes):
+                    seeds = [
+                        dict(family=family, **candidate),
+                        *(seed for seed in seeds if seed["family"] != family),
+                    ]
     search = ScheduleSearch(seeds, spaces=spaces, width=width)
     events = []
     signature = None
@@ -374,12 +398,14 @@ def coverage_gaps(tuning):
     return gaps
 
 
-def qualify(bundle, out, *, settings=None, device=None):
+def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
     """Automatically qualify every graph operation and build a schedule profile.
 
     Operation-owned recipes supply finite inputs and independent output/state
     expectations. Tensor owns beam exploration and provider measurement. The
     inference compiler supplies workload geometry and retains a correct baseline.
+    Winning operation configurations are also retained in a cross-model
+    latency history when enabled.
     """
     import hashlib
     import json
@@ -408,6 +434,35 @@ def qualify(bundle, out, *, settings=None, device=None):
     settings = SearchSettings() if settings is None else settings
     graph = Graph.from_metadata(bundle.manifest["forward"])
     out = Path(out)
+    history = None
+    if latency_history is not False:
+        from akas.optimization.latency import OperationLatencyHistory
+
+        history = (
+            latency_history
+            if isinstance(latency_history, OperationLatencyHistory)
+            else OperationLatencyHistory(latency_history)
+        )
+
+    def remember(kind, parameters, schedule, measurements, phase):
+        if history is None:
+            return
+        values = tuple(
+            float(value) for value in measurements if math.isfinite(value) and value > 0
+        )
+        if not values:
+            return
+        history.record(
+            kind,
+            parameters,
+            schedule,
+            statistics.median(values),
+            provider=bundle.provider,
+            target=bundle.target,
+            device=device.info.get("name"),
+            metadata=dict(phase=phase),
+        )
+
     trace, entries = [], []
     with ExitStack() as stack:
         if device is None:
@@ -477,6 +532,18 @@ def qualify(bundle, out, *, settings=None, device=None):
             try:
                 report = json.loads(cache.read_text())
                 if report["identity"] == digest and report["context"] == context:
+                    for operation in report.get("operations", ()):
+                        selected = operation.get("selected", {})
+                        remember(
+                            operation["kind"],
+                            operation["parameters"],
+                            {
+                                **selected.get("schedule", {}),
+                                "implementation": selected.get("implementation", ""),
+                            },
+                            selected.get("measurements", ()),
+                            report["context"].get("phase", graph.phase),
+                        )
                     profile = ScheduleProfile(report["profile"])
                     return profile, {**report, "cache_hit": True}
             except (OSError, ValueError, KeyError, TypeError):
@@ -526,6 +593,14 @@ def qualify(bundle, out, *, settings=None, device=None):
                     ):
                         entries.append(cached_op["entry"])
                         trace.append({**cached_op["trace"], "key": key})
+                        selected = cached_op["trace"].get("selected", {})
+                        remember(
+                            kind,
+                            semantic,
+                            cached_op["entry"]["schedule"],
+                            selected.get("measurements", ()),
+                            graph.phase,
+                        )
                         continue
                 except (OSError, ValueError, KeyError, TypeError):
                     pass
@@ -796,6 +871,8 @@ def qualify(bundle, out, *, settings=None, device=None):
                     on_skip=lambda item: coverage_events.append(
                         dict(identifier=item.identifier, status="incompatible")
                     ),
+                    latency_history=history,
+                    device=device.info.get("name"),
                 )
             except ValueError as error:
                 rejected = [row for row in measurements if row["status"] == "rejected"]
@@ -816,6 +893,13 @@ def qualify(bundle, out, *, settings=None, device=None):
                 operation=kind,
                 parameters=semantic,
                 schedule={**result.schedule, "implementation": result.implementation},
+            )
+            remember(
+                kind,
+                semantic,
+                {**result.schedule, "implementation": result.implementation},
+                result.measurements,
+                graph.phase,
             )
             trace_row = dict(
                 key=key,

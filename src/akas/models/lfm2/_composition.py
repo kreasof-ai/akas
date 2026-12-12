@@ -18,6 +18,7 @@ def compose(
     dense_weight_layout="raw",
     verify=False,
     auxiliary_layers=(),
+    prefill_start=False,
 ):
     """Compose a chunk of tokens per slot with masked, persistent state."""
     from akas.graph import Graph
@@ -357,11 +358,23 @@ def compose(
             mixed = scratch(p + "attended", c)
             from akas.ops.attention.definition import floating_attention
 
-            if kv_dtype == "sealkv" and chunk > 256:
-                # Prompt tokens already have dense K/V, so prefill attention can
-                # consume them directly while the SealKV cache is sealed for
-                # subsequent decode steps.  The unused ABI slots carry row
-                # activity and are ignored by the dense implementation.
+            query = qr
+            dense_start = prefill_start and kv_dtype == "sealkv" and chunk > 256
+            if kv_dtype == "sealkv" and not dense_start:
+                # Chunks after the first must attend to the compressed prefix,
+                # not just this chunk's dense K/V.  The mixed kernel reads
+                # history from SealKV and the current chunk directly.
+                query = scratch(p + "qr_rht", h * d, matrix=True)
+                plan(
+                    "rht",
+                    dict(r=b, h=h, d=d, inverse=False, matrix=True),
+                    qr,
+                    query,
+                )
+            if dense_start:
+                # A position-zero prefill has no compressed history.  Read
+                # dense K/V directly, matching the archived peak prefill path
+                # and avoiding the query/output RHTs.
                 plan(
                     "attention",
                     {**params, "dense_prefill": True},
@@ -374,16 +387,22 @@ def compose(
                     row_positions,
                     row_active,
                 )
+            elif kv_dtype == "sealkv" and chunk > 256:
+                plan(
+                    "attention",
+                    {**params, "mixed_prefill": True},
+                    query,
+                    kr_rht,
+                    v_rht,
+                    kc,
+                    vc,
+                    ks,
+                    vs,
+                    mixed,
+                    row_positions,
+                    row_active,
+                )
             else:
-                query = qr
-                if kv_dtype == "sealkv":
-                    query = scratch(p + "qr_rht", h * d, matrix=True)
-                    plan(
-                        "rht",
-                        dict(r=b, h=h, d=d, inverse=False, matrix=True),
-                        qr,
-                        query,
-                    )
                 floating_attention(
                     plan,
                     params,
@@ -396,15 +415,15 @@ def compose(
                     row_positions,
                     row_active,
                 )
-                if kv_dtype == "sealkv":
-                    unrotated = scratch(p + "attended_rht", c)
-                    plan(
-                        "rht",
-                        dict(r=b, h=h, d=d, inverse=True, matrix=False),
-                        mixed,
-                        unrotated,
-                    )
-                    mixed = unrotated
+            if kv_dtype == "sealkv" and not dense_start:
+                unrotated = scratch(p + "attended_rht", c)
+                plan(
+                    "rht",
+                    dict(r=b, h=h, d=d, inverse=True, matrix=False),
+                    mixed,
+                    unrotated,
+                )
+                mixed = unrotated
             mixed = linear(p + "operator_output", mixed, p + "attn_output.weight", c, c)
         hidden = residual(p + "residual", hidden, mixed)
         normalized = norm(p + "ffn_normalized", hidden, p + "ffn_norm.weight")
@@ -515,6 +534,7 @@ def program(
     dense_weight_layout="raw",
     auxiliary_layers=(),
     phase=None,
+    prefill_start=False,
 ):
     """Compose token phases over the shared executor's persistent slot pool."""
     from dataclasses import replace
@@ -534,6 +554,7 @@ def program(
         dense_weight_layout=dense_weight_layout,
         auxiliary_layers=auxiliary_layers,
         verify=phase == "verify",
+        prefill_start=prefill_start,
         **checkpoint.definition_options,
     )
     if activation_quantization is not None:
@@ -577,7 +598,13 @@ def program(
             name
             for name, spec in graph.buffers.items()
             if spec.role == "state"
-            and (name == "positions" or name.endswith("conv_state"))
+            and (
+                name == "positions"
+                or name.endswith("conv_state")
+                # SealKV metadata must be clean before a new occupant prefills.
+                # Clearing it in the sealer races other blocks writing flags.
+                or (kv_dtype == "sealkv" and name.endswith((".ks", ".vs")))
+            )
         ],
     )
 

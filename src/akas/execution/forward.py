@@ -3,6 +3,7 @@
 from pathlib import Path
 from akas.artifacts.read import load_kernels, read_forward
 from akas.graph import Graph
+from akas.execution.plan import ExecutionPlan
 from akas.execution.plan import bind_graph
 from akas.execution.workspace import release
 from akas.execution.workspace import Workspace
@@ -25,6 +26,7 @@ class Forward:
         self.device, self.closed = device, False
         self.owns_kernels = kernel_cache is None
         self.owned, self.kernels, self.graph = [], {}, None
+        self._segment_graphs = {}
         self.workspace = None
         if manifest is None:
             manifest = read_forward(Path(directory) / filename)
@@ -56,6 +58,9 @@ class Forward:
                     resources=tuple(self.buffers.values())
                     + tuple(self.kernels.values())
                 )
+            self._capture_resources = tuple(self.buffers.values()) + tuple(
+                self.kernels.values()
+            )
         except BaseException:
             self.close()
             raise
@@ -68,10 +73,55 @@ class Forward:
         else:
             self.graph.launch()
 
+    def submit_scheduled(self, callbacks, *, prepare=None):
+        """Run the plan, waiting/prefetching at selected call boundaries.
+
+        CUDA graph segments are all captured before the first replay. This
+        preserves cross-graph dependencies for kernels that use grid-wide or
+        programmatic synchronization while still allowing host-driven prefetch.
+        """
+        points = sorted(set([0, len(self.plan), *callbacks]))
+        if self.graph is not None:
+            key = tuple(points)
+            graphs = self._segment_graphs.get(key)
+            if graphs is None:
+                ranges = list(zip(points, points[1:]))
+                graphs = [
+                    ExecutionPlan(
+                        self.device, self.plan[start:end], labeled=True
+                    ).capture(resources=self._capture_resources)
+                    for start, end in ranges
+                ]
+                self._segment_graphs[key] = graphs
+            if prepare is not None:
+                prepare()
+            for start, graph in zip(points, graphs):
+                callback = callbacks.get(start)
+                if callback is not None:
+                    callback(start)
+                graph.launch()
+            return
+
+        if prepare is not None:
+            prepare()
+
+        def before(index):
+            callback = callbacks.get(index)
+            if callback is not None:
+                callback(index)
+
+        from akas.tensor.executor import submit
+
+        submit(self.device, self.plan, before_launch=before)
+
     def close(self):
         if self.closed:
             return
         self.closed = True
+        for graphs in self._segment_graphs.values():
+            for graph in graphs:
+                graph.close()
+        self._segment_graphs.clear()
         release(
             graphs=(self.graph,),
             kernels=self.kernels.values() if self.owns_kernels else (),

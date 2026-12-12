@@ -4,6 +4,7 @@ from akas.cache.backend import RamBackend, SSDBackend
 from akas.cache.checkpoint import (
     CacheKey,
     Checkpoint,
+    PendingRestore,
     StateBlock,
     StateLayout,
     checkpoint_from_serialized,
@@ -21,6 +22,7 @@ __all__ = [
     "Checkpoint",
     "CostModel",
     "GpuEntry",
+    "PendingRestore",
     "PrefixIndex",
     "RamBackend",
     "SSDBackend",

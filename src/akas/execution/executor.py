@@ -18,6 +18,7 @@ class Executor(DeviceOwner):
 
     capabilities = Capabilities(native_batch=True)
     prefill_group_size = 32
+    supports_layer_streaming = True
 
     def __init__(self, *, capacity, context, device=None, batches=None, reset=None):
         if type(capacity) is not int or capacity < 1:
@@ -120,9 +121,7 @@ class Executor(DeviceOwner):
     def discard_retained(self, slot, generation):
         """Evict a retained GPU slot and reset its state."""
         self._check()
-        self.state.discard_retained(
-            slot, generation, release=self._release_slot
-        )
+        self.state.discard_retained(slot, generation, release=self._release_slot)
 
     def export_state(self, slot, layout):
         """Read one committed slot into raw per-buffer storage bytes."""
@@ -135,7 +134,7 @@ class Executor(DeviceOwner):
 
         return export_slot(self, layout, slot)
 
-    def restore_state(self, slot, checkpoint):
+    def restore_state(self, slot, checkpoint, *, blocks=None):
         """Install a checkpoint into a freshly admitted slot."""
         self._check()
         self._slot(slot)
@@ -147,17 +146,24 @@ class Executor(DeviceOwner):
         layout = StateLayout.from_executor(self)
         if layout.digest() != checkpoint.manifest["layout"]["digest"]:
             raise ValueError("checkpoint state layout differs from this executor")
-        restore_slot(self, layout, slot, checkpoint.payload)
-        self.positions[slot] = checkpoint.position
+        restore_slot(self, layout, slot, checkpoint.payload, blocks=blocks)
+        if blocks is None or "positions" in blocks:
+            self.positions[slot] = checkpoint.position
         self._synchronize()
 
     def release(self, slot):
         self._check()
         self.state.free(slot, release=self._release_slot)
 
-    def run_batch(self, slots, sequences, *, chunk=1, phase=None, read=True):
+    def run_batch(
+        self, slots, sequences, *, chunk=1, phase=None, read=True, streams=None
+    ):
         self._check()
         slots, sequences = self._validate_batch(slots, sequences, chunk)
+        if streams:
+            return self._execute_batch(
+                slots, sequences, chunk, phase=phase, read=read, streams=streams
+            )
         return self._execute_batch(slots, sequences, chunk, phase=phase, read=read)
 
     def _validate_batch(self, slots, sequences, chunk):
@@ -297,6 +303,22 @@ class Executor(DeviceOwner):
         return self.batches.select(count, chunk, phase="verify" if verify else None)
 
     def prefill_batch(self, requests, sequences, chunk, *, on_chunk=None):
+        streams = {}
+        for request in requests:
+            pending = getattr(request, "cache_stream", None)
+            if pending is not None:
+                streams[request.slot] = pending
+        if streams:
+            result = self.prefill(
+                [r.slot for r in requests],
+                sequences,
+                chunk=self.prefill_geometry(chunk),
+                on_chunk=on_chunk,
+                streams=streams,
+            )
+            for request in requests:
+                request.cache_stream = None
+            return result
         return self.prefill(
             [r.slot for r in requests],
             sequences,
@@ -304,23 +326,49 @@ class Executor(DeviceOwner):
             on_chunk=on_chunk,
         )
 
-    def _prefill_groups(self, slots, sequences, chunk, *, check=None, on_chunk=None):
+    def _prefill_groups(
+        self,
+        slots,
+        sequences,
+        chunk,
+        *,
+        check=None,
+        on_chunk=None,
+        streams=None,
+        start=False,
+    ):
         self._check()
         slots, sequences = self._validate_batch(slots, sequences, chunk)
         result = []
         group_size = self._phase_rows(chunk)
-        for start in range(0, len(slots), group_size):
+        phase = None
+        if start and any(
+            row["phase"] == "prefill_start"
+            and row["chunk"] == chunk
+            and row["rows"] >= len(slots)
+            for row in getattr(self.batches, "records", ())
+        ):
+            phase = "prefill_start"
+        for start_row in range(0, len(slots), group_size):
             if check is not None:
                 check()
-            stop = start + group_size
+            stop = start_row + group_size
             result.extend(
-                self.run_batch(slots[start:stop], sequences[start:stop], chunk=chunk)
+                self.run_batch(
+                    slots[start_row:stop],
+                    sequences[start_row:stop],
+                    chunk=chunk,
+                    phase=phase,
+                    streams=streams,
+                )
             )
             if on_chunk is not None:
                 on_chunk(slots[start:stop], sequences[start:stop], self.last_frame)
         return result
 
-    def prefill(self, slots, prompts, *, chunk=None, check=None, on_chunk=None):
+    def prefill(
+        self, slots, prompts, *, chunk=None, check=None, on_chunk=None, streams=None
+    ):
         """Execute chunks and consume exposed features before their workspace is reused.
 
         on_chunk receives slots, token sequences and the actual compiled frame,
@@ -357,6 +405,7 @@ class Executor(DeviceOwner):
         qualified = qualified or {budget}
         predicted = [None] * len(slots)
         self.last_prefill_chunk, self.last_prefill_frame = None, None
+        streams = {} if streams is None else streams
         begin = 0
         while begin < max(map(len, prompts)):
             if check is not None:
@@ -390,6 +439,7 @@ class Executor(DeviceOwner):
                         chunk,
                         phase="prefill_state",
                         read=False,
+                        streams=streams,
                     )
                     if on_chunk is not None:
                         on_chunk(
@@ -407,6 +457,10 @@ class Executor(DeviceOwner):
                     chunk,
                     check=check,
                     on_chunk=on_chunk,
+                    streams=streams,
+                    start=(
+                        begin == 0 and all(self.positions[slots[i]] == 0 for i in final)
+                    ),
                 )
                 for index, token in zip(final, result):
                     predicted[index] = token
@@ -507,11 +561,54 @@ class Executor(DeviceOwner):
         for journal in self.journals.values():
             journal.dirty[slot] = False
 
-    def _execute_batch(self, slots, sequences, chunk, *, phase=None, read=True):
+    def _execute_streaming(self, frame, slots, sequences, streams):
+        from akas.cache.transfer import LayerRestorePlan
+
+        plan = LayerRestorePlan(self, slots, streams)
+        try:
+            return frame.run(
+                slots,
+                sequences,
+                self.positions,
+                runner=plan.run,
+            )
+        finally:
+            plan.close()
+
+    def _run_streaming_forward(self, frame, streams):
+        from akas.cache.transfer import LayerRestorePlan
+
+        plan = LayerRestorePlan(self, frame.slots, streams)
+        try:
+            plan.run(frame.forward)
+        finally:
+            plan.close()
+
+    def _execute_batch(
+        self, slots, sequences, chunk, *, phase=None, read=True, streams=None
+    ):
         if self.batches is None:
             raise NotImplementedError
         self._materialize(slots)
         frame = self.batches.select(len(slots), chunk, phase=phase)
+        active = (
+            {slot: streams[slot] for slot in slots if slot in streams}
+            if streams
+            else {}
+        )
+        if active:
+            for slot in active:
+                streams.pop(slot, None)
+            if read:
+                result = self._execute_streaming(frame, slots, sequences, active)
+            else:
+                frame.prepare(slots, sequences, self.positions)
+                self._run_streaming_forward(frame, active)
+                result = None
+            self.last_frame = frame
+            for slot, sequence in zip(slots, sequences):
+                self.positions[slot] += len(sequence)
+            return result
         if read:
             result = frame.run(slots, sequences, self.positions)
         else:

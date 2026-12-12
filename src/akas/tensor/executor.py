@@ -11,8 +11,10 @@ def bind(device, kernel, arguments):
     return BoundCall(device, kernel.manifest, values, symbols, launch, validated=True)
 
 
-def submit(device, calls, *, after_launch=None):
-    for entry in calls:
+def submit(device, calls, *, before_launch=None, after_launch=None):
+    for index, entry in enumerate(calls):
+        if before_launch is not None:
+            before_launch(index)
         if getattr(entry[1], "executable", None) is not None:
             entry[1].launch()
         else:

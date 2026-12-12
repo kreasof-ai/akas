@@ -1,0 +1,25 @@
+{
+  "schema": "akas.cache-workload.v1",
+  "id": "cache-scaling-v1",
+  "description": "Cold prefill and full-prefix restore latency from 512 through 131072 tokens on the compiled long-context program.",
+  "prompt_tokens": [512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072],
+  "output_tokens": 1,
+  "turns": 1,
+  "tiers": ["cold", "gpu", "ram", "ssd"],
+  "cache": {
+    "gpu_slots": 1,
+    "ram_bytes": 4294967296,
+    "ssd_bytes": 4294967296,
+    "policy": "value"
+  },
+  "timing": "Untimed warmup covers every compiled prefill geometry and the state-only intermediate graph. Cold prefill is timed directly. Warm cases time a full-prefix restore/hit after an untimed capture. The 131072-token case is prefill-only because it fills the compiled context.",
+  "metrics": [
+    "prompt_tokens_computed",
+    "restored_bytes",
+    "prefill_seconds",
+    "prefill_tokens_per_second",
+    "ttft_seconds",
+    "peak_gpu_bytes",
+    "peak_host_rss_bytes"
+  ]
+}

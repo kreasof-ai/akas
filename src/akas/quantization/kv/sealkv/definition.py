@@ -98,6 +98,8 @@ IMPLEMENTATIONS = (
             p.get("kv_dtype") == NAME
             and (p.get("chunk", 1) > WINDOW or p.get("chunk", 1) == 1)
         ),
+        defaults=(("seal_warps", 4), ("seal_min_blocks", 1)),
+        space=(("seal_warps", (4, 8, 16)), ("seal_min_blocks", (1, 2))),
         factory="seal",
         name="akas.quantization.kv.sealkv.seal",
     ),
@@ -118,6 +120,21 @@ IMPLEMENTATIONS = (
         accepts=lambda p: p.get("kv_dtype") == NAME,
         factory="attention_blocked",
         name="akas.quantization.kv.sealkv.attention_blocked",
+    ),
+    Implementation(
+        "attention",
+        "akas.quantization.kv.sealkv.cuda",
+        "reference",
+        priority=70,
+        accepts=lambda p: p.get("kv_dtype") == NAME and p.get("mixed_prefill", False),
+        defaults=(("query_rows", 16), ("key_rows", 64), ("threads", 128)),
+        space=(
+            ("query_rows", (8, 16, 32)),
+            ("key_rows", (32, 64)),
+            ("threads", (128, 256)),
+        ),
+        factory="attention_mixed",
+        name="akas.quantization.kv.sealkv.attention_mixed",
     ),
     Implementation(
         "attention",

@@ -771,12 +771,52 @@ def _cache_write_dense(spec, schedule):
             T.import_source(_cuda_source())
             work = T.alloc_shared((64,), "float32")
             if flat == 0:
-                work[0] = T.cast(kc[0, 0, 0, 0], "float32") + T.cast(
-                    vc[0, 0, 0, 0], "float32"
-                )
-                if work[0] == 511.0:
-                    ks[0, 0, 0] = ks[0, 0, 0]
-                    vs[0, 0, 0] = vs[0, 0, 0]
+                # Keep state outputs live without mutating them.  Runtime-bounded
+                # indices avoid the mapping-scaled constant-offset pattern that
+                # TileLang's storage rewriter mistakes for a wide vector.
+                if enabled[0] == -1:
+                    work[0] = (
+                        T.cast(
+                            kc[
+                                0,
+                                0,
+                                0,
+                                T.min(T.max(positions[0], 0), 31),
+                            ],
+                            "float32",
+                        )
+                        + T.cast(
+                            vc[
+                                0,
+                                0,
+                                0,
+                                T.min(T.max(positions[0], 0), 31),
+                            ],
+                            "float32",
+                        )
+                        + T.cast(
+                            ks[
+                                0,
+                                0,
+                                T.min(
+                                    T.max(positions[0], 0),
+                                    fields["stride"] - 1,
+                                ),
+                            ],
+                            "float32",
+                        )
+                        + T.cast(
+                            vs[
+                                0,
+                                0,
+                                T.min(
+                                    T.max(positions[0], 0),
+                                    fields["stride"] - 1,
+                                ),
+                            ],
+                            "float32",
+                        )
+                    )
             position = positions[row]
             if enabled[row] != 0:
                 for role in T.serial(2):
@@ -893,9 +933,13 @@ def cache_write(spec, schedule):
             # Decode sealing is a separate kernel; keep the payload outputs in
             # the ABI even though this path only writes them through the ring.
             if enabled[0] == -1:
-                work[0] = T.cast(kc[0, 0, 0, 0], "float32") + T.cast(
-                    vc[0, 0, 0, 0], "float32"
-                )
+                # Keep the outputs live without mutating state or reading a
+                # mapping-scaled constant offset.  A runtime-bounded index has
+                # unit modular coefficient, so TileLang cannot mistake it for
+                # a wide vector access.
+                work[0] = T.cast(
+                    kc[0, 0, 0, T.min(T.max(positions[0], 0), 31)], "float32"
+                ) + T.cast(vc[0, 0, 0, T.min(T.max(positions[0], 0), 31)], "float32")
             block = T.alloc_shared((BLOCK, 64), "float32")
             mean = T.alloc_shared((64,), "float32")
             residual = T.alloc_shared((BLOCK, 64), "float32")
@@ -906,6 +950,20 @@ def cache_write(spec, schedule):
             mean_codes = T.alloc_shared((64,), "uint8")
             peak = T.alloc_shared((1,), "float32")
             first = positions[slot * chunk]
+            if first == 0:
+                # A short prefill chunk does not select the seal kernel.  Clear
+                # stale flags from the previous slot owner before attention
+                # reads the sink/ring state written below.
+                total = max(1, sealed // BLOCK)
+                for step in T.serial((total + 63) // 64):
+                    block_index = tx + step * 64
+                    if block_index < total:
+                        ks[slot, head, fields["flags"] + block_index] = 0
+                        vs[slot, head, fields["flags"] + block_index] = 0
+                if tx == 0:
+                    for byte in T.serial(4):
+                        ks[slot, head, byte] = 0
+                        vs[slot, head, byte] = 0
             for item in T.serial(chunk):
                 row = slot * chunk + item
                 position = positions[row]
@@ -1185,17 +1243,9 @@ def seal(spec, schedule):
             if enabled[0] == -1:
                 scratch[0, 0] = keys[0, 0] + values[0, 0]
             first = positions[slot * chunk]
-            if first == 0 and trigger == 0 and token == 0:
-                if role == 0:
-                    for block in T.serial(max(1, sealed // BLOCK)):
-                        ks[slot, head, fields["flags"] + block] = 0
-                    for byte in T.serial(4):
-                        ks[slot, head, byte] = 0
-                else:
-                    for block in T.serial(max(1, sealed // BLOCK)):
-                        vs[slot, head, fields["flags"] + block] = 0
-                    for byte in T.serial(4):
-                        vs[slot, head, byte] = 0
+            # SealKV metadata is cleared by the executor's ordered per-slot
+            # reset before prefill.  Clearing flags/header here would race
+            # other blocks writing the same metadata in this kernel.
             first_trigger = first + (BLOCK - first % BLOCK) % BLOCK
             position = first_trigger + trigger * BLOCK
             item = position - first
@@ -1225,7 +1275,7 @@ def seal(spec, schedule):
                         for index in T.serial(BLOCK):
                             a0 = T.alloc_var("float32")
                             a1 = T.alloc_var("float32")
-                            if crossing:
+                            if crossing and start + index < first:
                                 ring = (start + index - SINK) % WINDOW
                                 offset0 = (
                                     fields["window"] + (ring * depth + channel0) * 2
@@ -1261,6 +1311,19 @@ def seal(spec, schedule):
                                                 a0, a1 = other0 - a0, other1 - a1
                                     a0 = a0 * T.float32(0.125) * _sign(channel0)
                                     a1 = a1 * T.float32(0.125) * _sign(channel1)
+                                # Seal the same BF16 values that the dense ring
+                                # stores, so a block is identical whether it is
+                                # encoded inside a chunk or from a crossing ring.
+                                a0 = T.reinterpret(
+                                    "float32",
+                                    T.call_extern("uint32", "sealkv_bf16_bits", a0)
+                                    << 16,
+                                )
+                                a1 = T.reinterpret(
+                                    "float32",
+                                    T.call_extern("uint32", "sealkv_bf16_bits", a1)
+                                    << 16,
+                                )
                             mean0 += a0
                             mean1 += a1
                             if index == token:
@@ -2015,6 +2078,288 @@ def attention_blocked(spec, schedule):
                     kv_head,
                     start,
                     T.max(live[0][0], live[1][0]),
+                    value,
+                    scale,
+                    mean_scale,
+                    flag,
+                    payload_tile,
+                    codebook,
+                )
+                T.gemm(query[0], key, scores[0], transpose_B=True, clear_accum=True)
+                T.copy(maximum[0], previous[0])
+                for i, j in T.Parallel(qm, bk):
+                    token = (qgroup * blocks + 0) * qt + i // group
+                    row = slot * chunk + T.min(token, chunk - 1)
+                    scores[0][i, j] = T.if_then_else(
+                        token < chunk and start + j <= positions[row],
+                        scores[0][i, j] * depth ** (-0.5),
+                        -T.infinity("float32"),
+                    )
+                T.reduce_max(scores[0], maximum[0], dim=1, clear=False)
+                for i in T.Parallel(qm):
+                    factor[0][i] = T.exp(previous[0][i] - maximum[0][i])
+                for i, j in T.Parallel(qm, bk):
+                    scores[0][i, j] = T.exp(scores[0][i, j] - maximum[0][i])
+                T.reduce_sum(scores[0], total[0], dim=1)
+                for i in T.Parallel(qm):
+                    normalizer[0][i] = normalizer[0][i] * factor[0][i] + total[0][i]
+                for i, j in T.Parallel(qm, depth):
+                    result[0][i, j] *= factor[0][i]
+                T.copy(scores[0], prob[0])
+                T.gemm(prob[0], value, result[0])
+                T.gemm(query[1], key, scores[1], transpose_B=True, clear_accum=True)
+                T.copy(maximum[1], previous[1])
+                for i, j in T.Parallel(qm, bk):
+                    token = (qgroup * blocks + 1) * qt + i // group
+                    row = slot * chunk + T.min(token, chunk - 1)
+                    scores[1][i, j] = T.if_then_else(
+                        token < chunk and start + j <= positions[row],
+                        scores[1][i, j] * depth ** (-0.5),
+                        -T.infinity("float32"),
+                    )
+                T.reduce_max(scores[1], maximum[1], dim=1, clear=False)
+                for i in T.Parallel(qm):
+                    factor[1][i] = T.exp(previous[1][i] - maximum[1][i])
+                for i, j in T.Parallel(qm, bk):
+                    scores[1][i, j] = T.exp(scores[1][i, j] - maximum[1][i])
+                T.reduce_sum(scores[1], total[1], dim=1)
+                for i in T.Parallel(qm):
+                    normalizer[1][i] = normalizer[1][i] * factor[1][i] + total[1][i]
+                for i, j in T.Parallel(qm, depth):
+                    result[1][i, j] *= factor[1][i]
+                T.copy(scores[1], prob[1])
+                T.gemm(prob[1], value, result[1])
+            for i, j in T.Parallel(qm, depth):
+                token = (qgroup * blocks + 0) * qt + i // group
+                row = slot * chunk + T.min(token, chunk - 1)
+                if token < chunk:
+                    out[(row * heads + kv_head * group + i % group) * depth + j] = (
+                        T.if_then_else(
+                            enabled[row] != 0, result[0][i, j] / normalizer[0][i], 0
+                        )
+                    )
+            for i, j in T.Parallel(qm, depth):
+                token = (qgroup * blocks + 1) * qt + i // group
+                row = slot * chunk + T.min(token, chunk - 1)
+                if token < chunk:
+                    out[(row * heads + kv_head * group + i % group) * depth + j] = (
+                        T.if_then_else(
+                            enabled[row] != 0, result[1][i, j] / normalizer[1][i], 0
+                        )
+                    )
+        return out
+
+    return compute
+
+
+def attention_mixed(spec, schedule):
+    """Prefill with a compressed prefix and the current chunk's dense K/V."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, heads, kh, depth, capacity = (
+        p["r"],
+        p["h"],
+        p["kh"],
+        p["d"],
+        p["capacity"],
+    )
+    chunk = p.get("chunk", 1)
+    slots = rows // chunk
+    group = heads // kh
+    qt = p.get("query_rows", 16)
+    qm = qt * group
+    bk = p.get("key_rows", 64)
+    threads = p.get("threads", 128)
+    blocks = p.get("blocks", 2)
+    if depth != 64 or heads % kh or group not in (1, 2, 4, 8):
+        raise ValueError("unsupported SealKV grouped prefill geometry")
+    storage = __import__(
+        "akas.quantization.kv.sealkv.definition", fromlist=["FORMAT"]
+    ).FORMAT.storage((slots, kh, capacity, depth), provider="cuda")
+    payload, metadata = storage.buffers
+    load_tile = _prefill_tile_loader(capacity, depth, bk)
+
+    @T.macro
+    def load_mixed(
+        values,
+        metadata,
+        dense,
+        slot,
+        head,
+        start,
+        length,
+        chunk_start,
+        key,
+        scale,
+        mean_scale,
+        flag,
+        payload_tile,
+        codebook,
+    ):
+        if start < chunk_start:
+            load_tile(
+                values,
+                metadata,
+                slot,
+                head,
+                start,
+                T.min(length, chunk_start),
+                key,
+                scale,
+                mean_scale,
+                flag,
+                payload_tile,
+                codebook,
+            )
+        for row, pair in T.Parallel(bk, 32):
+            position = start + row
+            if position >= chunk_start and position < length:
+                source = slot * chunk + position - chunk_start
+                key[row, pair * 2] = dense[source, head * depth + pair * 2]
+                key[row, pair * 2 + 1] = dense[source, head * depth + pair * 2 + 1]
+            if position >= length:
+                key[row, pair * 2] = 0
+                key[row, pair * 2 + 1] = 0
+        T.sync_threads()
+
+    @kernel
+    def compute(
+        q: Tensor((rows, heads * depth), "float32"),
+        keys: Tensor((rows, kh * depth), "float32"),
+        values: Tensor((rows, kh * depth), "float32"),
+        kc: Tensor(payload.shape, payload.dtype),
+        vc: Tensor(payload.shape, payload.dtype),
+        ks: Tensor(metadata.shape, metadata.dtype),
+        vs: Tensor(metadata.shape, metadata.dtype),
+        positions: Tensor((rows,), "int32"),
+        enabled: Tensor((rows,), "int32"),
+    ) -> Tensor(rows * heads * depth, "float32"):
+        out = output(rows * heads * depth, "float32", position=7)
+        with T.Kernel(
+            T.ceildiv(T.ceildiv(chunk, qt), blocks), kh, slots, threads=threads
+        ) as (qgroup, kv_head, slot):
+            T.import_source(_cuda_source())
+            chunk_start = positions[slot * chunk]
+            query = [
+                T.alloc_shared((qm, depth), "float16"),
+                T.alloc_shared((qm, depth), "float16"),
+            ]
+            key = T.alloc_shared((bk, depth), "float16")
+            value = T.alloc_shared((bk, depth), "float16")
+            prob = [
+                T.alloc_shared((qm, bk), "float16"),
+                T.alloc_shared((qm, bk), "float16"),
+            ]
+            scores = [
+                T.alloc_fragment((qm, bk), "float32"),
+                T.alloc_fragment((qm, bk), "float32"),
+            ]
+            result = [
+                T.alloc_fragment((qm, depth), "float32"),
+                T.alloc_fragment((qm, depth), "float32"),
+            ]
+            maximum = [
+                T.alloc_fragment((qm,), "float32"),
+                T.alloc_fragment((qm,), "float32"),
+            ]
+            previous = [
+                T.alloc_fragment((qm,), "float32"),
+                T.alloc_fragment((qm,), "float32"),
+            ]
+            factor = [
+                T.alloc_fragment((qm,), "float32"),
+                T.alloc_fragment((qm,), "float32"),
+            ]
+            normalizer = [
+                T.alloc_fragment((qm,), "float32"),
+                T.alloc_fragment((qm,), "float32"),
+            ]
+            total = [
+                T.alloc_fragment((qm,), "float32"),
+                T.alloc_fragment((qm,), "float32"),
+            ]
+            limits = [
+                T.alloc_fragment((qm,), "int32"),
+                T.alloc_fragment((qm,), "int32"),
+            ]
+            live = [
+                T.alloc_fragment((1,), "int32"),
+                T.alloc_fragment((1,), "int32"),
+            ]
+            scale = T.alloc_shared((bk,), "float32")
+            mean_scale = T.alloc_shared((bk,), "float32")
+            flag = T.alloc_shared((bk,), "int32")
+            payload_tile = T.alloc_shared((bk, depth // 2), "uint8")
+            codebook = T.alloc_shared((1024,), "float32")
+            for i in T.Parallel(1024):
+                codebook[i] = T.call_extern("float32", "sealkv_cb_value", i)
+            T.sync_threads()
+
+            for i, j in T.Parallel(qm, depth):
+                token = (qgroup * blocks + 0) * qt + i // group
+                row = slot * chunk + T.min(token, chunk - 1)
+                query[0][i, j] = T.if_then_else(
+                    token < chunk,
+                    q[row, (kv_head * group + i % group) * depth + j],
+                    0,
+                )
+            T.clear(result[0])
+            T.clear(normalizer[0])
+            T.fill(maximum[0], -T.infinity("float32"))
+            for i in T.Parallel(qm):
+                token = (qgroup * blocks + 0) * qt + i // group
+                row = slot * chunk + T.min(token, chunk - 1)
+                limits[0][i] = T.if_then_else(
+                    token < chunk and enabled[row] != 0, positions[row] + 1, 0
+                )
+            T.reduce_max(limits[0], live[0], dim=0)
+            for i, j in T.Parallel(qm, depth):
+                token = (qgroup * blocks + 1) * qt + i // group
+                row = slot * chunk + T.min(token, chunk - 1)
+                query[1][i, j] = T.if_then_else(
+                    token < chunk,
+                    q[row, (kv_head * group + i % group) * depth + j],
+                    0,
+                )
+            T.clear(result[1])
+            T.clear(normalizer[1])
+            T.fill(maximum[1], -T.infinity("float32"))
+            for i in T.Parallel(qm):
+                token = (qgroup * blocks + 1) * qt + i // group
+                row = slot * chunk + T.min(token, chunk - 1)
+                limits[1][i] = T.if_then_else(
+                    token < chunk and enabled[row] != 0, positions[row] + 1, 0
+                )
+            T.reduce_max(limits[1], live[1], dim=0)
+            tile_count = T.ceildiv(T.max(live[0][0], live[1][0]), bk)
+            for tile in T.serial(tile_count):
+                start = tile * bk
+                load_mixed(
+                    kc,
+                    ks,
+                    keys,
+                    slot,
+                    kv_head,
+                    start,
+                    T.max(live[0][0], live[1][0]),
+                    chunk_start,
+                    key,
+                    scale,
+                    mean_scale,
+                    flag,
+                    payload_tile,
+                    codebook,
+                )
+                load_mixed(
+                    vc,
+                    vs,
+                    values,
+                    slot,
+                    kv_head,
+                    start,
+                    T.max(live[0][0], live[1][0]),
+                    chunk_start,
                     value,
                     scale,
                     mean_scale,

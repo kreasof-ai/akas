@@ -242,6 +242,32 @@ def test_export_restore_preserves_quantized_and_recurrent_bytes_in_another_slot(
     assert payload["payload"] == bytes([10, 20, 30, 40, 50, 60])
 
 
+def test_small_linear_state_is_separated_from_streamed_kv():
+    from akas.cache import StateBlock
+
+    layout = StateLayout(
+        (
+            StateBlock("blk.0.conv_state", (4096,), "float32", 16384),
+            StateBlock("blk.2.kc", (8, 1792, 32), "uint8", 458752),
+            StateBlock("blk.2.ks", (8, 57456), "uint8", 459648),
+            StateBlock("blk.2.vc", (8, 1792, 32), "uint8", 458752),
+            StateBlock("blk.2.vs", (8, 57456), "uint8", 459648),
+            StateBlock("positions", (), "int32", 4),
+        )
+    )
+    assert [block.name for block in layout.small_blocks] == [
+        "blk.0.conv_state",
+        "positions",
+    ]
+    assert sorted(layout.kv_layers()) == [2]
+    assert [block.name for block in layout.kv_layers()[2]] == [
+        "blk.2.kc",
+        "blk.2.ks",
+        "blk.2.vc",
+        "blk.2.vs",
+    ]
+
+
 def test_gpu_warm_reuse_keeps_prompt_checkpoint_and_skips_prefill():
     outputs, computed, stats, _ = run_requests(
         CacheConfig(gpu_slots=1, ram_bytes=0),
@@ -393,3 +419,46 @@ def test_ram_eviction_demotes_to_ssd(tmp_path):
     assert ssd.get(first.key).payload == first.payload
     ram.close()
     ssd.close()
+
+def test_streaming_prefill_advances_host_positions_and_frame():
+    from akas.execution.executor import Executor
+
+    class StreamingExecutor:
+        _execute_batch = Executor._execute_batch
+
+        def __init__(self, read):
+            self.positions = np.zeros(2, dtype=np.int32)
+            self.last_frame = None
+            self.read = read
+            self.forwarded = False
+            frame = SimpleNamespace(
+                prepare=lambda slots, sequences, positions: None,
+                forward=SimpleNamespace(run=lambda: None),
+            )
+            self.batches = SimpleNamespace(select=lambda *args, **kwargs: frame)
+
+        def _materialize(self, slots):
+            return None
+
+        def _execute_streaming(self, frame, slots, sequences, active):
+            return "streamed"
+
+        def _run_streaming_forward(self, frame, active):
+            self.forwarded = True
+
+    for read in (True, False):
+        executor = StreamingExecutor(read)
+        result = executor._execute_batch(
+            [0, 1],
+            [[1, 2, 3], [4, 5]],
+            3,
+            read=read,
+            streams={0: object()},
+        )
+        assert executor.last_frame is not None
+        assert executor.positions.tolist() == [3, 2]
+        if read:
+            assert result == "streamed"
+        else:
+            assert result is None
+            assert executor.forwarded

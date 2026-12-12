@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 import hashlib
 import json
+import re
 import time
 
 import numpy as np
@@ -171,6 +172,33 @@ class StateLayout:
     def nbytes(self):
         return sum(block.nbytes for block in self.blocks)
 
+    @staticmethod
+    def kv_layer(name):
+        """Return the transformer layer for a KV/cache state name, if any."""
+        match = re.match(r"blk\.(\d+)\.(?:kc|vc|ks|vs)$", name)
+        if match is None:
+            match = re.match(r"layer\.(\d+)\.(?:kc|vc|ks|vs)$", name)
+        return None if match is None else int(match.group(1))
+
+    @property
+    def small_blocks(self):
+        """State that is cheap to keep GPU-resident (recurrent, conv, positions)."""
+        return tuple(
+            block for block in self.blocks if self.kv_layer(block.name) is None
+        )
+
+    def kv_layers(self):
+        """KV blocks grouped by transformer layer for streaming restore."""
+        layers = {}
+        for block in self.blocks:
+            layer = self.kv_layer(block.name)
+            if layer is not None:
+                layers.setdefault(layer, []).append(block)
+        return {
+            layer: tuple(sorted(blocks, key=lambda block: block.name))
+            for layer, blocks in sorted(layers.items())
+        }
+
 
 @dataclass
 class Checkpoint:
@@ -228,6 +256,16 @@ class Checkpoint:
 
     def touch(self):
         self.manifest["last_used"] = time.time()
+
+
+@dataclass(frozen=True)
+class PendingRestore:
+    """A partial restore whose KV layers are fetched during prefill."""
+
+    checkpoint: Checkpoint
+    layout: StateLayout
+    staging: object = None
+    group_layers: int = 1
 
 
 def key_for(namespace, model, layout, tokens, kind, *, position=None):
