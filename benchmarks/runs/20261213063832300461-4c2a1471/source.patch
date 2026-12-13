@@ -1,0 +1,2096 @@
+diff --git a/src/akas/cache/README.md b/src/akas/cache/README.md
+index e16e6825..97cbff75 100644
+--- a/src/akas/cache/README.md
++++ b/src/akas/cache/README.md
+@@ -18,8 +18,11 @@ cache = CacheConfig(
+     ram_bytes=8 * 1024**3,
+     ssd_path="/var/cache/akas",
+     ssd_bytes=64 * 1024**3,
+-    policy="value",             # prefill tokens saved per byte, or "lru"
+-    prefill_tokens_per_second=None,  # enables fetch-vs-recompute gating
++    policy="lru",               # or "value" for tokens saved per byte
++    checkpoint_interval="auto", # None disables intermediate checkpoints
++    checkpoint_min_tokens=2048,
++    checkpoint_expected_hits=1.0,
++    prefill_tokens_per_second=None,  # override the base continuation rate
+ )
+ engine = Engine(model, config=EngineConfig(), cache=cache)
+ ```
+@@ -30,17 +33,51 @@ factory can pass `cache=` to `akas.optimization.deployment.service`, or set
+ 
+ ## Lifecycle
+ 
+-1. Prefill completes. AKAS exports that request's committed prompt boundary
++1. During prefill, the scheduler publishes selected committed chunk boundaries.
++   AKAS exports the final prompt boundary
+    before decode advances recurrent state.
+ 2. Completion exports the turn boundary (the last emitted token is still the
+    pending next input). Prompt state is therefore reusable by repeated prompts;
+    recurrent state is never rolled back.
+-3. Warm GPU slots are retained and reclaimed by generation. Otherwise the
+-   longest exact prefix is restored from RAM/SSD into a free slot.
++3. A path-compressed radix tree enumerates exact token-prefix boundaries.
++   Choose the greatest net avoided work across GPU/RAM/SSD and cold
++   recomputation. A full hit also requires a saved next-token prediction.
+ 4. RAM/SSD eviction is byte-bounded. RAM eviction demotes to SSD. SSD files are
+    written to a temporary file, `fsync`ed, and atomically renamed; a startup
+    scan indexes only committed files.
+ 
++### Adaptive state checkpoints
++
++The scheduler observes existing prefill launches; it never subdivides a
++forward to meet a checkpoint interval. The interval is a token target. A
++fixed positive integer selects the first committed boundary at or beyond
++each target. `None` retains prompt and turn boundaries only. `"auto"` uses
++`checkpoint_interval()` in `akas.cache.cost` to select a multiple of the
++execution budget. Per-request `cache_interval` exposes this choice (zero
++means no intermediate captures). Shorter turns and ragged rows can round
++the actual boundary up. If 9,500 tokens match and the latest affordable
++boundary is 8,192, replay 1,308 matched tokens along with the new suffix.
++
++Let `N` be prompt length, `S` incremental snapshot bytes, `H` projected
++reuse count, `W` write bandwidth and `B` fetch bandwidth. The estimated
++time saved per extra matched token is `d = 1/R - history_bytes_per_token/B`
++at effective continuation rate `R`. Under uniform divergence the continuous
++spacing estimate is `sqrt(2*N*S/(H*d*W))`. Compare nearby aligned spacings
++using the finite tail, reserve space for the terminal checkpoint, limit
++snapshot count by remaining tier capacity, and include a no-snapshot option.
++Nonpositive `d` disables intermediate captures. The planner accounts for
++the physical ring, headers, small state and a conservative token-vector
++allowance. It uses observed hits on the restored parent as a lower bound on
++`H`. `checkpoint_write_bandwidth` overrides the chosen tier's read rate for
++writes. This is a per-request budget estimate; shared capacity across
++requests and serialized file overhead are enforced by the backends.
++
++Reuse moves the selected key to the recent end of retained RAM and SSD
++queues and refreshes GPU recency. Demotion skips an existing SSD copy.
++RAM/SSD eviction removes a boundary independently of the immutable bytes
++still referenced by other boundaries. The SSD directory has a single owner;
++recency after restart starts in file modification order.
++
+ The checkpoint layout is slot-major and includes every persistent state buffer:
+ full/sliding KV, quantization scales and SealKV metadata, convolution or
+ recurrent state, positions, and any proposer state. SealKV bytes are copied as
+@@ -62,9 +99,22 @@ and pinned staging use the stored KV size. GPU retention still charges the
+ whole slot; RAM charges payload bytes and SSD charges the serialized file.
+ Full-capacity exports and legacy checkpoints use the original full layout.
+ 
++For scheduled intermediate SealKV checkpoints, the `.akc` file holds only
++private state (including the original physical BF16 ring, header, recurrent
++state and position), token IDs, auxiliary records and a list of immutable
++`.akv` extents. Each extent stores newly occupied sink rows and newly sealed
++codes, scales, means and flags across all layers. The extent hash chains the
++parent identity, namespace, model, layout, interval, token IDs and encoded
++content digest. Reads recompute the offsets from codec geometry; layerwise
++restore gathers directly into the pinned group. Every boundary references
++its entire extent list and survives removal of earlier manifests. Only
++SealKV uses this split; other layouts keep complete state at each boundary.
++Engine-created SealKV caches scope identities by resolved prefill chunk
++because changing the dense/history split can change outputs.
++
+ ## Fetch versus recompute
+ 
+-When `prefill_tokens_per_second` is set, admission uses arXiv:2610.21500v1
++When `prefill_tokens_per_second` is set, admission starts from arXiv:2610.21500v1
+ Eq. (1):
+ 
+ ```
+@@ -78,6 +128,12 @@ n_min       = R*T0 / (1 - B*/B)    when B > B*
+ in favor of recomputation. `CostModel.queue_utilization()` exposes the paper's
+ synchronous-loader stability check. SealKV uses the indexed checkpoint payload
+ size for `n*s` unless `kv_bytes_per_token` is set explicitly.
++With automatic scheduled SealKV checkpoints the default rate comes from
++`streaming_cost`. The selector adds the calibrated attention pair cost,
++estimates exposed transfer for the first forward, and compares the GPU
++alternative before opening a backend file. Actual layerwise scheduling is
++decided after physical batching. Without a cost model, choose the longest
++restorable match, preferring GPU then RAM at equal length.
+ 
+ ## Benchmark
+ 
+diff --git a/src/akas/cache/__init__.py b/src/akas/cache/__init__.py
+index d4174e1f..35995db7 100644
+--- a/src/akas/cache/__init__.py
++++ b/src/akas/cache/__init__.py
+@@ -11,7 +11,7 @@ from akas.cache.checkpoint import (
+     key_for,
+     make_checkpoint,
+ )
+-from akas.cache.cost import CostModel, StreamingCost, TierCost
++from akas.cache.cost import CostModel, StreamingCost, TierCost, checkpoint_interval
+ from akas.cache.index import PrefixIndex
+ from akas.cache.manager import CacheConfig, CacheManager, GpuEntry
+ 
+@@ -30,6 +30,7 @@ __all__ = [
+     "StateLayout",
+     "StreamingCost",
+     "TierCost",
++    "checkpoint_interval",
+     "checkpoint_from_serialized",
+     "key_for",
+     "make_checkpoint",
+diff --git a/src/akas/cache/backend.py b/src/akas/cache/backend.py
+index f2bd6c11..c8b31199 100644
+--- a/src/akas/cache/backend.py
++++ b/src/akas/cache/backend.py
+@@ -1,6 +1,6 @@
+ """Byte-bounded RAM and SSD checkpoint backends."""
+ 
+-from collections import OrderedDict
++from collections import Counter, OrderedDict
+ import hashlib
+ import json
+ import mmap
+@@ -10,6 +10,7 @@ import struct
+ import threading
+ 
+ from akas.cache.checkpoint import TOKENS_FIELD, checkpoint_from_serialized
++from akas.cache.segments import intern
+ 
+ 
+ MAGIC = b"AKAS-C\x01\x00"
+@@ -35,8 +36,10 @@ class RamBackend:
+             raise ValueError("RAM cache capacity must be nonnegative")
+         self.capacity_bytes = capacity_bytes
+         self.on_evict = on_evict
+-        self.score = score or (lambda key, checkpoint: 0.0)
++        self.score = score
+         self.entries = OrderedDict()
++        self._resident = {}
++        self._refs = Counter()
+         self.nbytes = 0
+         self.closed = False
+         self._lock = threading.RLock()
+@@ -61,39 +64,58 @@ class RamBackend:
+         with self._lock:
+             return self.entries.get(key)
+ 
++    def touch(self, key):
++        with self._lock:
++            if key in self.entries:
++                self.entries.move_to_end(key)
++
+     def put(self, key, checkpoint, deadline=None):
+         self._check()
+         _check_deadline(deadline)
+         with self._lock:
++            if checkpoint.nbytes > self.capacity_bytes:
++                if self.on_evict is not None:
++                    self.on_evict(key, checkpoint)
++                return False
++            checkpoint = intern(checkpoint, self._resident)
+             if key in self.entries:
+-                self.nbytes -= self.entries.pop(key).nbytes
++                self._pop(key)
+             self.entries[key] = checkpoint
+-            self.nbytes += checkpoint.nbytes
+-            self.entries.move_to_end(key)
++            self.nbytes += checkpoint.private_bytes
++            for segment in checkpoint.segments:
++                if not self._refs[segment.identity]:
++                    self._resident[segment.identity] = segment
++                    self.nbytes += segment.size
++                self._refs[segment.identity] += 1
+             self._evict()
+-            return True
++            return key in self.entries
++
++    def _pop(self, key):
++        checkpoint = self.entries.pop(key)
++        self.nbytes -= checkpoint.private_bytes
++        for segment in checkpoint.segments:
++            self._refs[segment.identity] -= 1
++            if not self._refs[segment.identity]:
++                del self._refs[segment.identity], self._resident[segment.identity]
++                self.nbytes -= segment.size
++        return checkpoint
+ 
+     def _evict(self):
+         while self.entries and self.nbytes > self.capacity_bytes:
+-            position, key = min(
+-                enumerate(self.entries),
+-                key=lambda item: (
+-                    self.score(item[1], self.entries[item[1]]),
+-                    item[0],
+-                ),
++            key = (
++                next(iter(self.entries))
++                if self.score is None
++                else min(self.entries, key=lambda k: self.score(k, self.entries[k]))
+             )
+-            del position
+-            checkpoint = self.entries.pop(key)
+-            self.nbytes -= checkpoint.nbytes
++            checkpoint = self._pop(key)
+             if self.on_evict is not None:
+                 self.on_evict(key, checkpoint)
+ 
+     def discard(self, key):
+         self._check()
+         with self._lock:
+-            checkpoint = self.entries.pop(key, None)
+-            if checkpoint is not None:
+-                self.nbytes -= checkpoint.nbytes
++            if key in self.entries:
++                self._pop(key)
+ 
+     def __len__(self):
+         return len(self.entries)
+@@ -105,6 +127,8 @@ class RamBackend:
+         self.closed = True
+         with self._lock:
+             self.entries.clear()
++            self._resident.clear()
++            self._refs.clear()
+             self.nbytes = 0
+ 
+ 
+@@ -126,9 +150,10 @@ class SSDBackend:
+             raise ValueError("SSD cache capacity must be nonnegative")
+         self.capacity_bytes = capacity_bytes
+         self.on_evict = on_evict
+-        self.score = score or (lambda key, checkpoint: 0.0)
++        self.score = score
+         self.write_through = write_through
+         self.entries = OrderedDict()
++        self._refs = Counter()
+         self.nbytes = 0
+         self.closed = False
+         self._lock = threading.RLock()
+@@ -143,22 +168,18 @@ class SSDBackend:
+ 
+     @staticmethod
+     def _encode(checkpoint):
+-        records = [TOKENS_FIELD] + sorted(
+-            set(checkpoint.payload) - {TOKENS_FIELD}
+-        )
++        data = checkpoint.private_payload()
++        records = [TOKENS_FIELD] + sorted(set(data) - {TOKENS_FIELD})
+         manifest = dict(checkpoint.manifest)
+         manifest["records"] = [
+-            dict(name=name, nbytes=len(checkpoint.payload[name]))
+-            for name in records
++            dict(name=name, nbytes=len(data[name])) for name in records
+         ]
+-        encoded = json.dumps(
+-            manifest, sort_keys=True, separators=(",", ":")
+-        ).encode()
+-        payload = b"".join(checkpoint.payload[name] for name in records)
++        encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
++        payload = b"".join(data[name] for name in records)
+         return HEADER.pack(MAGIC, len(encoded)) + encoded + payload
+ 
+     @staticmethod
+-    def _decode(data):
++    def _decode(data, read_segment=None, segment_cache=None):
+         if len(data) < HEADER.size or data[:8] != MAGIC:
+             raise ValueError("invalid checkpoint file")
+         _, size = HEADER.unpack(data[: HEADER.size])
+@@ -174,37 +195,79 @@ class SSDBackend:
+             offset += length
+         if offset != len(data):
+             raise ValueError("checkpoint file has trailing or missing data")
+-        return checkpoint_from_serialized(manifest, payload)
++        return checkpoint_from_serialized(
++            manifest, payload, read_segment=read_segment, segment_cache=segment_cache
++        )
+ 
+-    @classmethod
+-    def _map(cls, path):
++    @staticmethod
++    def _map(path):
+         # Only touch the header and token index at admission. Views retain
+         # the inode even if eviction unlinks the path during a queued restore.
+         with path.open("rb") as file:
+             data = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
+-        return cls._decode(memoryview(data))
++        return memoryview(data)
++
++    def _load(self, path, mapped, segment_cache=None):
++        read = self._map if mapped else Path.read_bytes
++        return self._decode(
++            read(path),
++            lambda identity: read(self.directory / f"{identity}.akv"),
++            segment_cache,
++        )
++
++    def _register(self, key, path, size, segments):
++        extents = tuple((s.identity, s.size) for s in segments)
++        self.nbytes += size
++        for identity, length in extents:
++            if not self._refs[identity]:
++                self.nbytes += length
++            self._refs[identity] += 1
++        if key in self.entries:
++            self._release(self.entries.pop(key))
++        self.entries[key] = (path, size, extents)
++
++    def _release(self, entry):
++        self.nbytes -= entry[1]
++        for identity, length in entry[2]:
++            self._refs[identity] -= 1
++            if not self._refs[identity]:
++                del self._refs[identity]
++                self.nbytes -= length
++                (self.directory / f"{identity}.akv").unlink(missing_ok=True)
++
++    def touch(self, key):
++        with self._lock:
++            if key in self.entries:
++                self.entries.move_to_end(key)
+ 
+     def scan(self, *, mapped=False):
+         """Recover committed checkpoints after a process restart."""
+         self._check()
+         self.entries.clear()
++        self._refs.clear()
+         self.nbytes = 0
+         recovered = []
+-        for path in sorted(self.directory.glob("*.akc")):
++        # One mapping and set of physical spans per immutable extent across
++        # this scan, even if dozens of later manifests reference it.
++        segment_cache = {}
++        for path in sorted(
++            self.directory.glob("*.akc"), key=lambda p: p.stat().st_mtime_ns
++        ):
+             try:
+-                checkpoint = self._map(path) if mapped else self._decode(path.read_bytes())
++                checkpoint = self._load(path, mapped, segment_cache)
+                 key = checkpoint.key
+                 if path != self._path(key):
+                     raise ValueError("checkpoint filename does not match its key")
+-                self.entries[key] = (path, path.stat().st_size)
+-                self.nbytes += path.stat().st_size
++                self._register(key, path, path.stat().st_size, checkpoint.segments)
+                 recovered.append(checkpoint)
+-            except (OSError, ValueError, KeyError, json.JSONDecodeError):
++            except (OSError, ValueError, KeyError, TypeError):
+                 continue
+         self._evict()
+-        return recovered
++        return [
++            checkpoint for checkpoint in recovered if checkpoint.key in self.entries
++        ]
+ 
+-    def get(self, key, deadline=None, *, mapped=False):
++    def get(self, key, deadline=None, *, mapped=False, refresh=True):
+         self._check()
+         _check_deadline(deadline)
+         with self._lock:
+@@ -212,12 +275,13 @@ class SSDBackend:
+             if entry is None:
+                 return None
+             path = entry[0]
+-            self.entries.move_to_end(key)
++            if refresh:
++                self.entries.move_to_end(key)
+         try:
+-            checkpoint = self._map(path) if mapped else self._decode(path.read_bytes())
++            checkpoint = self._load(path, mapped)
+             if checkpoint.key != key:
+                 raise ValueError("checkpoint identity mismatch")
+-        except (OSError, ValueError, KeyError, json.JSONDecodeError):
++        except (OSError, ValueError, KeyError, TypeError):
+             self.discard(key)
+             return None
+         checkpoint.touch()
+@@ -227,39 +291,50 @@ class SSDBackend:
+         self._check()
+         return key in self.entries
+ 
++    @staticmethod
++    def _write(path, data):
++        temporary = path.with_suffix(f".tmp-{os.getpid()}-{threading.get_ident()}")
++        try:
++            with temporary.open("wb") as stream:
++                stream.write(data)
++                stream.flush()
++                os.fsync(stream.fileno())
++            os.replace(temporary, path)
++        finally:
++            temporary.unlink(missing_ok=True)
++
+     def put(self, key, checkpoint, deadline=None):
+         self._check()
+         _check_deadline(deadline)
++        if checkpoint.nbytes > self.capacity_bytes:
++            return False
+         data = self._encode(checkpoint)
++        if len(data) + sum(s.size for s in checkpoint.segments) > self.capacity_bytes:
++            return False
+         path = self._path(key)
+-        temporary = path.with_suffix(
+-            f".tmp-{os.getpid()}-{threading.get_ident()}"
+-        )
+         with self._lock:
++            created = []
+             try:
+-                with temporary.open("wb") as stream:
+-                    stream.write(data)
+-                    stream.flush()
+-                    os.fsync(stream.fileno())
+-                os.replace(temporary, path)
+-                previous = self.entries.pop(key, None)
+-                if previous is not None:
+-                    self.nbytes -= previous[1]
+-                self.entries[key] = (path, len(data))
+-                self.nbytes += len(data)
+-                self._evict()
+-                return True
+-            finally:
+-                temporary.unlink(missing_ok=True)
++                for segment in checkpoint.segments:
++                    if not self._refs[segment.identity]:
++                        extent = self.directory / f"{segment.identity}.akv"
++                        self._write(extent, segment.raw)
++                        created.append(extent)
++                self._write(path, data)
++            except BaseException:
++                for extent in created:
++                    extent.unlink(missing_ok=True)
++                raise
++            self._register(key, path, len(data), checkpoint.segments)
++            self._evict()
++            return key in self.entries
+ 
+     def _evict(self):
+         while self.entries and self.nbytes > self.capacity_bytes:
+-            _, key = min(
+-                enumerate(self.entries),
+-                key=lambda item: (
+-                    self.score(item[1], None),
+-                    item[0],
+-                ),
++            key = (
++                next(iter(self.entries))
++                if self.score is None
++                else min(self.entries, key=lambda k: self.score(k, None))
+             )
+             self._remove(key)
+ 
+@@ -267,11 +342,11 @@ class SSDBackend:
+         entry = self.entries.pop(key, None)
+         if entry is None:
+             return
+-        self.nbytes -= entry[1]
+         try:
+             entry[0].unlink()
+         except FileNotFoundError:
+             pass
++        self._release(entry)
+         if self.on_evict is not None:
+             self.on_evict(key, None)
+ 
+@@ -290,4 +365,5 @@ class SSDBackend:
+         self.closed = True
+         with self._lock:
+             self.entries.clear()
++            self._refs.clear()
+             self.nbytes = 0
+diff --git a/src/akas/cache/checkpoint.py b/src/akas/cache/checkpoint.py
+index 89de0363..4bffb9ce 100644
+--- a/src/akas/cache/checkpoint.py
++++ b/src/akas/cache/checkpoint.py
+@@ -35,7 +35,7 @@ class CacheKey:
+             raise ValueError("cache key requires namespace, model, and layout")
+         if type(self.length) is not int or self.length < 0:
+             raise ValueError("cache key length must be a nonnegative integer")
+-        if self.kind not in ("prompt", "turn"):
++        if self.kind not in ("prompt", "turn", "chunk"):
+             raise ValueError("unsupported checkpoint kind")
+         if len(self.digest) != 64:
+             raise ValueError("cache key digest must be a SHA-256 hex string")
+@@ -86,14 +86,10 @@ class StateLayout:
+             states = cls._program_states(executor)
+         blocks = []
+         for name, buffer in states.items():
+-            shape = tuple(
+-                buffer.shape if hasattr(buffer, "shape") else buffer["shape"]
+-            )
++            shape = tuple(buffer.shape if hasattr(buffer, "shape") else buffer["shape"])
+             if not shape:
+                 raise ValueError(f"state buffer {name} is not slot-major")
+-            dtype = str(
+-                buffer.dtype if hasattr(buffer, "dtype") else buffer["dtype"]
+-            )
++            dtype = str(buffer.dtype if hasattr(buffer, "dtype") else buffer["dtype"])
+             itemsize = 2 if dtype == "bfloat16" else np.dtype(dtype).itemsize
+             if shape[0] == capacity:
+                 per_slot = shape[1:]
+@@ -137,6 +133,28 @@ class StateLayout:
+             blocks.append(block)
+         return replace(self, blocks=tuple(blocks), packed_position=position)
+ 
++    def snapshot(self, position, *, previous=None):
++        """Private boundary state, or the immutable append since previous."""
++        if self.sealkv_capacity is None:
++            return self
++        from akas.quantization.kv.sealkv.definition import snapshot_ranges
++
++        blocks = []
++        for block in self.blocks:
++            if self.kv_layer(block.name) is None:
++                if previous is None:
++                    blocks.append(block)
++                continue
++            ranges = snapshot_ranges(
++                block.name.rsplit(".", 1)[1],
++                block.shape,
++                self.sealkv_capacity,
++                position,
++                previous=previous,
++            )
++            blocks.append(replace(block, ranges=ranges))
++        return replace(self, blocks=tuple(blocks), packed_position=position)
++
+     @property
+     def stored_kv_bytes(self):
+         return sum(
+@@ -256,6 +274,7 @@ class Checkpoint:
+     key: CacheKey
+     manifest: dict
+     payload: dict = field(default_factory=dict)
++    segments: tuple = ()
+ 
+     def __post_init__(self):
+         if set(self.payload) != {
+@@ -298,6 +317,15 @@ class Checkpoint:
+     def nbytes(self):
+         return sum(len(value) for value in self.payload.values())
+ 
++    @property
++    def private_bytes(self):
++        return self.nbytes - sum(segment.size for segment in self.segments)
++
++    def private_payload(self):
++        return {
++            name: getattr(data, "private", data) for name, data in self.payload.items()
++        }
++
+     @property
+     def value(self):
+         return float(self.manifest.get("value", self.position))
+@@ -366,6 +394,7 @@ def make_checkpoint(
+     value=None,
+     created_at=0.0,
+     auxiliary=None,
++    segments=(),
+ ):
+     """Build a checkpoint from raw per-slot state blocks."""
+     tokens = np.ascontiguousarray(tokens, dtype=np.int32)
+@@ -381,7 +410,12 @@ def make_checkpoint(
+             raise ValueError(f"checkpoint state size mismatch for {name}")
+     payload = {
+         TOKENS_FIELD: tokens.tobytes(),
+-        **{name: bytes(data) for name, data in state.items()},
++        **{
++            name: data
++            if segments and layout.kv_layer(name) is not None
++            else bytes(data)
++            for name, data in state.items()
++        },
+         **{
+             AUXILIARY_PREFIX + name: bytes(data)
+             for name, data in (auxiliary or {}).items()
+@@ -411,10 +445,14 @@ def make_checkpoint(
+         manifest["packing"] = dict(
+             format="sealkv-prefix-v1", capacity=layout.sealkv_capacity
+         )
+-    return Checkpoint(key, manifest, payload)
++    if segments:
++        manifest["segments"] = [segment.record() for segment in segments]
++    return Checkpoint(key, manifest, payload, segments)
+ 
+ 
+-def checkpoint_from_serialized(manifest, payload):
++def checkpoint_from_serialized(
++    manifest, payload, *, read_segment=None, segment_cache=None
++):
+     """Validate a checkpoint read from a backend."""
+     if manifest.get("version") != STATE_FORMAT:
+         raise ValueError("unsupported checkpoint version")
+@@ -424,18 +462,35 @@ def checkpoint_from_serialized(manifest, payload):
+     if key.layout != layout.digest():
+         raise ValueError("checkpoint layout identity mismatch")
+     expected = {TOKENS_FIELD, *manifest.get("arrays", ())}
+-    expected |= {
+-        AUXILIARY_PREFIX + name for name in manifest.get("auxiliary", ())
+-    }
++    expected |= {AUXILIARY_PREFIX + name for name in manifest.get("auxiliary", ())}
+     if set(payload) != expected:
+         raise ValueError("checkpoint payload is incomplete")
++    if "packing" in manifest:
++        packing = manifest["packing"]
++        capacity = packing.get("capacity") if isinstance(packing, dict) else None
++        if type(capacity) is not int or capacity <= key.length:
++            raise ValueError("invalid packed capacity")
++        layout = replace(layout, sealkv_capacity=capacity)
++    segments = ()
++    if "segments" in manifest:
++        from akas.cache.segments import recover
++
++        segments, payload = recover(
++            layout,
++            key,
++            manifest["segments"],
++            payload,
++            payload[TOKENS_FIELD],
++            read_segment,
++            segment_cache,
++        )
+     for name, size in manifest["arrays"].items():
+         if len(payload[name]) != size:
+             raise ValueError(f"checkpoint payload size mismatch for {name}")
+     for name, size in manifest.get("auxiliary", {}).items():
+         if len(payload[AUXILIARY_PREFIX + name]) != size:
+             raise ValueError(f"checkpoint payload size mismatch for {name}")
+-    checkpoint = Checkpoint(key, manifest, payload)
++    checkpoint = Checkpoint(key, manifest, payload, segments)
+     tokens = checkpoint.tokens
+     if (
+         len(tokens) != key.length
+@@ -443,11 +498,5 @@ def checkpoint_from_serialized(manifest, payload):
+         or digest_tokens(tokens) != key.digest
+     ):
+         raise ValueError("checkpoint token identity mismatch")
+-    if "packing" in manifest:
+-        packing = manifest["packing"]
+-        capacity = packing.get("capacity") if isinstance(packing, dict) else None
+-        if type(capacity) is not int or capacity <= key.length:
+-            raise ValueError("invalid packed capacity")
+-        layout = replace(layout, sealkv_capacity=capacity)
+     checkpoint.transfer_layout(layout)
+     return checkpoint
+diff --git a/src/akas/cache/cost.py b/src/akas/cache/cost.py
+index 140d03d0..da97c3d9 100644
+--- a/src/akas/cache/cost.py
++++ b/src/akas/cache/cost.py
+@@ -5,7 +5,70 @@ The latency model follows arXiv:2610.21500v1, Eq. (1):
+ """
+ 
+ from dataclasses import dataclass, field
+-from math import isfinite
++from math import ceil, isfinite, sqrt
++
++
++def checkpoint_interval(
++    tokens,
++    *,
++    chunk,
++    snapshot_bytes,
++    capacity_bytes,
++    prefill_tokens_per_second,
++    write_bandwidth,
++    read_bandwidth,
++    history_bytes_per_token=0.0,
++    expected_hits=1.0,
++    minimum=1,
++):
++    """Choose an aligned spacing, or zero for prompt/turn boundaries only.
++
++    Capacity is the remaining budget after the terminal checkpoint. Under
++    uniform divergence, moving the boundary forward by one token avoids one
++    replay token but adds one token's immutable history to the fetch.
++    """
++    if (
++        any(
++            type(x) is not int or x <= 0
++            for x in (tokens, chunk, snapshot_bytes, minimum)
++        )
++        or type(capacity_bytes) is not int
++        or capacity_bytes < 0
++        or not isfinite(history_bytes_per_token)
++        or history_bytes_per_token < 0
++        or any(
++            not isfinite(x) or x <= 0
++            for x in (
++                prefill_tokens_per_second,
++                write_bandwidth,
++                read_bandwidth,
++                expected_hits,
++            )
++        )
++    ):
++        raise ValueError("invalid checkpoint interval parameters")
++    slots = capacity_bytes // snapshot_bytes
++    saving = 1 / prefill_tokens_per_second - history_bytes_per_token / read_bandwidth
++    if not slots or saving <= 0 or chunk >= tokens:
++        return 0
++    optimum = sqrt(
++        2 * tokens * snapshot_bytes / (expected_hits * saving * write_bandwidth)
++    )
++    # floor((tokens-1)/spacing) intermediate snapshots must fit. Evaluate
++    # both neighbours of the continuous optimum, including no snapshot.
++    lower = max(ceil(minimum / chunk), ceil(tokens / ((slots + 1) * chunk)))
++    steps = max(lower, int(optimum / chunk))
++    candidates = (tokens, steps * chunk, (steps + 1) * chunk)
++
++    def cost(interval):
++        count, tail = divmod(tokens - 1, interval)
++        replay = (count * interval * (interval - 1) + tail * (tail + 1)) / (2 * tokens)
++        return (
++            expected_hits * replay * saving + count * snapshot_bytes / write_bandwidth
++        )
++
++    best = min(candidates, key=cost)
++    return best if best < tokens else 0
+ 
+ 
+ @dataclass(frozen=True)
+diff --git a/src/akas/cache/index.py b/src/akas/cache/index.py
+index ff808550..335ae9b7 100644
+--- a/src/akas/cache/index.py
++++ b/src/akas/cache/index.py
+@@ -1,94 +1,116 @@
+-"""Exact token-prefix index with explicit tier ownership."""
++"""Path-compressed exact token index, independent of checkpoint residency."""
++
++import numpy as np
++
++
++def _tokens(values):
++    values = np.asarray(values, dtype=np.int32)
++    if values.ndim != 1:
++        raise ValueError("expected a token vector")
++    return values
+ 
+ 
+ class _Node:
+-    __slots__ = ("children", "keys")
++    __slots__ = ("parent", "edge", "children", "keys")
+ 
+-    def __init__(self):
++    def __init__(self, parent, edge):
++        self.parent = parent
++        self.edge = edge
+         self.children = {}
+         self.keys = set()
++        if parent is not None:
++            parent.children[int(edge[0])] = self
+ 
+ 
+ class PrefixIndex:
+-    """Longest-prefix lookup over immutable token sequences.
++    """One node per branch or restorable boundary, not per token.
+ 
+-    The index stores no payload bytes.  Callers own the lifecycle of keys and
+-    must remove them when their final tier copy is evicted.
++    Own the labels: retaining views into mmap-backed token vectors would pin
++    evicted files. The reverse map holds only terminal nodes.
+     """
+ 
+     def __init__(self):
+-        self.root = _Node()
+-        self._tokens = {}
++        self.root = _Node(None, None)
++        self._terminals = {}
+ 
+     def add(self, tokens, key):
+-        tokens = tuple(int(token) for token in tokens)
+-        if key in self._tokens:
+-            if self._tokens[key] == tokens:
+-                return
+-            self.remove(self._tokens[key], key)
++        tokens = _tokens(tokens)
++        self.discard(key)
+         node = self.root
+-        for token in tokens:
+-            node = node.children.setdefault(token, _Node())
++        while len(tokens):
++            child = node.children.get(int(tokens[0]))
++            if child is None:
++                node = _Node(node, tokens.copy())
++                break
++            edge = child.edge
++            n = min(len(edge), len(tokens))
++            if not np.array_equal(edge[:n], tokens[:n]):
++                n = int(np.argmax(edge[:n] != tokens[:n]))
++            if n < len(edge):
++                node = _Node(node, edge[:n].copy())
++                child.parent = node
++                child.edge = edge[n:].copy()
++                node.children[int(edge[n])] = child
++            else:
++                node = child
++            tokens = tokens[n:]
+         node.keys.add(key)
+-        self._tokens[key] = tokens
++        self._terminals[key] = node
+ 
+     def remove(self, tokens, key):
+-        tokens = tuple(int(token) for token in tokens)
+-        if self._tokens.get(key) != tokens:
+-            return
+-        node = self.root
+-        path = []
+-        for token in tokens:
+-            child = node.children.get(token)
+-            if child is None:
+-                return
+-            path.append((node, token, child))
+-            node = child
+-        node.keys.discard(key)
+-        del self._tokens[key]
+-        for parent, token, child in reversed(path):
+-            if child.keys or child.children:
+-                break
+-            del parent.children[token]
++        if any(n == len(tokens) and k == key for n, k in self.entries(tokens)):
++            self.discard(key)
+ 
+     def discard(self, key):
+-        tokens = self._tokens.get(key)
+-        if tokens is not None:
+-            self.remove(tokens, key)
++        node = self._terminals.pop(key, None)
++        if node is None:
++            return
++        node.keys.remove(key)
++        while node.parent is not None and not node.keys and len(node.children) < 2:
++            parent = node.parent
++            first = int(node.edge[0])
++            if node.children:
++                child = next(iter(node.children.values()))
++                child.edge = np.concatenate((node.edge, child.edge))
++                child.parent = parent
++                parent.children[first] = child
++                break
++            del parent.children[first]
++            node = parent
+ 
+     def entries(self, tokens, *, accept=None):
+-        """Yield ``(length, key)`` for every matching prefix."""
++        """Yield every exact, complete prefix in increasing length order."""
++        tokens = _tokens(tokens)
+         node = self.root
+-        for length, token in enumerate(tokens, 1):
+-            node = node.children.get(int(token))
+-            if node is None:
+-                break
++        length = 0
++        while True:
+             for key in tuple(node.keys):
+                 if accept is None or accept(key):
+                     yield length, key
++            if length == len(tokens):
++                return
++            node = node.children.get(int(tokens[length]))
++            if node is None:
++                return
++            end = length + len(node.edge)
++            if not np.array_equal(node.edge, tokens[length:end]):
++                return
++            length = end
+ 
+     def deepest(self, tokens, *, accept=None):
+-        """Return ``(length, keys)`` for the deepest matching token prefix."""
+-        node = self.root
+-        found = (0, ())
+-        for length, token in enumerate(tokens, 1):
+-            node = node.children.get(int(token))
+-            if node is None:
+-                break
+-            matches = tuple(
+-                key for key in node.keys if accept is None or accept(key)
+-            )
+-            if matches:
+-                found = (length, matches)
+-        return found
++        length, keys = 0, []
++        for n, key in self.entries(tokens, accept=accept):
++            if n != length:
++                length, keys = n, []
++            keys.append(key)
++        return length, tuple(keys)
+ 
+     def longest(self, tokens, *, accept=None):
+-        """Return one deepest matching key, or ``None``."""
+         _, keys = self.deepest(tokens, accept=accept)
+         return keys[0] if keys else None
+ 
+     def __len__(self):
+-        return len(self._tokens)
++        return len(self._terminals)
+ 
+     def __contains__(self, key):
+-        return key in self._tokens
+\ No newline at end of file
++        return key in self._terminals
+diff --git a/src/akas/cache/manager.py b/src/akas/cache/manager.py
+index f9f2e018..65d983d1 100644
+--- a/src/akas/cache/manager.py
++++ b/src/akas/cache/manager.py
+@@ -2,6 +2,7 @@
+ 
+ from dataclasses import dataclass, replace
+ import hashlib
++from math import isfinite
+ import time
+ 
+ import numpy as np
+@@ -14,8 +15,9 @@ from akas.cache.checkpoint import (
+     key_for,
+     make_checkpoint,
+ )
+-from akas.cache.cost import CostModel, StreamingCost, TierCost
++from akas.cache.cost import CostModel, StreamingCost, TierCost, checkpoint_interval
+ from akas.cache.index import PrefixIndex
++from akas.cache.segments import capture
+ from akas.cache.small import SmallStateStore
+ from akas.cache.transfer import PinnedAllocation
+ 
+@@ -43,7 +45,7 @@ class CacheConfig:
+     ssd_upload_seconds: float = 0.0
+     arrival_rate: float = 0.0
+     write_through: bool = False
+-    policy: str = "value"
++    policy: str = "lru"
+     layer_streaming: bool = True
+     streaming_group_layers: int = 2
+     streaming_min_suffix: int = 256
+@@ -51,6 +53,10 @@ class CacheConfig:
+     streaming_tiers: tuple = ("ram", "ssd")
+     streaming_cost: StreamingCost | None = StreamingCost()
+     small_gpu_bytes: int = 64 * 1024**2
++    checkpoint_interval: int | str | None = "auto"
++    checkpoint_min_tokens: int = 2048
++    checkpoint_expected_hits: float = 1.0
++    checkpoint_write_bandwidth: float | None = None
+ 
+     def __post_init__(self):
+         if isinstance(self.streaming_cost, dict):
+@@ -63,6 +69,25 @@ class CacheConfig:
+             raise ValueError("invalid streaming cost model")
+         if self.policy not in ("value", "lru"):
+             raise ValueError("unknown cache eviction policy")
++        if self.checkpoint_interval not in (None, "auto") and (
++            type(self.checkpoint_interval) is not int or self.checkpoint_interval < 1
++        ):
++            raise ValueError(
++                "checkpoint_interval must be 'auto', None or a positive integer"
++            )
++        if (
++            type(self.checkpoint_min_tokens) is not int
++            or self.checkpoint_min_tokens < 1
++        ):
++            raise ValueError("invalid minimum checkpoint interval")
++        for rate in (
++            self.checkpoint_expected_hits,
++            self.checkpoint_write_bandwidth,
++            self.ram_bandwidth,
++            self.ssd_bandwidth,
++        ):
++            if rate is not None and (not isfinite(rate) or rate <= 0):
++                raise ValueError("invalid checkpoint rate")
+         for name in ("ram_bytes", "ssd_bytes", "gpu_slots"):
+             value = getattr(self, name)
+             if type(value) is not int or value < 0:
+@@ -78,10 +103,7 @@ class CacheConfig:
+             or self.streaming_group_layers < 1
+         ):
+             raise ValueError("streaming prefetch group must be positive")
+-        if (
+-            type(self.streaming_min_suffix) is not int
+-            or self.streaming_min_suffix < 0
+-        ):
++        if type(self.streaming_min_suffix) is not int or self.streaming_min_suffix < 0:
+             raise ValueError("streaming suffix threshold must be nonnegative")
+         if (
+             type(self.streaming_min_kv_bytes) is not int
+@@ -91,8 +113,8 @@ class CacheConfig:
+         if any(tier not in ("ram", "ssd") for tier in self.streaming_tiers):
+             raise ValueError("streaming tiers must be RAM and/or SSD")
+ 
+-    def build(self, executor, *, owner=None):
+-        return CacheManager(executor, self, owner=owner)
++    def build(self, executor, *, owner=None, prefill_chunk=None):
++        return CacheManager(executor, self, owner=owner, prefill_chunk=prefill_chunk)
+ 
+ 
+ @dataclass
+@@ -115,7 +137,7 @@ class CacheManager:
+     several tiers, but each tier location is explicitly added and removed.
+     """
+ 
+-    def __init__(self, executor, config=None, *, owner=None):
++    def __init__(self, executor, config=None, *, owner=None, prefill_chunk=None):
+         self.executor = executor
+         self.owner = executor if owner is None else owner
+         if isinstance(config, dict):
+@@ -123,6 +145,7 @@ class CacheManager:
+         self.config = config or CacheConfig()
+         self.layout = None
+         self.model = self.config.model or self._model_identity(executor)
++        self.prefill_chunk = prefill_chunk
+         self.namespace = self.config.namespace
+         self.index = PrefixIndex()
+         self.locations = {}
+@@ -143,11 +166,13 @@ class CacheManager:
+             restore_failures=0,
+             gpu_copies=0,
+             small_gpu_hits=0,
++            chunk_captures=0,
++            chunk_hits=0,
+         )
+         self.ram = RamBackend(
+             self.config.ram_bytes,
+             on_evict=self._ram_evicted,
+-            score=self._score,
++            score=self._score if self.config.policy == "value" else None,
+         )
+         self.ssd = None
+         self.cost = self._cost_model()
+@@ -157,7 +182,7 @@ class CacheManager:
+                 self.config.ssd_path,
+                 self.config.ssd_bytes,
+                 on_evict=self._ssd_evicted,
+-                score=self._score,
++                score=self._score if self.config.policy == "value" else None,
+                 write_through=self.config.write_through,
+             )
+         self.closed = False
+@@ -204,6 +229,15 @@ class CacheManager:
+ 
+     def _cost_model(self):
+         rate = self.config.prefill_tokens_per_second
++        if (
++            rate is None
++            and self.prefill_chunk
++            and self.layout is not None
++            and self.layout.sealkv_capacity is not None
++            and self.config.checkpoint_interval == "auto"
++            and self.config.streaming_cost is not None
++        ):
++            rate = self.config.streaming_cost.prefill_tokens_per_second
+         if rate is None:
+             return None
+         per_token = self.config.kv_bytes_per_token
+@@ -240,6 +274,11 @@ class CacheManager:
+         if load_states is not None:
+             load_states()
+         self.layout = StateLayout.from_executor(self.executor)
++        self.has_kv = bool(self.layout.kv_layers())
++        if self.prefill_chunk is not None and self.layout.sealkv_capacity is not None:
++            # A different dense/current vs compressed/history boundary can
++            # change SealKV numerics even with the same program and tokens.
++            self.model += f":prefill={self.prefill_chunk}"
+         self.cost = self._cost_model()
+         if self.small_gpu is None:
+             self.small_gpu = SmallStateStore(
+@@ -273,14 +312,24 @@ class CacheManager:
+     def _touch(self, key, checkpoint=None):
+         now = time.time()
+         if checkpoint is not None:
++            old = self.metadata.get(key, {})
+             self.metadata[key] = dict(
+                 value=checkpoint.value,
+                 nbytes=checkpoint.nbytes,
+                 last_used=now,
++                predicted=checkpoint.next_token is not None,
++                hits=old.get("hits", 0),
++                transfer=old.get("transfer"),
+             )
+         elif key in self.metadata:
+             self.metadata[key]["last_used"] = now
+ 
++    def _reuse(self, key):
++        self._touch(key)
++        self.ram.touch(key)
++        if self.ssd is not None:
++            self.ssd.touch(key)
++
+     def _add_location(self, key, tier, checkpoint=None, *, tokens=None):
+         first = key not in self.locations
+         self.locations.setdefault(key, set()).add(tier)
+@@ -302,13 +351,18 @@ class CacheManager:
+             self.locations.pop(key, None)
+             self.metadata.pop(key, None)
+             self.index.discard(key)
++            if self.small_gpu is not None:
++                self.small_gpu.discard(key)
+ 
+     def _ram_evicted(self, key, checkpoint):
+-        self._drop_location(key, "ram")
+-        if self.ssd is not None:
++        if self.ssd is not None and key not in self.ssd:
++            self._touch(key, checkpoint)
+             self.ssd.put(key, checkpoint)
+             if key in self.ssd:
+                 self._add_location(key, "ssd", checkpoint)
++            elif key not in self.locations:
++                self.metadata.pop(key, None)
++        self._drop_location(key, "ram")
+         self.stats["evictions"] += 1
+ 
+     def _ssd_evicted(self, key, checkpoint):
+@@ -317,11 +371,13 @@ class CacheManager:
+ 
+     def put(self, checkpoint, *, tiers=("ram",)):
+         """Publish an immutable checkpoint to selected tiers."""
++        if tiers:
++            self._touch(checkpoint.key, checkpoint)
+         if "ram" in tiers and self.config.ram_bytes > 0:
+             self.ram.put(checkpoint.key, checkpoint)
+             if checkpoint.key in self.ram:
+                 self._add_location(checkpoint.key, "ram", checkpoint)
+-        if "ssd" in tiers and self.ssd is not None:
++        if "ssd" in tiers and self.ssd is not None and checkpoint.key not in self.ssd:
+             self.ssd.put(checkpoint.key, checkpoint)
+             if checkpoint.key in self.ssd:
+                 self._add_location(checkpoint.key, "ssd", checkpoint)
+@@ -334,13 +390,17 @@ class CacheManager:
+             self.ssd.put(checkpoint.key, checkpoint)
+             if checkpoint.key in self.ssd:
+                 self._add_location(checkpoint.key, "ssd", checkpoint)
+-        if self.small_gpu is not None:
++        if checkpoint.key not in self.locations:
++            self.metadata.pop(checkpoint.key, None)
++        elif self.small_gpu is not None:
+             self.small_gpu.put(checkpoint.key, checkpoint.payload)
+ 
+     def get(self, key):
+         checkpoint = self.ram.get(key)
+         if checkpoint is not None:
+             self._add_location(key, "ram", checkpoint)
++            if self.ssd is not None:
++                self.ssd.touch(key)
+             return checkpoint, "ram"
+         if self.ssd is not None and key in self.ssd:
+             # Avoid materializing a checkpoint only to evict it immediately.
+@@ -371,6 +431,7 @@ class CacheManager:
+         for slot, entry in tuple(self.gpu.items()):
+             if entry.key == key:
+                 self.gpu.pop(slot, None)
++                self._reclaim(self.executor, slot, entry.generation)
+                 self._release(self.executor, slot)
+         self._drop_location(key, "gpu")
+         self._drop_location(key, "ram")
+@@ -434,15 +495,91 @@ class CacheManager:
+         if self.small_gpu is not None:
+             self.small_gpu.put(checkpoint.key, checkpoint.payload)
+ 
+-    def _capture(self, executor, request, token, *, prompt):
++    def _interval(self, length, chunk, parent):
++        config = self.config
++        if config.checkpoint_interval is None:
++            return 0
++        if not config.ram_bytes and (self.ssd is None or not config.ssd_bytes):
++            return 0
++        if config.checkpoint_interval != "auto":
++            return config.checkpoint_interval
++        if length <= config.checkpoint_min_tokens:
++            return 0
++        layout = self.layout
++        packed = layout.for_prefix(length)
++        terminal = sum(b.stored_bytes for b in packed.blocks) + length * 4
++        private = (
++            sum(b.stored_bytes for b in layout.snapshot(length).blocks) + length * 4
++        )
++        disk = self.ssd is not None and (
++            config.write_through or config.ram_bytes < terminal + private
++        )
++        capacity = config.ssd_bytes if disk else config.ram_bytes
++        bandwidth = config.ssd_bandwidth if disk else config.ram_bandwidth
++        calibration = config.streaming_cost or StreamingCost()
++        rate = config.prefill_tokens_per_second or calibration.prefill_tokens_per_second
++        if layout.kv_layers():
++            rate = 1 / (1 / rate + length * calibration.attention_seconds_per_pair / 2)
++        observed_hits = self.metadata.get(parent, {}).get("hits", 0)
++        return checkpoint_interval(
++            length,
++            chunk=chunk,
++            snapshot_bytes=private,
++            capacity_bytes=max(0, capacity - terminal),
++            prefill_tokens_per_second=rate,
++            write_bandwidth=config.checkpoint_write_bandwidth or bandwidth,
++            read_bandwidth=bandwidth,
++            history_bytes_per_token=(terminal - private) / length,
++            expected_hits=max(config.checkpoint_expected_hits, observed_hits),
++            minimum=config.checkpoint_min_tokens,
++        )
++
++    def checkpoint_chunk(self, request, token, chunk):
++        """Publish only a committed boundary, never split an execution chunk."""
++        if request.cancelled.is_set() or self.config.checkpoint_interval is None:
++            return
++        self._ensure_layout()
++        if request.cache_interval is None:
++            request.cache_interval = self._interval(
++                len(request.prompt), chunk, request.cache_parent
++            )
++            request.cache_next_boundary = request.cached_tokens + request.cache_interval
++        if not request.cache_interval or request.offset < request.cache_next_boundary:
++            return
++        if (
++            request.offset >= len(request.prompt)
++            or request.offset != self.executor.positions[request.slot]
++        ):
++            raise ValueError("invalid committed checkpoint boundary")
++        key = self._capture(
++            self.executor, request, token, prompt=True, intermediate=True
++        )
++        request.cache_next_boundary = request.offset + request.cache_interval
++        if self._last_checkpoint is not None and key in self.locations:
++            self.stats["chunk_captures"] += 1
++        self._last_checkpoint = None
++
++    def _parent_segments(self, request):
++        key = request.cache_parent
++        if key is None:
++            return ()
++        parent = self.ram.peek(key)
++        if parent is None and self.ssd is not None:
++            parent = self.ssd.get(key, mapped=True, refresh=False)
++        return parent.segments if parent is not None else ()
++
++    def _capture(self, executor, request, token, *, prompt, intermediate=False):
+         self._ensure_layout()
+         self._last_checkpoint = None
+         slot = request.slot
+-        if slot is None or token is None:
++        if slot is None or (token is None and not intermediate):
+             return None
+         if prompt:
+-            tokens = np.asarray(request.prompt, dtype=np.int32)
+-            kind = "prompt"
++            tokens = np.asarray(
++                request.prompt[: request.offset] if intermediate else request.prompt,
++                dtype=np.int32,
++            )
++            kind = "chunk" if intermediate else "prompt"
+         else:
+             available = list(request.prompt) + list(request.output)
+             position = int(executor.positions[slot])
+@@ -458,10 +595,26 @@ class CacheManager:
+             kind,
+         )
+         if key in self.locations:
+-            self._touch(key)
++            if not intermediate:
++                self._reuse(key)
+             return key
+         layout = self.layout.for_prefix(len(tokens))
+-        state = executor.export_state(slot, layout)
++        segments = ()
++        if (
++            layout.packed_position is not None
++            and layout.kv_layers()
++            and self.config.checkpoint_interval is not None
++            and (
++                intermediate
++                or request.cache_interval
++                or request.cache_parent is not None
++            )
++        ):
++            segments, state = capture(
++                executor, slot, self.layout, key, tokens, self._parent_segments(request)
++            )
++        else:
++            state = executor.export_state(slot, layout)
+         checkpoint = make_checkpoint(
+             namespace=self.namespace,
+             model=self.model,
+@@ -471,11 +624,16 @@ class CacheManager:
+             next_token=token,
+             kind=kind,
+             state=state,
++            segments=segments,
+             value=float(len(tokens)),
+             created_at=time.time(),
+             auxiliary=self._export_auxiliary(slot),
+         )
+-        self.put(checkpoint, tiers=("ram", "ssd") if self.config.write_through else ("ram",))
++        self.put(
++            checkpoint, tiers=("ram", "ssd") if self.config.write_through else ("ram",)
++        )
++        if segments and key in self.locations:
++            request.cache_parent = key
+         self._last_checkpoint = checkpoint
+         return key
+ 
+@@ -520,6 +678,74 @@ class CacheManager:
+             )
+         return self.cost
+ 
++    def _benefit(self, key, tier, suffix, cost):
++        """Estimate exposed transfer on the candidate's first forward.
++
++        Admission sees a single row. The actual group plan is evaluated again
++        with all participating rows when the executor launches the batch.
++        """
++        load = cost.fetch_seconds(tier, key.length)
++        config = self.config
++        calibration = config.streaming_cost
++        saved = cost.recompute_seconds(key.length)
++        if calibration is not None and self.has_kv:
++            saved += (
++                key.length
++                * (key.length + 1)
++                / 2
++                * calibration.attention_seconds_per_pair
++            )
++        if (
++            calibration is not None
++            and config.layer_streaming
++            and self.prefill_chunk
++            and self.owner is self.executor
++            and tier in config.streaming_tiers
++            and suffix >= max(1, config.streaming_min_suffix)
++            and getattr(self.executor, "supports_layer_streaming", False)
++            and self.executor.device.info.get("provider") == "cuda"
++            and config.kv_bytes_per_token is None
++        ):
++            meta = self.metadata[key]
++            if meta.get("transfer") is None:
++                layout = self.layout.for_prefix(key.length)
++                layers = list(layout.kv_layers().values())
++                step = config.streaming_group_layers
++                sizes = [
++                    sum(b.stored_bytes for layer in layers[i : i + step] for b in layer)
++                    for i in range(0, len(layers), step)
++                ]
++                ranges = sum(
++                    1 if b.ranges is None else len(b.ranges)
++                    for layer in layers
++                    for b in layer
++                )
++                meta["transfer"] = sizes, ranges
++            sizes, ranges = meta["transfer"]
++            size = sum(sizes)
++            if size and size >= config.streaming_min_kv_bytes:
++                mapped = tier == "ssd" and meta["nbytes"] > config.ram_bytes
++                estimate = replace(
++                    calibration,
++                    prefill_tokens_per_second=cost.prefill_tokens_per_second,
++                ).estimate(
++                    [(s, s if mapped else 0) for s in sizes],
++                    [(key.length, min(suffix, self.prefill_chunk))],
++                    ssd_bandwidth=config.ssd_bandwidth,
++                    ranges=ranges,
++                )
++                if estimate["worth_streaming"]:
++                    # Apply only the modeled hidden fraction to the configured
++                    # transfer cost. Fixed admission and queue costs remain.
++                    hidden = estimate["predicted_saving_seconds"] / (
++                        estimate["bulk_seconds"] - estimate["compute_seconds"]
++                    )
++                    if tier == "ram" or mapped:
++                        load -= (
++                            hidden * size / cost.tiers[tier].bandwidth_bytes_per_second
++                        )
++        return saved - load
++
+     def _backend_candidate(self, tokens, gpu_position=0):
+         candidates = []
+         for length, key in self.index.entries(
+@@ -531,16 +757,26 @@ class CacheManager:
+         ):
+             if length <= gpu_position:
+                 continue
++            if length == len(tokens) and not self.metadata[key]["predicted"]:
++                continue
+             tier = "ram" if key in self.ram else "ssd"
+             cost = self._fetch_cost(key)
+             benefit = float(length)
+             if cost is not None:
+-                benefit = cost.recompute_seconds(length) - cost.fetch_seconds(
+-                    tier, length
+-                )
++                benefit = self._benefit(key, tier, len(tokens) - length, cost)
+                 if benefit <= 0:
+                     self.stats["recomputes"] += 1
+                     continue
++                gpu_saved = cost.recompute_seconds(gpu_position)
++                if self.config.streaming_cost is not None and self.has_kv:
++                    gpu_saved += (
++                        gpu_position
++                        * (gpu_position + 1)
++                        / 2
++                        * self.config.streaming_cost.attention_seconds_per_pair
++                    )
++                if benefit <= gpu_saved:
++                    continue
+                 if (
+                     self.config.arrival_rate
+                     and cost.queue_utilization(tier, length, self.config.arrival_rate)
+@@ -548,9 +784,9 @@ class CacheManager:
+                 ):
+                     self.stats["recomputes"] += 1
+                     continue
+-            candidates.append((benefit, length, tier == "ram", key, tier))
+-        for _, _, _, key, _ in sorted(
+-            candidates, key=lambda row: (row[0], row[1], row[2]), reverse=True
++            candidates.append((benefit, length, tier == "ram", key.kind, key))
++        for _, _, _, _, key in sorted(
++            candidates, key=lambda row: row[:4], reverse=True
+         ):
+             checkpoint, actual = self.get(key)
+             if checkpoint is None:
+@@ -672,54 +908,42 @@ class CacheManager:
+         tokens = np.asarray(request.prompt, dtype=np.int32)
+         gpu = self._gpu_candidate(tokens)
+         backend = self._backend_candidate(tokens, gpu[1].position if gpu else 0)
+-        if gpu is not None:
+-            gpu_position = gpu[1].position
+-            if backend is None:
+-                gpu_wins = True
+-            elif self.cost is None:
+-                gpu_wins = gpu_position >= backend[0].position
++        if gpu is not None and backend is None:
++            slot, entry = gpu
++            destination = self._clone_gpu(executor, slot, entry)
++            if destination is not None:
++                slot = destination
+             else:
+-                gpu_wins = self.cost.recompute_seconds(gpu_position) >= (
+-                    self.cost.recompute_seconds(backend[0].position)
+-                    - self._fetch_cost(backend[0].key).fetch_seconds(
+-                        backend[1], backend[0].position
+-                    )
+-                )
+-            if gpu_wins:
+-                slot, entry = gpu
+-                destination = self._clone_gpu(executor, slot, entry)
+-                if destination is not None:
+-                    slot = destination
+-                else:
+-                    try:
+-                        self._reclaim(executor, slot, entry.generation)
+-                    except ValueError:
+-                        self.gpu.pop(slot, None)
+-                        self._drop_location(entry.key, "gpu")
+-                        destination = None
+-                    else:
+-                        self.gpu.pop(slot, None)
+-                        self._drop_location(entry.key, "gpu")
+-                        self._restore_auxiliary(slot, entry.auxiliary)
+-                        destination = slot
+-                if destination is None:
+-                    pass
++                try:
++                    self._reclaim(executor, slot, entry.generation)
++                except ValueError:
++                    self.gpu.pop(slot, None)
++                    self._drop_location(entry.key, "gpu")
++                    destination = None
+                 else:
+-                    request.offset = entry.position
+-                    request.cached_tokens = entry.position
+-                    entry.last_used = time.time()
+-                    self._touch(entry.key)
+-                    self.stats["hits"] += 1
+-                    self.stats["gpu_hits"] += 1
+-                    self.stats["avoided_prefill_tokens"] += entry.position
+-                    prompt_key = key_for(
+-                        self.namespace, self.model, self.layout, tokens, "prompt"
+-                    )
+-                    if prompt_key in self.locations:
+-                        request.cache_prompt_key = prompt_key
+-                    return slot, (
+-                        entry.next_token if entry.position == len(tokens) else None
+-                    )
++                    self.gpu.pop(slot, None)
++                    self._drop_location(entry.key, "gpu")
++                    self._restore_auxiliary(slot, entry.auxiliary)
++                    destination = slot
++            if destination is not None:
++                request.offset = entry.position
++                request.cached_tokens = entry.position
++                entry.last_used = time.time()
++                self._reuse(entry.key)
++                if entry.key in self.metadata:
++                    self.metadata[entry.key]["hits"] += 1
++                request.cache_parent = entry.key
++                self.stats["hits"] += 1
++                self.stats["gpu_hits"] += 1
++                self.stats["avoided_prefill_tokens"] += entry.position
++                prompt_key = key_for(
++                    self.namespace, self.model, self.layout, tokens, "prompt"
++                )
++                if prompt_key in self.locations:
++                    request.cache_prompt_key = prompt_key
++                return slot, (
++                    entry.next_token if entry.position == len(tokens) else None
++                )
+         if backend is not None:
+             checkpoint, tier = backend
+             self._make_room(executor)
+@@ -764,6 +988,11 @@ class CacheManager:
+             else:
+                 request.offset = checkpoint.position
+                 request.cached_tokens = checkpoint.position
++                request.cache_parent = checkpoint.key
++                if checkpoint.key in self.metadata:
++                    self.metadata[checkpoint.key]["hits"] += 1
++                if checkpoint.key.kind == "chunk":
++                    self.stats["chunk_hits"] += 1
+                 self.stats["hits"] += 1
+                 self.stats[f"{tier}_hits"] += 1
+                 self.stats["restored_bytes"] += checkpoint.nbytes
+@@ -794,9 +1023,11 @@ class CacheManager:
+             return False
+         if len(self.gpu) >= self.config.gpu_slots:
+             return False
+-        if self.config.gpu_bytes is not None and sum(
+-            entry.nbytes for entry in self.gpu.values()
+-        ) + nbytes > self.config.gpu_bytes:
++        if (
++            self.config.gpu_bytes is not None
++            and sum(entry.nbytes for entry in self.gpu.values()) + nbytes
++            > self.config.gpu_bytes
++        ):
+             return False
+         return True
+ 
+@@ -837,6 +1068,8 @@ class CacheManager:
+                 value=float(len(tokens)),
+                 nbytes=self.layout.nbytes,
+                 last_used=entry.last_used,
++                predicted=entry.next_token is not None,
++                hits=0,
+             ),
+         )
+         return True
+@@ -913,6 +1146,22 @@ class CacheManager:
+         turn_tokens = np.asarray(
+             list(request.prompt) + list(request.output[:-1]), dtype=np.int32
+         )
++        # With one generated token, decode has not advanced any state. Retain
++        # the live slot under the existing boundary instead of a second export.
++        if len(request.output) == 1:
++            key = request.cache_prompt_key or request.cache_parent
++            if key is not None and key.length == len(request.prompt):
++                if self._gpu_has_key(key) or not self._gpu_add(
++                    executor,
++                    slot,
++                    key,
++                    turn_tokens,
++                    token,
++                    auxiliary=self._export_auxiliary(slot),
++                ):
++                    self._release(executor, slot)
++                request.slot = None
++                return
+         turn_key = self._capture(executor, request, token, prompt=False)
+         if turn_key is None:
+             turn_key = key_for(
+@@ -956,10 +1205,7 @@ class CacheManager:
+                 auxiliary=self._export_auxiliary(slot),
+             ):
+                 request.slot = None
+-            if (
+-                prompt is not None
+-                and not self._gpu_has_key(prompt_key)
+-            ):
++            if prompt is not None and not self._gpu_has_key(prompt_key):
+                 self._install_gpu_checkpoint(executor, prompt_key, prompt)
+         if request.slot is not None:
+             self._release(executor, slot)
+@@ -969,8 +1215,10 @@ class CacheManager:
+         try:
+             return self.complete(self.executor, request, cancelled=cancelled)
+         finally:
++            self._last_checkpoint = None
+             request.cache_prompt_checkpoint = None
+             request.cache_stream = None
++            request.cache_parent = None
+ 
+     def close(self):
+         if self.closed:
+diff --git a/src/akas/cache/transfer.py b/src/akas/cache/transfer.py
+index 628d2aff..f35b7012 100644
+--- a/src/akas/cache/transfer.py
++++ b/src/akas/cache/transfer.py
+@@ -95,6 +95,36 @@ def _regions(block):
+     return ((0, block.nbytes),) if block.ranges is None else block.ranges
+ 
+ 
++def clear_sealed_codes(executor, slot, position):
++    """Clear the previous occupant's codes in stream order, before slot reuse."""
++    from akas.quantization.kv.sealkv.definition import sealed_tokens
++
++    rows = sealed_tokens(position)
++    if not rows:
++        return
++    device = executor.device
++    for name, buffer in executor.batches.states.items():
++        if not name.endswith((".kc", ".vc")):
++            continue
++        pool, heads, capacity, width = buffer.shape
++        if str(buffer.dtype) != "uint8" or rows > capacity or not 0 <= slot < pool:
++            raise ValueError("invalid SealKV code plane")
++        stride = capacity * width
++        offset = slot * heads * stride
++        # Use a single fill for dense slots; otherwise clear only live rows.
++        count, size = (
++            (1, heads * stride) if rows * 2 >= capacity else (heads, rows * width)
++        )
++        for head in range(count):
++            start = offset + head * stride
++            if device.info.get("provider") == "cuda":
++                device.driver.call(
++                    "cuMemsetD8Async", buffer.pointer + start, 0, size, device.stream
++                )
++            else:
++                write_region(device, buffer, start, bytes(size))
++
++
+ def _clear_gaps(device, buffer, offset, block, stream):
+     """Clear omitted storage locally, including any stale seal flags."""
+     if block.ranges is None:
+@@ -220,6 +250,8 @@ def export_slot(executor, layout, slot):
+ 
+ 
+ def _restore_block(device, buffer, slot, block, data):
++    if hasattr(data, "copy_into"):
++        data = bytes(data)
+     offset = slot * block.nbytes
+     if (
+         offset + block.nbytes > _buffer_nbytes(buffer)
+@@ -351,7 +383,10 @@ class AsyncTransferContext:
+                 self.sizes[slot] // 2
+             ):
+                 raise ValueError("invalid layer restore range")
+-            arena._array[offset:end] = np.frombuffer(payload, dtype=np.uint8)
++            if hasattr(payload, "copy_into"):
++                payload.copy_into(arena._array[offset:end])
++            else:
++                arena._array[offset:end] = np.frombuffer(payload, dtype=np.uint8)
+             offsets[slot] = end
+             ready.append((slot, block, offset))
+         return ready
+@@ -488,7 +523,10 @@ class LayerRestorePlan:
+                         block.stored_bytes
+                         for slot, block, payload in items
+                         if self.pending[slot].tier == "ssd"
+-                        and isinstance(payload, memoryview)
++                        and (
++                            isinstance(payload, memoryview)
++                            or getattr(payload, "mapped", False)
++                        )
+                     ),
+                 )
+             )
+diff --git a/src/akas/engine.py b/src/akas/engine.py
+index 32bf6db0..6ae40e5f 100644
+--- a/src/akas/engine.py
++++ b/src/akas/engine.py
+@@ -49,6 +49,14 @@ class Engine:
+             executor = getattr(self.model, "target", None)
+         if executor is None or not hasattr(executor, "export_state"):
+             raise TypeError("cache requires an executor with per-slot state export")
++        if isinstance(selected, CacheConfig):
++            geometry = getattr(self.model, "prefill_geometry", None)
++            chunk = self.config.prefill_chunk
++            return selected.build(
++                executor,
++                owner=self.model,
++                prefill_chunk=geometry(chunk) if geometry else chunk,
++            )
+         return selected.build(executor, owner=self.model)
+ 
+     @classmethod
+@@ -85,6 +93,9 @@ class Engine:
+         if self.cache is not None:
+             self.cache.checkpoint_request(request, token)
+ 
++    def checkpoint_chunk(self, request, token, chunk):
++        self.cache.checkpoint_chunk(request, token, chunk)
++
+     def finish_request(self, request, *, cancelled=False):
+         if self.cache is None:
+             if request.slot is not None:
+@@ -156,4 +167,4 @@ class Engine:
+         return self
+ 
+     def __exit__(self, *error):
+-        self.close()
+\ No newline at end of file
++        self.close()
+diff --git a/src/akas/execution/executor.py b/src/akas/execution/executor.py
+index 3373bd52..7647461a 100644
+--- a/src/akas/execution/executor.py
++++ b/src/akas/execution/executor.py
+@@ -586,6 +586,13 @@ class Executor(DeviceOwner):
+     def _release_slot(self, slot):
+         if self._reset_state is None:
+             raise NotImplementedError
++        program = getattr(self, "program", None) or {}
++        if program.get("model_options", {}).get("kv_dtype") == "sealkv":
++            # Older reset graphs clear flags and scales but leave code rows
++            # beyond a shorter next occupant's prefix intact.
++            from akas.cache.transfer import clear_sealed_codes
++
++            clear_sealed_codes(self, slot, int(self.positions[slot]))
+         self._reset_state(slot)
+         for journal in self.journals.values():
+             journal.dirty[slot] = False
+diff --git a/src/akas/quantization/kv/sealkv/definition.py b/src/akas/quantization/kv/sealkv/definition.py
+index 5630f3eb..57aa19fe 100644
+--- a/src/akas/quantization/kv/sealkv/definition.py
++++ b/src/akas/quantization/kv/sealkv/definition.py
+@@ -83,6 +83,55 @@ def checkpoint_ranges(plane, shape, capacity, position):
+     )
+ 
+ 
++def snapshot_ranges(plane, shape, capacity, position, *, previous=None):
++    """Split a live plane into private state or a new immutable extent.
++
++    With no previous position, return the mutable header and physical ring.
++    Otherwise include only newly committed sink rows and sealed records.
++    """
++    checkpoint_ranges(plane, shape, capacity, position)
++    fields = geometry(capacity)
++    if previous is not None and not 0 <= previous <= position:
++        raise ValueError("invalid SealKV checkpoint predecessor")
++    if plane in ("kc", "vc"):
++        if previous is None:
++            return ()
++        stride = max(1, fields["sealed"]) * (DEPTH // 2)
++        start = sealed_tokens(previous)
++        spans = (
++            (start * (DEPTH // 2), (sealed_tokens(position) - start) * (DEPTH // 2)),
++        )
++    else:
++        stride = fields["stride"]
++        if previous is None:
++            spans = (
++                (0, HEADER),
++                (fields["window"], min(WINDOW, max(0, position - SINK)) * DEPTH * 2),
++            )
++        else:
++            start = sealed_tokens(previous)
++            new = sealed_tokens(position) - start
++            sink = min(SINK, previous)
++            spans = (
++                (
++                    fields["sink"] + sink * DEPTH * 2,
++                    (min(position, SINK) - sink) * DEPTH * 2,
++                ),
++                (fields["scales"] + start * 2, new * 2),
++                (
++                    fields["means"] + start // BLOCK * MEAN_RECORD,
++                    new // BLOCK * MEAN_RECORD,
++                ),
++                (fields["flags"] + start // BLOCK, new // BLOCK),
++            )
++    return tuple(
++        (head * stride + offset, size)
++        for head in range(shape[0])
++        for offset, size in spans
++        if size
++    )
++
++
+ def layout(shape):
+     if len(shape) != 4:
+         raise ValueError("SealKV KV requires [slots, heads, capacity, channels]")
+diff --git a/src/akas/requests.py b/src/akas/requests.py
+index 97f2ec78..2ee4d544 100644
+--- a/src/akas/requests.py
++++ b/src/akas/requests.py
+@@ -19,6 +19,9 @@ class Request:
+     cache_prompt_key: object = field(default=None, compare=False)
+     cache_prompt_checkpoint: object = field(default=None, compare=False, repr=False)
+     cache_stream: object = field(default=None, compare=False, repr=False)
++    cache_parent: object = field(default=None, compare=False, repr=False)
++    cache_interval: int | None = field(default=None, compare=False)
++    cache_next_boundary: int = field(default=0, compare=False)
+     submitted_at: float = field(default_factory=time.perf_counter, compare=False)
+     admitted_at: float | None = field(default=None, compare=False)
+     first_token_at: float | None = field(default=None, compare=False)
+diff --git a/src/akas/scheduling/scheduler.py b/src/akas/scheduling/scheduler.py
+index e32aca93..6014efd4 100644
+--- a/src/akas/scheduling/scheduler.py
++++ b/src/akas/scheduling/scheduler.py
+@@ -273,6 +273,9 @@ class Scheduler:
+                     self._checkpoint(request, token)
+                 else:
+                     self.prefilling.append(request)
++                    capture = getattr(self.lifecycle, "checkpoint_chunk", None)
++                    if capture is not None:
++                        capture(request, token, self.prefill_chunk)
+             if self.prefill_priority:
+                 self.ready.extend(zip(finished, first))
+             else:
+diff --git a/tests/test_prefix_cache.py b/tests/test_prefix_cache.py
+index 88b0c772..e89b0a9d 100644
+--- a/tests/test_prefix_cache.py
++++ b/tests/test_prefix_cache.py
+@@ -582,3 +582,276 @@ def test_streaming_prefill_advances_host_positions_and_frame():
+         else:
+             assert result is None
+             assert executor.forwarded
++
++
++def test_radix_splits_and_merges_only_complete_prefixes():
++    from akas.cache import PrefixIndex
++
++    index = PrefixIndex()
++    prefix = list(range(4097))
++    a, b = prefix + [9, 10], prefix + [9, 11]
++    index.add(a, "a")
++    index.add(b, "b")
++    index.add(prefix, "parent")
++    index.add(prefix, "second")
++    a[-1] = 99
++    assert index.longest(prefix + [9, 10]) == "a"
++    assert set(index.deepest(prefix + [9, 8])[1]) == {"parent", "second"}
++    assert index.longest(prefix[:-1]) is None
++    index.remove(a, "a")
++    assert len(index) == 4
++    index.discard("second")
++    index.discard("parent")
++    index.add(b, "a")
++    assert index.longest(prefix + [9, 10]) is None
++    index.remove(b, "b")
++    assert list(index.entries(b + [1])) == [(len(b), "a")]
++    index.discard("a")
++    assert not index.root.children
++
++
++def test_spacing_respects_capacity_bandwidth_replay_and_reuse():
++    from akas.cache import checkpoint_interval
++
++    def interval(**overrides):
++        args = dict(
++            chunk=256,
++            snapshot_bytes=6_000_000,
++            capacity_bytes=600_000_000,
++            prefill_tokens_per_second=25000,
++            write_bandwidth=2e9,
++            read_bandwidth=2e9,
++            history_bytes_per_token=6174,
++        )
++        return checkpoint_interval(131072, **{**args, **overrides})
++
++    base = interval()
++    assert base % 256 == 0 and base > 0
++    assert interval(expected_hits=4) < base < interval(write_bandwidth=5e8)
++    assert interval(prefill_tokens_per_second=50000) > base
++    assert interval(read_bandwidth=250e6) > base
++    assert interval(read_bandwidth=100e6) == interval(capacity_bytes=0) == 0
++    assert interval(capacity_bytes=6_000_000) == 65536
++
++
++@pytest.mark.parametrize("tier", ["ram", "ssd"])
++def test_branch_replay_recovers_nearest_committed_state(tmp_path, tier):
++    config = CacheConfig(
++        gpu_slots=0,
++        ram_bytes=0 if tier == "ssd" else 1 << 20,
++        ssd_path=str(tmp_path) if tier == "ssd" else None,
++        ssd_bytes=1 << 20,
++        checkpoint_interval=4,
++    )
++    prompts = [list(range(13)), list(range(11)) + [51, 52], list(range(8))]
++    predictions, computed, stats, _ = run_requests(config, prompts, limit=3)
++    assert computed == 13 + 5
++    assert stats["chunk_hits"] == 2
++    assert stats["chunk_captures"] == 4
++    for row, prompt in zip(predictions, prompts):
++        cold, _, _, _ = run_requests(
++            CacheConfig(checkpoint_interval=None), [prompt], limit=3
++        )
++        assert row == cold[0]
++    if tier == "ssd":
++        _, computed, _, _ = run_requests(config, [list(range(10)) + [55]])
++        assert computed == 3
++
++
++def test_lru_refresh_and_duplicate_demotion(tmp_path):
++    from akas.requests import Request
++
++    model = FakeExecutor()
++    size = StateLayout.from_executor(model).nbytes + 4
++    cache = CacheConfig(
++        ram_bytes=2 * size,
++        ssd_path=str(tmp_path),
++        ssd_bytes=1 << 20,
++        write_through=True,
++    ).build(model)
++
++    def add(token):
++        request = Request([token], 1, slot=model.admit())
++        key = cache.capture_prompt(
++            model, request, model._apply(request.slot, request.prompt)
++        )
++        model.release(request.slot)
++        return key
++
++    a, b = add(1), add(2)
++    original = {p: p.stat().st_ino for p in tmp_path.glob("*.akc")}
++    assert cache.get(a)[1] == "ram"
++    c = add(3)
++    assert list(cache.ram.entries) == [a, c]
++    assert list(cache.ssd.entries) == [b, a, c]
++    assert {p: p.stat().st_ino for p in original} == original
++    cache.warm_gpu(cache.get(a)[0])
++    cache.discard(a)
++    assert a not in cache.index and len(model.state.free_slots()) == model.capacity
++    cache.close()
++
++
++def test_sealkv_shared_extents_survive_eviction_and_restart(tmp_path):
++    from akas.requests import Request
++    from akas.quantization.kv.sealkv.definition import geometry
++
++    model = FakeExecutor(context=1024)
++    model.program = {"model_options": {"kv_dtype": "sealkv"}}
++    fields = geometry(model.context)
++    live = model.batches.states
++    for plane in ("kc", "vc", "ks", "vs"):
++        shape = (fields["sealed"], 32) if plane.endswith("c") else (fields["stride"],)
++        live[f"blk.2.{plane}"] = Buffer(
++            np.zeros((model.capacity, 2, *shape), dtype=np.uint8)
++        )
++    layout = StateLayout.from_executor(model)
++    cache = CacheConfig(
++        gpu_slots=0,
++        ram_bytes=1 << 24,
++        ssd_path=str(tmp_path),
++        write_through=True,
++        ssd_bytes=1 << 24,
++        checkpoint_interval=1,
++    ).build(model)
++    request = Request(list(range(901)), 1, slot=model.admit())
++    rng = np.random.default_rng(19)
++    references = {}
++    previous = 0
++    for pos in (129, 384, 385, 400, 401, 800, 901):
++        for part in (layout.snapshot(pos, previous=previous), layout.snapshot(pos)):
++            for block in part.blocks:
++                if block.ranges is None:
++                    continue
++                dest = live[block.name].values[request.slot].reshape(-1)
++                for start, size in block.ranges:
++                    dest[start : start + size] = rng.integers(
++                        1, 255, size, dtype=np.uint8
++                    )
++        model._apply(request.slot, request.prompt[previous:pos])
++        request.offset = pos
++        if pos == len(request.prompt):
++            key = cache.capture_prompt(model, request, 12)
++        else:
++            cache.checkpoint_chunk(request, 12, 1)
++            key = request.cache_parent
++        reference = model.export_state(request.slot, layout)
++        references[key] = reference
++        cp = cache.ram.peek(key)
++        assert (
++            cp.nbytes
++            == sum(b.stored_bytes for b in layout.for_prefix(pos).blocks) + 4 * pos
++        )
++        restore_slot(model, cp.transfer_layout(layout), 1, cp.payload)
++        assert export_slot(model, layout, 1) == reference
++        previous = pos
++    checkpoints = list(cache.ram.entries.values())
++    assert len(checkpoints) == 7
++    assert cache.ram.nbytes == sum(c.private_bytes for c in checkpoints) + sum(
++        s.size for s in checkpoints[-1].segments
++    )
++    assert cache.ram.nbytes < sum(c.nbytes for c in checkpoints)
++    assert cache.ssd.nbytes == sum(p.stat().st_size for p in tmp_path.iterdir())
++    keys = list(references)
++    for key in keys[:-2]:
++        cache.discard(key)
++    cache.close()
++    disk = SSDBackend(tmp_path, 1 << 24)
++    assert {c.key for c in disk.scan(mapped=True)} == set(keys[-2:])
++    cp = disk.get(keys[-1], mapped=True)
++    assert cp.segments
++    for key in keys[-2:]:
++        disk.discard(key)
++    assert not list(tmp_path.iterdir()) and disk.nbytes == 0
++    restore_slot(model, cp.transfer_layout(layout), 2, cp.payload)
++    assert export_slot(model, layout, 2) == references[keys[-1]]
++    for block in cp.transfer_layout(layout).kv_layers()[2]:
++        staged = np.empty(block.stored_bytes, dtype="uint8")
++        cp.payload[block.name].copy_into(staged)
++        assert staged.tobytes() == bytes(cp.payload[block.name])
++    disk.close()
++
++
++def test_reused_slot_clears_sealed_rows_without_touching_neighbours():
++    from akas.cache.transfer import clear_sealed_codes
++
++    model = FakeExecutor(context=2048)
++    codes = np.zeros((3, 2, 1664, 32), dtype=np.uint8)
++    codes[0] = codes[2] = 11
++    codes[1, :, :32] = 42
++    model.batches.states["blk.0.kc"] = Buffer(codes)
++    clear_sealed_codes(model, 1, 401)
++    assert not codes[1].any()
++    assert np.all(codes[[0, 2]] == 11)
++
++
++def test_select_shorter_fast_prefix_before_opening_ssd(tmp_path):
++    from akas.requests import Request
++
++    model = FakeExecutor()
++    cache = CacheConfig(
++        gpu_slots=1,
++        ssd_path=str(tmp_path),
++        ssd_bytes=1 << 20,
++        prefill_tokens_per_second=100,
++        kv_bytes_per_token=10,
++        ssd_fixed_seconds=0.06,
++        ssd_bandwidth=1e6,
++    ).build(model)
++    layout = StateLayout.from_executor(model)
++    tokens = list(range(13))
++
++    def prefix(n):
++        slot = model.admit()
++        token = model._apply(slot, tokens[:n])
++        state = model.export_state(slot, layout)
++        model.release(slot)
++        return make_checkpoint(
++            namespace=cache.namespace,
++            model=cache.model,
++            tokens=tokens[:n],
++            position=n,
++            next_token=token,
++            kind="prompt",
++            layout=layout,
++            state=state,
++        )
++
++    gpu, disk, host = prefix(8), prefix(12), prefix(9)
++    cache.warm_gpu(gpu)
++    cache.put(disk, tiers=("ssd",))
++    for cp in (gpu, host):
++        if cp is host:
++            cache.put(host)
++        request = Request(tokens, 1)
++        request.slot, token = cache.admit_request(request)
++        assert token is None and request.cached_tokens == cp.position
++        assert disk.key not in cache.ram
++        assert (
++            model.export_state(request.slot, layout)["recurrent"]
++            == cp.payload["recurrent"]
++        )
++        cache.finish_request(request, cancelled=True)
++    cache.close()
++
++
++def test_gpu_lru_refresh_preserves_recent_clone():
++    from akas.requests import Request
++
++    model = FakeExecutor(capacity=3)
++    cache = CacheConfig(gpu_slots=2, ram_bytes=1 << 20).build(model)
++
++    def warm(token):
++        r = Request([token], 1, slot=model.admit())
++        key = cache.capture_prompt(model, r, model._apply(r.slot, r.prompt))
++        model.release(r.slot)
++        cache.warm_gpu(r.cache_prompt_checkpoint)
++        return key
++
++    a, b = warm(10), warm(11)
++    request = Request([10, 12], 1)
++    request.slot, _ = cache.admit_request(request)
++    cache.finish_request(request, cancelled=True)
++    c = warm(12)
++    assert {e.key for e in cache.gpu.values()} == {a, c}
++    assert cache.locations[b] == {"ram"}
++    cache.close()
