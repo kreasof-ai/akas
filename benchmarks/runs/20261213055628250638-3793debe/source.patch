@@ -1,5 +1,5 @@
 diff --git a/src/akas/benchmarking/cache.py b/src/akas/benchmarking/cache.py
-index 26a13cdd..a79c459f 100644
+index 26a13cdd..ed516822 100644
 --- a/src/akas/benchmarking/cache.py
 +++ b/src/akas/benchmarking/cache.py
 @@ -173,11 +173,11 @@ def compare_tiers(factories, prompt, *, max_tokens, warmup=True, turns=1):
@@ -16,7 +16,7 @@ index 26a13cdd..a79c459f 100644
          history,
          metadata,
          dependency_sources=dependency_sources,
-@@ -189,6 +189,13 @@ def record(history, metadata, results, *, dependency_sources=None, change=None):
+@@ -189,16 +189,23 @@ def record(history, metadata, results, *, dependency_sources=None, change=None):
          row = {
              key: value for key, value in metrics.items() if key != "tier"
          }
@@ -30,7 +30,10 @@ index 26a13cdd..a79c459f 100644
          rows.append(
              dict(
                  case=dict(
-@@ -198,7 +205,7 @@ def record(history, metadata, results, *, dependency_sources=None, change=None):
+-                    batch=1,
++                    batch=metrics.get("batch", 1),
+                     prompt=metrics["prompt_tokens"],
+                     generated=metrics["completion_tokens"],
                      depth=int(metrics.get("cached_tokens", 0)),
                      mixed=False,
                  ),
@@ -223,8 +226,113 @@ index f11d705f..ab8d8a90 100644
  
  ## Benchmark
  
+diff --git a/src/akas/cache/__init__.py b/src/akas/cache/__init__.py
+index 6a46459b..d4174e1f 100644
+--- a/src/akas/cache/__init__.py
++++ b/src/akas/cache/__init__.py
+@@ -11,7 +11,7 @@ from akas.cache.checkpoint import (
+     key_for,
+     make_checkpoint,
+ )
+-from akas.cache.cost import CostModel, TierCost
++from akas.cache.cost import CostModel, StreamingCost, TierCost
+ from akas.cache.index import PrefixIndex
+ from akas.cache.manager import CacheConfig, CacheManager, GpuEntry
+ 
+@@ -28,8 +28,9 @@ __all__ = [
+     "SSDBackend",
+     "StateBlock",
+     "StateLayout",
++    "StreamingCost",
+     "TierCost",
+     "checkpoint_from_serialized",
+     "key_for",
+     "make_checkpoint",
+-]
+\ No newline at end of file
++]
+diff --git a/src/akas/cache/backend.py b/src/akas/cache/backend.py
+index 31ef147c..f2bd6c11 100644
+--- a/src/akas/cache/backend.py
++++ b/src/akas/cache/backend.py
+@@ -3,6 +3,7 @@
+ from collections import OrderedDict
+ import hashlib
+ import json
++import mmap
+ import os
+ from pathlib import Path
+ import struct
+@@ -161,19 +162,29 @@ class SSDBackend:
+         if len(data) < HEADER.size or data[:8] != MAGIC:
+             raise ValueError("invalid checkpoint file")
+         _, size = HEADER.unpack(data[: HEADER.size])
+-        manifest = json.loads(data[HEADER.size : HEADER.size + size])
++        manifest = json.loads(bytes(data[HEADER.size : HEADER.size + size]))
+         records = manifest["records"]
+         offset = HEADER.size + size
+         payload = {}
+         for record in records:
+             length = int(record["nbytes"])
++            if length < 0 or record["name"] in payload:
++                raise ValueError("invalid checkpoint record")
+             payload[record["name"]] = data[offset : offset + length]
+             offset += length
+         if offset != len(data):
+             raise ValueError("checkpoint file has trailing or missing data")
+         return checkpoint_from_serialized(manifest, payload)
+ 
+-    def scan(self):
++    @classmethod
++    def _map(cls, path):
++        # Only touch the header and token index at admission. Views retain
++        # the inode even if eviction unlinks the path during a queued restore.
++        with path.open("rb") as file:
++            data = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
++        return cls._decode(memoryview(data))
++
++    def scan(self, *, mapped=False):
+         """Recover committed checkpoints after a process restart."""
+         self._check()
+         self.entries.clear()
+@@ -181,7 +192,7 @@ class SSDBackend:
+         recovered = []
+         for path in sorted(self.directory.glob("*.akc")):
+             try:
+-                checkpoint = self._decode(path.read_bytes())
++                checkpoint = self._map(path) if mapped else self._decode(path.read_bytes())
+                 key = checkpoint.key
+                 if path != self._path(key):
+                     raise ValueError("checkpoint filename does not match its key")
+@@ -193,7 +204,7 @@ class SSDBackend:
+         self._evict()
+         return recovered
+ 
+-    def get(self, key, deadline=None):
++    def get(self, key, deadline=None, *, mapped=False):
+         self._check()
+         _check_deadline(deadline)
+         with self._lock:
+@@ -203,7 +214,9 @@ class SSDBackend:
+             path = entry[0]
+             self.entries.move_to_end(key)
+         try:
+-            checkpoint = self._decode(path.read_bytes())
++            checkpoint = self._map(path) if mapped else self._decode(path.read_bytes())
++            if checkpoint.key != key:
++                raise ValueError("checkpoint identity mismatch")
+         except (OSError, ValueError, KeyError, json.JSONDecodeError):
+             self.discard(key)
+             return None
+@@ -277,4 +290,4 @@ class SSDBackend:
+         self.closed = True
+         with self._lock:
+             self.entries.clear()
+-            self.nbytes = 0
+\ No newline at end of file
++            self.nbytes = 0
 diff --git a/src/akas/cache/checkpoint.py b/src/akas/cache/checkpoint.py
-index 76a78785..68a2793f 100644
+index 76a78785..89de0363 100644
 --- a/src/akas/cache/checkpoint.py
 +++ b/src/akas/cache/checkpoint.py
 @@ -1,6 +1,6 @@
@@ -364,7 +472,17 @@ index 76a78785..68a2793f 100644
  
  @dataclass(frozen=True)
  class PendingRestore:
-@@ -300,7 +368,9 @@ def make_checkpoint(
+@@ -266,6 +334,9 @@ class PendingRestore:
+     layout: StateLayout
+     staging: object = None
+     group_layers: int = 1
++    tier: str = "ram"
++    config: object = None
++    allocate: object = None
+ 
+ 
+ def key_for(namespace, model, layout, tokens, kind, *, position=None):
+@@ -300,7 +371,9 @@ def make_checkpoint(
      tokens = np.ascontiguousarray(tokens, dtype=np.int32)
      if position < 0 or len(tokens) != position:
          raise ValueError("checkpoint position must equal its committed token count")
@@ -375,7 +493,7 @@ index 76a78785..68a2793f 100644
      if set(state) != set(expected):
          raise ValueError("checkpoint state does not match its layout")
      for name, size in expected.items():
-@@ -331,11 +401,13 @@ def make_checkpoint(
+@@ -331,11 +404,13 @@ def make_checkpoint(
          created_at=float(created_at),
          last_used=float(created_at),
          arrays={name: len(data) for name, data in state.items()},
@@ -392,7 +510,7 @@ index 76a78785..68a2793f 100644
      return Checkpoint(key, manifest, payload)
  
  
-@@ -368,4 +440,11 @@ def checkpoint_from_serialized(manifest, payload):
+@@ -368,4 +443,11 @@ def checkpoint_from_serialized(manifest, payload):
          or digest_tokens(tokens) != key.digest
      ):
          raise ValueError("checkpoint token identity mismatch")
@@ -406,8 +524,96 @@ index 76a78785..68a2793f 100644
 +        layout = replace(layout, sealkv_capacity=capacity)
 +    checkpoint.transfer_layout(layout)
 +    return checkpoint
+diff --git a/src/akas/cache/cost.py b/src/akas/cache/cost.py
+index 62f1ed1b..654d9955 100644
+--- a/src/akas/cache/cost.py
++++ b/src/akas/cache/cost.py
+@@ -5,6 +5,76 @@ The latency model follows arXiv:2610.21500v1, Eq. (1):
+ """
+ 
+ from dataclasses import dataclass, field
++from math import isfinite
++
++
++@dataclass(frozen=True)
++class StreamingCost:
++    """Steady-state batch restore model. Times in seconds, bandwidth in bytes/s."""
++
++    bulk_bandwidth: float = 12e9
++    staging_bandwidth: float = 8e9
++    dma_bandwidth: float = 22e9
++    prefill_tokens_per_second: float = 27000
++    attention_seconds_per_pair: float = 3.8e-10
++    setup_seconds: float = 0.004
++    group_seconds: float = 0.0006
++    margin_seconds: float = 0.002
++
++    def __post_init__(self):
++        if (
++            any(not isfinite(x) or x < 0 for x in vars(self).values())
++            or min(
++                self.bulk_bandwidth,
++                self.staging_bandwidth,
++                self.dma_bandwidth,
++                self.prefill_tokens_per_second,
++            )
++            <= 0
++        ):
++            raise ValueError("invalid layer streaming calibration")
++
++    def estimate(self, groups, sequences, *, ssd_bandwidth):
++        """Compare serial upload with two pinned buffers and one copy stream.
++
++        groups: ordered (all KV bytes, file-backed subset) per layer group.
++        sequences: (cached tokens, live queries) per actual forward row.
++        """
++        if (
++            not groups
++            or not sequences
++            or not isfinite(ssd_bandwidth)
++            or ssd_bandwidth <= 0
++        ):
++            raise ValueError("invalid layer streaming geometry")
++        compute = 0.0
++        for prefix, queries in sequences:
++            if prefix < 0 or queries <= 0:
++                raise ValueError("invalid continuation length")
++            compute += queries / self.prefill_tokens_per_second
++            compute += (
++                queries * (prefix + (queries + 1) / 2) * self.attention_seconds_per_pair
++            )
++        bulk = compute
++        staged = dma = executed = 0.0
++        reusable = [0.0, 0.0]
++        for i, (size, disk) in enumerate(groups):
++            if not 0 <= disk <= size:
++                raise ValueError("invalid file-backed KV size")
++            io = disk / ssd_bandwidth
++            bulk += io + size / self.bulk_bandwidth
++            staged = max(staged, reusable[i % 2]) + io + size / self.staging_bandwidth
++            dma = max(staged, dma) + size / self.dma_bandwidth
++            reusable[i % 2] = dma
++            executed = max(executed, dma) + compute / len(groups)
++        stream = self.setup_seconds + len(groups) * self.group_seconds + executed
++        return dict(
++            bulk_seconds=bulk,
++            stream_seconds=stream,
++            compute_seconds=compute,
++            predicted_saving_seconds=bulk - stream,
++            worth_streaming=len(groups) > 1 and bulk - stream > self.margin_seconds,
++        )
+ 
+ 
+ @dataclass(frozen=True)
+@@ -87,4 +157,4 @@ class CostModel:
+             * max(0, int(tokens))
+             * self.kv_bytes_per_token
+             / cost.bandwidth_bytes_per_second
+-        )
+\ No newline at end of file
++        )
 diff --git a/src/akas/cache/manager.py b/src/akas/cache/manager.py
-index d80d012a..55642fa4 100644
+index d80d012a..f9f2e018 100644
 --- a/src/akas/cache/manager.py
 +++ b/src/akas/cache/manager.py
 @@ -1,6 +1,6 @@
@@ -418,7 +624,65 @@ index d80d012a..55642fa4 100644
  import hashlib
  import time
  
-@@ -391,20 +391,15 @@ class CacheManager:
+@@ -14,7 +14,7 @@ from akas.cache.checkpoint import (
+     key_for,
+     make_checkpoint,
+ )
+-from akas.cache.cost import CostModel, TierCost
++from akas.cache.cost import CostModel, StreamingCost, TierCost
+ from akas.cache.index import PrefixIndex
+ from akas.cache.small import SmallStateStore
+ from akas.cache.transfer import PinnedAllocation
+@@ -45,13 +45,22 @@ class CacheConfig:
+     write_through: bool = False
+     policy: str = "value"
+     layer_streaming: bool = True
+-    streaming_group_layers: int = 5
++    streaming_group_layers: int = 2
+     streaming_min_suffix: int = 256
+     streaming_min_kv_bytes: int = 32 * 1024**2
+-    streaming_tiers: tuple = ("ssd",)
++    streaming_tiers: tuple = ("ram", "ssd")
++    streaming_cost: StreamingCost | None = StreamingCost()
+     small_gpu_bytes: int = 64 * 1024**2
+ 
+     def __post_init__(self):
++        if isinstance(self.streaming_cost, dict):
++            object.__setattr__(
++                self, "streaming_cost", StreamingCost(**self.streaming_cost)
++            )
++        if self.streaming_cost is not None and not isinstance(
++            self.streaming_cost, StreamingCost
++        ):
++            raise ValueError("invalid streaming cost model")
+         if self.policy not in ("value", "lru"):
+             raise ValueError("unknown cache eviction policy")
+         for name in ("ram_bytes", "ssd_bytes", "gpu_slots"):
+@@ -243,7 +252,7 @@ class CacheManager:
+             return
+         self._ssd_scanned = True
+         layout = self.layout.digest()
+-        for checkpoint in self.ssd.scan():
++        for checkpoint in self.ssd.scan(mapped=True):
+             key = checkpoint.key
+             if (
+                 key.layout != layout
+@@ -334,10 +343,12 @@ class CacheManager:
+             self._add_location(key, "ram", checkpoint)
+             return checkpoint, "ram"
+         if self.ssd is not None and key in self.ssd:
+-            checkpoint = self.ssd.get(key)
++            # Avoid materializing a checkpoint only to evict it immediately.
++            promote = self.metadata[key]["nbytes"] <= self.config.ram_bytes
++            checkpoint = self.ssd.get(key, mapped=not promote)
+             if checkpoint is not None:
+                 self._add_location(key, "ssd", checkpoint)
+-                if self.config.ram_bytes > 0:
++                if promote:
+                     self.ram.put(key, checkpoint)
+                     if key in self.ram:
+                         self._add_location(key, "ram", checkpoint)
+@@ -391,20 +402,15 @@ class CacheManager:
          if self.small_gpu is not None:
              self.small_gpu.put(checkpoint.key, checkpoint.payload)
  
@@ -446,7 +710,7 @@ index d80d012a..55642fa4 100644
          return self.staging[slot]
  
      def _restore_checkpoint(self, executor, slot, checkpoint):
-@@ -454,11 +449,12 @@ class CacheManager:
+@@ -454,11 +460,12 @@ class CacheManager:
          if key in self.locations:
              self._touch(key)
              return key
@@ -461,7 +725,7 @@ index d80d012a..55642fa4 100644
              tokens=tokens,
              position=len(tokens),
              next_token=token,
-@@ -499,43 +495,47 @@ class CacheManager:
+@@ -499,43 +506,49 @@ class CacheManager:
                  best = (slot, entry)
          return best
  
@@ -490,7 +754,8 @@ index d80d012a..55642fa4 100644
 -        )
 +        return self.cost
  
-     def _backend_candidate(self, tokens):
+-    def _backend_candidate(self, tokens):
++    def _backend_candidate(self, tokens, gpu_position=0):
          candidates = []
          for length, key in self.index.entries(
              tokens,
@@ -501,6 +766,8 @@ index d80d012a..55642fa4 100644
 +                or (self.ssd is not None and candidate in self.ssd)
 +            ),
          ):
++            if length <= gpu_position:
++                continue
              tier = "ram" if key in self.ram else "ssd"
 -            if self.cost is not None:
 -                if not self.cost.should_fetch(tier, length):
@@ -530,7 +797,7 @@ index d80d012a..55642fa4 100644
          for _, _, _, key, _ in sorted(
              candidates, key=lambda row: (row[0], row[1], row[2]), reverse=True
          ):
-@@ -554,8 +554,9 @@ class CacheManager:
+@@ -554,8 +567,9 @@ class CacheManager:
              occupied = executor.state.occupied
          locations = self.locations.get(entry.key, ())
          capture = "ram" not in locations and "ssd" not in locations
@@ -541,7 +808,7 @@ index d80d012a..55642fa4 100644
              self._release(executor, slot)
          else:
              try:
-@@ -565,14 +566,14 @@ class CacheManager:
+@@ -565,14 +579,14 @@ class CacheManager:
                  self._drop_location(entry.key, "gpu")
                  return
              try:
@@ -558,7 +825,7 @@ index d80d012a..55642fa4 100644
                  tokens=entry.tokens,
                  position=entry.position,
                  next_token=entry.next_token,
-@@ -593,9 +594,7 @@ class CacheManager:
+@@ -593,9 +607,7 @@ class CacheManager:
              return
          while self.gpu:
              candidates = [
@@ -569,7 +836,7 @@ index d80d012a..55642fa4 100644
              ]
              if not candidates:
                  break
-@@ -632,7 +631,9 @@ class CacheManager:
+@@ -632,7 +644,9 @@ class CacheManager:
              destination = self.owner.admit()
              from akas.cache.transfer import copy_slot
  
@@ -580,7 +847,16 @@ index d80d012a..55642fa4 100644
              self._restore_auxiliary(destination, entry.auxiliary)
          except (OSError, RuntimeError, ValueError, KeyError):
              try:
-@@ -665,9 +666,11 @@ class CacheManager:
+@@ -657,7 +671,7 @@ class CacheManager:
+             self._ensure_layout()
+         tokens = np.asarray(request.prompt, dtype=np.int32)
+         gpu = self._gpu_candidate(tokens)
+-        backend = self._backend_candidate(tokens)
++        backend = self._backend_candidate(tokens, gpu[1].position if gpu else 0)
+         if gpu is not None:
+             gpu_position = gpu[1].position
+             if backend is None:
+@@ -665,9 +679,11 @@ class CacheManager:
              elif self.cost is None:
                  gpu_wins = gpu_position >= backend[0].position
              else:
@@ -594,22 +870,21 @@ index d80d012a..55642fa4 100644
                  )
              if gpu_wins:
                  slot, entry = gpu
-@@ -711,6 +714,8 @@ class CacheManager:
+@@ -711,6 +727,7 @@ class CacheManager:
              try:
                  admitted = self.owner.admit()
                  slot = admitted
 +                layout = checkpoint.transfer_layout(self.layout)
-+                kv_bytes = layout.stored_kv_bytes
                  streaming = (
                      self.config.layer_streaming
                      and self.owner is self.executor
-@@ -720,15 +725,14 @@ class CacheManager:
+@@ -720,16 +737,17 @@ class CacheManager:
                      and len(tokens) - checkpoint.position
                      >= self.config.streaming_min_suffix
                      and tier in self.config.streaming_tiers
 -                    and self.layout.nbytes
 -                    >= self.config.streaming_min_kv_bytes
-+                    and kv_bytes >= self.config.streaming_min_kv_bytes
++                    and layout.stored_kv_bytes > 0
                  )
                  if streaming:
                      self._restore_small(executor, slot, checkpoint)
@@ -617,12 +892,24 @@ index d80d012a..55642fa4 100644
                          checkpoint,
 -                        self.layout,
 -                        self._staging_for(slot),
+-                        self.config.streaming_group_layers,
 +                        layout,
-+                        self._staging_for(slot, kv_bytes),
-                         self.config.streaming_group_layers,
++                        group_layers=self.config.streaming_group_layers,
++                        tier=tier,
++                        config=self.config,
++                        allocate=self._staging_for,
                      )
                  else:
-@@ -968,4 +972,4 @@ class CacheManager:
+                     self._restore_checkpoint(executor, slot, checkpoint)
+@@ -952,6 +970,7 @@ class CacheManager:
+             return self.complete(self.executor, request, cancelled=cancelled)
+         finally:
+             request.cache_prompt_checkpoint = None
++            request.cache_stream = None
+ 
+     def close(self):
+         if self.closed:
+@@ -968,4 +987,4 @@ class CacheManager:
          self.ram.close()
          if self.ssd is not None:
              self.ssd.close()
@@ -630,9 +917,31 @@ index d80d012a..55642fa4 100644
 \ No newline at end of file
 +        self.closed = True
 diff --git a/src/akas/cache/transfer.py b/src/akas/cache/transfer.py
-index 1bacda92..ed673bf5 100644
+index 1bacda92..0ad1c080 100644
 --- a/src/akas/cache/transfer.py
 +++ b/src/akas/cache/transfer.py
+@@ -1,6 +1,7 @@
+ """Contiguous state-buffer region transfers used by checkpoint tiers."""
+ 
+ import ctypes as _ct
++from concurrent.futures import ThreadPoolExecutor
+ 
+ import numpy as np
+ 
+@@ -72,10 +73,9 @@ def copy_region(device, source, source_offset, destination, destination_offset,
+     """Copy one byte range, using device-to-device DMA when available."""
+     if source_offset < 0 or destination_offset < 0 or nbytes < 0:
+         raise ValueError("invalid checkpoint region")
+-    if (
+-        source_offset + nbytes > _buffer_nbytes(source)
+-        or destination_offset + nbytes > _buffer_nbytes(destination)
+-    ):
++    if source_offset + nbytes > _buffer_nbytes(
++        source
++    ) or destination_offset + nbytes > _buffer_nbytes(destination):
+         raise ValueError("checkpoint region exceeds its state buffer")
+     if device.info.get("provider") == "cuda":
+         device.driver.call(
 @@ -91,21 +91,64 @@ def copy_region(device, source, source_offset, destination, destination_offset,
      write_region(device, destination, destination_offset, data)
  
@@ -827,7 +1136,15 @@ index 1bacda92..ed673bf5 100644
              self.pointer = pointer.value
              self._array = np.ctypeslib.as_array(
                  _ct.cast(pointer, _ct.POINTER(_ct.c_ubyte)),
-@@ -237,18 +329,17 @@ class AsyncTransferContext:
+@@ -223,7 +315,6 @@ class AsyncTransferContext:
+         self.sizes = sizes
+         self.synchronous = synchronous or self.device.info.get("provider") != "cuda"
+         self.owned = {}
+-        self.offsets = {}
+         self.stream = None
+         self.events = {}
+         if not self.synchronous:
+@@ -237,41 +328,69 @@ class AsyncTransferContext:
          if arena is not None:
              return arena
          if slot not in self.owned:
@@ -837,6 +1154,38 @@ index 1bacda92..ed673bf5 100644
 +            self.owned[slot] = PinnedAllocation(self.device, self.sizes.get(slot, 0))
          return self.owned[slot]
  
++    def reserve(self):
++        if not self.synchronous:
++            for slot, size in self.sizes.items():
++                arena = self._arena(slot)
++                if arena.nbytes < size:
++                    raise ValueError("layer restore arena is too small")
++                self.staging[slot] = arena
++
++    def stage(self, group, items):
++        """Run on a host worker. No CUDA calls or device ownership here."""
++        offsets = {slot: (group % 2) * (size // 2) for slot, size in self.sizes.items()}
++        ready = []
++        for slot, block, payload in items:
++            arena = self.staging[slot]
++            offset = offsets[slot]
++            end = offset + block.stored_bytes
++            if len(payload) != block.stored_bytes or end > (group % 2 + 1) * (
++                self.sizes[slot] // 2
++            ):
++                raise ValueError("invalid layer restore range")
++            arena._array[offset:end] = np.frombuffer(payload, dtype=np.uint8)
++            offsets[slot] = end
++            ready.append((slot, block, offset))
++        return ready
++
++    def prepare(self, group, items, pool):
++        if self.synchronous:
++            return items
++        if group >= 2:
++            self.device.driver.call("cuEventSynchronize", self.events[group - 2])
++        return pool.submit(self.stage, group, items)
++
      def issue(self, layer, items):
          if self.synchronous:
              for slot, block, payload in items:
@@ -850,20 +1199,19 @@ index 1bacda92..ed673bf5 100644
                      payload,
                  )
              self.events[layer] = None
-@@ -256,22 +347,29 @@ class AsyncTransferContext:
-         for slot, block, payload in items:
-             arena = self._arena(slot)
-             offset = self.offsets.get(slot, 0)
+             return
+-        for slot, block, payload in items:
+-            arena = self._arena(slot)
+-            offset = self.offsets.get(slot, 0)
 -            if offset + block.nbytes > arena.nbytes:
-+            stored = block.stored_bytes
-+            if len(payload) != stored or offset + stored > arena.nbytes:
-                 raise ValueError("layer restore arena is too small")
+-                raise ValueError("layer restore arena is too small")
 -            arena._array[offset : offset + block.nbytes] = (
-+            arena._array[offset : offset + stored] = (
-                 np.frombuffer(payload, dtype=np.uint8)
-                 if isinstance(payload, (bytes, bytearray, memoryview))
-                 else np.ascontiguousarray(payload, dtype=np.uint8)
-             )
+-                np.frombuffer(payload, dtype=np.uint8)
+-                if isinstance(payload, (bytes, bytearray, memoryview))
+-                else np.ascontiguousarray(payload, dtype=np.uint8)
+-            )
++        for slot, block, offset in items.result():
++            arena = self.staging[slot]
              buffer = self.executor_states[block.name]
 -            self.device.driver.call(
 -                "cuMemcpyHtoDAsync_v2",
@@ -886,11 +1234,10 @@ index 1bacda92..ed673bf5 100644
 +                    self.stream,
 +                )
 +                offset += size
-+            self.offsets[slot] = offset
          event = _ct.c_void_p()
          self.device.driver.call("cuEventCreate", _ct.byref(event), 2)
          self.device.driver.call("cuEventRecord", event, self.stream)
-@@ -280,9 +378,7 @@ class AsyncTransferContext:
+@@ -280,11 +399,13 @@ class AsyncTransferContext:
      def wait(self, layer):
          event = self.events.get(layer)
          if event is not None:
@@ -900,29 +1247,236 @@ index 1bacda92..ed673bf5 100644
 +            self.device.driver.call("cuStreamWaitEvent", self.device.stream, event, 0)
  
      def close(self):
++        # Also drain partially submitted groups if a copy failed before
++        # the group's completion event could be recorded.
++        if self.stream is not None:
++            self.device.driver.call("cuStreamSynchronize", self.stream)
          for event in self.events.values():
-@@ -318,11 +414,7 @@ class LayerRestorePlan:
+             if event is not None:
+                 self.device.driver.call("cuEventSynchronize", event)
+@@ -296,47 +417,34 @@ class AsyncTransferContext:
+         for arena in self.owned.values():
+             arena.close()
+         self.owned.clear()
+-        self.offsets.clear()
+ 
+ 
+ class LayerRestorePlan:
+-    """Bounded one-layer-ahead KV restore interleaved with forward execution."""
++    """Choose and schedule a restore for one physical forward, after batching."""
+ 
+-    def __init__(self, executor, slots, streams):
++    def __init__(self, executor, slots, streams, lengths):
+         self.executor = executor
+         self.device = executor.device
+         self.layers = {}
+-        self.staging = {}
+-        self.sizes = {}
++        self.pending = {s: streams[s] for s in slots if s in streams}
++        self.rows = [
++            (int(executor.positions[s]), int(q)) for s, q in zip(slots, lengths)
++        ]
+         self.group_layers = 1
+-        for slot in slots:
+-            pending = streams.get(slot)
+-            if pending is None:
+-                continue
++        for slot, pending in self.pending.items():
+             checkpoint, layout = pending.checkpoint, pending.layout
+             self.group_layers = max(
                  self.group_layers, int(getattr(pending, "group_layers", 1))
              )
-             self.staging[slot] = pending.staging
+-            self.staging[slot] = pending.staging
 -            self.sizes[slot] = sum(
 -                block.nbytes
 -                for blocks in layout.kv_layers().values()
 -                for block in blocks
 -            )
-+            self.sizes[slot] = layout.stored_kv_bytes
              for layer, blocks in layout.kv_layers().items():
                  for block in blocks:
                      self.layers.setdefault(layer, []).append(
-@@ -416,4 +508,4 @@ class LayerRestorePlan:
-         self.device.synchronize()
+                         (slot, block, checkpoint.payload[block.name])
+                     )
+-        self.issued = set()
+         self.context = None
  
-     def close(self):
+     def _uses(self, forward):
+-        wanted = {
+-            block.name
+-            for items in self.layers.values()
+-            for _, block, _ in items
+-        }
++        wanted = {block.name for items in self.layers.values() for _, block, _ in items}
+         uses = {}
+         for index, call in enumerate(forward.definition.calls):
+             for name in (*call.arguments, *call.bindings.values()):
+@@ -345,75 +453,112 @@ class LayerRestorePlan:
+                     uses[owner] = index
+         return uses
+ 
+-    def _issue(self, layer):
+-        if layer in self.issued:
+-            return
+-        self.issued.add(layer)
+-        if self.context is None:
+-            self.context = AsyncTransferContext(
+-                self.executor, self.staging, self.sizes
+-            )
+-        self.context.issue(layer, self.layers[layer])
+-
+-    def _wait(self, layer):
+-        if self.context is not None:
+-            self.context.wait(layer)
+-
+-    def run(self, forward):
+-        if not self.layers:
+-            forward.run()
+-            return
++    def _groups(self, forward):
+         uses = self._uses(forward)
+         first_use = {}
+         for layer, items in self.layers.items():
+-            indices = [
+-                uses[block.name]
+-                for _, block, _ in items
+-                if block.name in uses
+-            ]
++            indices = [uses[block.name] for _, block, _ in items if block.name in uses]
+             if indices:
+                 first_use[layer] = min(indices)
++        if len(first_use) != len(self.layers):
++            return {}
+         boundaries = {}
+         ordered = sorted(first_use, key=first_use.get)
+         for start in range(0, len(ordered), self.group_layers):
+             group = ordered[start : start + self.group_layers]
+             boundary = min(first_use[layer] for layer in group)
+-            boundaries.setdefault(boundary, []).extend(group)
+-        points = sorted(boundaries)
+-        if not points:
+-            for layer in self.layers:
+-                self._issue(layer)
++            for layer in group:
++                boundaries.setdefault(boundary, []).extend(self.layers[layer])
++        return boundaries
++
++    def _select(self, groups):
++        config = next(iter(self.pending.values())).config
++        sizes = {slot: 0 for slot in self.pending}
++        costs = []
++        for items in groups:
++            current = dict.fromkeys(sizes, 0)
++            for slot, block, _ in items:
++                current[slot] += block.stored_bytes
++            for slot, size in current.items():
++                sizes[slot] = max(sizes[slot], 2 * size)
++            costs.append(
++                (
++                    sum(current.values()),
++                    sum(
++                        block.stored_bytes
++                        for slot, block, payload in items
++                        if self.pending[slot].tier == "ssd"
++                        and isinstance(payload, memoryview)
++                    ),
++                )
++            )
++        total = sum(x for x, _ in costs)
++        use = bool(groups)
++        prediction = {}
++        if config is not None and groups:
++            use = (
++                total >= config.streaming_min_kv_bytes
++                and max(q for _, q in self.rows) >= config.streaming_min_suffix
++            )
++            if config.streaming_cost is not None:
++                prediction = config.streaming_cost.estimate(
++                    costs, self.rows, ssd_bandwidth=config.ssd_bandwidth
++                )
++                use = use and prediction["worth_streaming"]
++        self.executor.last_restore = dict(
++            **prediction,
++            streamed=use,
++            groups=len(groups),
++            kv_bytes=total,
++            batch=len(self.rows),
++            pinned_bytes=sum(sizes.values()) if use else 0,
++        )
++        return sizes if use else None
++
++    def run(self, forward):
++        boundaries = self._groups(forward)
++        groups = list(boundaries.values())
++        sizes = self._select(groups)
++        if not sizes:
++            for slot, pending in self.pending.items():
++                names = [
++                    b.name
++                    for layer in pending.layout.kv_layers().values()
++                    for b in layer
++                ]
++                restore_slot(
++                    self.executor,
++                    pending.layout,
++                    slot,
++                    pending.checkpoint.payload,
++                    blocks=names,
++                )
+             forward.run()
+-            self._finish()
+             return
+-        following = {
+-            point: points[index + 1]
+-            for index, point in enumerate(points[:-1])
++        staging = {
++            s: p.allocate(s, sizes[s]) if p.allocate else p.staging
++            for s, p in self.pending.items()
+         }
++        self.context = context = AsyncTransferContext(self.executor, staging, sizes)
++        context.reserve()
++        indices = {point: i for i, point in enumerate(boundaries)}
++        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="akas-kv") as pool:
++            ready = {}
+ 
+-        def before(index):
+-            for layer in boundaries.get(index, ()):
+-                self._wait(layer)
+-            if index in following:
+-                self._issue_many(boundaries[following[index]])
++            def prepare(i=0):
++                ready[i] = context.prepare(i, groups[i], pool)
+ 
+-        forward.submit_scheduled(
+-            {point: before for point in points},
+-            prepare=lambda: self._issue_many(boundaries[points[0]]),
+-        )
+-        for layer in self.layers:
+-            self._issue(layer)
+-        self._finish()
++            def before(point):
++                i = indices[point]
++                context.issue(i, ready.pop(i))
++                context.wait(i)
++                if i + 1 < len(groups):
++                    prepare(i + 1)
+ 
+-    def _issue_many(self, layers):
+-        for layer in layers:
+-            self._issue(layer)
++            forward.submit_scheduled(dict.fromkeys(boundaries, before), prepare=prepare)
+ 
+-    def _finish(self):
++    def close(self):
+         if self.context is not None:
+             self.context.close()
+             self.context = None
+         self.device.synchronize()
+-
+-    def close(self):
 -        self._finish()
 \ No newline at end of file
-+        self._finish()
 diff --git a/src/akas/cli.py b/src/akas/cli.py
-index a880b194..e62e89a6 100644
+index a880b194..e2125fd7 100644
 --- a/src/akas/cli.py
 +++ b/src/akas/cli.py
 @@ -141,6 +141,8 @@ def main():
@@ -934,7 +1488,7 @@ index a880b194..e62e89a6 100644
      scale.add_argument("--kv-dtype", default="")
      scale.add_argument("--ssd-path", type=Path)
      scale.add_argument("--history", type=Path, default=Path("benchmarks"))
-@@ -471,18 +473,59 @@ def _benchmark(args):
+@@ -471,21 +473,85 @@ def _benchmark(args):
              recorder.update(report, final=True, status=outcome)
  
  
@@ -996,7 +1550,33 @@ index a880b194..e62e89a6 100644
              / "benchmarking/workloads/multi-turn-cache-v1.json"
          )
      )
-@@ -561,6 +604,7 @@ def _cache_benchmark(args):
++    if workload["id"] == "cache-layer-streaming-v2":
++        import tensor
++        from akas.benchmarking.layer_restore import compare
++
++        if args.ssd_path is not None:
++            args.ssd_path.mkdir(parents=True, exist_ok=True)
++        with tensor.Device(args.device, provider=args.provider) as device:
++            with args.definition(
++                args.checkpoint, args.bundle, device, **args.config
++            ) as model:
++                config, results = compare(model, workload, ssd_root=args.ssd_path)
++        return dict(
++            runtime="akas",
++            protocol=workload["id"],
++            workload=workload,
++            timing=workload["timing"],
++            defaults=config,
++            checkpoint_sha256=checkpoint_digest(args.checkpoint),
++            bundle=str(args.bundle.resolve()),
++            provider=args.provider,
++            device=dict(ordinal=args.device),
++            revision=revision(),
++        ), results
+     lengths = args.prompt_tokens or workload["prompt_tokens"]
+     output_tokens = args.max_tokens or workload["output_tokens"]
+     if any(type(n) is not int or n < 1 for n in lengths) or output_tokens < 1:
+@@ -561,6 +627,7 @@ def _cache_benchmark(args):
      metadata = dict(
          runtime="akas",
          protocol="cache-tier-v1",
@@ -1004,7 +1584,7 @@ index a880b194..e62e89a6 100644
          definition=args.definition.__module__ + ":" + args.definition.__name__,
          checkpoint=str(args.checkpoint.resolve()),
          checkpoint_sha256=checkpoint_digest(args.checkpoint),
-@@ -573,38 +617,22 @@ def _cache_benchmark(args):
+@@ -573,38 +640,22 @@ def _cache_benchmark(args):
          revision=revision(),
          timing=workload["timing"],
      )
@@ -1052,7 +1632,7 @@ index a880b194..e62e89a6 100644
      with tensor.Device(
          args.device,
          provider=args.provider,
-@@ -616,12 +644,15 @@ def _cache_scaling(args):
+@@ -616,12 +667,15 @@ def _cache_scaling(args):
              results = sweep(
                  model,
                  lengths,
@@ -1068,7 +1648,7 @@ index a880b194..e62e89a6 100644
          definition=args.definition.__module__ + ":" + args.definition.__name__,
          checkpoint=str(args.checkpoint.resolve()),
          checkpoint_sha256=checkpoint_digest(args.checkpoint),
-@@ -633,19 +664,7 @@ def _cache_scaling(args):
+@@ -633,19 +687,7 @@ def _cache_scaling(args):
          timing="untimed prefill geometry warmup, then cold prefill and full-prefix restore latency; the longest case is prefill-only when it fills the compiled context",
          revision=revision(),
      )
@@ -1906,7 +2486,7 @@ index 6580e675..3e0a5e01 100644
          )
          gaps = coverage_gaps(report)
 diff --git a/src/akas/execution/executor.py b/src/akas/execution/executor.py
-index 1a9562dd..6cc7835f 100644
+index 1a9562dd..6f71a7e7 100644
 --- a/src/akas/execution/executor.py
 +++ b/src/akas/execution/executor.py
 @@ -129,6 +129,8 @@ class Executor(DeviceOwner):
@@ -2005,6 +2585,24 @@ index 1a9562dd..6cc7835f 100644
                  self.last_prefill_frame = getattr(self, "last_frame", None)
              begin += chunk
          if check is not None:
+@@ -564,7 +592,7 @@ class Executor(DeviceOwner):
+     def _execute_streaming(self, frame, slots, sequences, streams):
+         from akas.cache.transfer import LayerRestorePlan
+ 
+-        plan = LayerRestorePlan(self, slots, streams)
++        plan = LayerRestorePlan(self, slots, streams, map(len, sequences))
+         try:
+             return frame.run(
+                 slots,
+@@ -578,7 +606,7 @@ class Executor(DeviceOwner):
+     def _run_streaming_forward(self, frame, streams):
+         from akas.cache.transfer import LayerRestorePlan
+ 
+-        plan = LayerRestorePlan(self, frame.slots, streams)
++        plan = LayerRestorePlan(self, frame.slots, streams, frame.lengths)
+         try:
+             plan.run(frame.forward)
+         finally:
 diff --git a/src/akas/ops/attention/definition.py b/src/akas/ops/attention/definition.py
 index 79578e9d..97e6dae9 100644
 --- a/src/akas/ops/attention/definition.py
@@ -3126,10 +3724,64 @@ index 1ae2ceb3..710c3e38 100644
  
  def test_fixed_image_workload_has_independent_deterministic_checks():
 diff --git a/tests/test_prefix_cache.py b/tests/test_prefix_cache.py
-index 493888d9..4f5529bb 100644
+index 493888d9..bc0bd0bc 100644
 --- a/tests/test_prefix_cache.py
 +++ b/tests/test_prefix_cache.py
-@@ -242,6 +242,76 @@ def test_export_restore_preserves_quantized_and_recurrent_bytes_in_another_slot(
+@@ -169,6 +169,42 @@ def test_fetch_model_matches_remote_cache_paper_equations():
+     assert model.queue_utilization("slow", 16_000, 1.21) > 0.5
+ 
+ 
++def test_streaming_crossover_depends_on_the_physical_batch_and_suffix():
++    from akas.cache import StreamingCost
++
++    model = StreamingCost()
++
++    def decide(batch, suffix, disk=False):
++        size = batch * 12_000_000
++        return model.estimate(
++            [(size, size if disk else 0)] * 5,
++            [(8192, suffix)] * batch,
++            ssd_bandwidth=2e9,
++        )
++
++    assert not decide(1, 2048)["worth_streaming"]
++    assert decide(4, 2048)["worth_streaming"]
++    assert not decide(4, 1)["worth_streaming"]
++    assert decide(1, 2048, disk=True)["worth_streaming"]
++    with pytest.raises(ValueError):
++        StreamingCost(staging_bandwidth=0)
++
++
++def test_double_buffer_waits_for_old_dma_and_overlaps_next_compute():
++    from akas.cache import StreamingCost
++
++    model = StreamingCost(
++        staging_bandwidth=10, dma_bandwidth=1, bulk_bandwidth=1,
++        setup_seconds=0, group_seconds=0, attention_seconds_per_pair=0,
++        prefill_tokens_per_second=1,
++    )
++    # One second to stage each group, ten to upload, five to compute.
++    # Last upload ends at t=31, last computation ends at t=36.
++    costs = model.estimate([(10, 0)] * 3, [(0, 15)], ssd_bandwidth=1)
++    assert costs["stream_seconds"] == 36
++    assert costs["bulk_seconds"] == 45
++
++
+ def test_checkpoint_bytes_round_trip_through_ram_and_ssd(tmp_path):
+     model = FakeExecutor()
+     layout = StateLayout.from_executor(model)
+@@ -203,6 +239,10 @@ def test_checkpoint_bytes_round_trip_through_ram_and_ssd(tmp_path):
+     assert restored.payload == checkpoint.payload
+     assert restored.auxiliary == checkpoint.auxiliary
+     assert [entry.key for entry in ssd.scan()] == [key]
++    mapped = ssd.get(key, mapped=True)
++    ssd.discard(key)
++    assert isinstance(mapped.payload["kv"], memoryview)
++    assert mapped.payload == checkpoint.payload
+     ram.close()
+     ssd.close()
+ 
+@@ -242,6 +282,76 @@ def test_export_restore_preserves_quantized_and_recurrent_bytes_in_another_slot(
      assert payload["payload"] == bytes([10, 20, 30, 40, 50, 60])
  
  
@@ -3206,7 +3858,7 @@ index 493888d9..4f5529bb 100644
  def test_small_linear_state_is_separated_from_streamed_kv():
      from akas.cache import StateBlock
  
-@@ -363,6 +433,14 @@ def test_record_accepts_tier_annotated_metrics(tmp_path):
+@@ -363,6 +473,14 @@ def test_record_accepts_tier_annotated_metrics(tmp_path):
      )
      recorder = record(tmp_path, {"protocol": "cache-tier-v1"}, {"gpu": metrics})
      assert recorder.record["status"] == "passed"

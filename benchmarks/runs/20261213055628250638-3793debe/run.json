@@ -1,13 +1,13 @@
 {
   "schema": "akas.benchmark-run.v1",
-  "id": "20261213051927148985-867ff96a",
-  "started_at": "2026-12-13T05:19:27.148985Z",
-  "completed_at": "2026-12-13T05:25:31.055753Z",
+  "id": "20261213055628250638-3793debe",
+  "started_at": "2026-12-13T05:56:28.250638Z",
+  "completed_at": "2026-12-13T06:05:54.817262Z",
   "status": "passed",
   "source": {
     "revision": "f05e141121db687878c1d410cd9d92321948c267",
     "dirty": true,
-    "tree_sha256": "4d9738a51b9a1c2a51a1e5af034ed3e0ae8ebd3e178e9ca5d4c13d69a9439b93",
+    "tree_sha256": "7e842677b16f62f72d18c4db4188a4261869e57adb77607330c6ce4f344fb499",
     "files": {
       "MANIFEST.in": "8afdb8a7eb227704fa0b2cb64afa1ca9866eff4ba997350d7f9512760c47198d",
       "examples/graphs/residual/config.py": "62db23515fac60c8331c3de4f7029e301eb6a97d887b7ec8c082360a5cbdccd2",
@@ -29,10 +29,11 @@
       "src/akas/benchmarking/README.md": "b7b5b3524d5c5a8b0df0b13cf8e1ca7e497d68746020396798ea6d206f3dbaad",
       "src/akas/benchmarking/__init__.py": "2064ad84fc3c3227ae6a936dadb9d16a4de8f73b32955fb95ff51a99b89faa85",
       "src/akas/benchmarking/archive.py": "0182447bf23c7df254dcfe1c8ac4c0a63150ad7b9af7c2c9dd411d05c74c613b",
-      "src/akas/benchmarking/cache.py": "bb1608926ee40368b6ff8d0fe1c04950419e6d35a92caa8ee3cfaef56dd73804",
+      "src/akas/benchmarking/cache.py": "d30451d1ad08b328254fbc8b89b32dfd4e620164f35f5f4e654cb5f1ae400294",
       "src/akas/benchmarking/cases.py": "6730ec0ad2623f13b0417f705b6b819531a49eb9472390a56147fd4bbd01ec01",
       "src/akas/benchmarking/enhancement.py": "73bc1789b8abae6ba8d9716fbaa46d0d4418f2a4424565b6b2ef0577e5cdae83",
       "src/akas/benchmarking/history.py": "e75a696054bd93ae6f0088fe0daff986882dcdcdd28142a5b063b79c79628e30",
+      "src/akas/benchmarking/layer_restore.py": "e730e0c860cca60ceaab5af9a90d931e987094a9bf76e59bb10ac8853f10f94d",
       "src/akas/benchmarking/provenance.py": "0f80df33d3339db7c1a558d5482d0fd3fed1f0898a7df97fd517f0dd94e73bc7",
       "src/akas/benchmarking/replay.py": "e9efdbdb7416eb7b12e37dde87ce1600620c0493157c961dba568a8ed915becf",
       "src/akas/benchmarking/report.py": "872b21b4a654a57a66cbdb9dc2a7a7e77a926b4f997c57307a4bf5f21ae9aa9d",
@@ -50,6 +51,7 @@
       "src/akas/benchmarking/workloads/asr-demo-v1.json": "74620e510fd0c0fddcdbcfe4d79a371c8823d3f1b1f52e82546ef12f6857e96f",
       "src/akas/benchmarking/workloads/asr-length-v1.json": "c6e01ef8be0d54d30a48b52ebcd4a65bac286d7d4215418563e67caf7f0afa12",
       "src/akas/benchmarking/workloads/cache-latency-v1.json": "6f52e9e530b0d130c79a7df6728457e35ac5a7cf8798570c7557975987a9e31c",
+      "src/akas/benchmarking/workloads/cache-layer-streaming-v2.json": "cac0b8504c44ad079cbfde5f4f4a447973a4a0189c4f60e3ba7c4550b0332e73",
       "src/akas/benchmarking/workloads/cache-scaling-v1.json": "3bc3273ac66bd34bd1bd327b174b06e18d8ee9bc01159ca1cd7d8b9b82b974ba",
       "src/akas/benchmarking/workloads/concurrent-prefill-c1024-v1.json": "2a1b778fdadb4f4b6381c75512ca16b83b75c3e0def1ca83e712a36a16e701ba",
       "src/akas/benchmarking/workloads/concurrent-prefill-c512-v1.json": "b57dcea71195ea41e740a6df94cbb0cb6125587dc4ee653ff29e433fcd079f33",
@@ -69,14 +71,14 @@
       "src/akas/benchmarking/workloads/voice-enhancement-demo-v1.json": "6e4d0bde4bcc90fe5347e714a6e76237c85fcd4d4cd3a24f3df20207f5dbe294",
       "src/akas/benchmarking/workloads/voice-enhancement-golden-3s-v1.json": "90f732b10db46604615cef5c5c280ae5db6e7d99abd2955691e43ef7f4df3322",
       "src/akas/cache/README.md": "dbd292a00454abd0a17245235ecf3fcd1c351f4584434f8dafcdd379434d1af1",
-      "src/akas/cache/__init__.py": "0f56a360e2397f5806d0efec711016c778bfa1f9742a70e70c67e47dac86b2eb",
-      "src/akas/cache/backend.py": "96977c5817afe02ad476aa81ebb8bb7a307f04798460a773be3afcc931068ce8",
-      "src/akas/cache/checkpoint.py": "95b114690d8e68f3e94ef57334571b419d16cf058140dcd0ae0bbe38840ec282",
-      "src/akas/cache/cost.py": "5840fccbb7822365d5a576674854a3a82ceecbdfd14695dc6f31f3836b85aaa0",
+      "src/akas/cache/__init__.py": "27048e3b17ec6566a1ab72d51d0bc1cd3d4b5108c3571f28e8c7e17dca0abaab",
+      "src/akas/cache/backend.py": "eed803a73e1200ece16b694418a483fe5e4e4681a893e6f813038c241e9429fc",
+      "src/akas/cache/checkpoint.py": "fa927daeb87cacb13572be4babdddd7d2404df4a76e06d45f1ca239885dae167",
+      "src/akas/cache/cost.py": "2e46f439a5c8c45810fc8a30922c1d88faf6da1030d277f395779789b5399ab7",
       "src/akas/cache/index.py": "ed0053348efaf7d56794e95e569427bb9e94984544b0a1faa07af68923104847",
-      "src/akas/cache/manager.py": "39cd0f6c546c2284b61fc9f63793ec014aea3a0520538e2c9697bab9a7b40d8c",
+      "src/akas/cache/manager.py": "fff2c02805310785f039f332319737b52da7c201659bd80800d14e4c65e2833a",
       "src/akas/cache/small.py": "7b9498100cd97885924635c2f3b0df47e883b94e8ba11d3305b633d760fc3c4d",
-      "src/akas/cache/transfer.py": "c77fdf8027f459857322a6402a51368763aac60ca33c5c43143c7355d41372a6",
+      "src/akas/cache/transfer.py": "0b8fceeaefb9c3bc67fdd33c4230bd9749daea26b0b07aa8be29f191773c4041",
       "src/akas/checkpoints/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "src/akas/checkpoints/gguf.py": "f53b4ba96bc8065211e5f4cb2709dfe63d9e2cf06c5de58068582755f59ac990",
       "src/akas/checkpoints/identity.py": "051cf1be028eca29389025bfbf298d2ba12fbcb900bf677c62fe378e6c435621",
@@ -84,7 +86,7 @@
       "src/akas/checkpoints/partition.py": "9523993bfc648ed1a1617021f53e602d94950a3782938740dc326e181cd9487f",
       "src/akas/checkpoints/safetensors.py": "9cb7d23272b33b8086aea38dc534107ebc13fcc53a9af44373fb00b798011c49",
       "src/akas/checkpoints/upload.py": "93f7eaffa88b1f3ad9c3273d85919ec984e7506b576d127d89e005d0c5271c70",
-      "src/akas/cli.py": "4b557f7a647ea8888b71bae94a3cd7444a435fb9b16214c8e15f9024192cfb81",
+      "src/akas/cli.py": "3b25ca9a521da50eb53e849850c152ed112977b3800f36670d5ce96f902af465",
       "src/akas/compilation/README.md": "eb8f9a973b46c51480d487d8e3709cc3a21593686afb60d3340b0594e2659cd3",
       "src/akas/compilation/__init__.py": "0717599663c854b7b62ef49a1699ce68d601d5753d2cfc96fa509c8c27a7bd9e",
       "src/akas/compilation/buffers.py": "240ffe915424dbd43cee9eef913d04f8cc6b37712d0c0984d70b816ccaa024aa",
@@ -113,7 +115,7 @@
       "src/akas/execution/README.md": "b8797867cdfad25d7395baebdbf89c4771a775bc46ca79be8e113da09bfa0c43",
       "src/akas/execution/__init__.py": "583149b81c2fb616257fbffaa86b2026a07c2ed162a2b901d520d00337ec7b73",
       "src/akas/execution/batch.py": "670fc2d18528febdfe6b713d695ddb11ed7d7939450ea1622f896a2734c024ab",
-      "src/akas/execution/executor.py": "3718d5c372a4e9b04bc2579f47f6c5bd54f57bb0850c3c86405eb3ea93bbef13",
+      "src/akas/execution/executor.py": "dc99c0dbdcb8de5585ebf9b54e1b9360363145761a4904750458a71e95effda8",
       "src/akas/execution/forward.py": "97a693a44600ccc7e8c4c008b054028d50a6f3bd6c4d74d4b88ead94017ad482",
       "src/akas/execution/plan.py": "7f1e5b75a77a1f3d7ee99e613d26aae1f5d08184956f4bd78add2d1dd721151f",
       "src/akas/execution/replay.py": "2c4e7fe25a359f3044456aa9eeaafb09bb810de55bc27b9cd8401a557996684d",
@@ -683,7 +685,7 @@
       "tests/test_plot_comparison.py": "c0c78dbe3de394a6ccabbb202ba8cd6a73970656ffa3ca04574d9b216fb612a1",
       "tests/test_portable_decode_stages.py": "972ea7bf81ecb788474a943526f8df39ed77a186bb96c9c2cd65a400ed8816d2",
       "tests/test_precision_report.py": "15b64a7f0bfa92a28933fb2ace43ca8a9b3a0452eb645b00c3eb73df7eee764d",
-      "tests/test_prefix_cache.py": "5ee95bf438a0d84d0b99e39e0a87fbe9fdbb58beb227e4220b93e55227cfa730",
+      "tests/test_prefix_cache.py": "ba43f5998ed6a9aef6d902c91b306642dc6f0fcefda0e0eee168536cc63eff56",
       "tests/test_program_contracts.py": "82d54ededa53b976617f4087197cb6a66c167ffc1eb7f4a4e64a985a65fa9f82",
       "tests/test_program_geometry.py": "45d8b0ddd3777dcc09c3d1a2607e29549de41be466794d7c880da0ba95b9bc2e",
       "tests/test_q6_small_subgroups.py": "7e051b70d5a5b6c95242c2d1b723b2e73b6ab1d3e8b2a3021f4d10abb365b536",
@@ -789,895 +791,92 @@
       "tools/vulkan_tune.py": "7851139ff0aadc9b95e25468b78c51ec67f1d2869bf625a0b8971920967be266",
       "uv.lock": "bbde4f9ad7b3577d28a9ac20ecd6b04d26ffb055733070391992c187e914e041"
     },
-    "captured_at": "2026-12-13T05:19:27.148985Z",
+    "captured_at": "2026-12-13T05:56:28.250638Z",
     "changed_during_run": false
   },
   "metadata": {
-    "protocol": "cache-state-qualification",
     "runtime": "akas",
+    "protocol": "cache-layer-streaming-v2",
+    "workload": {
+      "schema": "akas.cache-workload.v1",
+      "id": "cache-layer-streaming-v2",
+      "description": "Batched distinct-prefix restore and one continuation forward, with a subsequent untimed decode check.",
+      "batches": [
+        1,
+        4
+      ],
+      "prompt_tokens": [
+        8192,
+        32768,
+        65536
+      ],
+      "suffix_tokens": 2048,
+      "tiers": [
+        "ram",
+        "ssd"
+      ],
+      "modes": [
+        "bulk",
+        "stream",
+        "auto"
+      ],
+      "repeats": 3,
+      "ssd_cache": "POSIX_FADV_DONTNEED on each private checkpoint before each restore; advisory only",
+      "timing": "Synchronized wall time from admission of the first request through all continuation predictions. Untimed prefix creation, checkpoint writes, one warmup per mode, verification decode and release. Rotate mode order across repeats."
+    },
+    "timing": "Synchronized wall time from admission of the first request through all continuation predictions. Untimed prefix creation, checkpoint writes, one warmup per mode, verification decode and release. Rotate mode order across repeats.",
+    "defaults": {
+      "namespace": "default",
+      "model": null,
+      "ram_bytes": 268435456,
+      "ssd_path": null,
+      "ssd_bytes": 0,
+      "gpu_slots": 1,
+      "gpu_bytes": null,
+      "prefill_tokens_per_second": null,
+      "kv_bytes_per_token": null,
+      "ram_bandwidth": 20000000000.0,
+      "ssd_bandwidth": 2000000000.0,
+      "ram_fixed_seconds": 0.0,
+      "ssd_fixed_seconds": 0.001,
+      "ram_queue_seconds": 0.0,
+      "ssd_queue_seconds": 0.0,
+      "ram_upload_seconds": 0.0,
+      "ssd_upload_seconds": 0.0,
+      "arrival_rate": 0.0,
+      "write_through": false,
+      "policy": "value",
+      "layer_streaming": true,
+      "streaming_group_layers": 2,
+      "streaming_min_suffix": 256,
+      "streaming_min_kv_bytes": 33554432,
+      "streaming_tiers": [
+        "ram",
+        "ssd"
+      ],
+      "streaming_cost": {
+        "bulk_bandwidth": 12000000000.0,
+        "staging_bandwidth": 8000000000.0,
+        "dma_bandwidth": 22000000000.0,
+        "prefill_tokens_per_second": 27000,
+        "attention_seconds_per_pair": 3.8e-10,
+        "setup_seconds": 0.004,
+        "group_seconds": 0.0006,
+        "margin_seconds": 0.002
+      },
+      "small_gpu_bytes": 67108864
+    },
+    "checkpoint_sha256": "dff2336439834c4ce4e2c6f0f7b6cd829987f7e9d57ec8074354e0b2cacb2830",
+    "bundle": "/home/sagemaker-user/akas/build/lfm25-sealkv-staged",
     "provider": "cuda",
-    "checks": [
-      {
-        "name": "gpu",
-        "slot": 1,
-        "streaming": false,
-        "token": 8,
-        "position": 8185,
-        "blocks": 71,
-        "different": [],
-        "bitwise": true
-      },
-      {
-        "name": "gpu",
-        "slot": 1,
-        "streaming": false,
-        "token": 23172,
-        "position": 8697,
-        "blocks": 71,
-        "different": [],
-        "bitwise": true
-      },
-      {
-        "name": "ram",
-        "slot": 0,
-        "streaming": false,
-        "token": 8,
-        "position": 8185,
-        "blocks": 71,
-        "different": [],
-        "bitwise": true
-      },
-      {
-        "name": "ram",
-        "slot": 0,
-        "streaming": false,
-        "token": 23172,
-        "position": 8697,
-        "blocks": 71,
-        "different": [],
-        "bitwise": true
-      },
-      {
-        "name": "ssd",
-        "slot": 0,
-        "streaming": false,
-        "token": 8,
-        "position": 8185,
-        "blocks": 71,
-        "different": [],
-        "bitwise": true
-      },
-      {
-        "name": "ssd",
-        "slot": 0,
-        "streaming": true,
-        "token": 23172,
-        "position": 8697,
-        "blocks": 71,
-        "different": [],
-        "bitwise": true
-      },
-      {
-        "name": "seal-host-sampled",
-        "sha256": "c1767cb7f187f567f5f04063482c369580c075ac900194e8c575fcecfad4dfd0",
-        "bitwise": true
-      }
-    ],
-    "stored_bytes": 56566504,
-    "layout": {
-      "version": "akas.slot-checkpoint.v1",
-      "digest": "80ba6446b94e8df8c6f7cbd0a3de8ccce372ac07e7575276a6151a337e382dd5",
-      "blocks": [
-        {
-          "name": "blk.0.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.1.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.10.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.10.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.10.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.10.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.11.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.12.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.13.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.14.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.14.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.14.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.14.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.15.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.16.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.17.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.18.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.18.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.18.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.18.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.19.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.2.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.2.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.2.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.2.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.20.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.21.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.22.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.22.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.22.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.22.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.23.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.24.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.25.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.26.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.26.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.26.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.26.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.27.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.28.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.29.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.3.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.30.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.30.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.30.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.30.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.31.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.32.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.33.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.34.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.34.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.34.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.34.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.35.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.36.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.37.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.38.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.38.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.38.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.38.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.39.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.4.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.5.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.6.kc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.6.ks",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.6.vc",
-          "shape": [
-            8,
-            130688,
-            32
-          ],
-          "dtype": "uint8",
-          "nbytes": 33456128
-        },
-        {
-          "name": "blk.6.vs",
-          "shape": [
-            8,
-            906808
-          ],
-          "dtype": "uint8",
-          "nbytes": 7254464
-        },
-        {
-          "name": "blk.7.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.8.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "blk.9.conv_state",
-          "shape": [
-            2,
-            2048
-          ],
-          "dtype": "float32",
-          "nbytes": 16384
-        },
-        {
-          "name": "positions",
-          "shape": [],
-          "dtype": "int32",
-          "nbytes": 4
-        }
-      ]
+    "device": {
+      "ordinal": 0
     },
-    "prefix": 8185,
-    "suffix": 512,
-    "before": {
-      "blk.0.conv_state": "7b24e4ba6ec441eb699d9f866da0aa184d7b81544934be5c734f9f7e5e3e108f",
-      "blk.1.conv_state": "3cfca957b50603333c5749f668a09b13a4b1ded7dd5b3b86b9489fb5a7a99b3b",
-      "blk.10.kc": "fec4aa013ce8ee1438e597ba7b08389bdd734bcbdc0791048bf42acf205a5688",
-      "blk.10.ks": "2c5c6671ef193ef2c64c549419565d328bb0a483c7c1dfd3b54496993286175d",
-      "blk.10.vc": "a93cf7f354389174c44ed8a4fadfc009d0bf854994d6563f45fa441012e3bdbd",
-      "blk.10.vs": "c2e2486fa98275148930947a7e6750cb27cd2c73b652dd4ee6c087c5313a5dac",
-      "blk.11.conv_state": "dfe3347f0741dd59249b85f51aa673abec9ec368b12eaedd762f02eaeb4303e2",
-      "blk.12.conv_state": "43d0884ee6f1239f74e86f7c51346559ac3caad6b165d3b5379858d3096cf7f3",
-      "blk.13.conv_state": "10002a6c06c555356ae6f77988d1ac2fefd968bb165daef829be9129f64ee5b8",
-      "blk.14.kc": "6547ec4db98e1510c2a6f22bc1144c2f6718595f1196ba6de8930807d1f40b61",
-      "blk.14.ks": "1785e2949cdee84b6f6fa16ff2e3b87929c72b63660c9de957c6701980136fab",
-      "blk.14.vc": "994e851769d73914fb69aea5a17ae5d650dd4f13c516c2732c3fd2e8a224e839",
-      "blk.14.vs": "1cb1726b78db0b1fc9a99b4c1d00cdd3b94c0ac3c7cbe34a6b8bd7b0bac0484e",
-      "blk.15.conv_state": "bd48d6695707715b940cc8a091ee820bda1c8d22c83bd7ae6d90c7a86187114e",
-      "blk.16.conv_state": "5e39c0e64b754dae93a3fb17b70189652a68bcab70c17634c5faffbddbadd87e",
-      "blk.17.conv_state": "60d3b0f031942afcf1e21e73c2c46e7c8243f40eb9f09b5316234a0679caad9d",
-      "blk.18.kc": "bb6d70ca9b38600a8e83fd06245ea61771af67e6c48bc82d51cd842244cb66c0",
-      "blk.18.ks": "2b79efbc0d4744eeb82c2f30e553945e1fdb50f72aa2bc02d74c4ab1d9dc1bdb",
-      "blk.18.vc": "0ac80c87e320418b979d7e29485335def0917f25b7d6af5de047505001ca12dc",
-      "blk.18.vs": "729a39068b1c93d83dddda8561155199fd032c22319a0c73c828912e0b02b48a",
-      "blk.19.conv_state": "4e35b375270be22136a62ce58111bc73dca060fe72abf6a98bb40601a21b5a34",
-      "blk.2.kc": "280e6e4d97c4374cb6bc5c0bacc379ea8d4f10452bea6a2bf5e4d243f9b4684f",
-      "blk.2.ks": "315ed6c047ef317a433a131028531069979cc793ab74238351d1cc3abcd7f001",
-      "blk.2.vc": "b24a325e6700402c65ab842a23b12674ddc35c0ae5aeba85f70eab95822bc5a2",
-      "blk.2.vs": "457959f2c57a11c23c144e1c0b0da2267cc736662ace1be2c8eaa72a3c2af491",
-      "blk.20.conv_state": "04240685730c9a8761657b20caad5fbffaa633afde7022e7f100e86b12df51a5",
-      "blk.21.conv_state": "0d0ad20b90cf29ac931da0357bd50c7af2f8251cce05de59c48fb5846688352e",
-      "blk.22.kc": "1a36af09375eb49632dba70eb6f7b368af94fb9fb422a72fcb6bb18f12b01ec0",
-      "blk.22.ks": "453b7befd45df080d235dfb4a1bce70ae5a660dfdfd5f078fd4fc0807879b162",
-      "blk.22.vc": "68690e45a58785768c8f43e0cee2a17a8d6a334c8e0966d0f6d552dcccb157a2",
-      "blk.22.vs": "578315085a24b1b3cce96cc04f76c968a4ad575ce3d1ea71316b0a6cc174beeb",
-      "blk.23.conv_state": "5f428d912b6224704ff5a5afaecc4422cc014e81f03ac5f062eb4455c2a953d2",
-      "blk.24.conv_state": "102eac4abbecd60ca0028090e1e0f747d34c2cff2cab107ffeb024e5f35a7b22",
-      "blk.25.conv_state": "7a4c5885331b08dd6b2630f02b241e0cca828aa170b3f9a401ab9e6de28024c5",
-      "blk.26.kc": "61c4a0481cf8bd6cdb1f74d6cf6938df0aa475242ccfc694f84bd2ed8acdad5d",
-      "blk.26.ks": "b2045abc94f1c5103bc5d61b919ac1bf7c806db5e0fc32b23b32ef2f13faea0a",
-      "blk.26.vc": "facdd779a60c545628799f45fff17f9c74109db5ddd00c2a8b5486f01b1715c1",
-      "blk.26.vs": "5af162b06bd98cb2d6c58fbf86eec0741d0f66bda95511270586ebce8a8bc806",
-      "blk.27.conv_state": "b3393d9b5b1922c59012d573858d612352813b24273a90a17bdbdd4a8cb84d75",
-      "blk.28.conv_state": "7142c5670ddc539595db0928cc1f906b4ffcdb1b41e7f12cfa2ff990d90e8404",
-      "blk.29.conv_state": "ef7c70ce83d9a28ebcc7d01a7e0a7345c3a71f28d9e56e30bdadd637c2d01718",
-      "blk.3.conv_state": "3b16c5f58555cc8a783b2d07b32424dfa00a891eb3405e02f5142f0411b7d66f",
-      "blk.30.kc": "52d5c35e0c86d71979f89a28b5df8a1197cd7ca4119d4d1a281eb13993f1c3ac",
-      "blk.30.ks": "4b7519630275fb9e1244ac7f899306c36085788c956fcb065f62076b958750b5",
-      "blk.30.vc": "a4934449598eb81fcf83d0cacd5b2b66b906eebb887481254d1d98eeae031076",
-      "blk.30.vs": "8e6ff84978fbd8ce3924ea590518ae8160331de64bdef6d3d8f4c465f35256ca",
-      "blk.31.conv_state": "7f940e99ed1a24976adde9ae2318b7ae13ecb744adc3d4509580a20cf9c71482",
-      "blk.32.conv_state": "40178916d1bf194b3ff95e9bd6f30d55267c615c028f77245f27dee59b9898c0",
-      "blk.33.conv_state": "a7461ce5ed5a16e72a0954d8288864778bb938272a0b0d9641ae3f8d7235ab5a",
-      "blk.34.kc": "dd70f707ad25cc17e299db5e7a9661a2eb5eb7b6fe2fb1b25111a5c3b6fa2984",
-      "blk.34.ks": "d72d419388f0ff950bab09a42ca423076d5c1929c859de0c8a2f98e65ea95ebc",
-      "blk.34.vc": "cef83490de755f2b348728aaae43c351909993794b9cd31be651c4b26e69fba1",
-      "blk.34.vs": "3b2b3b8ff0e6f4d01f42e65bd559f01f1bd4055ae60f2bc2828538dea99ae9e4",
-      "blk.35.conv_state": "6ab510fc06901f9682480d3e6fcf427688c56b87c85fde33fadd4cce458003b2",
-      "blk.36.conv_state": "e9103932383e192bd73ef45420b9bb8b9d3bd198989a5139289b36f4d628e21a",
-      "blk.37.conv_state": "df444a2d45f32cfb84a894d339b5d689d60e94666d9677a3d7521ab84f5d4727",
-      "blk.38.kc": "0ec0574e61dc9b0cd06e09c6b6d4e982542811898311a2c4acec4c9123758af2",
-      "blk.38.ks": "32cec16da0e9875dab0629a934ac47704252f1992e838c12d9da83b00ebf52d0",
-      "blk.38.vc": "69eaddeabf4b1b3b239869d843e371b602cb9b66cb4f45a1d4e693e654aa005d",
-      "blk.38.vs": "a9f2e3e8092ffc8a58bd54d0ae8772c5e8ce1c64eb7f3d3c972c8e41f0fbfe97",
-      "blk.39.conv_state": "bb0bbebe30dca33d2d4b670a72e0172d09c313fe8b2d7c3757674319e03f47c8",
-      "blk.4.conv_state": "ce1868d151eeaad1abe1365d8721e79322afd2d46efc1675d32b069dddf6bc4e",
-      "blk.5.conv_state": "5a46559270a25913c58a6ee6bd64fef5b6d6a8c2047d6fd86ceef4cb10077c33",
-      "blk.6.kc": "e1ba232f75041fa97ce017562149d46a83e560f2c3ed01dc1515c8fab8036558",
-      "blk.6.ks": "fb4acbb5a624470e6e5d8068cbf7aa76c4c082d55c10c3e04412f44edee7de1b",
-      "blk.6.vc": "a799f74a4dec3a5cb4677c5418064dfa84bc6af5c8b626433503cbe4b08271cb",
-      "blk.6.vs": "454afd2d7f32fed73f70f1881ab5e2251418265ae65b2a3b00fbd65ac3f512b6",
-      "blk.7.conv_state": "9b951ed3501240812099d7c7bcec7091d78badad9d889fcb37373f99a01f2121",
-      "blk.8.conv_state": "d42663fc6c5980a64f31d0c9415c124870cf536187751bfd3d830967b1954510",
-      "blk.9.conv_state": "9560b80ed19beda75ed315fde19d16dda6f32975668439921e02b59d76e67148",
-      "positions": "6e4baf688dd4d5530cfdb8e96e98e07792e0ac409bc5cb673a0f6ccceab41bf3"
-    },
-    "after": {
-      "blk.0.conv_state": "5aeba1c9a5ae38a00328546ec9ec015917131f2146d84e7c6c2c5b064e9faed0",
-      "blk.1.conv_state": "8d2c9c65c06d6a193ec711b8cdd84c7aa4959f577c952d098b83c8f32bf5fd01",
-      "blk.10.kc": "d1fdc878961a150e7f025d9dedbbd3593c535bda926f2bd994bbe053a987277f",
-      "blk.10.ks": "75ab7daf0036ce30bd2bcf68acdadd25b4af4fb106f5e8281ccff6144f208939",
-      "blk.10.vc": "6a20abcdd70366f0c0c72eb72df039dbe174ce35cfcb79a51e4dddba889c6dba",
-      "blk.10.vs": "cd00de276dfa752a63161733b29c89ab17e002a27706d8aaa6a474e668602adc",
-      "blk.11.conv_state": "69cb343f9722f10d01d16e84b7d5717868e2b4c27207ed37ba9695bcc7ea4aa9",
-      "blk.12.conv_state": "96e3f5b919961697638f196ec0d9ace0c8d8ddc826ace4ca8c2e3977752bba63",
-      "blk.13.conv_state": "44e6b49d97c1154dbcf1d7f15ecdfffd61ce243f2c099100dc703c4120ccb8bc",
-      "blk.14.kc": "765b1ee8c392e7b0353098bbdb2fde71b37560f792c32c78012d753a7592a6a6",
-      "blk.14.ks": "e3cfbcc47c52ecc7fb350fe4620ad54cc5ef597c57fc4be99aaaf70b1b1b78cb",
-      "blk.14.vc": "fcc8fbfb8a701504fcb9a0f8567b5f9c17488d384efde7d01bbb2f914bcc6c14",
-      "blk.14.vs": "b899f306ed4e53f545aa65ab779ea48855e021bd2246322ea7ecdc63509de03f",
-      "blk.15.conv_state": "7d48cc0d8c473284e53cd4beace8fac8a8db3d2f8eec3cfdcf9d22cd91ccfba4",
-      "blk.16.conv_state": "a94a2bf372bcf72dea619c042784ce18e4de959190e13faae69a0fb2b2ffb08f",
-      "blk.17.conv_state": "87a7306b3172862c41bf4be93814bde300f01f66307103eb6843e766c2676da1",
-      "blk.18.kc": "b8d1019b8b833467a25a20a1fa2cf2e70f25df3786652e29545118eb9acb177a",
-      "blk.18.ks": "0edbc527cee69efd655e6cea2caf00be8e01b7cf06f0f7f2e2ff30ec5b7d2c34",
-      "blk.18.vc": "b45609389b9465d453d13a17f7662e256b3ff26e04032b19145a75b460b6c7a6",
-      "blk.18.vs": "c1a5c9de6703b90379f00d21e50163b5bd40af0f0024c8892b24e833c4262845",
-      "blk.19.conv_state": "a61e7407a36ed51f408cb1e632c9d69ce4d3cb545e0b9603f280c641acae53c4",
-      "blk.2.kc": "8914853e5d055652b623386f291ef699789bd119bab4ad955b9eba07acc2d292",
-      "blk.2.ks": "4bb8523e32725ba8e10038c8601ba1d989e7d33462f17847f6e11adcaed5a0cb",
-      "blk.2.vc": "cda8d5db552e976963a4403d85e0d1b9a38c6175f634f6603e796abbd510a899",
-      "blk.2.vs": "b8678727a2d94a3aeefbcb32aeeb6b1973d1e18b751adf3ddf8a0d39d7bae9e3",
-      "blk.20.conv_state": "b079d874fcd4ca8a3b934f92dc40d2ac93d8cbd88a3223fe43eaa5bafae6f51a",
-      "blk.21.conv_state": "80736a60fc186c2102e37415747af8c094642553a617d96005a5253d37bf8c08",
-      "blk.22.kc": "f2e989724716fab59745c0a48b7df4ea50571caaa10ba75d3e52fe48f88ef4c4",
-      "blk.22.ks": "d387c7319668742ed65bbd2a7b7d018c5d7dfb69e68609589e0ad623ff5ef8c6",
-      "blk.22.vc": "784f48565185b2c926bd59c882c2f43a43fa90f7d8c61bfa1510ba0ea89f3275",
-      "blk.22.vs": "d2b989da04183172f07132c14c2eabe50ccae8b6b50d38277ce9f118df361c12",
-      "blk.23.conv_state": "515a52d988ae14100dd146665f9d45509686b9b08a549dbef68a7854472f2eea",
-      "blk.24.conv_state": "412d84323a9d42919499f8bde5cbcd4bfdeaa2ca8bc41f5a55691bf3712b074e",
-      "blk.25.conv_state": "09ea0a33ba1dff142c40eeb88b87892d1e40878a3d0bf4950e238f98c128ae17",
-      "blk.26.kc": "1f135bc548777f9181b9786740878cc1fe6854456600d089ee08c92c916e8db5",
-      "blk.26.ks": "35a1c048ed6fcaf0bc4c76acd5870f078c8fe060d79c5058ff073161e5221612",
-      "blk.26.vc": "10626b511a913ad202f64c52b80f579140021f59c03d3a0fa806c4b99ab69f1a",
-      "blk.26.vs": "c1e7d0032d188a638ba1472928066003bb710da6edee06d93a7d0f17f7d48887",
-      "blk.27.conv_state": "c7284bac8de5540f53140d171e13cd91719dbd2730aa79ad796ddb479cde8e59",
-      "blk.28.conv_state": "ed16d010efe604b99de732054cbe3c4ceda93cf99205d9df01659ecbeef70116",
-      "blk.29.conv_state": "2f04d86073a12e97e6138695a9ddca3f6398238215bad779eae51173f7c6506e",
-      "blk.3.conv_state": "ae7532a1a3157fb91c28c2c51847e9819ca9134f1f7d1a7fdf3c937f579b93e3",
-      "blk.30.kc": "a37811fb7d295dc8897f6201c1987b6e11ac3abded75fd1bd86fb89fc8b28aae",
-      "blk.30.ks": "d688e82a7c683d1c8e23fd902002c7d1bedec3b76d30c9473595d50398fb9ea0",
-      "blk.30.vc": "6bff92ede04d0a15e6d8bf3f972d7e330f0a34ac757a165ba34bb88531cc686d",
-      "blk.30.vs": "f2f5e7b6be4057a8c49981cc48db12bee0adfee2cba3de0896d0460e331274f6",
-      "blk.31.conv_state": "bb72eb68f820b351db98e73d6ffd307af7da4f881b08318405f2abbb528abd7c",
-      "blk.32.conv_state": "967692674d0a098b179d68e27b2ae8ee5af8dc538a7c80b13bf7cbf658f51fa3",
-      "blk.33.conv_state": "44fb4fd718a4f1174d68e837928f2d66b3da65924f42618beccf5f70d58e41b2",
-      "blk.34.kc": "ffe9151d6cf3dd4518a921af61c6a72e3d30d8d064abf0ba61cf34febc7afaf0",
-      "blk.34.ks": "9410b83db535637ebc8e172360ccc5515db443ce6fe75d0a97f3e618c0b1c539",
-      "blk.34.vc": "9041196724c1c59792c6df053655cfcd37487e7015a17510c48fa60446b1e87a",
-      "blk.34.vs": "ae566361703fdcf1ca5cee17e7b5d302beb15f6dd73a49b9997dc2a40938cb2b",
-      "blk.35.conv_state": "b329c81dcc2e59377302ec1db7b53445d2e49bf7baa65410fa9437321fb09030",
-      "blk.36.conv_state": "4c9223403654d7629feb5545168760637d0241bbb6b6b89da24f02c52dbc8e00",
-      "blk.37.conv_state": "4aba8739ba0d3c7f0dceccb999ff56672e7f200281f217a0bdac72d18c2c61d8",
-      "blk.38.kc": "9928a7908dae21f58251858e45688db8ec0e888d526f4aba6abf26296aef98f0",
-      "blk.38.ks": "e1b9a5e819b4c67cddc6818adf294b12dda0c2d96a0a071d5fdcc97ed1ba12be",
-      "blk.38.vc": "0d952a5b9d0ecf6162abbf7105067d8325d46c5474e525adbd40d0b9c84e7d27",
-      "blk.38.vs": "83e184fbc07de286070fc268a108a23e9efbd60744c9fb200fe5c4aff661ee9c",
-      "blk.39.conv_state": "7cc0dec4cc49b45f56699fa3dd904025bea0eb8dd55c98a745e1410f2d9c310e",
-      "blk.4.conv_state": "5057d7ea7ea1653727ca0c1a2ac83d5818cbc1c39ffdd48bcb9922371f733cb4",
-      "blk.5.conv_state": "b4d795042df28de7c284d313b9e81a23e84abe023df4b1e6367689950d7e8bea",
-      "blk.6.kc": "2e576007e6032fc04f2838739b0d9d338717efb41d90fef537d2507cdb0caebc",
-      "blk.6.ks": "b35541f93af73891401f4196476bf18af056d7d6c89e9fdbcb214af7288bdc68",
-      "blk.6.vc": "87c5a434e201e856677b86023abe5388afcda46109719f08ae036d9985c6693e",
-      "blk.6.vs": "5f8a9c0ca938bcb9b3d6cee083bd9d2eb5f900e50f3b6468408cb087e9be6b21",
-      "blk.7.conv_state": "030f83962e8b8aa8cee8b6d1143e6d4ba621d3797af5201ca885617ae1db1022",
-      "blk.8.conv_state": "740abfcb2bc23df96635d3a20bd61cf2105808bde2fd20ee0e1d3704547cd463",
-      "blk.9.conv_state": "fbd4618a0381417465084f5f6626c53d0621840dd265dd2784efba3442332c65",
-      "positions": "8ede07b2870847d57c5d7270e8bde1318ad9bd02cf03aed149e053c3176e7f9c"
-    }
+    "revision": "f05e141121db687878c1d410cd9d92321948c267"
   },
   "change": {
-    "kind": "diagnostic",
-    "description": "Compact prefix checkpoint vs raw full-slot snapshots including unaligned continuation, streamed SSD and GPU copies",
+    "kind": "configuration",
+    "description": "automatic prefix cache tier comparison",
     "parent_run": null
   },
   "dependencies": {
@@ -1786,9 +985,2567 @@
   },
   "workload": {
     "id": "custom",
-    "shapes": []
+    "shapes": [
+      {
+        "batch": 1,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 1,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 10240,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 8192,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 34816,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 32768,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      },
+      {
+        "batch": 4,
+        "prefix_tokens": 67584,
+        "output_tokens": 1,
+        "cached_prefix_tokens": 65536,
+        "ragged": false
+      }
+    ]
   },
-  "results": [],
+  "results": [
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-bulk-b1-p8192",
+      "batch": 1,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        2086
+      ],
+      "verified_decode_ids": [
+        8
+      ],
+      "ttft_seconds": 0.11571215497679077,
+      "total_seconds": 0.11571215497679077,
+      "restored_bytes": 56566532,
+      "samples": [
+        {
+          "seconds": 0.1156196829979308,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.1160462299885694,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.11571215497679077,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-stream-b1-p8192",
+      "batch": 1,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        2086
+      ],
+      "verified_decode_ids": [
+        8
+      ],
+      "ttft_seconds": 0.10418277399730869,
+      "total_seconds": 0.10418277399730869,
+      "restored_bytes": 56566532,
+      "samples": [
+        {
+          "seconds": 0.10436456798925065,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 22416896
+          }
+        },
+        {
+          "seconds": 0.10418277399730869,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 22416896
+          }
+        },
+        {
+          "seconds": 0.10415170202031732,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 22416896
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-auto-b1-p8192",
+      "batch": 1,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        2086
+      ],
+      "verified_decode_ids": [
+        8
+      ],
+      "ttft_seconds": 0.1159686699975282,
+      "total_seconds": 0.1159686699975282,
+      "restored_bytes": 56566532,
+      "samples": [
+        {
+          "seconds": 0.1159686699975282,
+          "restored_bytes": 56566532,
+          "decision": {
+            "bulk_seconds": 0.08769468747851851,
+            "stream_seconds": 0.09193503172094278,
+            "compute_seconds": 0.08302450081185185,
+            "predicted_saving_seconds": -0.004240344242424268,
+            "worth_streaming": false,
+            "streamed": false,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 0
+          }
+        },
+        {
+          "seconds": 0.11588882800424471,
+          "restored_bytes": 56566532,
+          "decision": {
+            "bulk_seconds": 0.08769468747851851,
+            "stream_seconds": 0.09193503172094278,
+            "compute_seconds": 0.08302450081185185,
+            "predicted_saving_seconds": -0.004240344242424268,
+            "worth_streaming": false,
+            "streamed": false,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 0
+          }
+        },
+        {
+          "seconds": 0.11639627700787969,
+          "restored_bytes": 56566532,
+          "decision": {
+            "bulk_seconds": 0.08769468747851851,
+            "stream_seconds": 0.09193503172094278,
+            "compute_seconds": 0.08302450081185185,
+            "predicted_saving_seconds": -0.004240344242424268,
+            "worth_streaming": false,
+            "streamed": false,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 0
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-bulk-b1-p8192",
+      "batch": 1,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        2086
+      ],
+      "verified_decode_ids": [
+        8
+      ],
+      "ttft_seconds": 0.36004685299121775,
+      "total_seconds": 0.36004685299121775,
+      "restored_bytes": 56566532,
+      "samples": [
+        {
+          "seconds": 0.35805515400716104,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.36004685299121775,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.3619360390002839,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-stream-b1-p8192",
+      "batch": 1,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        2086
+      ],
+      "verified_decode_ids": [
+        8
+      ],
+      "ttft_seconds": 0.3241236709873192,
+      "total_seconds": 0.3241236709873192,
+      "restored_bytes": 56566532,
+      "samples": [
+        {
+          "seconds": 0.3290896260004956,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 22416896
+          }
+        },
+        {
+          "seconds": 0.3241236709873192,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 22416896
+          }
+        },
+        {
+          "seconds": 0.3188556100067217,
+          "restored_bytes": 56566532,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 22416896
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b1-p8192",
+      "batch": 1,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        2086
+      ],
+      "verified_decode_ids": [
+        8
+      ],
+      "ttft_seconds": 0.3165288449963555,
+      "total_seconds": 0.3165288449963555,
+      "restored_bytes": 56566532,
+      "samples": [
+        {
+          "seconds": 0.31159189000027254,
+          "restored_bytes": 56566532,
+          "decision": {
+            "bulk_seconds": 0.11571580747851853,
+            "stream_seconds": 0.09753925572094277,
+            "compute_seconds": 0.08302450081185185,
+            "predicted_saving_seconds": 0.018176551757575765,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 22416896
+          }
+        },
+        {
+          "seconds": 0.3165288449963555,
+          "restored_bytes": 56566532,
+          "decision": {
+            "bulk_seconds": 0.11571580747851853,
+            "stream_seconds": 0.09753925572094277,
+            "compute_seconds": 0.08302450081185185,
+            "predicted_saving_seconds": 0.018176551757575765,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 22416896
+          }
+        },
+        {
+          "seconds": 0.31876267900224775,
+          "restored_bytes": 56566532,
+          "decision": {
+            "bulk_seconds": 0.11571580747851853,
+            "stream_seconds": 0.09753925572094277,
+            "compute_seconds": 0.08302450081185185,
+            "predicted_saving_seconds": 0.018176551757575765,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 56042240,
+            "batch": 1,
+            "pinned_bytes": 22416896
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-bulk-b1-p32768",
+      "batch": 1,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        816
+      ],
+      "verified_decode_ids": [
+        24485
+      ],
+      "ttft_seconds": 0.1689834279823117,
+      "total_seconds": 0.1689834279823117,
+      "restored_bytes": 208298756,
+      "samples": [
+        {
+          "seconds": 0.17045074902125634,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.1689834279823117,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.16875107298255898,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-stream-b1-p32768",
+      "batch": 1,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        816
+      ],
+      "verified_decode_ids": [
+        24485
+      ],
+      "ttft_seconds": 0.1345250419981312,
+      "total_seconds": 0.1345250419981312,
+      "restored_bytes": 208298756,
+      "samples": [
+        {
+          "seconds": 0.13448943200637586,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        },
+        {
+          "seconds": 0.1345250419981312,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        },
+        {
+          "seconds": 0.13465831501525827,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-auto-b1-p32768",
+      "batch": 1,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        816
+      ],
+      "verified_decode_ids": [
+        24485
+      ],
+      "ttft_seconds": 0.1340699830034282,
+      "total_seconds": 0.1340699830034282,
+      "restored_bytes": 208298756,
+      "samples": [
+        {
+          "seconds": 0.1340699830034282,
+          "restored_bytes": 208298756,
+          "decision": {
+            "bulk_seconds": 0.11945687371851853,
+            "stream_seconds": 0.11623039614276093,
+            "compute_seconds": 0.10215052705185185,
+            "predicted_saving_seconds": 0.0032264775757575997,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        },
+        {
+          "seconds": 0.1343030069838278,
+          "restored_bytes": 208298756,
+          "decision": {
+            "bulk_seconds": 0.11945687371851853,
+            "stream_seconds": 0.11623039614276093,
+            "compute_seconds": 0.10215052705185185,
+            "predicted_saving_seconds": 0.0032264775757575997,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        },
+        {
+          "seconds": 0.13242681699921377,
+          "restored_bytes": 208298756,
+          "decision": {
+            "bulk_seconds": 0.11945687371851853,
+            "stream_seconds": 0.11623039614276093,
+            "compute_seconds": 0.10215052705185185,
+            "predicted_saving_seconds": 0.0032264775757575997,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-bulk-b1-p32768",
+      "batch": 1,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        816
+      ],
+      "verified_decode_ids": [
+        24485
+      ],
+      "ttft_seconds": 1.0466539549815934,
+      "total_seconds": 1.0466539549815934,
+      "restored_bytes": 208298756,
+      "samples": [
+        {
+          "seconds": 1.0045165440242272,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 1.0466539549815934,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 1.0720718399970792,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-stream-b1-p32768",
+      "batch": 1,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        816
+      ],
+      "verified_decode_ids": [
+        24485
+      ],
+      "ttft_seconds": 0.9673892809951212,
+      "total_seconds": 0.9673892809951212,
+      "restored_bytes": 208298756,
+      "samples": [
+        {
+          "seconds": 0.9702250460104551,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        },
+        {
+          "seconds": 0.9673892809951212,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        },
+        {
+          "seconds": 0.8860918990103528,
+          "restored_bytes": 208298756,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b1-p32768",
+      "batch": 1,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        816
+      ],
+      "verified_decode_ids": [
+        24485
+      ],
+      "ttft_seconds": 0.8934563029906712,
+      "total_seconds": 0.8934563029906712,
+      "restored_bytes": 208298756,
+      "samples": [
+        {
+          "seconds": 0.9254738260060549,
+          "restored_bytes": 208298756,
+          "decision": {
+            "bulk_seconds": 0.22329495371851854,
+            "stream_seconds": 0.15911567050127948,
+            "compute_seconds": 0.10215052705185185,
+            "predicted_saving_seconds": 0.06417928321723906,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        },
+        {
+          "seconds": 0.8934563029906712,
+          "restored_bytes": 208298756,
+          "decision": {
+            "bulk_seconds": 0.22329495371851854,
+            "stream_seconds": 0.15911567050127948,
+            "compute_seconds": 0.10215052705185185,
+            "predicted_saving_seconds": 0.06417928321723906,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        },
+        {
+          "seconds": 0.8899417939828709,
+          "restored_bytes": 208298756,
+          "decision": {
+            "bulk_seconds": 0.22329495371851854,
+            "stream_seconds": 0.15911567050127948,
+            "compute_seconds": 0.10215052705185185,
+            "predicted_saving_seconds": 0.06417928321723906,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 207676160,
+            "batch": 1,
+            "pinned_bytes": 83070464
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-bulk-b1-p65536",
+      "batch": 1,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8
+      ],
+      "verified_decode_ids": [
+        6
+      ],
+      "ttft_seconds": 0.2291112829989288,
+      "total_seconds": 0.2291112829989288,
+      "restored_bytes": 410608388,
+      "samples": [
+        {
+          "seconds": 0.22665900600259192,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.2291112829989288,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.2298376380058471,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-stream-b1-p65536",
+      "batch": 1,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8
+      ],
+      "verified_decode_ids": [
+        6
+      ],
+      "ttft_seconds": 0.1788900490209926,
+      "total_seconds": 0.1788900490209926,
+      "restored_bytes": 410608388,
+      "samples": [
+        {
+          "seconds": 0.1788900490209926,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        },
+        {
+          "seconds": 0.17920913599664345,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        },
+        {
+          "seconds": 0.17710886400891468,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-auto-b1-p65536",
+      "batch": 1,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8
+      ],
+      "verified_decode_ids": [
+        6
+      ],
+      "ttft_seconds": 0.17363480699714273,
+      "total_seconds": 0.17363480699714273,
+      "restored_bytes": 410608388,
+      "samples": [
+        {
+          "seconds": 0.17363480699714273,
+          "restored_bytes": 410608388,
+          "decision": {
+            "bulk_seconds": 0.16180645537185182,
+            "stream_seconds": 0.14862421537185183,
+            "compute_seconds": 0.12765189537185184,
+            "predicted_saving_seconds": 0.013182239999999984,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        },
+        {
+          "seconds": 0.1735158630181104,
+          "restored_bytes": 410608388,
+          "decision": {
+            "bulk_seconds": 0.16180645537185182,
+            "stream_seconds": 0.14862421537185183,
+            "compute_seconds": 0.12765189537185184,
+            "predicted_saving_seconds": 0.013182239999999984,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        },
+        {
+          "seconds": 0.17425675701815635,
+          "restored_bytes": 410608388,
+          "decision": {
+            "bulk_seconds": 0.16180645537185182,
+            "stream_seconds": 0.14862421537185183,
+            "compute_seconds": 0.12765189537185184,
+            "predicted_saving_seconds": 0.013182239999999984,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-bulk-b1-p65536",
+      "batch": 1,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8
+      ],
+      "verified_decode_ids": [
+        6
+      ],
+      "ttft_seconds": 1.9486075150198303,
+      "total_seconds": 1.9486075150198303,
+      "restored_bytes": 410608388,
+      "samples": [
+        {
+          "seconds": 1.9238579049997497,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 1.9647054380038753,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 1.9486075150198303,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-stream-b1-p65536",
+      "batch": 1,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8
+      ],
+      "verified_decode_ids": [
+        6
+      ],
+      "ttft_seconds": 1.7818805989809334,
+      "total_seconds": 1.7818805989809334,
+      "restored_bytes": 410608388,
+      "samples": [
+        {
+          "seconds": 1.722224091005046,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        },
+        {
+          "seconds": 1.7832124389824457,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        },
+        {
+          "seconds": 1.7818805989809334,
+          "restored_bytes": 410608388,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b1-p65536",
+      "batch": 1,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8
+      ],
+      "verified_decode_ids": [
+        6
+      ],
+      "ttft_seconds": 1.7932448040228337,
+      "total_seconds": 1.7932448040228337,
+      "restored_bytes": 410608388,
+      "samples": [
+        {
+          "seconds": 1.6473854630021378,
+          "restored_bytes": 410608388,
+          "decision": {
+            "bulk_seconds": 0.3667338153718518,
+            "stream_seconds": 0.29241553107437035,
+            "compute_seconds": 0.12765189537185184,
+            "predicted_saving_seconds": 0.07431828429748144,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        },
+        {
+          "seconds": 1.7945168809965253,
+          "restored_bytes": 410608388,
+          "decision": {
+            "bulk_seconds": 0.3667338153718518,
+            "stream_seconds": 0.29241553107437035,
+            "compute_seconds": 0.12765189537185184,
+            "predicted_saving_seconds": 0.07431828429748144,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        },
+        {
+          "seconds": 1.7932448040228337,
+          "restored_bytes": 410608388,
+          "decision": {
+            "bulk_seconds": 0.3667338153718518,
+            "stream_seconds": 0.29241553107437035,
+            "compute_seconds": 0.12765189537185184,
+            "predicted_saving_seconds": 0.07431828429748144,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 409854720,
+            "batch": 1,
+            "pinned_bytes": 163941888
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-bulk-b4-p8192",
+      "batch": 4,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        310,
+        238,
+        795
+      ],
+      "verified_decode_ids": [
+        1942,
+        229,
+        91,
+        816
+      ],
+      "ttft_seconds": 0.4181287719984539,
+      "total_seconds": 0.4181287719984539,
+      "restored_bytes": 226266128,
+      "samples": [
+        {
+          "seconds": 0.4166616519796662,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.4273018340172712,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.4181287719984539,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-stream-b4-p8192",
+      "batch": 4,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        310,
+        238,
+        795
+      ],
+      "verified_decode_ids": [
+        1942,
+        229,
+        91,
+        816
+      ],
+      "ttft_seconds": 0.35644098100601695,
+      "total_seconds": 0.35644098100601695,
+      "restored_bytes": 226266128,
+      "samples": [
+        {
+          "seconds": 0.35644098100601695,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        },
+        {
+          "seconds": 0.3550701650092378,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        },
+        {
+          "seconds": 0.3768168049864471,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-auto-b4-p8192",
+      "batch": 4,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        310,
+        238,
+        795
+      ],
+      "verified_decode_ids": [
+        1942,
+        229,
+        91,
+        816
+      ],
+      "ttft_seconds": 0.35643354200874455,
+      "total_seconds": 0.35643354200874455,
+      "restored_bytes": 226266128,
+      "samples": [
+        {
+          "seconds": 0.35595862101763487,
+          "restored_bytes": 226266128,
+          "decision": {
+            "bulk_seconds": 0.3507787499140741,
+            "stream_seconds": 0.3467401268837711,
+            "compute_seconds": 0.33209800324740746,
+            "predicted_saving_seconds": 0.004038623030303001,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        },
+        {
+          "seconds": 0.36109058500733227,
+          "restored_bytes": 226266128,
+          "decision": {
+            "bulk_seconds": 0.3507787499140741,
+            "stream_seconds": 0.3467401268837711,
+            "compute_seconds": 0.33209800324740746,
+            "predicted_saving_seconds": 0.004038623030303001,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        },
+        {
+          "seconds": 0.35643354200874455,
+          "restored_bytes": 226266128,
+          "decision": {
+            "bulk_seconds": 0.3507787499140741,
+            "stream_seconds": 0.3467401268837711,
+            "compute_seconds": 0.33209800324740746,
+            "predicted_saving_seconds": 0.004038623030303001,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-bulk-b4-p8192",
+      "batch": 4,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        310,
+        238,
+        795
+      ],
+      "verified_decode_ids": [
+        1942,
+        229,
+        91,
+        816
+      ],
+      "ttft_seconds": 1.446774973999709,
+      "total_seconds": 1.446774973999709,
+      "restored_bytes": 226266128,
+      "samples": [
+        {
+          "seconds": 1.446774973999709,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 1.4978528599895071,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 1.420733727980405,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-stream-b4-p8192",
+      "batch": 4,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        310,
+        238,
+        795
+      ],
+      "verified_decode_ids": [
+        1942,
+        229,
+        91,
+        816
+      ],
+      "ttft_seconds": 1.275470808002865,
+      "total_seconds": 1.275470808002865,
+      "restored_bytes": 226266128,
+      "samples": [
+        {
+          "seconds": 1.3016821850033011,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        },
+        {
+          "seconds": 1.275470808002865,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        },
+        {
+          "seconds": 1.2713718000159133,
+          "restored_bytes": 226266128,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 10240,
+        "generated": 1,
+        "depth": 8192,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b4-p8192",
+      "batch": 4,
+      "prompt_tokens": 10240,
+      "cached_tokens": 8192,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        310,
+        238,
+        795
+      ],
+      "verified_decode_ids": [
+        1942,
+        229,
+        91,
+        816
+      ],
+      "ttft_seconds": 1.2679920529772062,
+      "total_seconds": 1.2679920529772062,
+      "restored_bytes": 226266128,
+      "samples": [
+        {
+          "seconds": 1.309790902014356,
+          "restored_bytes": 226266128,
+          "decision": {
+            "bulk_seconds": 0.4628632299140742,
+            "stream_seconds": 0.3691570228837711,
+            "compute_seconds": 0.33209800324740746,
+            "predicted_saving_seconds": 0.09370620703030308,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        },
+        {
+          "seconds": 1.2679920529772062,
+          "restored_bytes": 226266128,
+          "decision": {
+            "bulk_seconds": 0.4628632299140742,
+            "stream_seconds": 0.3691570228837711,
+            "compute_seconds": 0.33209800324740746,
+            "predicted_saving_seconds": 0.09370620703030308,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        },
+        {
+          "seconds": 1.2668166749936063,
+          "restored_bytes": 226266128,
+          "decision": {
+            "bulk_seconds": 0.4628632299140742,
+            "stream_seconds": 0.3691570228837711,
+            "compute_seconds": 0.33209800324740746,
+            "predicted_saving_seconds": 0.09370620703030308,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 224168960,
+            "batch": 4,
+            "pinned_bytes": 89667584
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-bulk-b4-p32768",
+      "batch": 4,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        8,
+        273,
+        1209
+      ],
+      "verified_decode_ids": [
+        8748,
+        597,
+        816,
+        8
+      ],
+      "ttft_seconds": 0.6151342139928602,
+      "total_seconds": 0.6151342139928602,
+      "restored_bytes": 833195024,
+      "samples": [
+        {
+          "seconds": 0.6151342139928602,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.6139970320218708,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.6162250080087688,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-stream-b4-p32768",
+      "batch": 4,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        8,
+        273,
+        1209
+      ],
+      "verified_decode_ids": [
+        8748,
+        597,
+        816,
+        8
+      ],
+      "ttft_seconds": 0.47255622601369396,
+      "total_seconds": 0.47255622601369396,
+      "restored_bytes": 833195024,
+      "samples": [
+        {
+          "seconds": 0.47115787098300643,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        },
+        {
+          "seconds": 0.4726049989985768,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        },
+        {
+          "seconds": 0.47255622601369396,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-auto-b4-p32768",
+      "batch": 4,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        8,
+        273,
+        1209
+      ],
+      "verified_decode_ids": [
+        8748,
+        597,
+        816,
+        8
+      ],
+      "ttft_seconds": 0.4722150510060601,
+      "total_seconds": 0.4722150510060601,
+      "restored_bytes": 833195024,
+      "samples": [
+        {
+          "seconds": 0.4722150510060601,
+          "restored_bytes": 833195024,
+          "decision": {
+            "bulk_seconds": 0.4778274948740741,
+            "stream_seconds": 0.44392158457104375,
+            "compute_seconds": 0.4086021082074074,
+            "predicted_saving_seconds": 0.03390591030303036,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        },
+        {
+          "seconds": 0.4723572729853913,
+          "restored_bytes": 833195024,
+          "decision": {
+            "bulk_seconds": 0.4778274948740741,
+            "stream_seconds": 0.44392158457104375,
+            "compute_seconds": 0.4086021082074074,
+            "predicted_saving_seconds": 0.03390591030303036,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        },
+        {
+          "seconds": 0.4718655399919953,
+          "restored_bytes": 833195024,
+          "decision": {
+            "bulk_seconds": 0.4778274948740741,
+            "stream_seconds": 0.44392158457104375,
+            "compute_seconds": 0.4086021082074074,
+            "predicted_saving_seconds": 0.03390591030303036,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-bulk-b4-p32768",
+      "batch": 4,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        8,
+        273,
+        1209
+      ],
+      "verified_decode_ids": [
+        8748,
+        597,
+        816,
+        8
+      ],
+      "ttft_seconds": 4.182175354013452,
+      "total_seconds": 4.182175354013452,
+      "restored_bytes": 833195024,
+      "samples": [
+        {
+          "seconds": 4.275702596001793,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 4.180027667985996,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 4.182175354013452,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-stream-b4-p32768",
+      "batch": 4,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        8,
+        273,
+        1209
+      ],
+      "verified_decode_ids": [
+        8748,
+        597,
+        816,
+        8
+      ],
+      "ttft_seconds": 3.731085973995505,
+      "total_seconds": 3.731085973995505,
+      "restored_bytes": 833195024,
+      "samples": [
+        {
+          "seconds": 3.738707954005804,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        },
+        {
+          "seconds": 3.7012629980163183,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        },
+        {
+          "seconds": 3.731085973995505,
+          "restored_bytes": 833195024,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 34816,
+        "generated": 1,
+        "depth": 32768,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b4-p32768",
+      "batch": 4,
+      "prompt_tokens": 34816,
+      "cached_tokens": 32768,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        8,
+        273,
+        1209
+      ],
+      "verified_decode_ids": [
+        8748,
+        597,
+        816,
+        8
+      ],
+      "ttft_seconds": 3.7184663560183253,
+      "total_seconds": 3.7184663560183253,
+      "restored_bytes": 833195024,
+      "samples": [
+        {
+          "seconds": 3.736269266984891,
+          "restored_bytes": 833195024,
+          "decision": {
+            "bulk_seconds": 0.8931798148740742,
+            "stream_seconds": 0.6154626820051179,
+            "compute_seconds": 0.4086021082074074,
+            "predicted_saving_seconds": 0.2777171328689563,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        },
+        {
+          "seconds": 3.7089779249799903,
+          "restored_bytes": 833195024,
+          "decision": {
+            "bulk_seconds": 0.8931798148740742,
+            "stream_seconds": 0.6154626820051179,
+            "compute_seconds": 0.4086021082074074,
+            "predicted_saving_seconds": 0.2777171328689563,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        },
+        {
+          "seconds": 3.7184663560183253,
+          "restored_bytes": 833195024,
+          "decision": {
+            "bulk_seconds": 0.8931798148740742,
+            "stream_seconds": 0.6154626820051179,
+            "compute_seconds": 0.4086021082074074,
+            "predicted_saving_seconds": 0.2777171328689563,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 830704640,
+            "batch": 4,
+            "pinned_bytes": 332281856
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-bulk-b4-p65536",
+      "batch": 4,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        327,
+        8,
+        71
+      ],
+      "verified_decode_ids": [
+        8748,
+        816,
+        8748,
+        976
+      ],
+      "ttft_seconds": 0.8555478240014054,
+      "total_seconds": 0.8555478240014054,
+      "restored_bytes": 1642433552,
+      "samples": [
+        {
+          "seconds": 0.8555478240014054,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.8498486030148342,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 0.8627540890011005,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-stream-b4-p65536",
+      "batch": 4,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        327,
+        8,
+        71
+      ],
+      "verified_decode_ids": [
+        8748,
+        816,
+        8748,
+        976
+      ],
+      "ttft_seconds": 0.645519969984889,
+      "total_seconds": 0.645519969984889,
+      "restored_bytes": 1642433552,
+      "samples": [
+        {
+          "seconds": 0.6448047279845923,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        },
+        {
+          "seconds": 0.6467430560151115,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        },
+        {
+          "seconds": 0.645519969984889,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-auto-b4-p65536",
+      "batch": 4,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        327,
+        8,
+        71
+      ],
+      "verified_decode_ids": [
+        8748,
+        816,
+        8748,
+        976
+      ],
+      "ttft_seconds": 0.6450946800177917,
+      "total_seconds": 0.6450946800177917,
+      "restored_bytes": 1642433552,
+      "samples": [
+        {
+          "seconds": 0.6431401029985864,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "bulk_seconds": 0.6472258214874073,
+            "stream_seconds": 0.5734968614874073,
+            "compute_seconds": 0.5106075814874074,
+            "predicted_saving_seconds": 0.07372895999999995,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        },
+        {
+          "seconds": 0.6450946800177917,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "bulk_seconds": 0.6472258214874073,
+            "stream_seconds": 0.5734968614874073,
+            "compute_seconds": 0.5106075814874074,
+            "predicted_saving_seconds": 0.07372895999999995,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        },
+        {
+          "seconds": 0.6472901770030148,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "bulk_seconds": 0.6472258214874073,
+            "stream_seconds": 0.5734968614874073,
+            "compute_seconds": 0.5106075814874074,
+            "predicted_saving_seconds": 0.07372895999999995,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-bulk-b4-p65536",
+      "batch": 4,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        327,
+        8,
+        71
+      ],
+      "verified_decode_ids": [
+        8748,
+        816,
+        8748,
+        976
+      ],
+      "ttft_seconds": 7.658276734990068,
+      "total_seconds": 7.658276734990068,
+      "restored_bytes": 1642433552,
+      "samples": [
+        {
+          "seconds": 7.65371782600414,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 7.658807378989877,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 7.658276734990068,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-stream-b4-p65536",
+      "batch": 4,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        327,
+        8,
+        71
+      ],
+      "verified_decode_ids": [
+        8748,
+        816,
+        8748,
+        976
+      ],
+      "ttft_seconds": 7.10065448799287,
+      "total_seconds": 7.10065448799287,
+      "restored_bytes": 1642433552,
+      "samples": [
+        {
+          "seconds": 7.10065448799287,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        },
+        {
+          "seconds": 7.120271238993155,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        },
+        {
+          "seconds": 7.095874830993125,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 67584,
+        "generated": 1,
+        "depth": 65536,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b4-p65536",
+      "batch": 4,
+      "prompt_tokens": 67584,
+      "cached_tokens": 65536,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        327,
+        8,
+        71
+      ],
+      "verified_decode_ids": [
+        8748,
+        816,
+        8748,
+        976
+      ],
+      "ttft_seconds": 7.0968470300140325,
+      "total_seconds": 7.0968470300140325,
+      "restored_bytes": 1642433552,
+      "samples": [
+        {
+          "seconds": 7.060157606989378,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "bulk_seconds": 1.4669352614874072,
+            "stream_seconds": 1.1486621242974813,
+            "compute_seconds": 0.5106075814874074,
+            "predicted_saving_seconds": 0.3182731371899259,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        },
+        {
+          "seconds": 7.101631501020165,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "bulk_seconds": 1.4669352614874072,
+            "stream_seconds": 1.1486621242974813,
+            "compute_seconds": 0.5106075814874074,
+            "predicted_saving_seconds": 0.3182731371899259,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        },
+        {
+          "seconds": 7.0968470300140325,
+          "restored_bytes": 1642433552,
+          "decision": {
+            "bulk_seconds": 1.4669352614874072,
+            "stream_seconds": 1.1486621242974813,
+            "compute_seconds": 0.5106075814874074,
+            "predicted_saving_seconds": 0.3182731371899259,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1639418880,
+            "batch": 4,
+            "pinned_bytes": 655767552
+          }
+        }
+      ]
+    }
+  ],
   "search": [
     {
       "program_sha256": "a5e92685fc3910daa8b21c05534a5bd08558a77972953c29939481df7af8cace",
@@ -2735,23 +4492,18 @@
   "artifacts": [
     {
       "path": "source.tar.gz",
-      "sha256": "8c2945143da9f56631eb068aed4b97376ea683da0e9151da94190163d3a50320",
-      "bytes": 1592569
+      "sha256": "a606488dc52ad31a5553af801428fa251cee2b8575680a09bbf5ad7626e87368",
+      "bytes": 1596975
     },
     {
       "path": "dependencies/tensor/source.tar.gz",
-      "sha256": "4f5d9151215564e4e03f8b87bc2d32983ec16b454ddfcea4841a2961c0509e1f",
+      "sha256": "091c15ce6764e54f56982a8fbb7efbbbb32072fc997c88e16af3b9cbe837cb79",
       "bytes": 270328
     },
     {
       "path": "source.patch",
-      "sha256": "f5e92f53dc5843369606d1e0218d72568f8a6998d93ebd60c50c856f589f070f",
-      "bytes": 145459
-    },
-    {
-      "path": "qualification.py",
-      "sha256": "8b0b74d68312edc36ac4437af7491ceedf4feb4661aabc4d7acc4e105c7b28af",
-      "bytes": 5565
+      "sha256": "4d33d359e53149d7143fb881e5c1322625ed6cbd6d1797551d051410769ef331",
+      "bytes": 170739
     },
     {
       "path": "programs/a5e92685fc3910daa8b21c05534a5bd08558a77972953c29939481df7af8cace/program.json",
@@ -2830,8 +4582,8 @@
     },
     {
       "path": "report.json",
-      "sha256": "d45f897daca34b938f7c5fbddfa2a093fd8acc0432c52660142b052fb5a417dd",
-      "bytes": 27592
+      "sha256": "5d48bf1e974a5a3029ddfdfb83736f7ad8210dc5d46f6c7d961c7785798f0343",
+      "bytes": 61409
     }
   ],
   "dependency_sources": {
@@ -3038,7 +4790,7 @@
         "tools/validation/webgpu_validation.py": "f50f6a81646903911bcacfd2ab286585f9f5afc43e1d1ce6eb165d50df5f365e",
         "uv.lock": "86c0a11f412b58399cefe14cdbad47fa5aab6d01c35aed3a772bfc84c62951b3"
       },
-      "captured_at": "2026-12-13T05:19:27.148985Z",
+      "captured_at": "2026-12-13T05:56:28.250638Z",
       "changed_during_run": false
     }
   }
