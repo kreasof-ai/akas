@@ -1,0 +1,80 @@
+{
+  "metadata": {
+    "runtime": "akas",
+    "protocol": "operation-search",
+    "provider": "cuda",
+    "target": "sm_89",
+    "checkpoint_sha256": "dff2336439834c4ce4e2c6f0f7b6cd829987f7e9d57ec8074354e0b2cacb2830",
+    "comparator_run_id": null,
+    "results": [
+      {
+        "chunk": 512,
+        "capacity": 65536,
+        "origins": [],
+        "hint": null,
+        "selected": {
+          "implementation": "akas.quantization.kv.sealkv.attention_staged",
+          "schedule": {
+            "query_rows": 64,
+            "key_rows": 128,
+            "stages": 1
+          },
+          "score": 1.0,
+          "measurements": [
+            0.001521941304206848
+          ],
+          "trials": 1
+        },
+        "efficiency": {
+          "met": true,
+          "deadline_seconds": 0.001741179271980568,
+          "relative": 1.0296463736485406
+        },
+        "flash": 0.0015670613447825114
+      },
+      {
+        "chunk": 1024,
+        "capacity": 131072,
+        "origins": [
+          {
+            "phase": "prefill",
+            "run_id": "20261213043542792819-b4f486c0",
+            "entries": 1
+          }
+        ],
+        "hint": {
+          "implementation": "akas.quantization.kv.sealkv.attention_staged",
+          "key_rows": 128,
+          "query_rows": 64,
+          "stages": 1
+        },
+        "selected": {
+          "implementation": "akas.quantization.kv.sealkv.attention_staged",
+          "schedule": {
+            "query_rows": 128,
+            "key_rows": 64,
+            "stages": 1
+          },
+          "score": 1.0,
+          "measurements": [
+            0.005443242708841959
+          ],
+          "trials": 1
+        },
+        "efficiency": {
+          "met": true,
+          "deadline_seconds": 0.006109854910108779,
+          "relative": 1.010219406561751
+        },
+        "flash": 0.005498869419097901
+      }
+    ],
+    "device": {
+      "ordinal": 0,
+      "name": "NVIDIA L40S",
+      "arch": "sm_89",
+      "provider": "cuda"
+    }
+  },
+  "results": []
+}
