@@ -1,0 +1,694 @@
+diff --git a/src/akas/benchmarking/agentic.py b/src/akas/benchmarking/agentic.py
+index d0fbbb12..17314b63 100644
+--- a/src/akas/benchmarking/agentic.py
++++ b/src/akas/benchmarking/agentic.py
+@@ -2,13 +2,14 @@
+ 
+ import asyncio
+ from collections import Counter
++from contextlib import contextmanager
+ from dataclasses import asdict
+ from functools import partial
+ import json
+ from pathlib import Path
+ import sys
+ from tempfile import TemporaryDirectory
+-from time import perf_counter
++from time import perf_counter, thread_time
+ 
+ import numpy as np
+ 
+@@ -89,7 +90,8 @@ async def replay(client, sessions, *, gaps=False, progress=False):
+     async def user(session):
+         prompt = []
+         last = start
+-        for turn, row in enumerate(session["turns"]):
++        for index, row in enumerate(session["turns"]):
++            turn = session.get("first_turn", 0) + index
+             # The recorded next input includes the actual assistant/tool history.
+             # It may rewrite earlier messages. Never relabel generated KV as trace KV.
+             prompt = prompt[: row["keep"]] + row["append"]
+@@ -107,7 +109,7 @@ async def replay(client, sessions, *, gaps=False, progress=False):
+                 trace_shared_tokens=row["keep"],
+                 shared_tokens_recomputed=max(0, row["keep"] - result["cached_tokens"]),
+                 trace_gap=row["pre_gap"],
+-                observed_gap_seconds=submitted - (previous - start) if turn else None,
++                observed_gap_seconds=submitted - (previous - start) if index else None,
+                 last_token_seconds=last - start,
+                 submitted_seconds=submitted,
+                 prompt_sha256=prompt_digest([prompt]),
+@@ -156,12 +158,29 @@ async def replay(client, sessions, *, gaps=False, progress=False):
+     return summary, dict(sorted(results.items()))
+ 
+ 
+-async def _local(factory, sessions, gaps, *, progress=False):
++async def _local(factory, sessions, gaps, *, progress=False, profile_phases=False):
+     from aiohttp import ClientSession, ClientTimeout, TCPConnector, web
+     from akas.serving.http import create_app
+ 
++    profiles = []
++
++    @contextmanager
++    def profiled():
++        from akas.profiling import PhaseProfile
++
++        with factory() as instance:
++            model = instance.engine.model
++            device = getattr(model, "device", None)
++            cuda = getattr(device, "info", {}).get("provider") == "cuda"
++            profile = PhaseProfile(device if cuda else None)
++            profiles.append(profile)
++            with profile.active():
++                yield instance
++
+     runner = web.AppRunner(
+-        create_app(factory), handler_cancellation=True, access_log=None
++        create_app(profiled if profile_phases else factory),
++        handler_cancellation=True,
++        access_log=None,
+     )
+     await runner.setup()
+     try:
+@@ -194,13 +213,42 @@ async def _local(factory, sessions, gaps, *, progress=False):
+                     file=sys.stderr,
+                     flush=True,
+                 )
++            cpu_start = thread_time()
+             summary, results = await replay(
+                 client, sessions, gaps=gaps, progress=progress
+             )
++            loop_cpu = thread_time() - cpu_start
+             async with client.get("/server_info") as response:
+                 response.raise_for_status()
+                 info = await response.json()
+             stats = info["stats"]
++            if profile_phases:
++                profile = profiles[0].report()
++                profile["http_and_replay_thread_cpu_seconds"] = loop_cpu
++                for phase in ("prefill", "decode"):
++                    rows = [
++                        row
++                        for key, row in profile["scheduler_batches"].items()
++                        if key.startswith(phase + "_")
++                    ]
++                    if (
++                        sum(row["tokens"] for row in rows)
++                        != summary[
++                            "decode_tokens"
++                            if phase == "decode"
++                            else "prompt_tokens_computed"
++                        ]
++                    ):
++                        raise ValueError(f"incomplete {phase} profile")
++                profile["admission_seconds_by_tier"] = {
++                    tier: sum(
++                        row["admission_seconds"]
++                        for row in results.values()
++                        if (row["cache_tier"] or "miss") == tier
++                    )
++                    for tier in summary["hits_by_tier"]
++                }
++                summary["phase_profile"] = profile
+             if (
+                 stats["completed"] != summary["requests"]
+                 or stats["tokens"] != summary["completion_tokens"]
+@@ -232,7 +280,13 @@ def measure(args, workload):
+         raise ValueError("trace request lengths are frozen")
+     if digest(Path(args.checkpoint) / "tokenizer.json") != workload["tokenizer_sha256"]:
+         raise ValueError("program tokenizer differs from frozen trace")
+-    sessions = load_sessions(args.trace, workload, args.users, smoke=args.smoke)
++    sessions = load_sessions(
++        args.trace,
++        workload,
++        args.users,
++        smoke=args.smoke,
++        midpoint_turns=args.midpoint_turns,
++    )
+     scheduler = dict(
+         prefill_chunk=workload["chunk"],
+         prefill_requests=args.users,
+@@ -259,11 +313,21 @@ def measure(args, workload):
+             cache=config,
+         )
+         summary, results, info = asyncio.run(
+-            _local(factory, sessions, args.trace_gaps, progress=True)
++            _local(
++                factory,
++                sessions,
++                args.trace_gaps,
++                progress=True,
++                profile_phases=args.profile_phases,
++            )
+         )
+     return dict(
+         runtime="akas",
+-        protocol=workload["protocol"],
++        protocol=workload["protocol"]
++        if args.midpoint_turns is None
++        else "cache-swebench-midpoint-v1",
++        midpoint_turns=args.midpoint_turns,
++        profile_phases=args.profile_phases,
+         workload=workload,
+         purpose="diagnostic",
+         timing=workload["timing"],
+diff --git a/src/akas/benchmarking/traces.py b/src/akas/benchmarking/traces.py
+index f840c3bb..c05145ce 100644
+--- a/src/akas/benchmarking/traces.py
++++ b/src/akas/benchmarking/traces.py
+@@ -107,7 +107,11 @@ def prepare(directory, tokenizer, workload, output):
+     Path(output).write_bytes(raw)
+ 
+ 
+-def load_sessions(path, workload, users, *, smoke=False):
++def load_sessions(path, workload, users, *, smoke=False, midpoint_turns=None):
++    if midpoint_turns is not None and (
++        smoke or type(midpoint_turns) is not int or midpoint_turns < 1
++    ):
++        raise ValueError("midpoint replay needs a positive count without smoke")
+     if users not in workload["users"] or (
+         smoke and users not in workload["smoke_users"]
+     ):
+@@ -145,6 +149,20 @@ def load_sessions(path, workload, users, *, smoke=False):
+                 raise ValueError("invalid trace context")
+             if smoke:
+                 session["turns"] = session["turns"][: workload["smoke_turns"]]
++            if midpoint_turns is not None:
++                turns = session["turns"]
++                start = len(turns) // 2
++                if start + midpoint_turns > len(turns):
++                    raise ValueError("midpoint window exceeds a frozen session")
++                # Reconstruct the actual recorded input, including any rewrites.
++                prompt = []
++                for row in turns[: start + 1]:
++                    prompt = prompt[: row["keep"]] + row["append"]
++                session["first_turn"] = start
++                session["turns"] = turns[start : start + midpoint_turns]
++                session["turns"][0] = dict(
++                    turns[start], keep=0, append=prompt, pre_gap=0
++                )
+             sessions.append(session)
+     if len(sessions) != users or len({s["index"] for s in sessions}) != users:
+         raise ValueError("incomplete or duplicate cohort")
+diff --git a/src/akas/cache/backend.py b/src/akas/cache/backend.py
+index 790a4abd..2f19f47d 100644
+--- a/src/akas/cache/backend.py
++++ b/src/akas/cache/backend.py
+@@ -11,6 +11,7 @@ import threading
+ 
+ from akas.cache.checkpoint import TOKENS_FIELD, checkpoint_from_serialized
+ from akas.cache.segments import intern
++from akas.profiling import timed
+ 
+ 
+ MAGIC = b"AKAS-C\x01\x00"
+@@ -48,6 +49,7 @@ class RamBackend:
+         if self.closed:
+             raise RuntimeError("cache backend is closed")
+ 
++    @timed("ram_get")
+     def get(self, key, deadline=None):
+         self._check()
+         _check_deadline(deadline)
+@@ -100,6 +102,7 @@ class RamBackend:
+                 self.nbytes -= segment.size
+         return checkpoint
+ 
++    @timed("ram_evict")
+     def _evict(self):
+         while self.entries and self.nbytes > self.capacity_bytes:
+             key = (
+@@ -267,6 +270,7 @@ class SSDBackend:
+             checkpoint for checkpoint in recovered if checkpoint.key in self.entries
+         ]
+ 
++    @timed("ssd_get")
+     def get(self, key, deadline=None, *, mapped=False, refresh=True):
+         self._check()
+         _check_deadline(deadline)
+@@ -303,6 +307,7 @@ class SSDBackend:
+         finally:
+             temporary.unlink(missing_ok=True)
+ 
++    @timed("ssd_put")
+     def put(self, key, checkpoint, deadline=None):
+         self._check()
+         _check_deadline(deadline)
+@@ -329,6 +334,7 @@ class SSDBackend:
+             self._evict()
+             return key in self.entries
+ 
++    @timed("ssd_evict")
+     def _evict(self):
+         while self.entries and self.nbytes > self.capacity_bytes:
+             key = (
+diff --git a/src/akas/cache/manager.py b/src/akas/cache/manager.py
+index ab3774d7..1e55fac7 100644
+--- a/src/akas/cache/manager.py
++++ b/src/akas/cache/manager.py
+@@ -21,6 +21,7 @@ from akas.cache.index import PrefixIndex
+ from akas.cache.segments import capture
+ from akas.cache.small import SmallStateStore
+ from akas.cache.transfer import PinnedAllocation
++from akas.profiling import timed
+ 
+ 
+ @dataclass(frozen=True)
+@@ -535,6 +536,7 @@ class CacheManager(CheckpointStore):
+         if restore is not None:
+             restore(slot, dict(auxiliary or {}))
+ 
++    @timed("restore_small")
+     def _restore_small(self, executor, slot, checkpoint):
+         """Restore recurrent/linear state first; KV can stream afterwards."""
+         if self.small_gpu is not None and self.small_gpu.restore(
+@@ -561,6 +563,7 @@ class CacheManager(CheckpointStore):
+             self.staging[slot] = PinnedAllocation(self.executor.device, nbytes)
+         return self.staging[slot]
+ 
++    @timed("restore_checkpoint")
+     def _restore_checkpoint(self, executor, slot, checkpoint):
+         """Restore all state, using the GPU small-state pool when possible."""
+         if (
+@@ -647,6 +650,7 @@ class CacheManager(CheckpointStore):
+             parent = self.ssd.get(key, mapped=True, refresh=False)
+         return parent.segments if parent is not None else ()
+ 
++    @timed("capture")
+     def _capture(self, executor, request, token, *, prompt, intermediate=False):
+         self._ensure_layout()
+         self._last_checkpoint = None
+@@ -875,6 +879,7 @@ class CacheManager(CheckpointStore):
+             return checkpoint, actual
+         return None
+ 
++    @timed("gpu_evict")
+     def _evict_gpu(self, slot, entry, executor=None):
+         executor = self.executor if executor is None else executor
+         occupied = getattr(executor, "occupied", None)
+@@ -946,6 +951,7 @@ class CacheManager(CheckpointStore):
+             return executor.retain(slot)
+         return retain(slot)
+ 
++    @timed("gpu_clone")
+     def _clone_gpu(self, executor, slot, entry):
+         """Copy a retained GPU entry to a free slot, keeping the source warm."""
+         if not executor.has_free_slot():
+@@ -1158,6 +1164,7 @@ class CacheManager(CheckpointStore):
+         )
+         return True
+ 
++    @timed("gpu_install")
+     def _install_gpu_checkpoint(self, executor, key, checkpoint):
+         if self._gpu_has_key(key):
+             return True
+diff --git a/src/akas/cache/transfer.py b/src/akas/cache/transfer.py
+index f35b7012..021c2465 100644
+--- a/src/akas/cache/transfer.py
++++ b/src/akas/cache/transfer.py
+@@ -5,6 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
+ 
+ import numpy as np
+ 
++from akas.profiling import kv_upload, timed
++
+ 
+ def _cuda_transfer_bindings(device):
+     """Bind async/pinned entry points for older installed Tensor wheels."""
+@@ -410,7 +412,16 @@ class AsyncTransferContext:
+                 )
+             self.events[layer] = None
+             return
+-        for slot, block, offset in items.result():
++        ready = items.result()
++        with kv_upload(self.stream):
++            self._upload(ready)
++        event = _ct.c_void_p()
++        self.device.driver.call("cuEventCreate", _ct.byref(event), 2)
++        self.device.driver.call("cuEventRecord", event, self.stream)
++        self.events[layer] = event
++
++    def _upload(self, ready):
++        for slot, block, offset in ready:
+             arena = self.staging[slot]
+             buffer = self.executor_states[block.name]
+             base = slot * block.nbytes
+@@ -426,10 +437,6 @@ class AsyncTransferContext:
+                     self.stream,
+                 )
+                 offset += size
+-        event = _ct.c_void_p()
+-        self.device.driver.call("cuEventCreate", _ct.byref(event), 2)
+-        self.device.driver.call("cuEventRecord", event, self.stream)
+-        self.events[layer] = event
+ 
+     def wait(self, layer):
+         event = self.events.get(layer)
+@@ -555,6 +562,7 @@ class LayerRestorePlan:
+         )
+         return sizes if use else None
+ 
++    @timed("deferred_restore_and_submit")
+     def run(self, forward):
+         boundaries = self._groups(forward)
+         groups = list(boundaries.values())
+@@ -581,13 +589,7 @@ class LayerRestorePlan:
+                     for layer in pending.layout.kv_layers().values()
+                     for b in layer
+                 ]
+-                restore_slot(
+-                    self.executor,
+-                    pending.layout,
+-                    slot,
+-                    pending.checkpoint.payload,
+-                    blocks=names,
+-                )
++                self._bulk(slot, pending, names)
+             forward.run()
+             return
+         context = self.context
+@@ -607,6 +609,16 @@ class LayerRestorePlan:
+ 
+             forward.submit_scheduled(dict.fromkeys(boundaries, before), prepare=prepare)
+ 
++    @timed("bulk_kv_restore")
++    def _bulk(self, slot, pending, names):
++        restore_slot(
++            self.executor,
++            pending.layout,
++            slot,
++            pending.checkpoint.payload,
++            blocks=names,
++        )
++
+     def close(self):
+         if self.context is not None:
+             self.context.close()
+diff --git a/src/akas/cli.py b/src/akas/cli.py
+index e8428b61..2e5ddd20 100644
+--- a/src/akas/cli.py
++++ b/src/akas/cli.py
+@@ -127,6 +127,8 @@ def main():
+     cache.add_argument("--users", type=int, choices=(1, 4, 32, 128))
+     cache.add_argument("--smoke", action="store_true", help="first four turns per user, 1 or 4 users")
+     cache.add_argument("--trace-gaps", action="store_true", help="honor recorded inter-turn delays")
++    cache.add_argument("--midpoint-turns", type=int, help="diagnostic: replay N turns starting halfway through each session")
++    cache.add_argument("--profile-phases", action="store_true", help="diagnostic: time scheduler, cache and CUDA graph spans")
+     cache.add_argument("--cache-options", type=_settings, default={}, help="trace CacheConfig options as JSON")
+     cache.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
+     cache.add_argument("--device", type=int, default=0)
+@@ -539,7 +541,8 @@ def _cache_run(args, measure, description):
+ 
+ def _cache_benchmark(args):
+     _checkpoint_progress()
+-    if args.trace is not None or args.users is not None or args.smoke or args.trace_gaps or args.cache_options:
++    if (args.trace is not None or args.users is not None or args.smoke or args.trace_gaps
++            or args.cache_options or args.profile_phases or args.midpoint_turns is not None):
+         from akas.benchmarking.agentic import measure
+         from akas.benchmarking.workload import load
+ 
+diff --git a/src/akas/execution/batch.py b/src/akas/execution/batch.py
+index 3ae15760..5f59fa71 100644
+--- a/src/akas/execution/batch.py
++++ b/src/akas/execution/batch.py
+@@ -2,6 +2,7 @@
+ 
+ import numpy as np
+ from akas.memory.transfer import write, write_many
++from akas.profiling import timed
+ 
+ 
+ class Batch:
+@@ -329,6 +330,7 @@ class BatchBank:
+         record = min(choices, key=lambda row: (row["chunk"], row["rows"]))
+         return self.select(count, record["chunk"], phase=phase)
+ 
++    @timed("load_phase")
+     def _load(self, record):
+         import json
+         from pathlib import Path
+diff --git a/src/akas/execution/forward.py b/src/akas/execution/forward.py
+index e0a8876a..00cab1bc 100644
+--- a/src/akas/execution/forward.py
++++ b/src/akas/execution/forward.py
+@@ -7,6 +7,7 @@ from akas.execution.plan import ExecutionPlan
+ from akas.execution.plan import bind_graph
+ from akas.execution.workspace import release
+ from akas.execution.workspace import Workspace
++from akas.profiling import graph_launch
+ 
+ 
+ class Forward:
+@@ -71,7 +72,7 @@ class Forward:
+         if self.graph is None:
+             self.plan.submit()
+         else:
+-            self.graph.launch()
++            graph_launch(self.graph)
+ 
+     def submit_scheduled(self, callbacks, *, prepare=None):
+         """Run the plan, waiting/prefetching at selected call boundaries.
+@@ -99,7 +100,7 @@ class Forward:
+                 callback = callbacks.get(start)
+                 if callback is not None:
+                     callback(start)
+-                graph.launch()
++                graph_launch(graph)
+             return
+ 
+         if prepare is not None:
+diff --git a/src/akas/quantization/kv/sealkv/README.md b/src/akas/quantization/kv/sealkv/README.md
+index 9ae51049..a4a382a5 100644
+--- a/src/akas/quantization/kv/sealkv/README.md
++++ b/src/akas/quantization/kv/sealkv/README.md
+@@ -52,11 +52,12 @@ matrices of shape `width × intermediate` needs at least
+ `3*E*width*intermediate` bytes of expert weights before scales. This
+ traffic is already included in a measured base; do not add it twice.
+ 
+-Decode uses a
+-tensor-core grouped split kernel:
+-sealed tiles are staged through a packed payload tile and a shared codebook,
+-dense sink/ring tiles bypass the payload, and the same online-softmax partial
+-ABI feeds the standard merge.  WebGPU has no SealKV provider.
++Decode reads the compressed cache directly. The grouped FP32 kernel unpacks
++32 keys at a time into shared memory. The tensor-core candidate stages sealed
++tiles through a packed payload tile and a shared codebook; dense sink/ring
++tiles bypass the payload. Both feed the same online-softmax partials to the
++merge. The selected implementation depends on full-context qualification,
++not just the requested decode precision. WebGPU has no SealKV provider.
+ 
+ The codec owns `cache_write`, the `seal` block sealer, prefill `attention`,
+ decode `attention_partial`, and the `rht` operation. Decode invokes `seal`
+diff --git a/src/akas/scheduling/scheduler.py b/src/akas/scheduling/scheduler.py
+index e521b688..8be0f77b 100644
+--- a/src/akas/scheduling/scheduler.py
++++ b/src/akas/scheduling/scheduler.py
+@@ -5,6 +5,8 @@ from queue import Empty, Queue
+ from threading import Event
+ import time
+ 
++from akas.profiling import forward, timed
++
+ 
+ class Scheduler:
+     """Model-independent policy; engine implements admit/release/batch/decode.
+@@ -78,6 +80,7 @@ class Scheduler:
+             raise RuntimeError("scheduler stopped")
+         self.incoming.put(request)
+ 
++    @timed("finish")
+     def _finish(self, request, *, cancelled=False, discard_state=False):
+         if request.slot is not None:
+             if self.lifecycle is None:
+@@ -91,6 +94,7 @@ class Scheduler:
+             request.finished_at = time.perf_counter()
+         self.stats["cancelled" if cancelled else "completed"] += 1
+ 
++    @timed("admission")
+     def _admit(self, request):
+         request.dequeued_at = time.perf_counter()
+         if self.lifecycle is None:
+@@ -103,6 +107,7 @@ class Scheduler:
+         request.admitted_at = time.perf_counter()
+         return token
+ 
++    @timed("prompt_checkpoint")
+     def _checkpoint(self, request, token):
+         if self.lifecycle is not None:
+             self.lifecycle.checkpoint_request(request, token)
+@@ -110,6 +115,7 @@ class Scheduler:
+     def _emit(self, requests, tokens):
+         return self._emit_sequences(requests, [[token] for token in tokens])
+ 
++    @timed("emit")
+     def _emit_sequences(self, requests, sequences):
+         if len(requests) != len(sequences):
+             raise ValueError("missing generated request result")
+@@ -175,6 +181,7 @@ class Scheduler:
+             self.publish(events)
+         return continuing
+ 
++    @timed("scheduler")
+     def turn(self):
+         while True:
+             try:
+@@ -230,7 +237,11 @@ class Scheduler:
+                 sequences = self.engine.decode_many(self.decoding)
+                 self.decoding = self._emit_sequences(self.decoding, sequences)
+             else:
+-                tokens = self.engine.decode(
++                tokens = forward(
++                    "decode",
++                    capacity,
++                    count,
++                    self.engine.decode,
+                     [r.slot for r in self.decoding],
+                     [r.output[-1] for r in self.decoding],
+                 )
+@@ -258,10 +269,17 @@ class Scheduler:
+                     request.prompt[request.offset : request.offset + count]
+                 )
+                 remaining -= count
++            live_tokens = sum(map(len, sequences))
+             try:
+                 if hasattr(self.engine, "prefill_batch"):
+-                    tokens = self.engine.prefill_batch(
+-                        selected, sequences, self.prefill_chunk
++                    tokens = forward(
++                        "prefill",
++                        len(selected),
++                        live_tokens,
++                        self.engine.prefill_batch,
++                        selected,
++                        sequences,
++                        self.prefill_chunk,
+                     )
+                 else:
+                     batch = self.engine.batch(len(selected), self.prefill_chunk)
+@@ -271,7 +289,6 @@ class Scheduler:
+                 self.prefilling.extendleft(reversed(selected))
+                 raise
+             self.stats["prefill_rounds"] += 1
+-            live_tokens = sum(map(len, sequences))
+             self.stats["prefill_tokens"] += live_tokens
+             self.stats["prompt_tokens_computed"] += live_tokens
+             self.stats["max_prefill_tokens_per_turn"] = max(
+diff --git a/tests/test_agentic.py b/tests/test_agentic.py
+index 013c7de7..74d4f678 100644
+--- a/tests/test_agentic.py
++++ b/tests/test_agentic.py
+@@ -12,6 +12,7 @@ from akas.benchmarking.provenance import digest
+ from akas.benchmarking.traces import load_sessions
+ from akas.benchmarking.workload import load, prompt_digest
+ from akas.cache import CacheConfig
++from akas.profiling import _overlap
+ from akas.serving import Service
+ from test_prefix_cache import FakeExecutor
+ 
+@@ -64,7 +65,18 @@ def test_replay_replaces_generated_history_and_reuses_only_committed_prefixes(us
+         )
+         for i in range(users)
+     ]
+-    summary, results, info = asyncio.run(_local(factory, sessions, users == 4))
++    summary, results, info = asyncio.run(
++        _local(factory, sessions, users == 4, profile_phases=users == 4)
++    )
++    if users == 4:
++        profile = summary["phase_profile"]
++        assert profile["calls"]["decode"] == info["stats"]["decode_rounds"]
++        assert profile["calls"]["admission"] == 12
++        assert sum(profile["exclusive_seconds"].values()) == pytest.approx(
++            profile["inclusive_seconds"]["scheduler"]
++        )
++    else:
++        assert "phase_profile" not in summary
+     assert summary["requests"] == 3 * users
+     assert summary["decode_tokens"] == 6 * users
+     assert summary["hits_by_tier"] == dict(miss=users, ram=2 * users)
+@@ -80,4 +92,32 @@ def test_replay_replaces_generated_history_and_reuses_only_committed_prefixes(us
+             request = cold.submit(prompt, max_tokens=3)
+             while cold.step():
+                 pass
+-            assert last["output_sha256"] == prompt_digest([request.output])
++        assert last["output_sha256"] == prompt_digest([request.output])
++
++
++def test_midpoint_reconstructs_rewrites_and_keeps_following_gap(tmp_path):
++    path = tmp_path / "trace.jsonl"
++    turns = [
++        dict(keep=0, append=[1, 2, 3], output_length=5, pre_gap=0),
++        dict(keep=2, append=[4, 5], output_length=4, pre_gap=2),
++        dict(keep=3, append=[6], output_length=2, pre_gap=3),
++        dict(keep=4, append=[7], output_length=3, pre_gap=4),
++    ]
++    path.write_text(
++        json.dumps(dict(index=7, session_id="swebench__x", peak=5, turns=turns))
++    )
++    workload = dict(
++        load("cache-swebench-v1"), indices=[7], min_peak=1, trace_sha256=digest(path)
++    )
++    (session,) = load_sessions(path, workload, 1, midpoint_turns=2)
++    assert session["first_turn"] == 2
++    assert session["turns"] == [
++        dict(keep=0, append=[1, 2, 4, 6], output_length=2, pre_gap=0),
++        turns[3],
++    ]
++    with pytest.raises(ValueError, match="window"):
++        load_sessions(path, workload, 1, midpoint_turns=3)
++
++
++def test_transfer_spanning_multiple_graphs_counts_only_intersections():
++    assert _overlap([(1, 4), (6, 9), (10, 11)], [(0, 2), (3, 8), (9, 10)]) == 4
+diff --git a/tools/baselines/__main__.py b/tools/baselines/__main__.py
+index ad89e5bf..56f78c01 100644
+--- a/tools/baselines/__main__.py
++++ b/tools/baselines/__main__.py
+@@ -181,6 +181,9 @@ def main():
+         "--binary", type=Path, help="override the speech runtime executable"
+     )
+     parser.add_argument("--bundle", type=Path, help="compiled AKAS program bundle")
++    parser.add_argument(
++        "--prefill-chunk", type=int, help="select a compiled AKAS text prefill chunk"
++    )
+     parser.add_argument("--tensor-source", type=Path, help="snapshot the local Tensor source for AKAS")
+     parser.add_argument(
+         "--runtime-source",
+@@ -230,6 +233,10 @@ def main():
+         help="fail unless every canonical rate matches or beats the comparator",
+     )
+     args = parser.parse_args()
++    if args.prefill_chunk is not None and not (
++        args.runtime == "akas" and args.streaming and not args.decision
++    ):
++        parser.error("--prefill-chunk requires an AKAS streaming text run")
+     if (
+         args.seconds <= 0
+         or (args.repeats is not None and args.repeats < 1)
+@@ -476,6 +483,15 @@ def main():
+ 
+         config["bundle"] = str(args.bundle.resolve())
+         program = read_program(config["bundle"])
++        if native_text and max(b for b, _ in config["shapes"]) > program["max_requests"]:
++            parser.error("streaming burst exceeds the program's request capacity")
++        if args.prefill_chunk is not None:
++            if not any(
++                phase["phase"] == "prefill" and phase["chunk"] == args.prefill_chunk
++                for phase in program["phases"]
++            ):
++                parser.error("--prefill-chunk must match a compiled prefill phase")
++            config["prefill_chunk"] = args.prefill_chunk
+         if program["provider"] != args.provider:
+             parser.error("AKAS bundle provider does not match this run")
+         if args.provider == "cuda" and not matches_device(
+diff --git a/tools/baselines/akas.py b/tools/baselines/akas.py
+index 9aedf65e..233ce6b5 100644
+--- a/tools/baselines/akas.py
++++ b/tools/baselines/akas.py
+@@ -143,7 +143,7 @@ def run(config):
+     checkpoint = config["checkpoint"]
+     definition = symbol(discover(checkpoint))
+     prefill = [phase for phase in program["phases"] if phase["phase"] == "prefill"]
+-    chunk = max((phase["chunk"] for phase in prefill), default=1)
++    chunk = config.get("prefill_chunk", max((phase["chunk"] for phase in prefill), default=1))
+     group = max(
+         (phase["rows"] for phase in prefill if phase["chunk"] == chunk), default=1
+     )

@@ -1,0 +1,87 @@
+{
+  "metadata": {
+    "protocol": "sealkv-ragged-merge-fp64",
+    "program_sha256": "3612d06cb8878d9917e9af6c02151bda155f139b7c1a59bca0f8b9f6ca344821",
+    "checks": [
+      {
+        "rows": 1,
+        "splits": 64,
+        "partial": "64dadc06a98a193feb816adc9acf2007456b3b636d406712ae450129d077e07d",
+        "merge": "73fbddaeaf76488793a65a2366ecf7b126bcaafaebbd01d62c89fbe0adc2d4e4",
+        "total": 2048,
+        "max_abs": 0.0015282386516599633,
+        "rms": 0.00020894307301943643,
+        "mismatches": 0,
+        "masked_nonzero": 0
+      },
+      {
+        "rows": 2,
+        "splits": 64,
+        "partial": "ce1e64dbef6a68e7c1ff7694e3ba1c22cfbfa8752e0ea5ad8582e08b3c0c8e99",
+        "merge": "64e1ec733e73c903c3397f7c47ab8e1c7575d780b11b3c843ac49bf12d42145c",
+        "total": 4096,
+        "max_abs": 0.002197904677750828,
+        "rms": 0.0002897457362391206,
+        "mismatches": 0,
+        "masked_nonzero": 0
+      },
+      {
+        "rows": 4,
+        "splits": 64,
+        "partial": "191625e8277896f13704f813c1cf1a8cf2cd08fdb42652ede3e42167ba95857b",
+        "merge": "03bcb0bfe98dd312b51220333632730df2b8615c7ce228f80db902fbaad97579",
+        "total": 8192,
+        "max_abs": 0.002730484868524563,
+        "rms": 0.00024589025240394114,
+        "mismatches": 0,
+        "masked_nonzero": 0
+      },
+      {
+        "rows": 8,
+        "splits": 128,
+        "partial": "1b70f64d90c46c015f1eaf27b8d14ca9714c648b40e61db4b5af512d2c59d406",
+        "merge": "d267983a6bf8ba52f4b72b89a8235d22e7752e7e42341e9732426c4e705f4bd5",
+        "total": 16384,
+        "max_abs": 0.0018372814672251714,
+        "rms": 0.000181994971207238,
+        "mismatches": 0,
+        "masked_nonzero": 0
+      },
+      {
+        "rows": 16,
+        "splits": 128,
+        "partial": "920f88e900c18782a7692c85de3ec67a3eadc3fa09358a1bff71af31ff053f6e",
+        "merge": "d8c953bc96f1ba426327e827ee6b8066a310de5cf8dcea7bb43ca4615527952f",
+        "total": 32768,
+        "max_abs": 0.003053509927782194,
+        "rms": 0.0001896241640803285,
+        "mismatches": 0,
+        "masked_nonzero": 0
+      },
+      {
+        "rows": 32,
+        "splits": 128,
+        "partial": "a627f81454d6b6e295aac023dc2fc20f13cfddd77f1f9d17aca957b656d598bf",
+        "merge": "ae60b3e466ac20cb96947251d4df058dac6b1336b2bebeca8a8e966c2275f279",
+        "total": 65536,
+        "max_abs": 0.003159409900172383,
+        "rms": 0.00017744434816237224,
+        "mismatches": 0,
+        "masked_nonzero": 0
+      },
+      {
+        "rows": 64,
+        "splits": 128,
+        "partial": "5ec28915c1a2a07373a8f46d448f0ffebf5ba293fe0146b6c064e97a1cd493bd",
+        "merge": "ed3774be1754ef96a45464a806f31cf55b81aab5830d2aa80d3a3c7b42992156",
+        "total": 131072,
+        "max_abs": 0.005635607409705479,
+        "rms": 0.0001885934101466156,
+        "mismatches": 0,
+        "masked_nonzero": 0
+      }
+    ],
+    "device": "NVIDIA L40S"
+  },
+  "results": []
+}

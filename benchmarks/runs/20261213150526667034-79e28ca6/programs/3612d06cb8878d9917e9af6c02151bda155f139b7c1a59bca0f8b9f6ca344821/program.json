@@ -1,0 +1,816 @@
+{
+  "schema": "akas.program.v1",
+  "provider": "cuda",
+  "target": "sm_89",
+  "config": {
+    "width": 2048,
+    "ff": 11776,
+    "heads": 32,
+    "kv_heads": 8,
+    "layers": [
+      "conv",
+      "conv",
+      "attention",
+      "conv",
+      "conv",
+      "conv",
+      "attention",
+      "conv",
+      "conv",
+      "conv",
+      "attention",
+      "conv",
+      "conv",
+      "conv",
+      "attention",
+      "conv",
+      "conv",
+      "conv",
+      "attention",
+      "conv",
+      "conv",
+      "conv",
+      "attention",
+      "conv",
+      "conv",
+      "conv",
+      "attention",
+      "conv",
+      "conv",
+      "conv",
+      "attention",
+      "conv",
+      "conv",
+      "conv",
+      "attention",
+      "conv",
+      "conv",
+      "conv",
+      "attention",
+      "conv"
+    ],
+    "vocab": 128000,
+    "conv": 3,
+    "epsilon": 1e-05,
+    "theta": 10000000.0,
+    "max_context": 131072,
+    "experts": 64,
+    "top_k": 4,
+    "expert_width": 1536,
+    "dense_layers": 2,
+    "routing_scale": 1.0,
+    "normalize_routes": true
+  },
+  "max_requests": 64,
+  "max_context": 40960,
+  "phases": [
+    {
+      "phase": "decode",
+      "rows": 1,
+      "chunk": 1,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/decode-b1-t1.json",
+      "sha256": "f5c7ccfd72ce9bcd4a9b766c592338addefab7385e7de20dade6ca499c6aeabc",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 2,
+      "chunk": 1,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/decode-b2-t1.json",
+      "sha256": "390aa48dc5d6c9e4834e64d8348de2d63f7fd4119984a0e1c65112737605a6e6",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 4,
+      "chunk": 1,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/decode-b4-t1.json",
+      "sha256": "a114a35094ff2541dd56519a5278d6d6ba65860bcd3bcac0ceeacab142905fc3",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 8,
+      "chunk": 1,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/decode-b8-t1.json",
+      "sha256": "07a5fdce7ab01f942f1986eb7198f5008dd4a86eb8458c7113631aa34e6e1c0b",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "policy": {
+        "moe": {
+          "block_m": 32,
+          "fused_swiglu": true,
+          "max_block_m": 128,
+          "fused_quantize_minimum_rows": 9,
+          "intermediate_dtype": "bfloat16",
+          "activation_dtype": "bfloat16",
+          "packed": true,
+          "packed_minimum_rows": 2048
+        },
+        "linear": {
+          "stage_inputs": true,
+          "floating_matmul": true,
+          "partitions": 1,
+          "minimum_split_groups": null,
+          "minimum_rows": 9,
+          "columns": 128,
+          "block_m": 32,
+          "threads": 256,
+          "stages": 2,
+          "packed_copy": true
+        },
+        "normalization": {
+          "fused_residual": true,
+          "fused_staging": true
+        },
+        "convolution": {
+          "fused_staging": true
+        },
+        "attention": {
+          "decode_precision": "float16",
+          "minimum_split_groups": 65536,
+          "decoded_kv": true,
+          "splits": 128
+        }
+      },
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 16,
+      "chunk": 1,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/decode-b16-t1.json",
+      "sha256": "83943de41d16974a38df6a3a4b2c9f4c331da17c72e9a53ca26d1053043be242",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "policy": {
+        "moe": {
+          "block_m": 32,
+          "fused_swiglu": true,
+          "max_block_m": 128,
+          "fused_quantize_minimum_rows": 9,
+          "intermediate_dtype": "bfloat16",
+          "activation_dtype": "bfloat16",
+          "packed": true,
+          "packed_minimum_rows": 2048
+        },
+        "linear": {
+          "stage_inputs": true,
+          "floating_matmul": true,
+          "partitions": 1,
+          "minimum_split_groups": null,
+          "minimum_rows": 9,
+          "columns": 128,
+          "block_m": 32,
+          "threads": 256,
+          "stages": 2,
+          "packed_copy": true
+        },
+        "normalization": {
+          "fused_residual": true,
+          "fused_staging": true
+        },
+        "convolution": {
+          "fused_staging": true
+        },
+        "attention": {
+          "decode_precision": "float16",
+          "minimum_split_groups": 65536,
+          "decoded_kv": true,
+          "splits": 128
+        }
+      },
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 32,
+      "chunk": 1,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/decode-b32-t1.json",
+      "sha256": "ac74b8d7cdca99a39d197622db1c4df6a2202bba146de383047dfd9c1ff4711e",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "policy": {
+        "moe": {
+          "block_m": 32,
+          "fused_swiglu": true,
+          "max_block_m": 128,
+          "fused_quantize_minimum_rows": 9,
+          "intermediate_dtype": "bfloat16",
+          "activation_dtype": "bfloat16",
+          "packed": true,
+          "packed_minimum_rows": 2048
+        },
+        "linear": {
+          "stage_inputs": true,
+          "floating_matmul": true,
+          "partitions": 1,
+          "minimum_split_groups": null,
+          "minimum_rows": 9,
+          "columns": 128,
+          "block_m": 32,
+          "threads": 256,
+          "stages": 2,
+          "packed_copy": true
+        },
+        "normalization": {
+          "fused_residual": true,
+          "fused_staging": true
+        },
+        "convolution": {
+          "fused_staging": true
+        },
+        "attention": {
+          "decode_precision": "float16",
+          "minimum_split_groups": 65536,
+          "decoded_kv": true,
+          "splits": 128
+        }
+      },
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode",
+      "rows": 64,
+      "chunk": 1,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/decode-b64-t1.json",
+      "sha256": "d1aab3b2aafa715232b4077b77e572835eda90cea959ca1bccc5a838aa89f0fa",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "policy": {
+        "moe": {
+          "block_m": 32,
+          "fused_swiglu": true,
+          "max_block_m": 128,
+          "fused_quantize_minimum_rows": 9,
+          "intermediate_dtype": "bfloat16",
+          "activation_dtype": "bfloat16",
+          "packed": true,
+          "packed_minimum_rows": 2048
+        },
+        "linear": {
+          "stage_inputs": true,
+          "floating_matmul": true,
+          "partitions": 1,
+          "minimum_split_groups": null,
+          "minimum_rows": 9,
+          "columns": 128,
+          "block_m": 32,
+          "threads": 256,
+          "stages": 2,
+          "packed_copy": true
+        },
+        "normalization": {
+          "fused_residual": true,
+          "fused_staging": true
+        },
+        "convolution": {
+          "fused_staging": true
+        },
+        "attention": {
+          "decode_precision": "float16",
+          "minimum_split_groups": 65536,
+          "decoded_kv": true,
+          "splits": 128
+        }
+      },
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 256,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-b1-t256.json",
+      "sha256": "09edeef6124c89bf2a5e91d37a8c75b2a585d31bdd0024f3c5138a45c5c0d253",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 256,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-state-b1-t256.json",
+      "sha256": "a82d6261a4d9db439ca08a10b5af1a1d7fd97656169b22e4598558804d990388",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill_start",
+      "rows": 1,
+      "chunk": 256,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill_start-b1-t256.json",
+      "sha256": "b109b2dff30cebb6d4da490915ae9bc91156ee85e20e35a808097266b92459ed",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 512,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-b1-t512.json",
+      "sha256": "e20bd03d35c8e0f36916bb0c93db14b14cc2644934c00bdff0482d9695095ccc",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 512,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-state-b1-t512.json",
+      "sha256": "ebfda4a48da23975cec7ea3bf0b4d718c4a6e4afc00585d509dcd902b02fccf5",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill_start",
+      "rows": 1,
+      "chunk": 512,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill_start-b1-t512.json",
+      "sha256": "1ff20023bf80e68feeb205df2a02edc20575eaae75c0386e711495c9b46c7f49",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 1024,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-b1-t1024.json",
+      "sha256": "f26fddec9438053412c63ae4f7f064a4e06737a2a0327ed2d7c22053037f3f0a",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 1024,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-state-b1-t1024.json",
+      "sha256": "978a5eef395b04591349f80776332b7c48b39e1c5f03c4c17b026f4824c16879",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill_start",
+      "rows": 1,
+      "chunk": 1024,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill_start-b1-t1024.json",
+      "sha256": "97f349c683cfd579e56d7cfdce96ebaa1597124f67ac354dbb8de4de8728b9e6",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 2048,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-b1-t2048.json",
+      "sha256": "8f06f0a1058f76521d4ce1b225e9a8db171c92724e4b316ec23e5ebbaff2eab9",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 2048,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-state-b1-t2048.json",
+      "sha256": "3905013f75b7008de6ba7f3640062d4964600d99f568ed1a0fc5a21f87806ea0",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill_start",
+      "rows": 1,
+      "chunk": 2048,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill_start-b1-t2048.json",
+      "sha256": "ba39709e76396bddbf3d4f8c1bd2b498f9eb3bb9f02662993a457d684f8d98f8",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 4,
+      "chunk": 2048,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-b4-t2048.json",
+      "sha256": "f9a48a2f930d1ddaeeff7043a8550bdae506ecba3de7c5cb3ba4739c58184c39",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 4,
+      "chunk": 2048,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-state-b4-t2048.json",
+      "sha256": "6000a51b5fb346e61e95c0c181de3fc715fd2deeb9e1bf17f661d162af2ea603",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill_start",
+      "rows": 4,
+      "chunk": 2048,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill_start-b4-t2048.json",
+      "sha256": "e3bac1cf339eed1f04b6c04429092127a00f25650c2f017c1885ee9dc70a4e5f",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 8,
+      "chunk": 1024,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-b8-t1024.json",
+      "sha256": "987661664c906919dcd9ce154533509c0ad1cc55b189ba09dccae9516e1376f3",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 8,
+      "chunk": 1024,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-state-b8-t1024.json",
+      "sha256": "28fc1e10feb497579c7c34bf72f9d83dfc90cd76c44752786f022403abf317de",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill_start",
+      "rows": 8,
+      "chunk": 1024,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill_start-b8-t1024.json",
+      "sha256": "c7639a80e38b14540bdc84d029d859920cbc8d42ef52b9da7259600f27f6290e",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 16,
+      "chunk": 512,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-b16-t512.json",
+      "sha256": "b48cc7146af03a83d1f39330a259ea7bfd4502f9773248e95fa3eae01bc01909",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 16,
+      "chunk": 512,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-state-b16-t512.json",
+      "sha256": "851e582dd08e568d21a7f4a8d623bfcfd84c399d6931b23c172e3cce4012ed28",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill_start",
+      "rows": 16,
+      "chunk": 512,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill_start-b16-t512.json",
+      "sha256": "4b0633ca75be5aa352f09152a1da0d59bc9cf503bae57a9170ca612cb80a6287",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 32,
+      "chunk": 256,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-b32-t256.json",
+      "sha256": "ce25abbb8256d561f958ffb5b772a60c1f90e85a80d3fc04c2ae68feed8e297f",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 32,
+      "chunk": 256,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-state-b32-t256.json",
+      "sha256": "e9ef81ae0e4529148224db6e0266c85d9bd67cc962e7cb21e30cfa1603589910",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill_start",
+      "rows": 32,
+      "chunk": 256,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill_start-b32-t256.json",
+      "sha256": "9a3bff6e5811fbb9b63bf44a7acb8e82837da97be1344291155463a177221719",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 8192,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-b1-t8192.json",
+      "sha256": "05d361a6668d13ad6e4752d0fa919659ea8841805b8ffbea7f79a5dc912d9602",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 8192,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill-state-b1-t8192.json",
+      "sha256": "d3afcbf75c0349238b322375c277297b7715ad330b11515228d1f9edd3471386",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill_start",
+      "rows": 1,
+      "chunk": 8192,
+      "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/prefill_start-b1-t8192.json",
+      "sha256": "680f28210454506fbc444aeaf4ae5f39a6c803579cf3bc28dea4a9ea4d3fd547",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    }
+  ],
+  "reset": {
+    "path": "programs/48f80b04744d4b5c8693c514f75a7ddf/phases/reset.json",
+    "sha256": "bfee1007b6aeb63e45a2ce2c2630dea030bca6ce9f11b0b454c96750100b839b",
+    "mapping": "mapping"
+  },
+  "rounds": [],
+  "upload_options": {},
+  "model_options": {
+    "kv_dtype": "sealkv",
+    "optimized": true
+  },
+  "policy": {
+    "moe": {
+      "block_m": 32,
+      "fused_swiglu": true,
+      "max_block_m": 128,
+      "fused_quantize_minimum_rows": 9,
+      "intermediate_dtype": "bfloat16",
+      "activation_dtype": "bfloat16",
+      "packed": true,
+      "packed_minimum_rows": 2048
+    },
+    "linear": {
+      "stage_inputs": true,
+      "floating_matmul": true,
+      "partitions": 1,
+      "minimum_split_groups": null,
+      "minimum_rows": 9,
+      "columns": 128,
+      "block_m": 32,
+      "threads": 256,
+      "stages": 2,
+      "packed_copy": true
+    },
+    "normalization": {
+      "fused_residual": true,
+      "fused_staging": true
+    },
+    "convolution": {
+      "fused_staging": true
+    },
+    "attention": {
+      "decode_precision": "float16",
+      "minimum_split_groups": 2048,
+      "decoded_kv": true,
+      "splits": 64
+    }
+  },
+  "scratch_arena": true
+}
