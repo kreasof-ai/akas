@@ -1,0 +1,632 @@
+diff --git a/src/akas/cache/manager.py b/src/akas/cache/manager.py
+index 8fb7c5f8..ab3774d7 100644
+--- a/src/akas/cache/manager.py
++++ b/src/akas/cache/manager.py
+@@ -1007,6 +1007,7 @@ class CacheManager(CheckpointStore):
+             if destination is not None:
+                 request.offset = entry.position
+                 request.cached_tokens = entry.position
++                request.cache_tier = "gpu"
+                 entry.last_used = time.time()
+                 self._reuse(entry.key)
+                 self._hit(entry.key, "gpu")
+@@ -1064,6 +1065,8 @@ class CacheManager(CheckpointStore):
+             else:
+                 request.offset = checkpoint.position
+                 request.cached_tokens = checkpoint.position
++                request.cache_tier = tier
++                request.restored_bytes = checkpoint.nbytes
+                 request.cache_parent = checkpoint.key
+                 self._hit(checkpoint.key, tier, checkpoint.nbytes)
+                 if checkpoint.key.kind == "chunk":
+@@ -1103,6 +1106,15 @@ class CacheManager(CheckpointStore):
+             return False
+         return True
+ 
++    def residency(self):
++        """Current occupied checkpoint bytes, excluding scratch and active slots."""
++        return dict(
++            ram=self.ram.nbytes,
++            ssd=self.ssd.nbytes if self.ssd is not None else 0,
++            gpu=sum(entry.nbytes for entry in tuple(self.gpu.values())),
++            small_gpu=self.small_gpu.nbytes if self.small_gpu is not None else 0,
++        )
++
+     def _ensure_gpu_capacity(self, executor, nbytes):
+         while not self._gpu_capacity_available(nbytes):
+             if not self.gpu:
+diff --git a/src/akas/cli.py b/src/akas/cli.py
+index 617eb5ff..ed3dd066 100644
+--- a/src/akas/cli.py
++++ b/src/akas/cli.py
+@@ -111,6 +111,11 @@ def main():
+     _benchmark_arguments(
+         commands.add_parser("bench", help="native prefill/decode performance matrix")
+     )
++    prepare = commands.add_parser("cache-prepare", help="verify and tokenize frozen SWE-bench traces")
++    prepare.add_argument("--directory", type=Path, required=True)
++    prepare.add_argument("--tokenizer", type=Path, required=True)
++    prepare.add_argument("--output", type=Path, required=True)
++    prepare.set_defaults(run=_prepare_cache)
+     cache = commands.add_parser(
+         "cache-bench", help="cold, GPU-resident, RAM-restored and SSD-restored requests"
+     )
+@@ -118,6 +123,11 @@ def main():
+     cache.add_argument("--checkpoint", required=True, type=Path)
+     cache.add_argument("--bundle", required=True, type=Path)
+     cache.add_argument("--workload", type=Path)
++    cache.add_argument("--trace", type=Path, help="prepared SWE-bench JSONL")
++    cache.add_argument("--users", type=int, choices=(1, 4, 32, 128))
++    cache.add_argument("--smoke", action="store_true", help="first four turns per user, 1 or 4 users")
++    cache.add_argument("--trace-gaps", action="store_true", help="honor recorded inter-turn delays")
++    cache.add_argument("--cache-options", type=_settings, default={}, help="trace CacheConfig options as JSON")
+     cache.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
+     cache.add_argument("--device", type=int, default=0)
+     cache.add_argument("--config", type=_settings, default={})
+@@ -473,6 +483,15 @@ def _benchmark(args):
+             recorder.update(report, final=True, status=outcome)
+ 
+ 
++def _prepare_cache(args):
++    from akas.benchmarking.workload import load
++    from akas.benchmarking.traces import prepare
++
++    workload = load("cache-swebench-v1")
++    prepare(args.directory, args.tokenizer, workload, args.output)
++    print(workload["trace_sha256"], args.output)
++
++
+ def _cache_run(args, measure, description):
+     from akas.benchmarking.cache import record
+     from akas.benchmarking.history import Recorder
+@@ -505,13 +524,22 @@ def _cache_run(args, measure, description):
+                 status="interrupted" if isinstance(error, KeyboardInterrupt) else "failed",
+             )
+         raise
+-    print(json.dumps(results, indent=2, sort_keys=True))
++    print(json.dumps(metadata.get("summary", results), indent=2, sort_keys=True))
+     if recorder is not None and recorder.record["status"] != "passed":
+         raise RuntimeError(f"cache benchmark {recorder.id} did not pass")
+ 
+ 
+ def _cache_benchmark(args):
+-    _cache_run(args, _measure_tiers, "automatic prefix cache tier comparison")
++    if args.trace is not None or args.users is not None or args.smoke or args.trace_gaps or args.cache_options:
++        from akas.benchmarking.agentic import measure
++        from akas.benchmarking.workload import load
++
++        workload = load("cache-swebench-v1")
++        if args.workload is not None and load(args.workload) != workload:
++            raise ValueError("trace replay requires the frozen cache-swebench-v1 workload")
++        _cache_run(args, partial(measure, workload=workload), "SWE-bench cache trace replay")
++    else:
++        _cache_run(args, _measure_tiers, "automatic prefix cache tier comparison")
+ 
+ 
+ def _measure_tiers(args):
+diff --git a/src/akas/engine.py b/src/akas/engine.py
+index fc75a89b..f4d92310 100644
+--- a/src/akas/engine.py
++++ b/src/akas/engine.py
+@@ -105,7 +105,7 @@ class Engine:
+             return
+         self.cache.finish_request(request, cancelled=cancelled)
+ 
+-    def submit(self, prompt, *, max_tokens):
++    def submit(self, prompt, *, max_tokens, stop_token_ids=()):
+         prompt = list(prompt)
+         if not prompt or any(
+             type(token) is not int or token < 0 or token >= self.model.config.vocab
+@@ -116,7 +116,12 @@ class Engine:
+             raise ValueError("max_tokens must be positive")
+         if len(prompt) + max_tokens > self.model.context:
+             raise ValueError("generation exceeds context capacity")
+-        request = Request(prompt, max_tokens)
++        stops = tuple(stop_token_ids)
++        if any(
++            type(t) is not int or not 0 <= t < self.model.config.vocab for t in stops
++        ):
++            raise ValueError("invalid stop token IDs")
++        request = Request(prompt, max_tokens, stop_token_ids=stops)
+         self.scheduler.submit(request)
+         return request
+ 
+diff --git a/src/akas/requests.py b/src/akas/requests.py
+index 2ee4d544..ef77d5db 100644
+--- a/src/akas/requests.py
++++ b/src/akas/requests.py
+@@ -23,6 +23,10 @@ class Request:
+     cache_interval: int | None = field(default=None, compare=False)
+     cache_next_boundary: int = field(default=0, compare=False)
+     submitted_at: float = field(default_factory=time.perf_counter, compare=False)
++    dequeued_at: float | None = field(default=None, compare=False)
+     admitted_at: float | None = field(default=None, compare=False)
+     first_token_at: float | None = field(default=None, compare=False)
+     finished_at: float | None = field(default=None, compare=False)
++    stop_token_ids: tuple[int, ...] = field(default=(), compare=False)
++    cache_tier: str | None = field(default=None, compare=False)
++    restored_bytes: int = field(default=0, compare=False)
+diff --git a/src/akas/scheduling/scheduler.py b/src/akas/scheduling/scheduler.py
+index 6014efd4..e521b688 100644
+--- a/src/akas/scheduling/scheduler.py
++++ b/src/akas/scheduling/scheduler.py
+@@ -78,18 +78,21 @@ class Scheduler:
+             raise RuntimeError("scheduler stopped")
+         self.incoming.put(request)
+ 
+-    def _finish(self, request, *, cancelled=False):
++    def _finish(self, request, *, cancelled=False, discard_state=False):
+         if request.slot is not None:
+             if self.lifecycle is None:
+                 self.engine.release(request.slot)
+             else:
+-                self.lifecycle.finish_request(request, cancelled=cancelled)
++                self.lifecycle.finish_request(
++                    request, cancelled=cancelled or discard_state
++                )
+             request.slot = None
+         if request.finished_at is None:
+             request.finished_at = time.perf_counter()
+         self.stats["cancelled" if cancelled else "completed"] += 1
+ 
+     def _admit(self, request):
++        request.dequeued_at = time.perf_counter()
+         if self.lifecycle is None:
+             request.slot = self.engine.admit()
+             request.offset = 0
+@@ -115,12 +118,21 @@ class Scheduler:
+         for request, tokens in zip(requests, sequences):
+             if not tokens or len(tokens) > request.limit - len(request.output):
+                 raise ValueError("invalid generated token count")
++            stopped = False
++            overrun = False
++            if request.stop_token_ids:
++                for end, token in enumerate(tokens, 1):
++                    if token in request.stop_token_ids:
++                        stopped = True
++                        overrun = end < len(tokens)
++                        tokens = tokens[:end]
++                        break
+             request.output.extend(tokens)
+             self.stats["tokens"] += len(tokens)
+             now = time.perf_counter()
+             if request.first_token_at is None:
+                 request.first_token_at = now
+-            finished = len(request.output) >= request.limit
++            finished = stopped or len(request.output) >= request.limit
+             if finished:
+                 request.finished_at = now
+             # Publish the first token immediately. Later chunks amortize HTTP
+@@ -139,8 +151,12 @@ class Scheduler:
+                                 prompt_tokens=len(request.prompt),
+                                 completion_tokens=len(request.output),
+                                 cached_tokens=request.cached_tokens,
++                                cache_tier=request.cache_tier,
++                                restored_bytes=request.restored_bytes,
+                                 finish_reason=(
+-                                    dict(type="length", length=request.limit)
++                                    dict(type="stop", matched=tokens[-1])
++                                    if stopped
++                                    else dict(type="length", length=request.limit)
+                                     if finished
+                                     else None
+                                 ),
+@@ -150,7 +166,9 @@ class Scheduler:
+                 )
+                 request.published = len(request.output)
+             if finished:
+-                self._finish(request)
++                # A speculative batch may have advanced past the stop. Never
++                # publish that state under the shorter visible token history.
++                self._finish(request, discard_state=overrun)
+             else:
+                 continuing.append(request)
+         if events:
+diff --git a/src/akas/serving/http.py b/src/akas/serving/http.py
+index fff76485..5ad2dcbc 100644
+--- a/src/akas/serving/http.py
++++ b/src/akas/serving/http.py
+@@ -2,11 +2,13 @@
+ 
+ import asyncio
+ from dataclasses import dataclass, field
++from contextlib import contextmanager
+ import json
+ from threading import Event, Thread
+ from typing import Callable
+ 
+ from akas.engine import Engine
++from akas.serving.completions import Completion, chat_tokens, prompt_ids
+ 
+ 
+ @dataclass
+@@ -20,6 +22,69 @@ class Service:
+     engine: Engine
+     encode: Callable[[str], list[int]] | None = None
+     metadata: dict = field(default_factory=dict)
++    decode: Callable[[list[int]], str] | None = None
++    chat: Callable[[list[dict]], list[int]] | None = None
++    eos: int | None = None
++
++    def __post_init__(self):
++        model = getattr(self.engine.model, "target", self.engine.model)
++        tokenizer = getattr(getattr(model, "checkpoint", None), "tokenizer", None)
++        if tokenizer is not None:
++            if self.encode is None:
++                self.encode = lambda text: tokenizer.encode(text, add_bos=False)
++            if self.decode is None:
++                self.decode = lambda ids: tokenizer.decode(ids, skip_special=True)
++            if self.chat is None and getattr(tokenizer, "generation_prefix", None):
++                self.chat = lambda messages: chat_tokens(tokenizer, messages)
++            if self.eos is None:
++                self.eos = getattr(tokenizer, "eos", None)
++
++    @property
++    def model_id(self):
++        return self.metadata.get("model") or "akas"
++
++
++@contextmanager
++def service(
++    *,
++    definition,
++    checkpoint,
++    bundle,
++    provider="cuda",
++    device=0,
++    config=None,
++    scheduler=None,
++    cache=None,
++    model_id=None,
++):
++    """Open a compiled token program on the server's owner thread."""
++    from importlib import import_module
++    import tensor
++    from akas.config import EngineConfig
++
++    if isinstance(definition, str):
++        module, name = definition.split(":")
++        definition = getattr(import_module(module), name)
++    with tensor.Device(device, provider=provider) as gpu:
++        with Engine.from_checkpoint(
++            definition,
++            checkpoint,
++            bundle,
++            gpu,
++            config=EngineConfig(**(scheduler or {})),
++            cache=cache,
++            **(config or {}),
++        ) as engine:
++            yield Service(
++                engine,
++                metadata=dict(
++                    model=model_id or definition.__name__,
++                    provider=provider,
++                    kv_dtype=engine.model.program.get("model_options", {}).get(
++                        "kv_dtype"
++                    ),
++                ),
++            )
+ 
+ 
+ class _Worker:
+@@ -103,7 +168,7 @@ def create_app(factory):
+ 
+     Model resources are created, run and closed on one worker thread. HTTP
+     handlers only enqueue requests and consume events on the asyncio loop.
+-    Generation is greedy and length bounded; callers explicitly ignore EOS.
++    Generation is greedy and length bounded, with optional EOS termination.
+     """
+     from aiohttp import web
+ 
+@@ -136,6 +201,7 @@ def create_app(factory):
+         service = available()
+         engine = service.engine
+         model = engine.model
++        cache = engine.cache
+         return web.json_response(
+             {
+                 **service.metadata,
+@@ -148,6 +214,9 @@ def create_app(factory):
+                 "cache_stats": (
+                     engine.cache.stats if engine.cache is not None else None
+                 ),
++                "cache_bytes": cache.residency()
++                if hasattr(cache, "residency")
++                else None,
+                 "speculation_stats": getattr(model, "stats", None),
+             }
+         )
+@@ -157,30 +226,127 @@ def create_app(factory):
+         if service.encode is None:
+             raise web.HTTPNotImplemented(text="this service accepts token IDs only")
+         data = await payload(request)
+-        if not isinstance(data.get("prompt"), str):
+-            raise web.HTTPBadRequest(text="prompt must be a string")
+-        return web.json_response(dict(tokens=service.encode(data["prompt"])))
++        try:
++            tokens = prompt_ids(service, data, "messages" in data)
++        except ValueError as error:
++            raise web.HTTPBadRequest(text=str(error))
++        return web.json_response(dict(tokens=tokens))
+ 
+-    async def generate(request):
++    async def detokenize(request):
+         service = available()
+-        data = await payload(request)
+-        sampling = data.get("sampling_params", {})
+-        if (
+-            not isinstance(sampling, dict)
+-            or sampling.get("temperature", 0) != 0
+-            or sampling.get("ignore_eos") is not True
++        if service.decode is None:
++            raise web.HTTPNotImplemented(text="text decoding unavailable")
++        ids = (await payload(request)).get("tokens")
++        if not isinstance(ids, list) or any(
++            type(i) is not int or not 0 <= i < service.engine.model.config.vocab
++            for i in ids
+         ):
+-            raise web.HTTPBadRequest(
+-                text="requires greedy generation with ignore_eos=true"
++            raise web.HTTPBadRequest(text="invalid token IDs")
++        return web.json_response(dict(prompt=service.decode(ids)))
++
++    async def models(request):
++        service = available()
++        model = dict(
++            id=service.model_id,
++            object="model",
++            created=0,
++            owned_by="akas",
++            max_model_len=service.engine.model.context,
++        )
++        return web.json_response(dict(object="list", data=[model]))
++
++    async def metrics(request):
++        engine = available().engine
++        counters = {
++            f"scheduler_{k}": v
++            for k, v in engine.scheduler.stats.items()
++            if type(v) is int
++        }
++        if engine.cache is not None:
++            counters.update(
++                {
++                    f"cache_{k}": v
++                    for k, v in engine.cache.stats.items()
++                    if type(v) is int
++                }
+             )
+-        if not isinstance(data.get("input_ids"), list):
+-            raise web.HTTPBadRequest(text="input_ids must be a list of token IDs")
++            if hasattr(engine.cache, "residency"):
++                counters.update(
++                    {f"cache_{k}_bytes": v for k, v in engine.cache.residency().items()}
++                )
++        return web.Response(
++            text="".join(f"akas_{k} {v}\n" for k, v in counters.items())
++        )
++
++    def invalid(message, status=400):
++        return web.json_response(
++            dict(
++                error=dict(
++                    message=str(message),
++                    type="invalid_request_error",
++                    param=None,
++                    code=status,
++                )
++            ),
++            status=status,
++        )
++
++    async def generate(request):
++        service = available()
++        native = request.path == "/generate"
++        chat = request.path == "/v1/chat/completions"
+         try:
+-            item = service.engine.submit(
+-                data.get("input_ids"), max_tokens=sampling.get("max_new_tokens", 256)
+-            )
++            data = await payload(request)
++            if native:
++                sampling = data.get("sampling_params", {})
++                if (
++                    not isinstance(sampling, dict)
++                    or set(sampling)
++                    - {
++                        "max_new_tokens",
++                        "temperature",
++                        "ignore_eos",
++                        "stop_token_ids",
++                        "top_p",
++                        "n",
++                    }
++                    or sampling.get("temperature", 0) != 0
++                    or sampling.get("top_p", 1) != 1
++                    or sampling.get("n", 1) != 1
++                ):
++                    raise ValueError("requires greedy generation")
++                if ("text" in data) == ("input_ids" in data):
++                    raise ValueError("provide either text or input_ids")
++                prompt = data.get("input_ids")
++                if "text" in data:
++                    if not isinstance(data["text"], str):
++                        raise ValueError("text must be a string")
++                    prompt = prompt_ids(service, {"prompt": data["text"]}, False)
++                if not isinstance(prompt, list):
++                    raise ValueError("input_ids must be a list")
++                stream = data.get("stream", True)
++                limit = sampling.get("max_new_tokens", 256)
++            else:
++                if data.get("model", service.model_id) != service.model_id:
++                    return invalid("unknown model", 404)
++                completion = Completion(service, data, chat=chat)
++                prompt = prompt_ids(service, data, chat)
++                limit, stream, sampling = completion.limit, completion.stream, data
++            ignore = sampling.get("ignore_eos", False)
++            if type(ignore) is not bool or type(stream) is not bool:
++                raise ValueError("stream and ignore_eos must be boolean")
++            if not ignore and service.eos is None and native:
++                raise ValueError("requires ignore_eos=true without an EOS token")
++            stops = sampling.get("stop_token_ids", [])
++            if not isinstance(stops, list):
++                raise ValueError("stop_token_ids must be a list")
++            if not ignore and service.eos is not None:
++                stops = [*stops, service.eos]
++            item = service.engine.submit(prompt, max_tokens=limit, stop_token_ids=stops)
++        except web.HTTPBadRequest as error:
++            return invalid(error.text)
+         except (ValueError, TypeError) as error:
+-            raise web.HTTPBadRequest(text=str(error))
++            return invalid(error)
+         except RuntimeError as error:
+             raise web.HTTPServiceUnavailable(text=str(error))
+         worker.track(item)
+@@ -188,17 +354,43 @@ def create_app(factory):
+             headers={"Content-Type": "text/event-stream", "Cache-Control": "no-cache"}
+         )
+         try:
+-            await response.prepare(request)
++            if stream:
++                await response.prepare(request)
+             while True:
+                 event = await item.channel.get()
+-                await response.write(
+-                    (
+-                        "data: " + json.dumps(event, separators=(",", ":")) + "\n\n"
+-                    ).encode()
+-                )
+-                if event.get("error") or event.get("meta_info", {}).get(
++                done = event.get("error") or event.get("meta_info", {}).get(
+                     "finish_reason"
+-                ):
++                )
++                if not stream and not done:
++                    continue
++                if event.get("error"):
++                    if not stream:
++                        return invalid(event["error"], 500)
++                    bodies = [event]
++                elif native:
++                    event["meta_info"]["queue_seconds"] = (
++                        item.dequeued_at - item.submitted_at
++                    )
++                    event["meta_info"]["admission_seconds"] = (
++                        item.admitted_at - item.dequeued_at
++                    )
++                    if service.decode is not None and data.get("return_text", True):
++                        ids = event["output_ids"]
++                        event["text"] = service.decode(
++                            ids[:-1] if done and done["type"] == "stop" else ids
++                        )
++                    bodies = [event]
++                else:
++                    bodies = completion.response(event)
++                if not stream:
++                    return web.json_response(bodies[0])
++                for body in bodies:
++                    await response.write(
++                        (
++                            "data: " + json.dumps(body, separators=(",", ":")) + "\n\n"
++                        ).encode()
++                    )
++                if done:
+                     break
+             await response.write(b"data: [DONE]\n\n")
+             await response.write_eof()
+@@ -208,6 +400,12 @@ def create_app(factory):
+ 
+     app.router.add_get("/health", health)
+     app.router.add_get("/server_info", info)
++    app.router.add_get("/get_server_info", info)
++    app.router.add_get("/metrics", metrics)
++    app.router.add_get("/v1/models", models)
+     app.router.add_post("/tokenize", tokenize)
++    app.router.add_post("/detokenize", detokenize)
+     app.router.add_post("/generate", generate)
++    app.router.add_post("/v1/completions", generate)
++    app.router.add_post("/v1/chat/completions", generate)
+     return app
+diff --git a/tests/test_serving.py b/tests/test_serving.py
+index 8b53506c..63d3b9e1 100644
+--- a/tests/test_serving.py
++++ b/tests/test_serving.py
+@@ -258,3 +258,77 @@ def test_speculative_adapter_exposes_target_limits_for_engine_submission(monkeyp
+         with pytest.raises(ValueError, match="token IDs"):
+             engine.submit([73], max_tokens=1)
+     assert closed == ["draft", "target"]
++
++
++def test_completion_protocols_eos_usage_and_incremental_text():
++    @contextmanager
++    def text_service():
++        with Engine(Independent(19)) as engine:
++            yield Service(
++                engine,
++                encode=lambda text: [len(text)],
++                decode=lambda ids: "".join(chr(96 + i) for i in ids),
++                chat=lambda messages: [1, len(messages[-1]["content"])],
++                eos=7,
++            )
++
++    async def check():
++        async with TestClient(TestServer(create_app(text_service))) as client:
++            models = await (await client.get("/v1/models")).json()
++            model = models["data"][0]["id"]
++            messages = [dict(role="user", content="hi")]
++            tokens = await (
++                await client.post("/tokenize", json=dict(messages=messages))
++            ).json()
++            assert tokens["tokens"] == [1, 2]
++            assert (await (await client.post("/detokenize", json=tokens)).json())[
++                "prompt"
++            ] == "ab"
++            data = dict(model=model, prompt="hi", max_tokens=9)
++            reply = await (await client.post("/v1/completions", json=data)).json()
++            assert reply["choices"][0]["text"] == "cdef"
++            assert reply["choices"][0]["finish_reason"] == "stop"
++            assert reply["usage"]["total_tokens"] == 6
++            chat = dict(model=model, messages=messages, max_completion_tokens=9)
++            url = "/v1/chat/completions"
++            reply = await (await client.post(url, json=chat)).json()
++            assert reply["choices"][0]["message"] == dict(
++                role="assistant", content="cdef"
++            )
++            chunks = await events(
++                await client.post(
++                    url,
++                    json=dict(
++                        chat, stream=True, stream_options=dict(include_usage=True)
++                    ),
++                )
++            )
++            assert len({c["id"] for c in chunks}) == 1
++            assert chunks[-1]["choices"] == [] and chunks[-1]["usage"] == reply["usage"]
++            assert chunks[-1]["usage"]["prompt_tokens_details"]["cached_tokens"] == 0
++            assert (
++                "".join(c["choices"][0]["delta"]["content"] for c in chunks[:-1])
++                == "cdef"
++            )
++            assert chunks[-2]["choices"][0]["finish_reason"] == "stop"
++            assert (
++                await client.post(url, json=dict(chat, model="other"))
++            ).status == 404
++            assert (
++                await client.post(url, json=dict(chat, temperature=1))
++            ).status == 400
++            native = await client.post(
++                "/generate",
++                json=dict(
++                    text="hi",
++                    stream=False,
++                    sampling_params=dict(max_new_tokens=6, ignore_eos=True),
++                ),
++            )
++            assert (await native.json())["text"] == "cdefgh"
++            assert (
++                "akas_scheduler_completed 4\n"
++                in await (await client.get("/metrics")).text()
++            )
++
++    asyncio.run(check())
