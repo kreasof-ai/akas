@@ -264,8 +264,12 @@ IMPLEMENTATIONS = (
         "attention_partial",
         "akas.quantization.kv.sealkv.cuda",
         "reference",
-        priority=50,
-        accepts=lambda p: p.get("kv_dtype") == NAME,
+        # Start with FP32 accumulation. Reduced-precision MMA must pass the
+        # full-context oracle before it can replace this baseline.
+        priority=70,
+        accepts=lambda p: (
+            p.get("kv_dtype") == NAME and p["h"] // p["kh"] in (1, 2, 4, 8)
+        ),
         factory="attention_partial",
         name="akas.quantization.kv.sealkv.attention_partial",
     ),
@@ -275,8 +279,10 @@ IMPLEMENTATIONS = (
         "reference",
         priority=60,
         defaults=(("key_rows", 64), ("stages", 2)),
-        space=(("key_rows", (64, 128)), ("stages", (1, 2))),
-        reference_keys=("key_rows",),
+        # Decode uses a serial tile loop. Keep the legacy stages axis readable
+        # for archived profiles, but don't search identical stage variants.
+        # The independent oracle uses fixed 32-key blocks for both tile sizes.
+        space=(("key_rows", (64, 128)), ("stages", (2,))),
         accepts=lambda p: p.get("kv_dtype") == NAME,
         factory="attention_mma",
         name="akas.quantization.kv.sealkv.attention_mma",

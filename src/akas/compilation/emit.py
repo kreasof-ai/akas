@@ -13,6 +13,8 @@ from akas.benchmarking.provenance import digest as checksum
 
 def needs_build(source, destination, text, target, *, provider="cuda"):
     """Reuse only matching sources, provider, target and compiler implementation."""
+    import hashlib
+
     from tensor.artifacts.format import read_artifact
 
     if not source.is_file() or not destination.is_file() or source.read_text() != text:
@@ -21,6 +23,8 @@ def needs_build(source, destination, text, target, *, provider="cuda"):
         manifest, _ = read_artifact(destination)
         return (
             manifest["target"] != target
+            or manifest.get("source_sha256")
+            != hashlib.sha256(text.encode()).hexdigest()
             or manifest.get("provider", "cuda") != provider
             or any(
                 manifest.get("compiler", {}).get(key) != value
@@ -79,6 +83,9 @@ def compile_kernel(
     artifact.parent.mkdir(parents=True, exist_ok=True)
     if needs_build(source, artifact, text, target, provider=provider):
         artifact.unlink(missing_ok=True)
+        # Seeded caches can share inodes with another build. Replacing a
+        # specialization must never rewrite its predecessor's source.
+        source.unlink(missing_ok=True)
         source.write_text(text)
         search_pool = out / "search-kernels"
         search_pool.mkdir(parents=True, exist_ok=True)
@@ -97,8 +104,10 @@ def compile_kernel(
                 provider=provider,
                 cache_dir=out / "compiler-cache",
             )
-            pooled_source.write_text(text)
             if pooled_artifact.resolve() != artifact.resolve():
+                pooled_source.unlink(missing_ok=True)
+                pooled_source.write_text(text)
+                pooled_artifact.unlink(missing_ok=True)
                 shutil.copyfile(artifact, pooled_artifact)
     record = dict(
         kind=kernel.kind, parameters=kernel.parameters, sha256=checksum(artifact)

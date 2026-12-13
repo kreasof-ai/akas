@@ -89,8 +89,13 @@ def export_kernel(module, factory, *arguments, dependencies=()):
 
 def compiler_identity(provider):
     if provider == "cuda":
+        from tensor.compiler.cuda.prelower import lowering_identity
+
         path = Path(find_spec("tensor.compiler.cuda.lowering").origin)
-        result = {"lowering_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        result = {
+            "lowering_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "prelowering_sha256": lowering_identity(),
+        }
         for module, key in (
             ("tensor.compiler.frontend.signature", "signature_sha256"),
             ("tensor.compiler.cuda.tensor_map", "tensor_map_sha256"),

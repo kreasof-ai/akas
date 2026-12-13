@@ -265,7 +265,7 @@ def compiler(monkeypatch):
     version = ["compiler-v1"]
     monkeypatch.setattr(
         pipeline,
-        "_compiler_identity",
+        "compiler_identity",
         lambda provider: dict(lowering_sha256=version[0]),
     )
     monkeypatch.setattr(
@@ -281,6 +281,7 @@ def compiler(monkeypatch):
                     target=options["target"],
                     provider=options["provider"],
                     compiler=dict(lowering_sha256=version[0]),
+                    source_sha256=checksum(source),
                     source=Path(source).read_text(),
                 )
             )
@@ -342,6 +343,28 @@ def test_common_build_cache_checks_source_target_provider_and_compiler(
     (tmp_path / "first.tbin").write_text("broken artifact")
     build(declaration, tmp_path)
     assert len(calls) == 10
+
+
+def test_rebuild_does_not_overwrite_seeded_artifacts(tmp_path, compiler):
+    from akas.compilation.cache import seed
+
+    calls, version = compiler
+    prior, out = tmp_path / "prior", tmp_path / "out"
+    build(bundle(), prior)
+    original = {p.name: p.read_bytes() for p in (prior / "search-kernels").iterdir()}
+    seed(out, [prior])
+    version[0] = "new compiler"
+    build(bundle(), out)
+    assert len(calls) == 4
+    assert {p.name: p.read_bytes() for p in (prior / "search-kernels").iterdir()} == original
+
+
+def test_corrupted_source_pair_does_not_authorize_another_kernel(tmp_path, compiler):
+    build(bundle(), tmp_path)
+    other = (tmp_path / "second.tbin").read_bytes()
+    (tmp_path / "first.tbin").write_bytes(other)
+    build(bundle(), tmp_path)
+    assert json.loads((tmp_path / "first.tbin").read_text())["source"] == "source one"
 
 
 def test_failed_build_never_publishes_complete_manifest(
@@ -442,8 +465,7 @@ def test_dependency_scans_reuse_unchanged_content_and_follow_edits(
     import ast
     import importlib.util
     from types import SimpleNamespace
-    from akas.compilation.source import dependency_closure
-    from akas.compilation.emit import _source_imports
+    from akas.compilation.source import _source_imports, dependency_closure
 
     paths = {name: tmp_path / (name + ".py") for name in ("a", "b", "c")}
     paths["a"].write_text("import akas.scan_b\n")

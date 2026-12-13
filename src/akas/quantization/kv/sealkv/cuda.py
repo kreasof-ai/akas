@@ -60,12 +60,20 @@ def attention_staged(spec, schedule):
     return _kernel.attention_staged(spec, schedule)
 
 
+def _split_bounds(kernel):
+    # Inlining split * ceildiv(length, splits) into every compressed-cache
+    # access makes TileLang repeatedly prove the same non-affine inequalities.
+    from tensor.compiler.frontend.bindings import materialize_indices
+
+    return materialize_indices(kernel, ("length", "span", "begin", "end", "tiles"))
+
+
 def attention_partial(spec, schedule):
-    return _kernel.attention_partial(spec, schedule)
+    return _split_bounds(_kernel.attention_partial(spec, schedule))
 
 
 def attention_mma(spec, schedule):
-    return _kernel.attention_mma(spec, schedule)
+    return _split_bounds(_kernel.attention_mma(spec, schedule))
 
 
 AVAILABLE = "cuda" in dict(FORMAT.providers)

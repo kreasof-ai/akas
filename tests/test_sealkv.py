@@ -77,6 +77,64 @@ def test_sealkv_long_context_storage_is_not_limited_to_small_strides():
     storage = get("sealkv").storage(shape, provider="cuda")
     assert storage.values.shape == (1, 8, 130688, 32)
     assert storage.metadata[0].shape == (1, 8, 906808)
+
+
+def test_decode_search_uses_fp32_baseline_and_accepts_archived_mma_stages():
+    from akas.kernels.definition import definition
+
+    spec = dict(
+        kind="attention_partial",
+        contract="reference",
+        phase="decode",
+        parameters=dict(r=4, h=32, kh=8, kv_dtype="sealkv", d=64, capacity=40960),
+    )
+    assert definition(spec)[0].factory == "attention_partial"
+    mma, schedule = definition(
+        spec, dict(implementation="akas.quantization.kv.sealkv.attention_mma", stages=1)
+    )
+    assert schedule == {"stages": 1}
+    assert dict(mma.space)["stages"] == (2,)
+
+
+def test_split_oracle_matches_dense_attention_at_sealed_and_ring_boundaries():
+    from akas.quantization.kv.sealkv.validation import decode_cache
+
+    capacity, splits = 533, 7
+    p = dict(r=2, kh=2, h=4, d=64, capacity=capacity, splits=splits)
+    storage = get("sealkv").storage((2, 2, capacity, 64), provider="cuda")
+    signature = [
+        dict(name=name, shape=shape, dtype=dtype)
+        for name, shape, dtype in [
+            ("q", (2, 256), "float32"),
+            ("kc", storage.values.shape, "uint8"),
+            ("vc", storage.values.shape, "uint8"),
+            ("ks", storage.metadata[0].shape, "uint8"),
+            ("vs", storage.metadata[0].shape, "uint8"),
+            ("out", (2 * 4 * splits * 66,), "float32"),
+            ("positions", (2,), "int32"),
+            ("enabled", (2,), "int32"),
+        ]
+    ]
+    case = canonical_validation("attention_partial", p, signature)
+    x = case.arguments
+    parts = case.expected["out"].reshape(2, 4, splits, 66)
+    assert np.isneginf(parts[1, :, :, 64]).all()
+    np.testing.assert_array_equal(parts[1, :, :, :64], 0)
+    np.testing.assert_array_equal(parts[1, :, :, 65], 0)
+    keys, values = [
+        decode_cache(x[name + "c"], x[name + "s"], capacity)[0].repeat(2, axis=0)
+        for name in ("k", "v")
+    ]
+    scores = np.einsum("hd,htd->ht", x["q"][0].reshape(4, 64).astype(float), keys) / 8
+    stride = (capacity + splits - 1) // splits
+    for i in range(splits):
+        tile = slice(i * stride, (i + 1) * stride)
+        peak = scores[:, tile].max(axis=1)
+        weights = np.exp(scores[:, tile] - peak[:, None])
+        expected = np.einsum("ht,htd->hd", weights, values[:, tile])
+        np.testing.assert_allclose(parts[0, :, i, :64], expected, atol=1e-6)
+        np.testing.assert_allclose(parts[0, :, i, 64], peak, atol=1e-6)
+        np.testing.assert_allclose(parts[0, :, i, 65], weights.sum(axis=1), atol=1e-5)
     assert storage.metadata[0].dtype == "uint8"
 
 

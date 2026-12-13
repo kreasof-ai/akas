@@ -65,6 +65,12 @@ the search algorithm and backend compilation. A candidate must preserve numerica
 results, immutable inputs, state and buffer layouts before its timing can count.
 Source import scans reuse unchanged content; edits and newly discovered codec
 files still update the dependency closure and generated source identity.
+For incremental builds, pass `reuse_from` with earlier program directories.
+Tensor can reuse the CUDA lowering and image when different source fingerprints
+produce identical frontend and prepared IR under the same compiler, target,
+headers, ABI and domain. The new artifact still records its own source hash.
+Operation qualification is cached separately, so a binary hit alone never
+qualifies a schedule. Keep the compiler cache alongside the search artifacts.
 Qualification is scoped to the compiled workload; it does not imply peak performance
 at every other shape.
 Candidate timing binds arguments once and replays a prepared execution plan,

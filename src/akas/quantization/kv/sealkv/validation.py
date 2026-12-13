@@ -175,14 +175,12 @@ def decode_slot(values, metadata, slot, capacity, depth=64, end=None):
 def decode_cache(values, metadata, capacity, depth=64, end=None):
     slots, heads = values.shape[:2]
     end = capacity if end is None else min(end, capacity)
-    result = np.zeros((slots, heads, end, depth), dtype=np.float32)
+    result = np.empty((slots, heads, end, depth), dtype=np.float32)
     for slot in range(slots):
         for head in range(heads):
-            for position in range(end):
-                for channel in range(depth):
-                    result[slot, head, position, channel] = decode_value(
-                        values, metadata, slot, head, position, channel, capacity, depth
-                    )
+            result[slot, head] = decode_plane(
+                values, metadata, slot, head, capacity, depth, end
+            )
     return result
 
 
@@ -467,57 +465,40 @@ def _partial_reference(parameters, arguments):
     group = h // kh
     kc, vc = arguments["kc"], arguments["vc"]
     ks, vs = arguments["ks"], arguments["vs"]
-    keys = decode_cache(kc, ks, capacity, depth)
-    vals = decode_cache(vc, vs, capacity, depth)
     queries = arguments["q"].reshape(r, h, depth).astype(np.float64)
     positions = arguments["positions"]
     enabled = arguments["enabled"]
-    out = np.zeros(r * h * splits * 66, dtype=np.float32)
+    out = np.zeros((r, kh, group, splits, depth + 2), dtype=np.float32)
+    out[..., depth] = -np.inf
     for slot in range(r):
         length = min(int(positions[slot]) + 1, capacity) if enabled[slot] else 0
+        if not length:
+            continue
+        keys = decode_slot(kc, ks, slot, capacity, depth, length)
+        vals = decode_slot(vc, vs, slot, capacity, depth, length)
         span = (length + splits - 1) // splits
-        for kv_head in range(kh):
-            for head in range(group):
-                query = queries[slot, kv_head * group + head]
-                for split in range(splits):
-                    begin = split * span
-                    end = min((split + 1) * span, length)
-                    maximum = -np.inf
-                    normalizer = 0.0
-                    acc = np.zeros(depth, dtype=np.float64)
-                    for base in range(begin, end, 32):
-                        scores = np.full(32, -np.inf, dtype=np.float64)
-                        for lane in range(32):
-                            index = base + lane
-                            if index < end:
-                                scores[lane] = (
-                                    np.dot(
-                                        query,
-                                        keys[slot, kv_head, index].astype(np.float64),
-                                    )
-                                    * 0.125
-                                )
-                        peak = scores.max()
-                        next_max = max(maximum, peak)
-                        correction = np.exp(maximum - next_max)
-                        probabilities = np.zeros(32, dtype=np.float64)
-                        for lane in range(32):
-                            if base + lane < end:
-                                probabilities[lane] = np.exp(scores[lane] - next_max)
-                        normalizer = normalizer * correction + probabilities.sum()
-                        maximum = next_max
-                        acc = acc * correction
-                        for lane in range(32):
-                            if base + lane < end:
-                                acc += (
-                                    probabilities[lane]
-                                    * vals[slot, kv_head, base + lane]
-                                )
-                    offset = ((slot * h + kv_head * group + head) * splits + split) * 66
-                    out[offset : offset + depth] = acc.astype(np.float32)
-                    out[offset + 64] = maximum
-                    out[offset + 65] = normalizer
-    return ValidationCase(arguments, {**arguments, "out": out}, 0.02, 0.02)
+        # Evaluate every head and every key, keeping the original online
+        # softmax partition boundaries and bounding temporaries to one tile.
+        query = queries[slot].reshape(kh, group, depth)
+        for split in range(splits):
+            begin = split * span
+            end = min(begin + span, length)
+            maximum = np.full((kh, group), -np.inf)
+            normalizer = np.zeros((kh, group))
+            acc = np.zeros((kh, group, depth))
+            for base in range(begin, end, 32):
+                tile = slice(base, min(base + 32, end))
+                scores = query @ keys[:, tile].swapaxes(1, 2) * 0.125
+                peak = np.maximum(maximum, scores.max(axis=-1))
+                correction = np.exp(maximum - peak)
+                probabilities = np.exp(scores - peak[..., None])
+                normalizer = normalizer * correction + probabilities.sum(axis=-1)
+                acc = acc * correction[..., None] + probabilities @ vals[:, tile]
+                maximum = peak
+            out[slot, :, :, split, :depth] = acc
+            out[slot, :, :, split, depth] = maximum
+            out[slot, :, :, split, depth + 1] = normalizer
+    return ValidationCase(arguments, {**arguments, "out": out.ravel()}, 0.02, 0.02)
 
 
 def _large_cache_write(parameters, values):
@@ -692,7 +673,7 @@ def _causal_rows(queries, keys, values, positions, enabled, rows, reference):
             )
 
 
-def _large_attention(parameters, values, kind):
+def _large_attention(parameters, values):
     """Sampled attention qualification for full-size serving geometries."""
     from akas.validation import ValidationCase
 
@@ -722,138 +703,38 @@ def _large_attention(parameters, values, kind):
             ] = (scale_bits >> 8) & 255
             for block in range(min(4, fields["sealed"] // 16)):
                 values[name][:, :, fields["flags"] + block] = 1
-    inputs = {
-        name: values[name]
-        for name in ("q", "kc", "vc", "ks", "vs", "positions", "enabled")
-    }
     expected = dict(values)
     # See the cache-write note above: mapped qualification needs a full-shaped
     # local reference even though only a few rows are independently checked.
     expected["out"] = np.broadcast_to(
         np.array(1, dtype=values["out"].dtype), values["out"].shape
     )
-    if kind == "attention":
-        rows = sorted({0, min(chunk - 1, r - 1)})
-    else:
-        splits = p.get("splits", 16)
-        rows = [0]
-    collected = {}
+    samples = {}
+    queries = values["q"].reshape(r, kh, group, depth)
+    for row in sorted({0, min(chunk - 1, r - 1)}):
+        if not values["enabled"][row]:
+            continue
+        slot = row // chunk
+        end = min(int(values["positions"][row]) + 1, capacity)
+        keys = decode_slot(values["kc"], values["ks"], slot, capacity, depth, end)
+        vals = decode_slot(values["vc"], values["vs"], slot, capacity, depth, end)
+        scores = queries[row].astype(np.float64) @ keys.swapaxes(1, 2) * depth**-0.5
+        weights = np.exp(scores - scores.max(axis=-1, keepdims=True))
+        weights /= weights.sum(axis=-1, keepdims=True)
+        samples[row] = (weights @ vals).astype(np.float32)
 
     def compare(actual, reference):
-        if kind == "attention":
-            positions = inputs["positions"]
-            enabled = inputs["enabled"]
-            queries = inputs["q"].reshape(r, h, depth)
-            for row in rows:
-                if not enabled[row]:
-                    continue
-                slot = row // chunk
-                position = min(int(positions[row]), capacity - 1)
-                end = position + 1
-                keys = decode_slot(
-                    inputs["kc"], inputs["ks"], slot, capacity, depth, end
-                )
-                vals = decode_slot(
-                    inputs["vc"], inputs["vs"], slot, capacity, depth, end
-                )
-                for head in range(h):
-                    kv_head = head // group
-                    scores = np.zeros(end, dtype=np.float64)
-                    for index in range(end):
-                        scores[index] = (
-                            np.dot(
-                                queries[row, head].astype(np.float64),
-                                keys[kv_head, index].astype(np.float64),
-                            )
-                            * depth**-0.5
-                        )
-                    scores -= scores.max()
-                    probabilities = np.exp(scores)
-                    probabilities /= probabilities.sum()
-                    result = np.zeros(depth, dtype=np.float64)
-                    for index in range(end):
-                        result += probabilities[index] * vals[kv_head, index]
-                    start = (row * h + head) * depth
-                    np.testing.assert_allclose(
-                        actual[start : start + depth],
-                        result.astype(np.float32),
-                        rtol=0.03,
-                        atol=0.03,
-                    )
-        else:
-            splits = p.get("splits", 16)
-            positions = inputs["positions"]
-            enabled = inputs["enabled"]
-            queries = inputs["q"].reshape(r, h, depth)
-            slot = 0
-            if slot >= r:
-                return
-            length = min(int(positions[slot]) + 1, capacity) if enabled[slot] else 0
-            span = (length + splits - 1) // splits
-            keys = decode_slot(
-                inputs["kc"], inputs["ks"], slot, capacity, depth, length
+        for row, sample in samples.items():
+            np.testing.assert_allclose(
+                actual.reshape(r, kh, group, depth)[row], sample, rtol=0.03, atol=0.03
             )
-            vals = decode_slot(
-                inputs["vc"], inputs["vs"], slot, capacity, depth, length
-            )
-            for kv_head in range(kh):
-                for head in range(group):
-                    query = queries[slot, kv_head * group + head].astype(np.float64)
-                    for split in (0, splits - 1):
-                        begin = split * span
-                        end = min((split + 1) * span, length)
-                        maximum = -np.inf
-                        normalizer = 0.0
-                        acc = np.zeros(depth, dtype=np.float64)
-                        for base in range(begin, end, 32):
-                            scores = np.full(32, -np.inf, dtype=np.float64)
-                            for lane in range(32):
-                                index = base + lane
-                                if index < end:
-                                    scores[lane] = (
-                                        np.dot(
-                                            query,
-                                            keys[kv_head, index].astype(np.float64),
-                                        )
-                                        * 0.125
-                                    )
-                            peak = scores.max()
-                            next_max = max(maximum, peak)
-                            correction = np.exp(maximum - next_max)
-                            probabilities = np.zeros(32, dtype=np.float64)
-                            for lane in range(32):
-                                if base + lane < end:
-                                    probabilities[lane] = np.exp(
-                                        scores[lane] - next_max
-                                    )
-                            normalizer = normalizer * correction + probabilities.sum()
-                            maximum = next_max
-                            acc = acc * correction
-                            for lane in range(32):
-                                if base + lane < end:
-                                    acc += (
-                                        probabilities[lane] * vals[kv_head, base + lane]
-                                    )
-                        offset = (
-                            (slot * h + kv_head * group + head) * splits + split
-                        ) * 66
-                        expected_part = np.zeros(66, dtype=np.float32)
-                        expected_part[:depth] = acc.astype(np.float32)
-                        expected_part[64] = maximum
-                        expected_part[65] = normalizer
-                        np.testing.assert_allclose(
-                            actual[offset : offset + 66],
-                            expected_part,
-                            rtol=0.03,
-                            atol=0.03,
-                        )
 
     return ValidationCase(
         values,
         expected,
         rtol=0.03,
         atol=0.03,
-        comparators={"out": lambda a, r: compare(a, r)},
+        comparators={"out": compare},
     )
 
 
@@ -1269,33 +1150,31 @@ def canonical_validation(kind, parameters, signature):
     if kind == "attention_partial":
         capacity = p["capacity"]
         r = p["r"]
-        chunk = p.get("chunk", 1)
-        if large:
-            return _large_attention(p, values, kind)
-        values["positions"][:] = np.minimum(
-            capacity - 1, np.arange(r) % chunk + max(0, capacity - chunk)
-        )
+        # Generic integer fixtures contain positions 3..9. Exercise full and
+        # ragged tails, including the interior of every split, at serving size.
+        values["positions"][:] = np.maximum(0, capacity - 1 - np.arange(r))
         values["enabled"][:] = 1
-        if r > 1:
+        if r > 1 and not large:
             values["enabled"][-1] = 0
-        values["kc"][:] = np.random.default_rng(3).integers(
-            0, 256, values["kc"].shape, dtype=np.uint8
-        )
-        values["vc"][:] = np.random.default_rng(4).integers(
-            0, 256, values["vc"].shape, dtype=np.uint8
-        )
+        for name, seed in (("kc", 3), ("vc", 4)):
+            rng = np.random.default_rng(seed)
+            for plane in values[name]:
+                plane[:] = rng.integers(0, 256, plane.shape, dtype=np.uint8)
         values["ks"][:] = 0
         values["vs"][:] = 0
         fields = geometry(capacity, p["d"])
         if fields["sealed"]:
+            from akas.quantization.kv.sealkv.definition import BLOCK, sealed_tokens
+
             scale_bits = int(bf16_bits(np.float32(1.0)))
             for name in ("ks", "vs"):
-                for row in range(fields["sealed"]):
-                    offset = fields["scales"] + row * 2
-                    values[name][:, :, offset] = scale_bits & 255
-                    values[name][:, :, offset + 1] = (scale_bits >> 8) & 255
-                for block in range(min(4, fields["sealed"] // 16)):
-                    values[name][:, :, fields["flags"] + block] = 1
+                scales = values[name][:, :, fields["scales"] : fields["means"]]
+                scales[:, :, 0::2] = scale_bits & 255
+                scales[:, :, 1::2] = scale_bits >> 8
+                for slot, position in enumerate(values["positions"]):
+                    blocks = sealed_tokens(int(position) + 1) // BLOCK
+                    offset = fields["flags"]
+                    values[name][slot, :, offset : offset + blocks] = 1
         return _partial_reference(p, values)
     if kind == "attention":
         capacity = p["capacity"]
@@ -1306,7 +1185,7 @@ def canonical_validation(kind, parameters, signature):
         if p.get("dense_prefill", False):
             return _dense_attention(p, values)
         if large:
-            return _large_attention(p, values, kind)
+            return _large_attention(p, values)
         values["positions"][:] = np.minimum(
             capacity - 1, np.arange(r) % chunk + max(0, capacity - chunk)
         )

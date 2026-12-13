@@ -33,13 +33,19 @@ def map_requests(graph, kernels):
     argument_names = {}
     result = []
     for declaration in kernels:
+        call = calls[declaration.key]
+        arguments = call.arguments or call.bindings.values()
+        if not any(graph.buffers[name].role == "state" for name in arguments):
+            # Stateless kernels need no row mapping. In particular, don't
+            # instantiate their TileLang factories just to reuse a cached build.
+            result.append(declaration)
+            continue
         source = declaration.source
         kernel = getattr(import_module(source.module), source.factory)(*source.args)
         signature = [kernel.buffer_map[p] for p in kernel.params]
         if any(buffer.name == "mapping" for buffer in signature):
             result.append(declaration)
             continue
-        call = calls[declaration.key]
         names = (
             list(call.arguments)
             if call.arguments
