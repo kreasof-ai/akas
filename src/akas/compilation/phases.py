@@ -3,6 +3,43 @@
 from dataclasses import dataclass
 
 
+_CHUNKS = (16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192)
+
+
+def prefill_portfolio(options, *, max_requests, max_context):
+    """Build incremental query buckets independently of the live KV length."""
+    if options is True:
+        options = {}
+    if not isinstance(options, dict) or options.keys() - {
+        "batches",
+        "max_chunk",
+        "prefill_start",
+    }:
+        raise ValueError("invalid dynamic_prefill options")
+    batches = options.get("batches", (1,))
+    limit = options.get("max_chunk", _CHUNKS[-1])
+    start = options.get("prefill_start", False)
+    if (
+        not isinstance(batches, (list, tuple))
+        or not batches
+        or any(type(b) is not int or not 1 <= b <= max_requests for b in batches)
+        or type(limit) is not int
+        or limit not in _CHUNKS
+        or type(start) is not bool
+    ):
+        raise ValueError("invalid dynamic_prefill geometry")
+    batches = sorted(set(batches))
+    result = [(b, 1) for b in batches]
+    for chunk in _CHUNKS:
+        if chunk > min(max_context, limit):
+            break
+        for batch in batches:
+            result.append((batch, chunk))
+            if start:
+                result.append((batch, chunk, "prefill_start"))
+    return result
+
+
 @dataclass(frozen=True)
 class Phase:
     name: str

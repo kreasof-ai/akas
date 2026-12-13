@@ -50,6 +50,39 @@ def geometry(capacity, depth=DEPTH):
     )
 
 
+def checkpoint_ranges(plane, shape, capacity, position):
+    """Live byte ranges in a slot-major K4V4 plane, in physical order."""
+    fields = geometry(capacity)
+    # Writing token 384 seals the first 16 rows. The header can lag on a
+    # padded launch, so derive the extent from the committed token count.
+    sealed = sealed_tokens(position)
+    blocks = sealed // BLOCK
+    if plane in ("kc", "vc"):
+        stride = max(1, fields["sealed"]) * (DEPTH // 2)
+        expected = (max(1, fields["sealed"]), DEPTH // 2)
+        spans = ((0, sealed * (DEPTH // 2)),)
+    elif plane in ("ks", "vs"):
+        stride = fields["stride"]
+        expected = (stride,)
+        # Header, occupied BF16 sink/ring, and live scales are contiguous.
+        dense = min(position, SINK + WINDOW)
+        spans = (
+            (0, HEADER + dense * DEPTH * 2 + sealed * 2),
+            (fields["means"], blocks * MEAN_RECORD),
+            (fields["flags"], blocks),
+        )
+    else:
+        raise ValueError("unknown SealKV checkpoint plane")
+    if shape[1:] != expected or not 0 <= position <= capacity:
+        raise ValueError("SealKV checkpoint geometry mismatch")
+    return tuple(
+        (head * stride + offset, size)
+        for head in range(shape[0])
+        for offset, size in spans
+        if size
+    )
+
+
 def layout(shape):
     if len(shape) != 4:
         raise ValueError("SealKV KV requires [slots, heads, capacity, channels]")
@@ -69,6 +102,12 @@ FORMAT = Format(
     layout,
     (("cuda", "akas.quantization.kv.sealkv.cuda"),),
 )
+
+
+def _cache_attention(p):
+    return p.get("kv_dtype") == NAME and not any(
+        p.get(mode) for mode in ("mixed_prefill", "dense_prefill", "staged_mixed")
+    )
 
 
 IMPLEMENTATIONS = (
@@ -108,7 +147,7 @@ IMPLEMENTATIONS = (
         "akas.quantization.kv.sealkv.cuda",
         "reference",
         priority=50,
-        accepts=lambda p: p.get("kv_dtype") == NAME,
+        accepts=_cache_attention,
         factory="attention",
         name="akas.quantization.kv.sealkv.attention",
     ),
@@ -117,9 +156,30 @@ IMPLEMENTATIONS = (
         "akas.quantization.kv.sealkv.cuda",
         "reference",
         priority=40,
-        accepts=lambda p: p.get("kv_dtype") == NAME,
+        accepts=_cache_attention,
         factory="attention_blocked",
         name="akas.quantization.kv.sealkv.attention_blocked",
+    ),
+    Implementation(
+        "sealkv_stage",
+        "akas.quantization.kv.sealkv.cuda",
+        "reference",
+        accepts=lambda p: p.get("kv_dtype") == NAME and p["capacity"] % 512 == 0,
+        defaults=(("stage_rows", 32),),
+        space=(("stage_rows", (32, 64, 16)),),
+        factory="stage",
+        name="akas.quantization.kv.sealkv.stage",
+    ),
+    Implementation(
+        "attention",
+        "akas.quantization.kv.sealkv.cuda",
+        "reference",
+        priority=80,
+        accepts=lambda p: p.get("kv_dtype") == NAME and p.get("staged_mixed", False),
+        defaults=(("query_rows", 128), ("key_rows", 64), ("stages", 2)),
+        space=(("query_rows", (128, 64)), ("key_rows", (64, 128)), ("stages", (2, 1))),
+        factory="attention_staged",
+        name="akas.quantization.kv.sealkv.attention_staged",
     ),
     Implementation(
         "attention",
@@ -142,6 +202,12 @@ IMPLEMENTATIONS = (
         "reference",
         priority=80,
         accepts=lambda p: p.get("kv_dtype") == NAME and p.get("dense_prefill", False),
+        defaults=(("query_rows", 16), ("key_rows", 64), ("threads", 128)),
+        space=(
+            ("query_rows", (16, 32)),
+            ("key_rows", (64, 32)),
+            ("threads", (128, 256)),
+        ),
         factory="attention_dense",
         name="akas.quantization.kv.sealkv.attention_dense",
     ),

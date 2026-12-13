@@ -27,6 +27,16 @@ def seed(
         else ("search-kernels", "compiler-cache")
     )
     for previous in sources:
+        if include_search_cache or qualified_operations:
+            # The conditioning binary's digest is part of each timing record.
+            # Tensor keys it by generated source, target and compiler. Reusing
+            # it preserves that exact digest across output directories. The
+            # generated .py is rewritten on every call and must not be linked.
+            folder = "measurement-working-set"
+            for artifact in (Path(previous) / folder).glob("*.tbin"):
+                target = Path(destination) / folder / artifact.name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                link(artifact, target)
         if qualified_operations and not include_search_cache:
             # Only final operation evidence is portable. qualify() matches the
             # full operation, compiler, source, settings and device identity.

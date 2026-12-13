@@ -1,0 +1,13 @@
+{
+  "schema": "akas.cache-workload.v1",
+  "id": "cache-layer-streaming-v2",
+  "description": "Batched distinct-prefix restore and one continuation forward, with a subsequent untimed decode check.",
+  "batches": [1, 4],
+  "prompt_tokens": [8192, 32768, 65536],
+  "suffix_tokens": 2048,
+  "tiers": ["ram", "ssd"],
+  "modes": ["bulk", "stream", "auto"],
+  "repeats": 3,
+  "ssd_cache": "POSIX_FADV_DONTNEED on each private checkpoint before each restore; advisory only",
+  "timing": "Synchronized wall time from admission of the first request through all continuation predictions. Untimed prefix creation, checkpoint writes, one warmup per mode, verification decode and release. Rotate mode order across repeats."
+}

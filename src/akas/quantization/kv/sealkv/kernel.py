@@ -3,8 +3,8 @@
 The storage contract lives in ``definition.py``.  This module owns the device
 implementations: a randomized Hadamard rotation, a 16-token block sealer with
 a two-pass circular Viterbi encoder, and scalar cache reads that reconstruct
-values in registers.  Dense sink/window values are BF16; sealed values are
-never materialized back to HBM by attention.
+values in registers. Dense sink/window values are BF16. Large mixed prefill
+can share a layer-local decoded workspace across query tiles.
 """
 
 from akas.kernels.kernel import Tensor, kernel, output
@@ -2146,6 +2146,154 @@ def attention_blocked(spec, schedule):
                         T.if_then_else(
                             enabled[row] != 0, result[1][i, j] / normalizer[1][i], 0
                         )
+                    )
+        return out
+
+    return compute
+
+
+def stage(spec, schedule):
+    """Decode each historical row once, appending rotated dense current rows."""
+    import tilelang.language as T
+    from akas.quantization.kv.sealkv.definition import FORMAT
+
+    p = {**spec.parameters, **schedule}
+    r, chunk, kh, cap, d = (p[n] for n in ("r", "chunk", "kh", "capacity", "d"))
+    slots = r // chunk
+    shape = (slots, kh, cap, d)
+    payload, metadata = FORMAT.storage(shape, provider="cuda").buffers
+    tile = p.get("stage_rows", 32)
+    if cap % 512 or tile not in (16, 32, 64):
+        raise ValueError("mixed staging requires aligned capacity and whole blocks")
+    read = _read_macro(cap, d, shared=True)
+
+    @kernel
+    def compute(
+        dense: Tensor((r, kh * d), "float32"),
+        cache: Tensor(payload.shape, payload.dtype),
+        scales: Tensor(metadata.shape, metadata.dtype),
+        positions: Tensor(r, "int32"),
+        enabled: Tensor(r, "int32"),
+    ) -> Tensor(shape, "float16"):
+        out = output(shape, "float16")
+        with T.Kernel(cap // tile, kh, slots, threads=128) as (bx, head, slot):
+            T.import_source(_cuda_source())
+            start = positions[slot * chunk]
+            table = T.alloc_shared((1024,), "float32")
+            if bx * tile < start:
+                for i in T.Parallel(1024):
+                    table[i] = T.call_extern("float32", "sealkv_cb_value", i)
+            T.sync_threads()
+            # Clear the last partial tile too: masked zero probabilities must
+            # never multiply a stale NaN. Later tiles are never consumed.
+            if bx * tile < T.ceildiv(start + chunk, 512) * 512:
+                tx = T.get_thread_binding()
+                for step in T.serial(tile * d // 128):
+                    pos = bx * tile + step * (128 // d) + tx // d
+                    j = tx % d
+                    if pos < start:
+                        out[slot, head, pos, j] = read(
+                            cache, scales, slot, head, pos, j, table
+                        )
+                    else:
+                        row = slot * chunk + T.min(pos - start, chunk - 1)
+                        out[slot, head, pos, j] = T.if_then_else(
+                            pos < start + chunk and enabled[row] != 0,
+                            dense[row, head * d + j],
+                            0,
+                        )
+        return out
+
+    return compute
+
+
+def attention_staged(spec, schedule):
+    """Causal online softmax over contiguous half tiles in the rotated basis."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    r, chunk, h, kh, cap, d = (p[n] for n in ("r", "chunk", "h", "kh", "capacity", "d"))
+    slots = r // chunk
+    shape = (slots, kh, cap, d)
+    bq, bk = p.get("query_rows", 128), p.get("key_rows", 64)
+    stages = p.get("stages", 2)
+    if d != 64 or h % kh or bq not in (64, 128) or bk not in (64, 128) or cap % bk:
+        raise ValueError("unsupported staged attention geometry")
+    policy = T.GemmWarpPolicy.FullRow
+    scale = d ** (-0.5) * 1.4426950408889634
+
+    @kernel
+    def compute(
+        q: Tensor((r, h * d), "float32"),
+        keys: Tensor(shape, "float16"),
+        values: Tensor(shape, "float16"),
+        positions: Tensor(r, "int32"),
+        enabled: Tensor(r, "int32"),
+    ) -> Tensor(r * h * d, "float32"):
+        out = output(r * h * d, "float32")
+        with T.Kernel(T.ceildiv(chunk, bq), h, slots, threads=128) as (bx, head, slot):
+            query = T.alloc_shared((bq, d), "float16")
+            key = T.alloc_shared((bk, d), "float16")
+            value = T.alloc_shared((bk, d), "float16")
+            scores = T.alloc_fragment((bq, bk), "float32")
+            prob = T.alloc_fragment((bq, bk), "float16")
+            result = T.alloc_fragment((bq, d), "float32")
+            maximum = T.alloc_fragment((bq,), "float32")
+            previous = T.alloc_fragment((bq,), "float32")
+            factor = T.alloc_fragment((bq,), "float32")
+            normalizer = T.alloc_fragment((bq,), "float32")
+            total = T.alloc_fragment((bq,), "float32")
+            limits = T.alloc_fragment((bq,), "int32")
+            live = T.alloc_fragment((1,), "int32")
+            for i, j in T.Parallel(bq, d):
+                row = slot * chunk + T.min(bx * bq + i, chunk - 1)
+                query[i, j] = q[row, head * d + j]
+            for i in T.Parallel(bq):
+                row = slot * chunk + T.min(bx * bq + i, chunk - 1)
+                limits[i] = T.if_then_else(enabled[row] != 0, positions[row] + 1, 0)
+            T.reduce_max(limits, live, dim=0)
+            T.clear(result)
+            T.clear(normalizer)
+            T.fill(maximum, -T.infinity("float32"))
+            for block in T.serial(T.ceildiv(live[0], 4 * bk)):
+                for local in T.Pipelined(4, num_stages=stages):
+                    tile = block * 4 + local
+                    T.copy(keys[slot, head // (h // kh), tile * bk, 0], key)
+                    T.copy(values[slot, head // (h // kh), tile * bk, 0], value)
+                    T.gemm(
+                        query,
+                        key,
+                        scores,
+                        transpose_B=True,
+                        clear_accum=True,
+                        policy=policy,
+                    )
+                    if (tile + 1) * bk > positions[slot * chunk] + bx * bq + 1:
+                        for i, j in T.Parallel(bq, bk):
+                            row = slot * chunk + T.min(bx * bq + i, chunk - 1)
+                            scores[i, j] = T.if_then_else(
+                                tile * bk + j <= positions[row],
+                                scores[i, j],
+                                -T.infinity("float32"),
+                            )
+                    T.copy(maximum, previous)
+                    T.reduce_max(scores, maximum, dim=1, clear=False)
+                    for i in T.Parallel(bq):
+                        factor[i] = T.exp2((previous[i] - maximum[i]) * scale)
+                    for i, j in T.Parallel(bq, bk):
+                        scores[i, j] = T.exp2(scores[i, j] * scale - maximum[i] * scale)
+                    T.reduce_sum(scores, total, dim=1)
+                    for i in T.Parallel(bq):
+                        normalizer[i] = normalizer[i] * factor[i] + total[i]
+                    for i, j in T.Parallel(bq, d):
+                        result[i, j] *= factor[i]
+                    T.copy(scores, prob)
+                    T.gemm(prob, value, result, policy=policy)
+            for i, j in T.Parallel(bq, d):
+                row = slot * chunk + bx * bq + i
+                if bx * bq + i < chunk:
+                    out[(row * h + head) * d + j] = T.if_then_else(
+                        enabled[row] != 0, result[i, j] / normalizer[i], 0
                     )
         return out
 

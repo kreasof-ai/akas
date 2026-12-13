@@ -1,6 +1,7 @@
 """SealKV K4V4 storage, rotation and host codec coverage."""
 
 import numpy as np
+import pytest
 
 from akas.quantization.kv import get, pair_layout
 from akas.quantization.kv.sealkv.definition import (
@@ -9,10 +10,47 @@ from akas.quantization.kv.sealkv.definition import (
     geometry,
 )
 from akas.quantization.kv.sealkv.validation import (
+    canonical_validation,
     decode_value,
+    decode_plane,
     hadamard,
     seal_block,
 )
+
+
+def test_dense_reference_checks_causal_boundary_and_last_active_query():
+    chunk = 96
+    p = dict(r=chunk, h=4, kh=2, d=64, chunk=chunk, capacity=4096, dense_prefill=True)
+    args = [
+        dict(name=name, shape=shape, dtype=dtype)
+        for name, shape, dtype in (
+            ("q", (chunk, 256), "float32"),
+            ("keys", (chunk, 128), "float32"),
+            ("values", (chunk, 128), "float32"),
+            ("enabled", (chunk,), "int32"),
+            ("positions", (chunk,), "int32"),
+            ("out", (chunk * 256,), "float32"),
+        )
+    ]
+    case = canonical_validation("attention", p, args)
+    x = case.arguments
+    q = x["q"].reshape(chunk, 4, 64).transpose(1, 0, 2)
+    k, v = (
+        a.reshape(chunk, 2, 64).transpose(1, 0, 2).repeat(2, axis=0)
+        for a in (x["keys"], x["values"])
+    )
+    scores = (q @ k.transpose(0, 2, 1)) / 8
+    scores[:, *np.triu_indices(chunk, 1)] = -np.inf
+    weights = np.exp(scores - scores.max(axis=-1, keepdims=True))
+    out = ((weights / weights.sum(axis=-1, keepdims=True)) @ v).transpose(1, 0, 2)
+    out[-1] = 0
+    check = case.comparators["out"]
+    check(out.ravel(), case.expected["out"])
+    for row in (64, chunk - 2, chunk - 1):
+        corrupted = out.copy()
+        corrupted[row, 3, 0] += 1
+        with pytest.raises(AssertionError):
+            check(corrupted.ravel(), case.expected["out"])
 
 
 def test_sealkv_storage_and_balanced_hadamard_roundtrip():
@@ -74,6 +112,53 @@ def test_sealkv_host_block_seal_roundtrips_storage():
                 depth,
             )
     error = np.sqrt(np.mean((decoded - block) ** 2))
+    np.testing.assert_array_equal(
+        decode_plane(values, metadata, 0, 0, capacity)[SINK : SINK + BLOCK], decoded
+    )
     assert np.isfinite(error)
     assert np.any(sealed["payload"])
     assert np.all(metadata[0, 0, fields["flags"]] == 1)
+
+
+def test_crossing_block_matches_dense_seal():
+    from akas.quantization.kv.sealkv.validation import bf16_bits, simulate_seal
+
+    capacity, chunk, split = 1024, 512, 7
+    layout = geometry(capacity)
+    rng = np.random.default_rng(31)
+    dense = rng.normal(size=(chunk, 64)).astype("float32")
+    p = dict(capacity=capacity, r=chunk, chunk=chunk, kh=1, d=64, prerotated=True)
+
+    def seal_at(first):
+        plane = np.zeros((1, 1, layout["stride"]), dtype=np.uint8)
+        prior = dense[SINK:first]
+        begin = layout["window"]
+        plane[0, 0, begin : begin + prior.size * 2] = (
+            bf16_bits(prior).view("uint8").ravel()
+        )
+        payload = np.zeros((1, 1, layout["sealed"], 32), dtype=np.uint8)
+        rows = np.arange(chunk, dtype=np.int32) + first
+        inputs = np.roll(dense, -first, axis=0)
+        return simulate_seal(
+            p,
+            dict(
+                keys=inputs,
+                values=inputs,
+                positions=rows,
+                enabled=rows <= 384,
+                kc=payload,
+                vc=payload,
+                ks=plane,
+                vs=plane,
+            ),
+        )
+
+    full = seal_at(0)
+    crossing = seal_at(SINK + split)
+    for key in ("kc", "vc"):
+        assert np.any(full[key])
+        np.testing.assert_array_equal(crossing[key], full[key])
+    for key in ("ks", "vs"):
+        np.testing.assert_array_equal(
+            crossing[key][:, :, layout["scales"] :], full[key][:, :, layout["scales"] :]
+        )

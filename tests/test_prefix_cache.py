@@ -169,6 +169,44 @@ def test_fetch_model_matches_remote_cache_paper_equations():
     assert model.queue_utilization("slow", 16_000, 1.21) > 0.5
 
 
+def test_streaming_crossover_depends_on_the_physical_batch_and_suffix():
+    from akas.cache import StreamingCost
+
+    model = StreamingCost()
+
+    def decide(batch, suffix, disk=False, ranges=0):
+        size = batch * 12_000_000
+        return model.estimate(
+            [(size, size if disk else 0)] * 5,
+            [(8192, suffix)] * batch,
+            ssd_bandwidth=2e9,
+            ranges=ranges,
+        )
+
+    assert not decide(1, 2048)["worth_streaming"]
+    assert decide(1, 2048, ranges=640)["worth_streaming"]
+    assert decide(4, 2048)["worth_streaming"]
+    assert not decide(4, 1)["worth_streaming"]
+    assert decide(1, 2048, disk=True)["worth_streaming"]
+    with pytest.raises(ValueError):
+        StreamingCost(staging_bandwidth=0)
+
+
+def test_double_buffer_waits_for_old_dma_and_overlaps_next_compute():
+    from akas.cache import StreamingCost
+
+    model = StreamingCost(
+        staging_bandwidth=10, dma_bandwidth=1, bulk_bandwidth=1,
+        setup_seconds=0, group_seconds=0, attention_seconds_per_pair=0,
+        prefill_tokens_per_second=1,
+    )
+    # One second to stage each group, ten to upload, five to compute.
+    # Last upload ends at t=31, last computation ends at t=36.
+    costs = model.estimate([(10, 0)] * 3, [(0, 15)], ssd_bandwidth=1)
+    assert costs["stream_seconds"] == 36
+    assert costs["bulk_seconds"] == 45
+
+
 def test_checkpoint_bytes_round_trip_through_ram_and_ssd(tmp_path):
     model = FakeExecutor()
     layout = StateLayout.from_executor(model)
@@ -203,6 +241,10 @@ def test_checkpoint_bytes_round_trip_through_ram_and_ssd(tmp_path):
     assert restored.payload == checkpoint.payload
     assert restored.auxiliary == checkpoint.auxiliary
     assert [entry.key for entry in ssd.scan()] == [key]
+    mapped = ssd.get(key, mapped=True)
+    ssd.discard(key)
+    assert isinstance(mapped.payload["kv"], memoryview)
+    assert mapped.payload == checkpoint.payload
     ram.close()
     ssd.close()
 
@@ -240,6 +282,76 @@ def test_export_restore_preserves_quantized_and_recurrent_bytes_in_another_slot(
     assert model.batches.states["payload"].values[2].tolist() == [0] * 6
     assert before["payload"] != model.batches.states["payload"].to_bytes()
     assert payload["payload"] == bytes([10, 20, 30, 40, 50, 60])
+
+
+@pytest.mark.parametrize(
+    "position,sealed",
+    [(1, 0), (129, 0), (384, 0), (385, 16), (400, 16), (401, 32), (512, 128)],
+)
+def test_sealkv_prefix_restores_live_rows_and_clears_stale_slots(
+    tmp_path, position, sealed
+):
+    from akas.cache.transfer import copy_slot
+    from akas.quantization.kv.sealkv.definition import geometry
+
+    model = FakeExecutor(context=512)
+    model.program = {"model_options": {"kv_dtype": "sealkv"}}
+    fields = geometry(model.context)
+    states = model.batches.states
+    source, destination = 1, 2
+    rng = np.random.default_rng(17)
+    for plane in ("kc", "vc", "ks", "vs"):
+        shape = (128, 32) if plane.endswith("c") else (fields["stride"],)
+        values = np.zeros((3, 2, *shape), dtype="uint8")
+        values[destination] = 255
+        for head in values[source]:
+            data = rng.integers(1, 255, head.shape, dtype="uint8")
+            if plane.endswith("c"):
+                head[:sealed] = data[:sealed]
+            else:
+                for start, size in (
+                    (0, 16 + min(position, 384) * 128),
+                    (fields["scales"], sealed * 2),
+                    (fields["means"], sealed // 16 * 72),
+                    (fields["flags"], sealed // 16),
+                ):
+                    head[start : start + size] = data[start : start + size]
+        states[f"blk.2.{plane}"] = Buffer(values)
+    states["positions"].values[source] = model.positions[source] = position
+    states["recurrent"].values[source] = [11, 12, 13]
+    full = StateLayout.from_executor(model)
+    packed = full.for_prefix(position)
+    reference = export_slot(model, full, source)
+    args = dict(
+        namespace="test",
+        model="test",
+        tokens=np.arange(position),
+        position=position,
+        next_token=19,
+        kind="prompt",
+    )
+    legacy = make_checkpoint(**args, layout=full, state=reference)
+    cp = make_checkpoint(
+        **args, layout=packed, state=export_slot(model, packed, source)
+    )
+    assert cp.key == legacy.key
+    assert legacy.transfer_layout(full) == full
+    assert ("packing" in cp.manifest) == (position < model.context)
+    assert packed.stored_kv_bytes == 4 * (
+        16 + min(position, 384) * 128 + sealed // 16 * 617
+    )
+    ssd = SSDBackend(tmp_path, 1 << 20)
+    assert ssd.put(cp.key, cp)
+    restored = ssd.scan()[0]
+    restore_slot(model, restored.transfer_layout(full), destination, restored.payload)
+    assert export_slot(model, full, destination) == reference
+    copy_slot(model, source, 0, packed)
+    assert export_slot(model, full, 0) == reference
+    assert export_slot(model, full, source) == reference
+    restored.payload["blk.2.kc"] += b"x"
+    with pytest.raises(ValueError, match="array layout mismatch"):
+        restored.transfer_layout(full)
+    ssd.close()
 
 
 def test_small_linear_state_is_separated_from_streamed_kv():
@@ -363,6 +475,14 @@ def test_record_accepts_tier_annotated_metrics(tmp_path):
     )
     recorder = record(tmp_path, {"protocol": "cache-tier-v1"}, {"gpu": metrics})
     assert recorder.record["status"] == "passed"
+    mismatched = {
+        "gpu-turn2-p2": dict(metrics, output_ids=[42]),
+        "cold-turn1-p2": dict(metrics, output_ids=[42]),
+        "cold-turn2-p2": dict(metrics, output_ids=[43]),
+    }
+    run = record(tmp_path, {"protocol": "cache-tier-v1"}, mismatched).record
+    assert run["status"] == "failed"
+    assert [row["status"] for row in run["results"]] == ["error", "ok", "ok"]
 
 
 def test_multiturn_restores_turn_boundary_and_prefills_only_suffix():

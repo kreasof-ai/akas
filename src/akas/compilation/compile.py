@@ -44,6 +44,9 @@ def build(
                 latency_history=latency_history,
             )
             graph = Graph.from_metadata(manifest["forward"])
+            retained = {
+                k.key: k for k in bundle.kernels if k.key in report.get("excluded", ())
+            }
             mappings = {
                 item.key: item.mapping
                 for item in bundle.kernels
@@ -74,6 +77,8 @@ def build(
                     else item
                     for item in bundle.kernels
                 ]
+            if retained:
+                bundle.kernels = [retained.get(k.key, k) for k in bundle.kernels]
             manifest["tuning"] = report
         else:
             manifest["tuning"] = {"status": "explicitly disabled"}
@@ -274,7 +279,9 @@ def compile_program(
     out,
     *,
     definition,
-    geometries,
+    geometries=(),
+    dynamic_prefill=False,
+    reuse_from=(),
     max_requests,
     max_context,
     inputs=None,
@@ -312,9 +319,35 @@ def compile_program(
         type(value) is not int or value < 1 for value in (max_requests, max_context)
     ):
         raise ValueError("program capacities must be positive integers")
+    from akas.compilation.tuning import SearchSettings
+
+    if isinstance(search_settings, dict):
+        defaults = (
+            {"cover_implementations": True} if dynamic_prefill is not False else {}
+        )
+        search_settings = SearchSettings(**{**defaults, **search_settings})
     geometries = tuple(geometries)
+    if dynamic_prefill is not False:
+        from akas.compilation.phases import prefill_portfolio
+
+        if geometries:
+            raise ValueError("select dynamic_prefill or explicit geometries")
+        geometries = prefill_portfolio(
+            dynamic_prefill, max_requests=max_requests, max_context=max_context
+        )
+        if search_settings is None:
+            search_settings = SearchSettings(cover_implementations=True)
     if not geometries:
         raise ValueError("program needs at least one geometry")
+    if reuse_from:
+        from akas.compilation.cache import seed
+
+        if not isinstance(reuse_from, (tuple, list)) or any(
+            not Path(path).is_dir() or Path(path).resolve() == out.resolve()
+            for path in reuse_from
+        ):
+            raise ValueError("reuse_from must list other program directories")
+        seed(out, reuse_from, include_search_cache=False, qualified_operations=True)
     # Each build owns immutable phase/artifact paths. A failed replacement must
     # leave the previously published program usable, including its kernel bytes.
     generation = f"programs/{uuid4().hex}"
@@ -448,6 +481,8 @@ def compile_program(
             prediction=phase_prediction,
             feedback=feedback,
         )
+        if dynamic_prefill is not False and phase == "prefill":
+            record["dynamic_prefill"] = True
         if phase_policy != dict(policy or {}):
             record["policy"] = phase_policy
         if bindings.get("features"):
@@ -486,6 +521,7 @@ def compile_program(
                 search=search,
                 search_settings=search_settings,
                 device=device,
+                latency_history=latency_history,
             )
             record["commit"] = dict(
                 path=commit_file, sha256=checksum(out / commit_file)
@@ -577,6 +613,7 @@ def compile_program(
                     search=search,
                     search_settings=search_settings,
                     device=device,
+                    latency_history=latency_history,
                 )
                 descriptor[name] = dict(path=filename, sha256=checksum(out / filename))
             record["journal"] = descriptor
@@ -623,6 +660,7 @@ def compile_program(
             search=search,
             search_settings=search_settings,
             device=device,
+            latency_history=latency_history,
         )
         reset_record = dict(
             path=filename, sha256=checksum(out / filename), mapping="mapping"
@@ -672,6 +710,7 @@ def compile_program(
                 search=search,
                 search_settings=search_settings,
                 device=device,
+                latency_history=latency_history,
             )
             rounds.append(
                 dict(

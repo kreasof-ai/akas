@@ -31,8 +31,15 @@ def test_seed_reuses_only_final_operation_evidence(tmp_path):
     cache.mkdir(parents=True)
     for name in ("abc.op.json", "abc.progress.json", "graph.json"):
         (cache / name).write_bytes(name.encode())
+    conditioning = previous / "measurement-working-set"
+    conditioning.mkdir()
+    (conditioning / "abc.tbin").write_bytes(b"conditioning")
+    (conditioning / "abc.py").write_text("rewritten each time")
     seed(destination, [previous], include_search_cache=False, qualified_operations=True)
     assert [p.name for p in (destination / "search-cache").iterdir()] == ["abc.op.json"]
+    reused = destination / conditioning.name
+    assert (reused / "abc.tbin").read_bytes() == b"conditioning"
+    assert not (reused / "abc.py").exists()
 
 
 def test_fixed_image_workload_has_independent_deterministic_checks():

@@ -173,11 +173,11 @@ def compare_tiers(factories, prompt, *, max_tokens, warmup=True, turns=1):
     return results
 
 
-def record(history, metadata, results, *, dependency_sources=None, change=None):
+def record(history, metadata, results, *, dependency_sources=None, change=None, recorder=None):
     """Persist cache measurements through the canonical forensic Recorder."""
     from akas.benchmarking.history import Recorder
 
-    recorder = Recorder(
+    recorder = recorder or Recorder(
         history,
         metadata,
         dependency_sources=dependency_sources,
@@ -189,16 +189,23 @@ def record(history, metadata, results, *, dependency_sources=None, change=None):
         row = {
             key: value for key, value in metrics.items() if key != "tier"
         }
+        # Match by both turn and prompt geometry, even if one tier returned
+        # a different sequence length on a previous turn.
+        _, sep, suffix = tier.partition("-")
+        cold = results.get("cold" + sep + suffix)
+        mismatch = cold is not None and cold.get("output_ids") != row.get("output_ids")
+        if mismatch:
+            row["error"] = "generated token IDs differ from the cold run"
         rows.append(
             dict(
                 case=dict(
-                    batch=1,
+                    batch=metrics.get("batch", 1),
                     prompt=metrics["prompt_tokens"],
                     generated=metrics["completion_tokens"],
                     depth=int(metrics.get("cached_tokens", 0)),
                     mixed=False,
                 ),
-                status="ok",
+                status="error" if mismatch else "ok",
                 tier=tier,
                 **row,
             )

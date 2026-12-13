@@ -5,6 +5,81 @@ The latency model follows arXiv:2610.21500v1, Eq. (1):
 """
 
 from dataclasses import dataclass, field
+from math import isfinite
+
+
+@dataclass(frozen=True)
+class StreamingCost:
+    """Steady-state batch restore model. Times in seconds, bandwidth in bytes/s."""
+
+    # Effective pageable scatter calibration, including per-range dispatch.
+    # See cache/README.md for the L40S measurement and deployment overrides.
+    bulk_bandwidth: float = 7.25e9
+    bulk_range_seconds: float = 17e-6
+    staging_bandwidth: float = 8e9
+    dma_bandwidth: float = 22e9
+    prefill_tokens_per_second: float = 27000
+    attention_seconds_per_pair: float = 3.8e-10
+    setup_seconds: float = 0.004
+    group_seconds: float = 0.0006
+    margin_seconds: float = 0.002
+
+    def __post_init__(self):
+        if (
+            any(not isfinite(x) or x < 0 for x in vars(self).values())
+            or min(
+                self.bulk_bandwidth,
+                self.staging_bandwidth,
+                self.dma_bandwidth,
+                self.prefill_tokens_per_second,
+            )
+            <= 0
+        ):
+            raise ValueError("invalid layer streaming calibration")
+
+    def estimate(self, groups, sequences, *, ssd_bandwidth, ranges=0):
+        """Compare serial upload with two pinned buffers and one copy stream.
+
+        groups: ordered (all KV bytes, file-backed subset) per layer group.
+        sequences: (cached tokens, live queries) per actual forward row.
+        ranges: number of synchronous upload calls on the bulk path.
+        """
+        if (
+            not groups
+            or not sequences
+            or not isfinite(ssd_bandwidth)
+            or ssd_bandwidth <= 0
+            or ranges < 0
+        ):
+            raise ValueError("invalid layer streaming geometry")
+        compute = 0.0
+        for prefix, queries in sequences:
+            if prefix < 0 or queries <= 0:
+                raise ValueError("invalid continuation length")
+            compute += queries / self.prefill_tokens_per_second
+            compute += (
+                queries * (prefix + (queries + 1) / 2) * self.attention_seconds_per_pair
+            )
+        bulk = compute + ranges * self.bulk_range_seconds
+        staged = dma = executed = 0.0
+        reusable = [0.0, 0.0]
+        for i, (size, disk) in enumerate(groups):
+            if not 0 <= disk <= size:
+                raise ValueError("invalid file-backed KV size")
+            io = disk / ssd_bandwidth
+            bulk += io + size / self.bulk_bandwidth
+            staged = max(staged, reusable[i % 2]) + io + size / self.staging_bandwidth
+            dma = max(staged, dma) + size / self.dma_bandwidth
+            reusable[i % 2] = dma
+            executed = max(executed, dma) + compute / len(groups)
+        stream = self.setup_seconds + len(groups) * self.group_seconds + executed
+        return dict(
+            bulk_seconds=bulk,
+            stream_seconds=stream,
+            compute_seconds=compute,
+            predicted_saving_seconds=bulk - stream,
+            worth_streaming=len(groups) > 1 and bulk - stream > self.margin_seconds,
+        )
 
 
 @dataclass(frozen=True)

@@ -127,53 +127,40 @@ def decode_plane(values, metadata, slot, head, capacity, depth=64, end=None):
 
     fields = geometry(capacity, depth)
     end = capacity if end is None else min(end, capacity)
-    position = np.arange(end, dtype=np.int64)[:, None]
-    channel = np.arange(depth, dtype=np.int64)[None, :]
-    sink_offset = fields["sink"] + (position * depth + channel) * 2
-    sink_offset = np.clip(sink_offset, 0, metadata.shape[2] - 2)
-    sink = _bf16_values(
-        metadata[slot, head, sink_offset],
-        metadata[slot, head, sink_offset + 1],
-    )
-    ring = (position - SINK) % WINDOW
-    window_offset = fields["window"] + (ring * depth + channel) * 2
-    window = _bf16_values(
-        metadata[slot, head, window_offset],
-        metadata[slot, head, window_offset + 1],
-    )
-    rows = max(1, fields["sealed"])
-    row = np.clip(position - SINK, 0, rows - 1)
-    blocks = max(1, fields["sealed"] // BLOCK)
-    block = np.clip(row // BLOCK, 0, blocks - 1)
-    code_byte = values[slot, head, row, channel // 2]
-    first = (code_byte >> ((channel & 1) * 4)) & 15
-    next_channel = (channel + 1) % depth
-    next_byte = values[slot, head, row, next_channel // 2]
-    second = (next_byte >> ((next_channel & 1) * 4)) & 15
-    third_channel = (channel + 2) % depth
-    third_byte = values[slot, head, row, third_channel // 2]
-    third = (third_byte >> ((third_channel & 1) * 4)) & 15
-    state = first | (second << 4) | ((third & 3) << 8)
-    scale_offset = fields["scales"] + row * 2
-    scale = _bf16_values(
-        metadata[slot, head, scale_offset],
-        metadata[slot, head, scale_offset + 1],
-    )
-    mean_offset = fields["means"] + block * MEAN_RECORD
-    mean_byte = metadata[slot, head, mean_offset + channel // 2]
-    mean_code = (mean_byte >> ((channel & 1) * 4)) & 15
-    mean_scale = _bf16_values(
-        metadata[slot, head, mean_offset + 64],
-        metadata[slot, head, mean_offset + 65],
-    )
-    sealed = codebook()[state] * scale + mean_scale * (
-        mean_code.astype(np.float32) - 8.0
-    )
-    flag = metadata[slot, head, fields["flags"] + block]
-    is_sealed = (position >= SINK) & (position < SINK + fields["sealed"]) & (flag != 0)
-    return np.where(position < SINK, sink, np.where(is_sealed, sealed, window)).astype(
-        np.float32
-    )
+    plane = metadata[slot, head]
+    dense = plane[fields["sink"] : fields["scales"]].reshape(-1, depth, 2)
+    raw = _bf16_values(dense[..., 0], dense[..., 1])
+    result = np.empty((end, depth), dtype=np.float32)
+    result[:SINK] = raw[: min(SINK, end)]
+    if end <= SINK:
+        return result
+    rows = np.arange(end - SINK)
+    result[SINK:] = raw[SINK + rows % WINDOW]
+    rows = rows[: fields["sealed"]]
+    rows = rows[plane[fields["flags"] + rows // BLOCK] != 0]
+    table = codebook()
+
+    def nibbles(data):
+        return np.stack((data & 15, data >> 4), axis=-1).reshape(-1, depth)
+
+    # Bound temporary storage even when validating several 131K slots.
+    for begin in range(0, len(rows), 4096):
+        row = rows[begin : begin + 4096]
+        code = nibbles(values[slot, head, row]).astype(np.uint16)
+        state = (
+            code
+            | (np.roll(code, -1, axis=1) << 4)
+            | ((np.roll(code, -2, axis=1) & 3) << 8)
+        )
+        offset = fields["scales"] + row * 2
+        scale = _bf16_values(plane[offset], plane[offset + 1])
+        base = fields["means"] + row // BLOCK * MEAN_RECORD
+        means = nibbles(plane[base[:, None] + np.arange(depth // 2)])
+        mean_scale = _bf16_values(plane[base + 64], plane[base + 65])
+        result[SINK + row] = table[state] * scale[:, None] + mean_scale[:, None] * (
+            means.astype(np.float32) - 8.0
+        )
+    return result
 
 
 def decode_slot(values, metadata, slot, capacity, depth=64, end=None):
@@ -205,25 +192,21 @@ def viterbi(values, table=None):
     w = np.asarray(values, dtype=np.float32)
     costs = np.zeros(64, dtype=np.float32)
     back = np.zeros((64, 64), dtype=np.uint8)
+    states = np.arange(64)[:, None]
+    contexts = (np.arange(16) << 2) | (states >> 4)
+    centers = table[(states & 15) | (contexts << 4)]
+
+    def advance(column, step):
+        # Evaluate all predecessors at once. The CUDA encoder contracts
+        # cost + delta * delta; round only once to FP32 before argmin.
+        delta = (w[column] - centers).astype(np.float64)
+        candidates = (costs[contexts] + delta * delta).astype(np.float32)
+        back[step] = candidates.argmin(axis=1)
+        return candidates.min(axis=1)
+
     for step in range(64):
         column = 31 - step if step < 32 else 95 - step
-        following = np.empty(64, dtype=np.float32)
-        for new_state in range(64):
-            symbol = new_state & 15
-            base = new_state >> 4
-            best = np.float32(3.4e38)
-            best_k = 0
-            for k in range(16):
-                context = (k << 2) | base
-                state = symbol | (context << 4)
-                difference = np.float32(w[column] - table[state])
-                candidate = np.float32(costs[context] + difference * difference)
-                if candidate < best:
-                    best = candidate
-                    best_k = k
-            following[new_state] = best
-            back[step, new_state] = best_k
-        costs = following
+        costs = advance(column, step)
     terminal = 0
     best = costs[0]
     for state in range(64):
@@ -239,24 +222,7 @@ def viterbi(values, table=None):
     costs = np.full(64, np.float32(3.4e38), dtype=np.float32)
     costs[middle] = 0.0
     for step in range(64):
-        column = 63 - step
-        following = np.empty(64, dtype=np.float32)
-        for new_state in range(64):
-            symbol = new_state & 15
-            base = new_state >> 4
-            best = np.float32(3.4e38)
-            best_k = 0
-            for k in range(16):
-                context = (k << 2) | base
-                state = symbol | (context << 4)
-                difference = np.float32(w[column] - table[state])
-                candidate = np.float32(costs[context] + difference * difference)
-                if candidate < best:
-                    best = candidate
-                    best_k = k
-            following[new_state] = best
-            back[step, new_state] = best_k
-        costs = following
+        costs = advance(63 - step, step)
     symbols = np.zeros(64, dtype=np.uint8)
     state = middle
     for step in range(64):
@@ -272,7 +238,7 @@ def seal_block(block, table=None):
     from akas.quantization.kv.sealkv.definition import BLOCK, DEPTH
 
     table = codebook() if table is None else table
-    block = np.asarray(block, dtype=np.float32)
+    block = bf16(block)
     mean = np.zeros(DEPTH, dtype=np.float32)
     for channel in range(DEPTH):
         total = np.float32(0.0)
@@ -296,12 +262,13 @@ def seal_block(block, table=None):
     scales = np.zeros(BLOCK, dtype=np.uint16)
     payload = np.zeros((BLOCK, DEPTH // 2), dtype=np.uint8)
     for token in range(BLOCK):
-        residual = np.zeros(DEPTH, dtype=np.float32)
-        total = np.float32(0.0)
-        for channel in range(DEPTH):
-            value = np.float32(block[token, channel] - mean[channel])
-            residual[channel] = value
-            total = np.float32(total + value * value)
+        residual = block[token] - mean
+        squares = residual * residual
+        lanes = squares[::2] + squares[1::2]
+        while lanes.size > 1:
+            lower, upper = np.split(lanes, 2)
+            lanes = lower + upper
+        total = lanes[0]
         std = max(float(np.sqrt(np.float32(total * np.float32(1.0 / 64.0)))), 1e-12)
         scales[token] = bf16_bits(np.float32(std * 0.5))
         normalized = residual * np.float32(2.0 / std)
@@ -679,64 +646,25 @@ def _dense_attention(parameters, values):
     values["enabled"][:] = 1
     if r > 1:
         values["enabled"][-1] = 0
-    inputs = {
-        name: values[name] for name in ("q", "keys", "values", "positions", "enabled")
-    }
     expected = dict(values)
-    expected["out"] = np.broadcast_to(
-        np.array(1, dtype=values["out"].dtype), values["out"].shape
-    )
-    # Cover every slot's first and final query row when geometry permits.
-    rows = sorted(
-        {
-            row
-            for slot in range(max(1, r // chunk))
-            for row in (slot * chunk, min(slot * chunk + chunk - 1, r - 1))
-        }
-    )
+    # In a single-slot launch the last row is disabled. Probe both sides
+    # of tile boundaries and the last *active* row as well as the mask.
+    probes = {0, 1, 15, 16, 31, 32, 63, 64, chunk // 2, chunk - 2, chunk - 1}
+    rows = [i for i in sorted(probes) if 0 <= i < chunk]
+    slots = r // chunk
+    queries = values["q"].reshape(slots, chunk, kh, group, depth)
+    keys = values["keys"].reshape(slots, chunk, kh, depth).transpose(0, 2, 1, 3)
+    vals = values["values"].reshape(slots, chunk, kh, depth).transpose(0, 2, 1, 3)
+    enabled = values["enabled"].reshape(slots, chunk)
+    positions = values["positions"].reshape(slots, chunk)
+    expected["out"] = np.zeros_like(values["out"])
+    ref = expected["out"].reshape(queries.shape)
+    _causal_rows(queries, keys, vals, positions, enabled, rows, ref)
 
     def compare(actual, reference):
-        queries = inputs["q"].reshape(r, h, depth)
-        keys = inputs["keys"].reshape(r, kh, depth)
-        vals = inputs["values"].reshape(r, kh, depth)
-        positions = inputs["positions"]
-        enabled = inputs["enabled"]
-        for row in rows:
-            start = row * h * depth
-            if not enabled[row]:
-                np.testing.assert_array_equal(
-                    actual[start : start + h * depth],
-                    np.zeros(h * depth, dtype=actual.dtype),
-                )
-                continue
-            slot = row // chunk
-            end = min(int(positions[row]) + 1, chunk)
-            for head in range(h):
-                kv_head = head // group
-                scores = np.zeros(end, dtype=np.float64)
-                for index in range(end):
-                    key_row = slot * chunk + index
-                    scores[index] = (
-                        np.dot(
-                            queries[row, head].astype(np.float64),
-                            keys[key_row, kv_head].astype(np.float64),
-                        )
-                        * depth**-0.5
-                    )
-                scores -= scores.max()
-                probabilities = np.exp(scores)
-                probabilities /= probabilities.sum()
-                result = np.zeros(depth, dtype=np.float64)
-                for index in range(end):
-                    key_row = slot * chunk + index
-                    result += probabilities[index] * vals[key_row, kv_head]
-                offset = start + head * depth
-                np.testing.assert_allclose(
-                    actual[offset : offset + depth],
-                    result.astype(np.float32),
-                    rtol=0.03,
-                    atol=0.03,
-                )
+        out = actual.reshape(queries.shape)
+        np.testing.assert_array_equal(out[enabled == 0], 0)
+        np.testing.assert_allclose(out[:, rows], ref[:, rows], rtol=0.03, atol=0.03)
 
     return ValidationCase(
         values,
@@ -745,6 +673,23 @@ def _dense_attention(parameters, values):
         atol=0.03,
         comparators={"out": compare},
     )
+
+
+def _causal_rows(queries, keys, values, positions, enabled, rows, reference):
+    """FP64 grouped attention for selected query rows, one KV head at a time."""
+    slots, kh, capacity, depth = keys.shape
+    for slot in range(slots):
+        valid = np.arange(capacity) <= positions[slot, rows, None, None]
+        for head in range(kh):
+            q = queries[slot, rows, head].astype(np.float64)
+            k = keys[slot, head].astype(np.float64)
+            v = values[slot, head].astype(np.float64)
+            scores = np.where(valid, (q @ k.T) * depth**-0.5, -np.inf)
+            probs = np.exp(scores - scores.max(axis=-1, keepdims=True))
+            result = (probs / probs.sum(axis=-1, keepdims=True)) @ v
+            reference[slot, rows, head] = np.where(
+                enabled[slot, rows, None, None], result, 0
+            )
 
 
 def _large_attention(parameters, values, kind):
@@ -912,6 +857,25 @@ def _large_attention(parameters, values, kind):
     )
 
 
+def _seal_input(p, source, metadata, slot, head, start, first):
+    """Assemble a rotated block spanning the previous ring and current chunk."""
+    from akas.quantization.kv.sealkv.definition import BLOCK, SINK, WINDOW, geometry
+
+    depth = p["d"]
+    split = min(BLOCK, max(0, first - start))
+    block = np.empty((BLOCK, depth), dtype=np.float32)
+    if split:
+        base = geometry(p["capacity"], depth)["window"]
+        ring = (start + np.arange(split) - SINK) % WINDOW
+        offsets = base + (ring[:, None] * depth + np.arange(depth)) * 2
+        plane = metadata[slot, head]
+        block[:split] = _bf16_values(plane[offsets], plane[offsets + 1])
+    if split < BLOCK:
+        dense = source[slot, start + split - first : start + BLOCK - first, head]
+        block[split:] = dense if p.get("prerotated") else hadamard(dense)
+    return block
+
+
 def simulate_seal(parameters, arguments):
     """Host mirror of the parallel whole-chunk seal for one slot's blocks."""
     from akas.quantization.kv.sealkv.definition import (
@@ -947,8 +911,6 @@ def simulate_seal(parameters, arguments):
             if not SINK + BLOCK <= end <= SINK + fields["sealed"]:
                 continue
             start = end - BLOCK
-            if start < first or start + BLOCK > first + chunk:
-                continue
             block_index = (start - SINK) // BLOCK
             mean_base = fields["means"] + block_index * MEAN_RECORD
             for source, target_name, metadata_name in (
@@ -956,9 +918,9 @@ def simulate_seal(parameters, arguments):
                 (values, "vc", "vs"),
             ):
                 for head in range(heads):
-                    block = source[slot, start - first : start - first + BLOCK, head]
-                    if not p.get("prerotated", False):
-                        block = hadamard(block)
+                    block = _seal_input(
+                        p, source, arguments[metadata_name], slot, head, start, first
+                    )
                     sealed_role = seal_block(block)
                     target = expected[target_name]
                     metadata = expected[metadata_name]
@@ -1021,7 +983,10 @@ def _large_seal(parameters, values):
         values["enabled"][-1] = 0
     for name in ("kc", "vc", "ks", "vs"):
         values[name][:] = 0
-    inputs = {name: values[name] for name in ("keys", "values", "positions", "enabled")}
+    inputs = {
+        name: values[name]
+        for name in ("keys", "values", "positions", "enabled", "ks", "vs")
+    }
     expected = dict(values)
     names = ("kc", "vc", "ks", "vs")
     for name in names:
@@ -1051,8 +1016,6 @@ def _large_seal(parameters, values):
             if not SINK + BLOCK <= end <= SINK + fields["sealed"]:
                 continue
             start = end - BLOCK
-            if start < first or start + BLOCK > first + chunk:
-                continue
             triggers.append((position, start, end))
         if not triggers:
             return
@@ -1083,9 +1046,9 @@ def _large_seal(parameters, values):
                 payload = collected[payload_name]
                 metadata = collected[metadata_name]
                 for head in range(heads):
-                    block = source[slot, start - first : start - first + BLOCK, head]
-                    if not p.get("prerotated", False):
-                        block = hadamard(block)
+                    block = _seal_input(
+                        p, source, inputs[metadata_name], slot, head, start, first
+                    )
                     sealed_role = seal_block(block)
                     for token in range(BLOCK):
                         row = start - SINK + token
@@ -1126,6 +1089,82 @@ def _large_seal(parameters, values):
     )
 
 
+def _staged_prefill(kind, p, values):
+    """Exercise unaligned chunk boundaries, distinct slots and inactive tails."""
+    from akas.validation import ValidationCase
+    from akas.quantization.kv.sealkv.definition import geometry, SINK, BLOCK, WINDOW
+
+    r, chunk, h, kh, cap, d = (p[n] for n in ("r", "chunk", "h", "kh", "capacity", "d"))
+    slots = r // chunk
+    # Use a long live history rather than a fixed 1K prefix at every capacity.
+    starts = [max(0, cap - chunk - 17 - 131 * slot) for slot in range(slots)]
+    positions = values["positions"].reshape(slots, chunk)
+    positions[:] = np.asarray(starts)[:, None] + np.arange(chunk)
+    enabled = values["enabled"].reshape(slots, chunk)
+    enabled[:] = 1
+    enabled[-1, -3:] = 0
+    expected = dict(values)
+    expected["out"] = values["out"].copy()
+    if kind == "sealkv_stage":
+        fields = geometry(cap, d)
+        meta = values["scales"]
+        meta.fill(0)
+        rng = np.random.default_rng(29)
+        for slot, start in enumerate(starts):
+            # Nonzero sink, ring, packed means and residuals, all exactly
+            # representable. Leave the suffix after the last tile untouched.
+            meta[slot, :, fields["sink"] + 1 : fields["scales"] : 2] = 62
+            meta[slot, :, fields["scales"] + 1 : fields["means"] : 2] = 61
+            means = meta[slot, :, fields["means"] : fields["flags"]].reshape(kh, -1, 72)
+            means[:, :, :32] = rng.integers(
+                0, 256, means[:, :, :32].shape, dtype="uint8"
+            )
+            means[:, :, 65] = 60
+            blocks = max(0, (start - SINK - WINDOW + BLOCK - 1) // BLOCK)
+            meta[slot, :, fields["flags"] : fields["flags"] + blocks] = 1
+            dest = expected["out"][slot]
+            for head in range(kh):
+                dest[head, :start] = decode_plane(
+                    values["cache"], meta, slot, head, cap, d, start
+                )
+            end = start + chunk
+            dense = values["dense"].reshape(slots, chunk, kh, d)[slot]
+            dest[:, start:end] = np.where(
+                enabled[slot, :, None, None], dense, 0
+            ).transpose(1, 0, 2)
+            dest[:, end : (end + 511) // 512 * 512] = 0
+        return ValidationCase(values, expected, rtol=0, atol=0)
+
+    # Independent FP64 reference; sample every tile boundary class without
+    # constructing the multi-billion-element score matrix.
+    # Near 131K the mean of small zero-centered random values can be within
+    # tolerance of zero. Give each probe a strong causal boundary signal.
+    queries = values["q"].reshape(slots, chunk, kh, h // kh, d)
+    actual_rows = sorted({0, 1, 63, 64, 127, 128, chunk // 2, chunk - 4, chunk - 1})
+    rows = [i for i in actual_rows if 0 <= i < chunk]
+    reference = expected["out"].reshape(slots, chunk, kh, h // kh, d)
+    for slot in range(slots):
+        for channel, i in enumerate(rows):
+            if enabled[slot, i]:
+                pos = int(positions[slot, i])
+                queries[slot, i, :, :, channel] = 12
+                values["keys"][slot, :, pos, channel] = 12
+                if pos + 1 < cap:
+                    values["keys"][slot, :, pos + 1, channel] = 15
+    _causal_rows(
+        queries, values["keys"], values["values"], positions, enabled, rows, reference
+    )
+
+    def check(actual, expected):
+        out = actual.reshape(reference.shape)
+        np.testing.assert_array_equal(out[enabled == 0], 0)
+        np.testing.assert_allclose(
+            out[:, rows], reference[:, rows], rtol=0.02, atol=0.002
+        )
+
+    return ValidationCase(values, expected, comparators={"out": check})
+
+
 def canonical_validation(kind, parameters, signature):
     """Validate cache writes and consuming attention for SealKV storage."""
     from akas.validation import ValidationCase, sample_arguments
@@ -1134,6 +1173,8 @@ def canonical_validation(kind, parameters, signature):
 
     p = parameters
     values = sample_arguments(signature)
+    if kind == "sealkv_stage" or p.get("staged_mixed"):
+        return _staged_prefill(kind, p, values)
     if kind == "seal":
         large = (
             p["r"] * p.get("chunk", 1) > 4096

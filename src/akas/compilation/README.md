@@ -42,6 +42,8 @@ with each compiled phase, including its derived state-only prefill phase.
 | `compile.py` | Coordinate phases, state reset, verification commits and publication |
 | `selection.py` | Resolve operation implementations and protected schedule parameters |
 | `tuning.py` | Numerically qualify candidates, measure workloads and call Tensor beam search |
+| `efficiency.py` | Combine exact compute, logical bandwidth and upstream latency goals |
+| `upstream.py` | Calibrate equivalent CUDA operations on the qualified baseline inputs |
 | `validate.py` | Check each candidate against every call's storage ABI |
 | `liveness.py` | Remove output-only work from intermediate prefill chunks |
 | `buffers.py` | Plan scratch reuse from graph lifetimes |
@@ -95,7 +97,112 @@ weight buffers. Numerical kernels still determine which targets/layouts are supp
 Physical pipeline options belong to operation policies, including split projections,
 attention partitions, expert layouts, resident operands and recurrent recomputation.
 Kernel beam search qualifies schedules inside the selected pipeline. Requested
-geometries are compiled explicitly; this is not one shape-polymorphic kernel.
+geometries can be explicit or generated from a bounded portfolio.
+
+### Dynamic prompt lengths
+
+For the `program` profile, replace `geometries` in `--config` with:
+
+```json
+{
+  "max_context": 131072,
+  "max_requests": 4,
+  "dynamic_prefill": {"batches": [1, 4], "max_chunk": 8192},
+  "search_settings": {"cover_implementations": true}
+}
+```
+
+`dynamic_prefill: true` uses one request per launch. It emits decode and
+16, 32, 64, 128, 256, 512, 1024, 2048, 4096 and 8192 **query tokens per
+request**, stopping at the context or chunk cap. Choose a smaller ladder
+cap to bound scratch. Optional `prefill_start: true` adds dense first
+chunks for definitions that support this specialization. Every bucket goes
+through the same operation-owned fusion policies before schedule selection.
+The executor uses the largest bucket by default, with the smallest fitting
+tail. Explicit serving budgets still control chunking. Only live rows advance
+state. For example, 8,209 tokens use 8,192 and 17 live rows in a 32-row
+tail. Attention schedules are qualified per chunk and layout, with live KV
+positions controlling causal work. A new prefix length does not invoke a
+compiler. Changing the physical KV capacity can require a new program.
+
+Extend `max_chunk` in the same output directory to reuse existing caches.
+`reuse_from: ["build/previous"]` also seeds content-addressed kernel and
+qualified operation caches in a different output directory. Reuse requires
+matching source, ABI and compiler identity; operation timings additionally
+require matching qualification context. A distinct model can reuse identical
+operations, but changed shapes still need their own specializations.
+The `cache_hit` field on the tuning report indicates whole-graph reuse.
+On a graph miss, each operation's `cache_hit` distinguishes exact timing
+reuse from a freshly qualified schedule hint. With CUDA cache conditioning,
+`reuse_from` also seeds the identity-keyed working-set binary, whose
+checksum participates in matching timing records.
+
+### Efficiency goals
+
+`search_settings.efficiency` is a list of exact operation targets. Use
+`operation`, `parameters` (the full semantic dictionary), `phase`, `contract`,
+`provider`, `target` and `device` from the matching qualification. Include
+one or more of these groups, in decimal units:
+
+| Inputs | Reported fraction for median time `t` in seconds |
+| --- | --- |
+| `flops`, `peak_flops`, `min_mfu` | useful FLOP / (dense dtype FLOP/s × t) |
+| `logical_bytes`, `peak_bytes`, `min_mbu` | useful bytes / (device bytes/s × t) |
+| `reference`, `reference_seconds`, `min_relative` | upstream time / t |
+
+`search_settings.upstream_relative` enables automatic CUDA calibration by
+operation. For example, to search only attention and staging while targeting
+90% of FlashAttention throughput on the attention part:
+
+```json
+{
+  "search_settings": {
+    "only": ["attention", "sealkv_stage"],
+    "cover_implementations": true,
+    "cache_working_set_bytes": 134217728,
+    "upstream_relative": {"attention": 0.9}
+  }
+}
+```
+
+| Operation | Timed reference and supported contract |
+| --- | --- |
+| `attention` | PyTorch ATen FlashAttention for dense and staged SealKV prefill, including FP16 operand casts, lower-right causal GQA, layout conversion, FP16 result widened to FP32 and inactive-row masking. Variable KV extents are sliced by slot. Staging is a separate operation. |
+| `matmul`, `linear`, `bf16_linear` | `torch.mm(x, w.T)` with matching FP16, BF16 or IEEE FP32 operands and FP32 output. FP32 requires TF32 disabled. Reduced-precision reductions are disabled during half-precision calibration. |
+| `projection_partial`, `fp8_linear` | DeepSeek-V3 Triton `fp8_gemm` for unsplit, prequantized E4M3 activations and weights, 128-wide activation groups, 128×128 weight blocks, FP32 activation scales, BF16 weight scales and FP32 output. |
+| `rms`, `add_rms` | `torch.rms_norm`, including weight centering, residual addition and both declared output rounding boundaries when applicable. |
+| `swiglu` | PyTorch SiLU and multiply on packed or separate operands, with declared rounding. |
+
+Calibration is optional and requires PyTorch (tested with 2.14). For block
+FP8, install Triton and supply the [pinned DeepSeek-V3 source](https://github.com/deepseek-ai/DeepSeek-V3/blob/adecc0efbe2fda18945734168fce6e0df0d804c3/inference/kernel.py)
+([MIT license](https://github.com/deepseek-ai/DeepSeek-V3/blob/adecc0efbe2fda18945734168fce6e0df0d804c3/LICENSE-CODE)):
+
+```sh
+export AKAS_DEEPSEEK_KERNEL="$PWD/build/deepseek_v3_kernel.py"
+curl -fsSL --create-dirs -o "$AKAS_DEEPSEEK_KERNEL" \
+  https://raw.githubusercontent.com/deepseek-ai/DeepSeek-V3/adecc0efbe2fda18945734168fce6e0df0d804c3/inference/kernel.py
+```
+
+The loader verifies the pinned SHA-256 before execution. Upstream autotuning
+and input upload occur outside CUDA graph replay. The reference reuses the
+baseline's validation fixture, Tensor stream, timing settings and cache
+conditioning. An output mismatch fails qualification. `upstream_timing`
+records the ABI, library, samples and median, or `unsupported` for unmatched
+contracts (e.g. compressed cache reads, split reductions or fused activation
+quantization). An unsupported operation gets no automatic relative target.
+The cache identity includes the applicable target, source and library settings.
+`matmul_relative` is shorthand for a single `matmul` entry.
+
+For other operations use a recorded upstream run identifier and measured median for
+the same operation (including any fused epilogue), precision, inputs,
+cache conditioning and timing scope.
+Logical bandwidth is an effective rate, not a DRAM counter. Work counts
+must describe the validation case, including live history for attention.
+All requested thresholds must hold before ending exploration early, even
+after successful transfer. Family coverage and numerical gates still apply.
+The selected operation trace reports ratios and `met`; a missed goal leaves
+the best correct baseline-preserving result available for diagnosis. An
+unmatched operation has no efficiency result.
 
 The CUDA FP8 projection policy accepts `minimum_split_groups` with `partitions`:
 the latter becomes a partition ceiling, and underfilled launches select the
@@ -114,6 +221,32 @@ stored FP8 values exactly before multiplication when tighter accumulation
 accuracy is required. Qualify the selected schedules and the resulting model.
 Native FP8 expert schedules expose the same operand-promotion choice without
 changing checkpoint storage, activation codes, scales or KV precision.
+
+`SearchSettings.reuse` defaults to true. The `length_class` trace field
+describes dependence on the preceding context:
+
+| Class | What transfers across geometries |
+| --- | --- |
+| `invariant` | Row-local work such as projections, embeddings and routed experts. |
+| `stateful` | Fixed-size state such as convolution or recurrence, retaining state-passing flags and separating single-step and chunk execution. |
+| `variable_state` | Causal prefill, decode attention and KV staging reuse tile schedules. KV length changes the number of tiles and state traffic. Prefer nearby query and KV geometries; keep decode separate from prefill and preserve heads, mask/window, precision, split count and dense/staged/compressed layout. |
+| `dependent` | Unknown or intrinsically length-dependent operations require exact matches. |
+
+The trace records the proposed `schedule_hint` separately from the selected
+schedule and destination timings. Only a schedule transfers: each new
+geometry checks its own reference and timings. A rejection or regression
+restores the full search budget. For
+`variable_state` a transferred tile alone never shortens the search: a
+configured efficiency target must be met on the destination workload.
+`cover_implementations=True` still visits each family.
+
+For example, a causal tile with `Q` active queries after `P` cached tokens
+visits `Q*P + Q*(Q+1)/2` useful query-key pairs per head. Decode is `Q=1`.
+The tile math stays the same; the traversal and KV traffic grow with `P`.
+Split attention therefore classifies the KV-reading partial as `variable_state`
+and its fixed-split merge as `invariant`. Split count is part of both signatures.
+`SearchSettings.only` restricts search to named operations, retaining the
+other declarations and reporting them as excluded from coverage.
 
 `normalization.fused_residual=True` selects batched residual/RMS fusion for CUDA
 reference graphs. It reuses the serial reduction tree and stages row values in

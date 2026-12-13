@@ -5,6 +5,8 @@ import statistics
 from dataclasses import dataclass, field
 
 from akas.kernels.registry import candidates, select
+from akas.compilation.efficiency import EfficiencyTarget, match_target, with_reference
+from akas.compilation import upstream
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,38 @@ class Result:
         )
 
 
+def _hint(history, kind, parameters, reuse, **hardware):
+    if history is None:
+        return None
+    if reuse:
+        return history.seed(kind, parameters, **hardware)
+    exact = history.best(kind, parameters, **hardware)
+    return exact["schedule"] if exact else None
+
+
+def _variants(kind, parameters, baseline, hint, **options):
+    """A bounded tile may be legal even if the full-chunk default is not."""
+    variants = list(candidates(kind, parameters, **options))
+    for schedule in (baseline, hint):
+        if not schedule or not schedule.get("implementation"):
+            continue
+        preferred = schedule["implementation"]
+        if any(item.identifier == preferred for item in variants):
+            continue
+        axes = {k: v for k, v in schedule.items() if k != "implementation"}
+        for item in candidates(kind, {**parameters, **axes}, **options):
+            if item.identifier != preferred:
+                continue
+            space = dict(item.space)
+            if any(k not in space or v not in space[k] for k, v in axes.items()):
+                continue
+            protected = parameters if item.semantic_keys is None else item.semantic_keys
+            if set(axes).intersection(protected):
+                continue
+            variants.append(item)
+    return variants
+
+
 def tune(
     kind,
     parameters,
@@ -74,6 +108,8 @@ def tune(
     on_skip=None,
     latency_history=None,
     device=None,
+    reuse=True,
+    deadline=None,
 ):
     """Minimize the worst slowdown versus the default on representative workloads.
 
@@ -97,7 +133,17 @@ def tune(
     )
     # Workload geometry can qualify a variant even when it is absent from the
     # common semantic selector (for example, every workload has a large batch).
-    variants = candidates(kind, {**parameters, **workloads[0].parameters}, **options)
+    first_geometry = {**parameters, **workloads[0].parameters}
+    winner = _hint(
+        latency_history,
+        kind,
+        first_geometry,
+        reuse,
+        provider=provider,
+        target=target,
+        device=device,
+    )
+    variants = _variants(kind, first_geometry, baseline, winner, **options)
     if not variants:
         raise ValueError("no compatible tuning candidates")
     if len({item.identifier for item in variants}) != len(variants):
@@ -111,7 +157,7 @@ def tune(
         preferred = preset.pop("implementation", None)
         protected = set(p) if baseline is None else set(parameters)
         if preferred is not None:
-            candidate = select(kind, p, preferred=preferred, **options)
+            candidate = select(kind, {**p, **preset}, preferred=preferred, **options)
             if candidate.semantic_keys is not None:
                 protected = set(candidate.semantic_keys)
         if set(preset) & protected:
@@ -122,6 +168,11 @@ def tune(
             raise ValueError(f"invalid reference measurement: {workload.name}")
         baselines.append(measured.seconds)
         baseline_modules.append(base.identifier)
+    # Automatic references need the qualified baseline's concrete buffer ABI.
+    if callable(deadline):
+        deadline = deadline()
+    if deadline is not None and (not math.isfinite(deadline) or deadline <= 0):
+        raise ValueError("expected a positive finite operation deadline")
     spaces, seeds, by_family = {}, [], {}
     for item in variants:
         axes = dict(item.space) or {"_default": (True,)}
@@ -159,27 +210,28 @@ def tune(
                 dict(family=family, **incumbent),
                 *(seed for seed in seeds if seed["family"] != family),
             ]
-    if latency_history is not None:
-        winner = latency_history.best(
-            kind,
-            parameters,
-            provider=provider,
-            target=target,
-            device=device,
-        )
-        if winner is not None:
-            family = winner["schedule"].get("implementation")
-            if family in spaces:
-                axes = spaces[family]
-                candidate = {
-                    axis: winner["schedule"].get(axis, values[0])
-                    for axis, values in axes.items()
-                }
-                if all(candidate[axis] in axes[axis] for axis in axes):
-                    seeds = [
-                        dict(family=family, **candidate),
-                        *(seed for seed in seeds if seed["family"] != family),
-                    ]
+    reused = False
+    if winner is not None:
+        from akas.optimization.latency import length_class
+
+        family = winner.get("implementation")
+        if family in spaces:
+            axes = spaces[family]
+            defaults = dict(by_family[family].defaults)
+            candidate = {
+                axis: winner.get(axis, defaults.get(axis, values[0]))
+                for axis, values in axes.items()
+            }
+            if all(candidate[axis] in axes[axis] for axis in axes) and not set(
+                winner
+            ).difference(axes, {"implementation"}):
+                # A different KV extent can change the optimal split and
+                # pipeline even though the inner tile itself is reusable.
+                reused = reuse and length_class(kind) in ("invariant", "stateful")
+                seeds = [
+                    dict(family=family, **candidate),
+                    *(seed for seed in seeds if seed["family"] != family),
+                ]
     search = ScheduleSearch(seeds, spaces=spaces, width=width)
     events = []
     signature = None
@@ -252,6 +304,15 @@ def tune(
     resumed = bool(events)
     trials = 0
     while trials < budget:
+        # A transferred schedule is only a hint. It must independently pass
+        # and preserve every baseline on this geometry. Otherwise explore the
+        # full beam. Coverage mode still visits all implementation families.
+        if not resumed and trials >= (len(variants) if cover_implementations else 1):
+            if deadline is None:
+                if reused:
+                    break
+            elif best is not None and max(best.measurements) <= deadline:
+                break
         try:
             config = search.next()
         except StopIteration:
@@ -305,6 +366,8 @@ def tune(
                         sha256=checksum,
                     ),
                 )
+        if trials == 1 and (recorded_score is None or recorded_score > 1):
+            reused = False
         if recorded_score is None:
             continue
         search.record(config, recorded_score)
@@ -361,8 +424,34 @@ class SearchSettings:
     repeats: int = 3
     cache_working_set_bytes: int = 0
     cover_implementations: bool = False
+    reuse: bool = True
+    only: tuple[str, ...] = ()
+    efficiency: tuple[EfficiencyTarget, ...] = ()
+    matmul_relative: float | None = None
+    upstream_relative: dict[str, float] = field(default_factory=dict)
 
     def __post_init__(self):
+        upstream.validate_operations(self.upstream_relative)
+        if self.matmul_relative is not None and "matmul" in self.upstream_relative:
+            raise ValueError("duplicate upstream matmul target")
+        for minimum in self.references().values():
+            if (
+                type(minimum) not in (float, int)
+                or not math.isfinite(minimum)
+                or minimum <= 0
+            ):
+                raise ValueError("upstream relative target must be positive and finite")
+        if isinstance(self.only, list):
+            object.__setattr__(self, "only", tuple(self.only))
+        if not isinstance(self.efficiency, (tuple, list)):
+            raise ValueError("expected a sequence of efficiency targets")
+        goals = tuple(
+            EfficiencyTarget(**row) if isinstance(row, dict) else row
+            for row in self.efficiency
+        )
+        if not all(isinstance(row, EfficiencyTarget) for row in goals):
+            raise ValueError("invalid efficiency target")
+        object.__setattr__(self, "efficiency", goals)
         for name in ("budget", "width", "samples", "repeats"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(f"search {name} must be a positive integer")
@@ -375,11 +464,23 @@ class SearchSettings:
             raise ValueError("search cache working-set bytes must be nonnegative")
         if type(self.cover_implementations) is not bool:
             raise ValueError("search cover_implementations must be boolean")
+        if (
+            type(self.reuse) is not bool
+            or not isinstance(self.only, tuple)
+            or not all(isinstance(k, str) and k for k in self.only)
+        ):
+            raise ValueError("expected boolean reuse and a tuple of operation names")
+
+    def references(self):
+        requested = dict(self.upstream_relative)
+        if self.matmul_relative is not None:
+            requested["matmul"] = self.matmul_relative
+        return requested
 
 
 def coverage_gaps(tuning):
     """Return eligible implementation identifiers with no measured outcome."""
-    gaps = {}
+    gaps = {key: ["outside search scope"] for key in tuning.get("excluded", ())}
     for operation in tuning.get("operations", ()):
         eligible = set(operation.get("eligible_implementations", ()))
         if "eligible_implementations" not in operation:
@@ -427,9 +528,11 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
     from akas.artifacts.write import publish
     from akas.compilation.emit import compile_kernel
     from akas.compilation.selection import selected_source
+    from akas.compilation.validate import kernel_bindings
     from akas.graph import Graph
     from akas.memory.transfer import write
     from akas.ops.planning import validation
+    from akas.optimization.latency import length_class
 
     settings = SearchSettings() if settings is None else settings
     graph = Graph.from_metadata(bundle.manifest["forward"])
@@ -463,7 +566,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             metadata=dict(phase=phase),
         )
 
-    trace, entries = [], []
+    trace, entries, excluded = [], [], []
     with ExitStack() as stack:
         if device is None:
             max_buffer_size = None
@@ -510,9 +613,12 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             qualification_sources=source_hashes(
                 (
                     "akas.compilation.tuning",
+                    "akas.compilation.efficiency",
+                    "akas.compilation.upstream",
                     "akas.compilation.selection",
                     "akas.compilation.state",
                     "akas.compilation.validate",
+                    "akas.optimization.latency",
                 )
             ),
             tensor_search_sources=source_hashes(
@@ -523,6 +629,13 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             if bundle.catalog is None
             else [repr(item) for item in bundle.catalog],
         )
+        references = settings.references()
+        context["upstream"] = {
+            name: dict(**upstream.identity(name, bundle.provider), min_relative=minimum)
+            for name, minimum in references.items()
+            if (not settings.only or name in settings.only)
+            and any(call.kind == name for call in graph.calls)
+        }
         context = json.loads(json.dumps(context))
         digest = hashlib.sha256(
             json.dumps(context, sort_keys=True).encode()
@@ -551,11 +664,27 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
 
         for key, (kind, semantic) in graph.requirements().items():
             original = next(item for item in bundle.kernels if item.key == key)
+            if settings.only and kind not in settings.only:
+                # The build retains the original declaration. Never export an
+                # unmeasured schedule as a qualified historical winner.
+                excluded.append(key)
+                continue
+            hint = _hint(
+                history,
+                kind,
+                semantic,
+                settings.reuse,
+                provider=bundle.provider,
+                target=bundle.target,
+                device=device.info.get("name"),
+            )
             available_variants = [
                 v.identifier
-                for v in candidates(
+                for v in _variants(
                     kind,
                     semantic,
+                    original.schedule,
+                    hint,
                     contract=graph.contract,
                     provider=bundle.provider,
                     phase=graph.phase,
@@ -563,17 +692,41 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     catalog=bundle.catalog,
                 )
             ]
+            signature = dict(
+                operation=kind,
+                parameters=json.loads(json.dumps(semantic)),
+                phase=graph.phase,
+                contract=graph.contract,
+                provider=bundle.provider,
+                target=bundle.target,
+                device=device.info.get("name"),
+            )
+            goal = match_target(settings.efficiency, **signature)
             op_context = json.loads(
                 json.dumps(
                     {
                         **{
                             k: v
                             for k, v in context.items()
-                            if k not in ("graph", "baseline")
+                            if k not in ("graph", "baseline", "upstream")
                         },
+                        "settings": {
+                            k: v
+                            for k, v in context["settings"].items()
+                            if k
+                            not in (
+                                "efficiency",
+                                "matmul_relative",
+                                "upstream_relative",
+                            )
+                        },
+                        "upstream": context["upstream"].get(kind),
+                        "efficiency": asdict(goal) if goal else None,
+                        "phase": graph.phase,
                         "contract": graph.contract,
                         "variants": available_variants,
                         "kind": kind,
+                        "length_class": length_class(kind),
                         "parameters": semantic,
                         "mapping": original.mapping,
                         "baseline": original.schedule,
@@ -591,8 +744,16 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                         cached_op["identity"] == op_digest
                         and cached_op["context"] == op_context
                     ):
+                        if kind in references:
+                            kernel_bindings(
+                                graph,
+                                key,
+                                cached_op["trace"]["upstream_timing"]["arguments"],
+                            )
                         entries.append(cached_op["entry"])
-                        trace.append({**cached_op["trace"], "key": key})
+                        trace.append(
+                            {**cached_op["trace"], "key": key, "cache_hit": True}
+                        )
                         selected = cached_op["trace"].get("selected", {})
                         remember(
                             kind,
@@ -604,9 +765,32 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                         continue
                 except (OSError, ValueError, KeyError, TypeError):
                     pass
+            reference = None
+            fixture = {}
             measurements = []
             coverage_events = []
             case_cache = {}
+
+            def deadline():
+                nonlocal reference, goal
+                if kind in references:
+                    if goal and goal.reference:
+                        raise ValueError(
+                            "choose either automatic or recorded upstream reference"
+                        )
+                    reference = upstream.calibrate(
+                        device,
+                        kind,
+                        settings=settings,
+                        condition=cache_prepare,
+                        **fixture,
+                    )
+                    fixture.clear()
+                    if reference["status"] == "passed":
+                        goal = with_reference(
+                            goal, signature, reference, references[kind]
+                        )
+                return goal.deadline() if goal else None
 
             def measure_candidate(implementation, parameters, workload):
                 loaded = None
@@ -658,8 +842,6 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                         artifact_directory="search-kernels",
                     )
                     loaded = device.load(artifact_path(out, record))
-                    from akas.compilation.validate import kernel_bindings
-
                     kernel_bindings(graph, key, loaded.manifest["arguments"])
                     validation_parameters = {
                         **dict(implementation.defaults),
@@ -810,6 +992,12 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     timing["execution"] = "prepared-plan"
                     for name in written:
                         check(name)
+                    if kind in references and not measurements:
+                        fixture.update(
+                            parameters=validation_parameters,
+                            arguments=loaded.manifest["arguments"],
+                            case=case,
+                        )
                     measurements.append(
                         dict(
                             implementation=implementation.module,
@@ -844,6 +1032,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             try:
                 resume_context = {
                     **op_context,
+                    "hint": hint,
                     "settings": {
                         k: v for k, v in op_context["settings"].items() if k != "budget"
                     },
@@ -873,6 +1062,8 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     ),
                     latency_history=history,
                     device=device.info.get("name"),
+                    reuse=settings.reuse,
+                    deadline=deadline,
                 )
             except ValueError as error:
                 rejected = [row for row in measurements if row["status"] == "rejected"]
@@ -903,13 +1094,20 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             )
             trace_row = dict(
                 key=key,
+                cache_hit=False,
                 kind=kind,
+                length_class=length_class(kind),
+                schedule_hint=hint,
                 parameters=semantic,
                 selected=asdict(result),
                 candidates=measurements,
                 eligible_implementations=available_variants,
                 coverage=coverage_events,
             )
+            if goal:
+                trace_row["efficiency"] = goal.report(result.measurements[0])
+            if reference:
+                trace_row["upstream_timing"] = reference
             entries.append(entry)
             trace.append(trace_row)
             publish(
@@ -930,6 +1128,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             context=context,
             profile=profile_data,
             operations=trace,
+            excluded=excluded,
             cache_hit=False,
         )
         gaps = coverage_gaps(report)

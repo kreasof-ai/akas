@@ -1,6 +1,6 @@
 """Automatic prefix reuse and GPU/RAM/SSD checkpoint lifecycle."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import time
 
@@ -14,7 +14,7 @@ from akas.cache.checkpoint import (
     key_for,
     make_checkpoint,
 )
-from akas.cache.cost import CostModel, TierCost
+from akas.cache.cost import CostModel, StreamingCost, TierCost
 from akas.cache.index import PrefixIndex
 from akas.cache.small import SmallStateStore
 from akas.cache.transfer import PinnedAllocation
@@ -45,13 +45,22 @@ class CacheConfig:
     write_through: bool = False
     policy: str = "value"
     layer_streaming: bool = True
-    streaming_group_layers: int = 5
+    streaming_group_layers: int = 2
     streaming_min_suffix: int = 256
     streaming_min_kv_bytes: int = 32 * 1024**2
-    streaming_tiers: tuple = ("ssd",)
+    streaming_tiers: tuple = ("ram", "ssd")
+    streaming_cost: StreamingCost | None = StreamingCost()
     small_gpu_bytes: int = 64 * 1024**2
 
     def __post_init__(self):
+        if isinstance(self.streaming_cost, dict):
+            object.__setattr__(
+                self, "streaming_cost", StreamingCost(**self.streaming_cost)
+            )
+        if self.streaming_cost is not None and not isinstance(
+            self.streaming_cost, StreamingCost
+        ):
+            raise ValueError("invalid streaming cost model")
         if self.policy not in ("value", "lru"):
             raise ValueError("unknown cache eviction policy")
         for name in ("ram_bytes", "ssd_bytes", "gpu_slots"):
@@ -243,7 +252,7 @@ class CacheManager:
             return
         self._ssd_scanned = True
         layout = self.layout.digest()
-        for checkpoint in self.ssd.scan():
+        for checkpoint in self.ssd.scan(mapped=True):
             key = checkpoint.key
             if (
                 key.layout != layout
@@ -334,10 +343,12 @@ class CacheManager:
             self._add_location(key, "ram", checkpoint)
             return checkpoint, "ram"
         if self.ssd is not None and key in self.ssd:
-            checkpoint = self.ssd.get(key)
+            # Avoid materializing a checkpoint only to evict it immediately.
+            promote = self.metadata[key]["nbytes"] <= self.config.ram_bytes
+            checkpoint = self.ssd.get(key, mapped=not promote)
             if checkpoint is not None:
                 self._add_location(key, "ssd", checkpoint)
-                if self.config.ram_bytes > 0:
+                if promote:
                     self.ram.put(key, checkpoint)
                     if key in self.ram:
                         self._add_location(key, "ram", checkpoint)
@@ -391,20 +402,15 @@ class CacheManager:
         if self.small_gpu is not None:
             self.small_gpu.put(checkpoint.key, checkpoint.payload)
 
-    def _staging_for(self, slot):
+    def _staging_for(self, slot, nbytes):
         if self.executor.device.info.get("provider") != "cuda":
             return None
-        if slot not in self.staging:
-            nbytes = sum(
-                block.nbytes
-                for blocks in self.layout.kv_layers().values()
-                for block in blocks
-            )
-            self.staging[slot] = (
-                PinnedAllocation(self.executor.device, nbytes)
-                if nbytes
-                else None
-            )
+        arena = self.staging.get(slot)
+        if arena is None or arena.nbytes < nbytes:
+            if arena is not None:
+                arena.close()
+                del self.staging[slot]
+            self.staging[slot] = PinnedAllocation(self.executor.device, nbytes)
         return self.staging[slot]
 
     def _restore_checkpoint(self, executor, slot, checkpoint):
@@ -454,11 +460,12 @@ class CacheManager:
         if key in self.locations:
             self._touch(key)
             return key
-        state = executor.export_state(slot, self.layout)
+        layout = self.layout.for_prefix(len(tokens))
+        state = executor.export_state(slot, layout)
         checkpoint = make_checkpoint(
             namespace=self.namespace,
             model=self.model,
-            layout=self.layout,
+            layout=layout,
             tokens=tokens,
             position=len(tokens),
             next_token=token,
@@ -499,43 +506,49 @@ class CacheManager:
                 best = (slot, entry)
         return best
 
-    def _benefit(self, tier, tokens):
-        if tier == "gpu":
-            return (
-                float(tokens)
-                if self.cost is None
-                else self.cost.recompute_seconds(tokens)
+    def _fetch_cost(self, key):
+        # SealKV's dense sink/ring and rounded blocks make a capacity-wide
+        # bytes/token average inaccurate, especially for short prefixes.
+        if (
+            self.cost is not None
+            and self.config.kv_bytes_per_token is None
+            and self.layout.sealkv_capacity is not None
+            and key.length
+        ):
+            return replace(
+                self.cost, kv_bytes_per_token=self.metadata[key]["nbytes"] / key.length
             )
-        if self.cost is None:
-            return float(tokens)
-        return self.cost.recompute_seconds(tokens) - self.cost.fetch_seconds(
-            tier, tokens
-        )
+        return self.cost
 
-    def _backend_candidate(self, tokens):
+    def _backend_candidate(self, tokens, gpu_position=0):
         candidates = []
         for length, key in self.index.entries(
             tokens,
-            accept=lambda candidate: candidate in self.ram
-            or (self.ssd is not None and candidate in self.ssd),
+            accept=lambda candidate: (
+                candidate in self.ram
+                or (self.ssd is not None and candidate in self.ssd)
+            ),
         ):
+            if length <= gpu_position:
+                continue
             tier = "ram" if key in self.ram else "ssd"
-            if self.cost is not None:
-                if not self.cost.should_fetch(tier, length):
+            cost = self._fetch_cost(key)
+            benefit = float(length)
+            if cost is not None:
+                benefit = cost.recompute_seconds(length) - cost.fetch_seconds(
+                    tier, length
+                )
+                if benefit <= 0:
                     self.stats["recomputes"] += 1
                     continue
                 if (
                     self.config.arrival_rate
-                    and self.cost.queue_utilization(
-                        tier, length, self.config.arrival_rate
-                    )
+                    and cost.queue_utilization(tier, length, self.config.arrival_rate)
                     >= 1.0
                 ):
                     self.stats["recomputes"] += 1
                     continue
-            candidates.append(
-                (self._benefit(tier, length), length, tier == "ram", key, tier)
-            )
+            candidates.append((benefit, length, tier == "ram", key, tier))
         for _, _, _, key, _ in sorted(
             candidates, key=lambda row: (row[0], row[1], row[2]), reverse=True
         ):
@@ -554,8 +567,9 @@ class CacheManager:
             occupied = executor.state.occupied
         locations = self.locations.get(entry.key, ())
         capture = "ram" not in locations and "ssd" not in locations
+        layout = self.layout.for_prefix(entry.position) if capture else None
         if occupied[slot]:
-            state = executor.export_state(slot, self.layout) if capture else None
+            state = executor.export_state(slot, layout) if capture else None
             self._release(executor, slot)
         else:
             try:
@@ -565,14 +579,14 @@ class CacheManager:
                 self._drop_location(entry.key, "gpu")
                 return
             try:
-                state = executor.export_state(slot, self.layout) if capture else None
+                state = executor.export_state(slot, layout) if capture else None
             finally:
                 self._release(executor, slot)
         if capture:
             checkpoint = make_checkpoint(
                 namespace=self.namespace,
                 model=self.model,
-                layout=self.layout,
+                layout=layout,
                 tokens=entry.tokens,
                 position=entry.position,
                 next_token=entry.next_token,
@@ -593,9 +607,7 @@ class CacheManager:
             return
         while self.gpu:
             candidates = [
-                (slot, entry)
-                for slot, entry in self.gpu.items()
-                if slot != protect
+                (slot, entry) for slot, entry in self.gpu.items() if slot != protect
             ]
             if not candidates:
                 break
@@ -632,7 +644,9 @@ class CacheManager:
             destination = self.owner.admit()
             from akas.cache.transfer import copy_slot
 
-            copy_slot(executor, slot, destination, self.layout)
+            copy_slot(
+                executor, slot, destination, self.layout.for_prefix(entry.position)
+            )
             self._restore_auxiliary(destination, entry.auxiliary)
         except (OSError, RuntimeError, ValueError, KeyError):
             try:
@@ -657,7 +671,7 @@ class CacheManager:
             self._ensure_layout()
         tokens = np.asarray(request.prompt, dtype=np.int32)
         gpu = self._gpu_candidate(tokens)
-        backend = self._backend_candidate(tokens)
+        backend = self._backend_candidate(tokens, gpu[1].position if gpu else 0)
         if gpu is not None:
             gpu_position = gpu[1].position
             if backend is None:
@@ -665,9 +679,11 @@ class CacheManager:
             elif self.cost is None:
                 gpu_wins = gpu_position >= backend[0].position
             else:
-                gpu_wins = self._benefit("gpu", gpu_position) >= (
+                gpu_wins = self.cost.recompute_seconds(gpu_position) >= (
                     self.cost.recompute_seconds(backend[0].position)
-                    - self.cost.fetch_seconds(backend[1], backend[0].position)
+                    - self._fetch_cost(backend[0].key).fetch_seconds(
+                        backend[1], backend[0].position
+                    )
                 )
             if gpu_wins:
                 slot, entry = gpu
@@ -711,6 +727,7 @@ class CacheManager:
             try:
                 admitted = self.owner.admit()
                 slot = admitted
+                layout = checkpoint.transfer_layout(self.layout)
                 streaming = (
                     self.config.layer_streaming
                     and self.owner is self.executor
@@ -720,16 +737,17 @@ class CacheManager:
                     and len(tokens) - checkpoint.position
                     >= self.config.streaming_min_suffix
                     and tier in self.config.streaming_tiers
-                    and self.layout.nbytes
-                    >= self.config.streaming_min_kv_bytes
+                    and layout.stored_kv_bytes > 0
                 )
                 if streaming:
                     self._restore_small(executor, slot, checkpoint)
                     request.cache_stream = PendingRestore(
                         checkpoint,
-                        self.layout,
-                        self._staging_for(slot),
-                        self.config.streaming_group_layers,
+                        layout,
+                        group_layers=self.config.streaming_group_layers,
+                        tier=tier,
+                        config=self.config,
+                        allocate=self._staging_for,
                     )
                 else:
                     self._restore_checkpoint(executor, slot, checkpoint)
@@ -952,6 +970,7 @@ class CacheManager:
             return self.complete(self.executor, request, cancelled=cancelled)
         finally:
             request.cache_prompt_checkpoint = None
+            request.cache_stream = None
 
     def close(self):
         if self.closed:

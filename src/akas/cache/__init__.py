@@ -11,7 +11,7 @@ from akas.cache.checkpoint import (
     key_for,
     make_checkpoint,
 )
-from akas.cache.cost import CostModel, TierCost
+from akas.cache.cost import CostModel, StreamingCost, TierCost
 from akas.cache.index import PrefixIndex
 from akas.cache.manager import CacheConfig, CacheManager, GpuEntry
 
@@ -28,6 +28,7 @@ __all__ = [
     "SSDBackend",
     "StateBlock",
     "StateLayout",
+    "StreamingCost",
     "TierCost",
     "checkpoint_from_serialized",
     "key_for",

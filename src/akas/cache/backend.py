@@ -3,6 +3,7 @@
 from collections import OrderedDict
 import hashlib
 import json
+import mmap
 import os
 from pathlib import Path
 import struct
@@ -161,19 +162,29 @@ class SSDBackend:
         if len(data) < HEADER.size or data[:8] != MAGIC:
             raise ValueError("invalid checkpoint file")
         _, size = HEADER.unpack(data[: HEADER.size])
-        manifest = json.loads(data[HEADER.size : HEADER.size + size])
+        manifest = json.loads(bytes(data[HEADER.size : HEADER.size + size]))
         records = manifest["records"]
         offset = HEADER.size + size
         payload = {}
         for record in records:
             length = int(record["nbytes"])
+            if length < 0 or record["name"] in payload:
+                raise ValueError("invalid checkpoint record")
             payload[record["name"]] = data[offset : offset + length]
             offset += length
         if offset != len(data):
             raise ValueError("checkpoint file has trailing or missing data")
         return checkpoint_from_serialized(manifest, payload)
 
-    def scan(self):
+    @classmethod
+    def _map(cls, path):
+        # Only touch the header and token index at admission. Views retain
+        # the inode even if eviction unlinks the path during a queued restore.
+        with path.open("rb") as file:
+            data = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
+        return cls._decode(memoryview(data))
+
+    def scan(self, *, mapped=False):
         """Recover committed checkpoints after a process restart."""
         self._check()
         self.entries.clear()
@@ -181,7 +192,7 @@ class SSDBackend:
         recovered = []
         for path in sorted(self.directory.glob("*.akc")):
             try:
-                checkpoint = self._decode(path.read_bytes())
+                checkpoint = self._map(path) if mapped else self._decode(path.read_bytes())
                 key = checkpoint.key
                 if path != self._path(key):
                     raise ValueError("checkpoint filename does not match its key")
@@ -193,7 +204,7 @@ class SSDBackend:
         self._evict()
         return recovered
 
-    def get(self, key, deadline=None):
+    def get(self, key, deadline=None, *, mapped=False):
         self._check()
         _check_deadline(deadline)
         with self._lock:
@@ -203,7 +214,9 @@ class SSDBackend:
             path = entry[0]
             self.entries.move_to_end(key)
         try:
-            checkpoint = self._decode(path.read_bytes())
+            checkpoint = self._map(path) if mapped else self._decode(path.read_bytes())
+            if checkpoint.key != key:
+                raise ValueError("checkpoint identity mismatch")
         except (OSError, ValueError, KeyError, json.JSONDecodeError):
             self.discard(key)
             return None

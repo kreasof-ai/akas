@@ -141,6 +141,8 @@ def main():
     scale.add_argument("--device", type=int, default=0)
     scale.add_argument("--config", type=_settings, default={})
     scale.add_argument("--length", type=int, action="append", dest="lengths")
+    scale.add_argument("--prefill-chunk", type=int, default=2048)
+    scale.add_argument("--comparator-run")
     scale.add_argument("--kv-dtype", default="")
     scale.add_argument("--ssd-path", type=Path)
     scale.add_argument("--history", type=Path, default=Path("benchmarks"))
@@ -471,21 +473,88 @@ def _benchmark(args):
             recorder.update(report, final=True, status=outcome)
 
 
+def _cache_run(args, measure, description):
+    from akas.benchmarking.cache import record
+    from akas.benchmarking.history import Recorder
+
+    recorder = None
+    if args.history is not None:
+        recorder = Recorder(
+            args.history,
+            dict(runtime="akas", provider=args.provider, bundle=str(args.bundle.resolve())),
+            dependency_sources={"tensor": args.tensor_source} if args.tensor_source else None,
+            change=description,
+            kind="configuration",
+        )
+        print("RUN", recorder.id, flush=True)
+    try:
+        if recorder is not None:
+            recorder.program(args.bundle)
+        metadata, results = measure(args)
+        if recorder is not None:
+            record(args.history, metadata, results, recorder=recorder)
+    except BaseException as error:
+        if recorder is not None and recorder.record["completed_at"] is None:
+            recorder.update(
+                dict(
+                    schema="akas.cache-benchmark.v1",
+                    metadata=dict(recorder.record["metadata"], error=str(error)),
+                    results=[],
+                ),
+                final=True,
+                status="interrupted" if isinstance(error, KeyboardInterrupt) else "failed",
+            )
+        raise
+    print(json.dumps(results, indent=2, sort_keys=True))
+    if recorder is not None and recorder.record["status"] != "passed":
+        raise RuntimeError(f"cache benchmark {recorder.id} did not pass")
+
+
 def _cache_benchmark(args):
+    _cache_run(args, _measure_tiers, "automatic prefix cache tier comparison")
+
+
+def _measure_tiers(args):
     from contextlib import contextmanager
     import tempfile
     from uuid import uuid4
 
-    from akas.benchmarking.cache import compare_tiers, load_workload, record
+    from akas.benchmarking.cache import compare_tiers, load_workload
 
     workload = (
         load_workload(args.workload)
         if args.workload is not None
         else load_workload(
-            Path(__file__).resolve().parents[1]
+            Path(__file__).resolve().parent
             / "benchmarking/workloads/multi-turn-cache-v1.json"
         )
     )
+    if workload.get("protocol", workload.get("id")) == "cache-layer-streaming-v2":
+        import tensor
+        from akas.benchmarking.layer_restore import compare
+
+        if args.ssd_path is not None:
+            args.ssd_path.mkdir(parents=True, exist_ok=True)
+        with tensor.Device(args.device, provider=args.provider) as device:
+            with args.definition(
+                args.checkpoint, args.bundle, device, **args.config
+            ) as model:
+                kv_dtype = model.program.get("model_options", {}).get("kv_dtype")
+                config, results = compare(model, workload, ssd_root=args.ssd_path)
+        return dict(
+            runtime="akas",
+            protocol="cache-layer-streaming-v2",
+            definition=args.definition.__module__ + ":" + args.definition.__name__,
+            kv_dtype=kv_dtype,
+            workload=workload,
+            timing=workload["timing"],
+            defaults=config,
+            checkpoint_sha256=checkpoint_digest(args.checkpoint),
+            bundle=str(args.bundle.resolve()),
+            provider=args.provider,
+            device=dict(ordinal=args.device),
+            revision=revision(),
+        ), results
     lengths = args.prompt_tokens or workload["prompt_tokens"]
     output_tokens = args.max_tokens or workload["output_tokens"]
     if any(type(n) is not int or n < 1 for n in lengths) or output_tokens < 1:
@@ -561,6 +630,7 @@ def _cache_benchmark(args):
     metadata = dict(
         runtime="akas",
         protocol="cache-tier-v1",
+        bundle=str(args.bundle.resolve()),
         definition=args.definition.__module__ + ":" + args.definition.__name__,
         checkpoint=str(args.checkpoint.resolve()),
         checkpoint_sha256=checkpoint_digest(args.checkpoint),
@@ -573,38 +643,22 @@ def _cache_benchmark(args):
         revision=revision(),
         timing=workload["timing"],
     )
-    if args.history is not None:
-        sources = None
-        if args.tensor_source is not None:
-            sources = {"tensor": args.tensor_source}
-        recorder = record(
-            args.history,
-            metadata,
-            results,
-            dependency_sources=sources,
-            change="automatic prefix cache tier comparison",
-        )
-        print("RUN", recorder.id)
-    print(json.dumps(results, indent=2, sort_keys=True))
+    return metadata, results
 
 
 def _cache_scaling(args):
+    _cache_run(args, _measure_scaling, "prefix length scaling for cold and tiered restore")
+
+
+def _measure_scaling(args):
     import tensor
 
-    from akas.benchmarking.cache import record
+    from akas.benchmarking.cache import load_workload
     from akas.benchmarking.scaling import sweep
 
-    lengths = args.lengths or [
-        512,
-        1024,
-        2048,
-        4096,
-        8192,
-        16384,
-        32768,
-        65536,
-        131072,
-    ]
+    lengths = args.lengths or load_workload(
+        Path(__file__).parent / "benchmarking/workloads/cache-scaling-v1.json"
+    )["prompt_tokens"]
     with tensor.Device(
         args.device,
         provider=args.provider,
@@ -616,12 +670,15 @@ def _cache_scaling(args):
             results = sweep(
                 model,
                 lengths,
+                prefill_chunk=args.prefill_chunk,
                 ssd_root=args.ssd_path,
                 kv_dtype=args.kv_dtype,
             )
     metadata = dict(
         runtime="akas",
         protocol="cache-scaling-v1",
+        prefill_chunk=args.prefill_chunk,
+        comparator_run_id=args.comparator_run,
         definition=args.definition.__module__ + ":" + args.definition.__name__,
         checkpoint=str(args.checkpoint.resolve()),
         checkpoint_sha256=checkpoint_digest(args.checkpoint),
@@ -633,19 +690,7 @@ def _cache_scaling(args):
         timing="untimed prefill geometry warmup, then cold prefill and full-prefix restore latency; the longest case is prefill-only when it fills the compiled context",
         revision=revision(),
     )
-    if args.history is not None:
-        sources = None
-        if args.tensor_source is not None:
-            sources = {"tensor": args.tensor_source}
-        recorder = record(
-            args.history,
-            metadata,
-            results,
-            dependency_sources=sources,
-            change="prefix length scaling for cold and tiered restore",
-        )
-        print("RUN", recorder.id)
-    print(json.dumps(results, indent=2, sort_keys=True))
+    return metadata, results
 
 
 def _benchmark_run(args, *, start, measured, program):

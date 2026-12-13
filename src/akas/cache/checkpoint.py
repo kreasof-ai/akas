@@ -1,6 +1,6 @@
 """Immutable per-slot state checkpoints and compatibility identities."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import re
@@ -53,6 +53,20 @@ class StateBlock:
     shape: tuple
     dtype: str
     nbytes: int
+    ranges: tuple | None = None
+
+    def __post_init__(self):
+        end = 0
+        for start, size in self.ranges or ():
+            if start < end or size <= 0 or start + size > self.nbytes:
+                raise ValueError(f"invalid checkpoint range for {self.name}")
+            end = start + size
+
+    @property
+    def stored_bytes(self):
+        if self.ranges is None:
+            return self.nbytes
+        return sum(size for _, size in self.ranges)
 
 
 @dataclass(frozen=True)
@@ -61,6 +75,8 @@ class StateLayout:
 
     blocks: tuple
     version: str = STATE_FORMAT
+    sealkv_capacity: int | None = None
+    packed_position: int | None = None
 
     @classmethod
     def from_executor(cls, executor):
@@ -93,7 +109,41 @@ class StateLayout:
             blocks.append(StateBlock(name, per_slot, dtype, nbytes))
         if not blocks:
             raise ValueError("executor has no exportable state")
-        return cls(tuple(sorted(blocks, key=lambda block: block.name)))
+        program = getattr(executor, "program", None) or {}
+        sealkv = program.get("model_options", {}).get("kv_dtype") == "sealkv"
+        return cls(
+            tuple(sorted(blocks, key=lambda block: block.name)),
+            sealkv_capacity=executor.context if sealkv else None,
+        )
+
+    def for_prefix(self, position):
+        """Select transfers without changing slot strides or compatibility keys."""
+        capacity = self.sealkv_capacity
+        if self.packed_position is not None and position != self.packed_position:
+            raise ValueError("cannot resize a packed checkpoint layout")
+        if capacity is None or position == capacity or self.packed_position is not None:
+            return self
+        from akas.quantization.kv.sealkv.definition import checkpoint_ranges
+
+        blocks = []
+        for block in self.blocks:
+            if self.kv_layer(block.name) is not None:
+                if block.dtype != "uint8":
+                    raise ValueError("SealKV checkpoint requires byte storage")
+                ranges = checkpoint_ranges(
+                    block.name.rsplit(".", 1)[1], block.shape, capacity, position
+                )
+                block = replace(block, ranges=ranges)
+            blocks.append(block)
+        return replace(self, blocks=tuple(blocks), packed_position=position)
+
+    @property
+    def stored_kv_bytes(self):
+        return sum(
+            block.stored_bytes
+            for block in self.blocks
+            if self.kv_layer(block.name) is not None
+        )
 
     @staticmethod
     def _program_states(executor):
@@ -119,13 +169,12 @@ class StateLayout:
                     continue
                 name = spec.get("name")
                 if name is None and isinstance(declared, dict):
-                    name = next(
-                        key for key, value in declared.items() if value is spec
-                    )
+                    name = next(key for key, value in declared.items() if value is spec)
                 previous = states.setdefault(name, spec)
-                if (
-                    tuple(previous["shape"]), previous["dtype"]
-                ) != (tuple(spec["shape"]), spec["dtype"]):
+                if (tuple(previous["shape"]), previous["dtype"]) != (
+                    tuple(spec["shape"]),
+                    spec["dtype"],
+                ):
                     raise ValueError("state layout differs across program phases")
         return states
 
@@ -229,8 +278,7 @@ class Checkpoint:
     @property
     def auxiliary(self):
         return {
-            name: self.payload[AUXILIARY_PREFIX + name]
-            for name in self.auxiliary_names
+            name: self.payload[AUXILIARY_PREFIX + name] for name in self.auxiliary_names
         }
 
     @property
@@ -257,6 +305,26 @@ class Checkpoint:
     def touch(self):
         self.manifest["last_used"] = time.time()
 
+    def transfer_layout(self, layout):
+        """Derive trusted offsets from the live layout, never from disk."""
+        if self.position != self.key.length:
+            raise ValueError("checkpoint position mismatch")
+        if self.key.layout != layout.digest():
+            raise ValueError("checkpoint layout identity mismatch")
+        if "packing" in self.manifest:
+            if layout.sealkv_capacity is None or self.manifest["packing"] != {
+                "format": "sealkv-prefix-v1",
+                "capacity": layout.sealkv_capacity,
+            }:
+                raise ValueError("incompatible checkpoint packing")
+            layout = layout.for_prefix(self.position)
+        expected = {block.name: block.stored_bytes for block in layout.blocks}
+        if expected != self.manifest["arrays"] or any(
+            len(self.payload[name]) != size for name, size in expected.items()
+        ):
+            raise ValueError("checkpoint array layout mismatch")
+        return layout
+
 
 @dataclass(frozen=True)
 class PendingRestore:
@@ -266,6 +334,9 @@ class PendingRestore:
     layout: StateLayout
     staging: object = None
     group_layers: int = 1
+    tier: str = "ram"
+    config: object = None
+    allocate: object = None
 
 
 def key_for(namespace, model, layout, tokens, kind, *, position=None):
@@ -300,7 +371,9 @@ def make_checkpoint(
     tokens = np.ascontiguousarray(tokens, dtype=np.int32)
     if position < 0 or len(tokens) != position:
         raise ValueError("checkpoint position must equal its committed token count")
-    expected = {block.name: block.nbytes for block in layout.blocks}
+    if layout.packed_position not in (None, position):
+        raise ValueError("packed checkpoint position mismatch")
+    expected = {block.name: block.stored_bytes for block in layout.blocks}
     if set(state) != set(expected):
         raise ValueError("checkpoint state does not match its layout")
     for name, size in expected.items():
@@ -331,11 +404,13 @@ def make_checkpoint(
         created_at=float(created_at),
         last_used=float(created_at),
         arrays={name: len(data) for name, data in state.items()},
-        auxiliary={
-            name: len(data) for name, data in (auxiliary or {}).items()
-        },
+        auxiliary={name: len(data) for name, data in (auxiliary or {}).items()},
         layout=layout.manifest(),
     )
+    if layout.packed_position is not None:
+        manifest["packing"] = dict(
+            format="sealkv-prefix-v1", capacity=layout.sealkv_capacity
+        )
     return Checkpoint(key, manifest, payload)
 
 
@@ -368,4 +443,11 @@ def checkpoint_from_serialized(manifest, payload):
         or digest_tokens(tokens) != key.digest
     ):
         raise ValueError("checkpoint token identity mismatch")
+    if "packing" in manifest:
+        packing = manifest["packing"]
+        capacity = packing.get("capacity") if isinstance(packing, dict) else None
+        if type(capacity) is not int or capacity <= key.length:
+            raise ValueError("invalid packed capacity")
+        layout = replace(layout, sealkv_capacity=capacity)
+    checkpoint.transfer_layout(layout)
     return checkpoint

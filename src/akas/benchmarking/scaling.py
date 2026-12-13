@@ -51,7 +51,7 @@ def _row(
     )
 
 
-def sweep(executor, lengths, *, ssd_root=None, kv_dtype=""):
+def sweep(executor, lengths, *, ssd_root=None, kv_dtype="", prefill_chunk=2048):
     """Measure cold prefill and GPU/RAM/SSD full-prefix restore.
 
     The longest prompt can fill the compiled context exactly; that case is
@@ -66,6 +66,14 @@ def sweep(executor, lengths, *, ssd_root=None, kv_dtype=""):
     # Warm every compiled prefill geometry, including the state-only graph
     # used for intermediate chunks, before taking cold measurements.
     records = getattr(executor.batches, "records", ())
+    if prefill_chunk < 1 or (
+        records
+        and not any(
+            row["phase"] == "prefill" and row["chunk"] == prefill_chunk
+            for row in records
+        )
+    ):
+        raise ValueError("scaling requires a compiled prefill chunk")
     for chunk in sorted(
         {int(row["chunk"]) for row in records if row["phase"] == "prefill"}
     ):
@@ -93,7 +101,7 @@ def sweep(executor, lengths, *, ssd_root=None, kv_dtype=""):
         request.slot = slot
         request.offset = 0
         token, cold, gpu_peak, host_peak = timed(
-            device, lambda: executor.prefill([slot], [prompt], chunk=2048)[0]
+            device, lambda: executor.prefill([slot], [prompt], chunk=prefill_chunk)[0]
         )
         request.output = [token]
         source = CacheManager(executor, CacheConfig(gpu_slots=0, ram_bytes=4 * 1024**3))
@@ -198,3 +206,102 @@ def sweep(executor, lengths, *, ssd_root=None, kv_dtype=""):
             flush=True,
         )
     return results
+
+
+def staged_prefill_cost(
+    tokens,
+    *,
+    chunk,
+    layers,
+    query_heads,
+    kv_heads,
+    depth,
+    query_rows,
+    key_rows,
+    compute_tflops,
+    bandwidth_gbs,
+    base_seconds_per_token,
+    miss_fraction,
+    batch=1,
+    prefix=0,
+    stage_bandwidth_gbs=None,
+):
+    """Roofline for full causal QK/PV and staged SealKV, not a benchmark.
+
+    `base_seconds_per_token` excludes attention and staging. `miss_fraction`
+    models the share of requested KV tile bytes reaching DRAM after L2 reuse.
+    Rates are sustained or peak decimal units as supplied by the caller.
+    `stage_bandwidth_gbs` can supply a measured logical rate including
+    decompression; otherwise staging is charged at the DRAM bandwidth.
+    The attention MMA count includes padded tiles; the useful count does not.
+    Cache staging traffic counts logical payload, metadata and workspace bytes,
+    not cache-line amplification. Assumes full staged chunks and no dense
+    start phase (as in multi-chunk state-only prefill).
+    """
+    if stage_bandwidth_gbs is None:
+        stage_bandwidth_gbs = bandwidth_gbs
+    if not 0 <= miss_fraction <= 1 or prefix < 0 or base_seconds_per_token < 0:
+        raise ValueError("invalid cache-miss fraction, prefix or base cost")
+    if (
+        min(
+            tokens,
+            chunk,
+            layers,
+            query_heads,
+            kv_heads,
+            depth,
+            query_rows,
+            key_rows,
+            compute_tflops,
+            bandwidth_gbs,
+            stage_bandwidth_gbs,
+            batch,
+        )
+        <= 0
+        or query_heads % kv_heads
+    ):
+        raise ValueError("invalid model geometry or hardware rate")
+    if tokens % chunk or depth != 64 or chunk < 512:
+        raise ValueError("expected full staged SealKV chunks with depth 64")
+    pairs = tokens * (2 * prefix + tokens + 1) // 2
+    useful = batch * layers * query_heads * 4 * depth * pairs
+    tiles = stage_rows = history = sinks = 0
+    group = 4 * key_rows
+    for offset in range(0, tokens, chunk):
+        size = min(chunk, tokens - offset)
+        start = prefix + offset
+        stage_rows += (start + size + 511) // 512 * 512
+        history += start
+        sinks += min(start, 128)
+        for row in range(0, size, query_rows):
+            end = start + min(row + query_rows, size)
+            tiles += (end + group - 1) // group * group
+    kv_reads = batch * layers * query_heads * 4 * depth * tiles
+    issued = query_rows * kv_reads
+    # By the time the stage runs, a full chunk has sealed all non-sink
+    # history. Count the allocated 72-byte mean record and flag per block.
+    planes = batch * layers * kv_heads * 2
+    compressed = planes * (
+        (history - sinks) * (depth / 2 + 2 + 73 / 16) + sinks * depth * 2
+    )
+    workspace = planes * stage_rows * depth * 2
+    stage = compressed + planes * tokens * depth * 4 + workspace
+    compute = issued / (compute_tflops * 1e12)
+    transfer = kv_reads * miss_fraction / (bandwidth_gbs * 1e9)
+    stage_transfer = stage / (stage_bandwidth_gbs * 1e9)
+    base = batch * tokens * base_seconds_per_token
+    return dict(
+        useful_flops=useful,
+        issued_flops=issued,
+        kv_tile_bytes=kv_reads,
+        stage_bytes=stage,
+        history_bytes=compressed,
+        workspace_bytes=workspace,
+        compute_seconds=compute,
+        kv_seconds=transfer,
+        staging_seconds=stage_transfer,
+        base_seconds=base,
+        projected_tokens_per_second=batch
+        * tokens
+        / (base + stage_transfer + max(compute, transfer)),
+    )

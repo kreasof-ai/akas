@@ -129,6 +129,8 @@ class Executor(DeviceOwner):
         self._slot(slot)
         if slot in self.pending:
             raise ValueError("cannot export uncommitted verification state")
+        if layout.packed_position not in (None, self.positions[slot]):
+            raise ValueError("checkpoint extent differs from live position")
         self._materialize([slot])
         from akas.cache.transfer import export_slot
 
@@ -146,7 +148,13 @@ class Executor(DeviceOwner):
         layout = StateLayout.from_executor(self)
         if layout.digest() != checkpoint.manifest["layout"]["digest"]:
             raise ValueError("checkpoint state layout differs from this executor")
-        restore_slot(self, layout, slot, checkpoint.payload, blocks=blocks)
+        restore_slot(
+            self,
+            checkpoint.transfer_layout(layout),
+            slot,
+            checkpoint.payload,
+            blocks=blocks,
+        )
         if blocks is None or "positions" in blocks:
             self.positions[slot] = checkpoint.position
         self._synchronize()
@@ -222,8 +230,13 @@ class Executor(DeviceOwner):
                 return max(bounded)
         return max(rows)
 
-    def prefill_geometry(self, requested=32):
+    def prefill_geometry(self, requested=None):
         records = getattr(self.batches, "records", ())
+        if requested is None:
+            requested = max(
+                (row["chunk"] for row in records if row.get("dynamic_prefill")),
+                default=32,
+            )
         chunks = {
             row["chunk"] for row in records if row["phase"] in ("decode", "prefill")
         }
@@ -303,6 +316,7 @@ class Executor(DeviceOwner):
         return self.batches.select(count, chunk, phase="verify" if verify else None)
 
     def prefill_batch(self, requests, sequences, chunk, *, on_chunk=None):
+        self.last_restore = None
         streams = {}
         for request in requests:
             pending = getattr(request, "cache_stream", None)
@@ -363,7 +377,9 @@ class Executor(DeviceOwner):
                 )
             )
             if on_chunk is not None:
-                on_chunk(slots[start:stop], sequences[start:stop], self.last_frame)
+                on_chunk(
+                    slots[start_row:stop], sequences[start_row:stop], self.last_frame
+                )
         return result
 
     def prefill(
@@ -403,6 +419,9 @@ class Executor(DeviceOwner):
             if row["phase"] in ("decode", "prefill") and row["chunk"] <= budget
         }
         qualified = qualified or {budget}
+        dynamic = any(
+            row.get("dynamic_prefill") for row in getattr(self.batches, "records", ())
+        )
         predicted = [None] * len(slots)
         self.last_prefill_chunk, self.last_prefill_frame = None, None
         streams = {} if streams is None else streams
@@ -449,12 +468,22 @@ class Executor(DeviceOwner):
                         )
                     if check is not None:
                         check()
-            final = [i for i in active if i not in intermediate]
-            if final:
+            # A short request should not pay for a long neighbour's launch.
+            # Intermediate requests still advance in lockstep by a full chunk.
+            groups = {}
+            for i in active:
+                if i in intermediate:
+                    continue
+                size = chunk
+                if dynamic:
+                    wanted = min(chunk, len(prompts[i]) - begin)
+                    size = min(value for value in qualified if value >= wanted)
+                groups.setdefault(size, []).append(i)
+            for size, final in groups.items():
                 result = self._prefill_groups(
                     [slots[i] for i in final],
-                    [prompts[i][begin : begin + chunk] for i in final],
-                    chunk,
+                    [prompts[i][begin : begin + size] for i in final],
+                    size,
                     check=check,
                     on_chunk=on_chunk,
                     streams=streams,
@@ -464,7 +493,7 @@ class Executor(DeviceOwner):
                 )
                 for index, token in zip(final, result):
                     predicted[index] = token
-                self.last_prefill_chunk = chunk
+                self.last_prefill_chunk = size
                 self.last_prefill_frame = getattr(self, "last_frame", None)
             begin += chunk
         if check is not None:
@@ -564,7 +593,7 @@ class Executor(DeviceOwner):
     def _execute_streaming(self, frame, slots, sequences, streams):
         from akas.cache.transfer import LayerRestorePlan
 
-        plan = LayerRestorePlan(self, slots, streams)
+        plan = LayerRestorePlan(self, slots, streams, map(len, sequences))
         try:
             return frame.run(
                 slots,
@@ -578,7 +607,7 @@ class Executor(DeviceOwner):
     def _run_streaming_forward(self, frame, streams):
         from akas.cache.transfer import LayerRestorePlan
 
-        plan = LayerRestorePlan(self, frame.slots, streams)
+        plan = LayerRestorePlan(self, frame.slots, streams, frame.lengths)
         try:
             plan.run(frame.forward)
         finally:

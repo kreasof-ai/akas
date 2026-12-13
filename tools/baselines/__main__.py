@@ -181,6 +181,7 @@ def main():
         "--binary", type=Path, help="override the speech runtime executable"
     )
     parser.add_argument("--bundle", type=Path, help="compiled AKAS program bundle")
+    parser.add_argument("--tensor-source", type=Path, help="snapshot the local Tensor source for AKAS")
     parser.add_argument(
         "--runtime-source",
         type=Path,
@@ -247,6 +248,10 @@ def main():
         parser.error("the llama.cpp probe currently measures AR")
     worker_env = os.environ.copy()
     runtime_sources = {}
+    if args.tensor_source is not None:
+        if args.runtime != "akas" or not (args.tensor_source / "src/tensor").is_dir():
+            parser.error("--tensor-source must name a Tensor checkout for AKAS")
+        runtime_sources["tensor"] = args.tensor_source.resolve()
     if args.runtime_source is not None:
         source = args.runtime_source.resolve()
         if (
@@ -577,7 +582,7 @@ def main():
         )
     if args.runtime == "llama":
         metadata["runtime_binary_sha256"] = digest(config["binary"])
-    if runtime_sources:
+    if args.runtime in runtime_sources:
         metadata["runtime_source"] = str(runtime_sources[args.runtime])
     if args.runtime not in ("llama", "akas"):
         distribution = "qev" if args.runtime == "onejev" else args.runtime

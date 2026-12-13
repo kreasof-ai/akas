@@ -18,8 +18,41 @@ directly from that chunk's dense K/V, normalized to the same BF16 precision as
 the ring so crossing and interior blocks produce identical payloads.  Mixed
 prefill attention then reads the compressed prefix from SealKV and the current
 chunk directly from its dense K/V, so there is no full-prefix dense
-materialization and no chunk re-encoding at a boundary.  The cache-native prefill kernel reconstructs values in
-registers; it never writes a decompressed cache to HBM.  Decode uses a
+materialization and no chunk re-encoding at a boundary by default.
+
+On CUDA, `attention.decoded_kv=true` selects a staged alternative for mixed
+chunks of at least 512 rows and aligned capacities (multiples of 512, at
+least 4096). `sealkv_stage` decodes the live prefix once per KV head, appends
+the rotated current chunk, and clears padding through the last tile. Causal
+tensor-core attention shares these FP16 rows across query tiles. Two scratch
+buffers are reused across layers; their combined capacity is
+`4 * slots * kv_heads * capacity * depth` bytes. Neither is checkpointed.
+`akas.benchmarking.scaling.staged_prefill_cost` models padded compute and
+logical traffic separately from the assumed fraction that reaches DRAM.
+
+For a batch of one, `Q` new tokens after a prefix of `P` visit
+`Q*P + Q*(Q+1)/2` useful pairs. Multiply by `4*layers*query_heads*depth`
+for QK and PV FLOP. The staged schedule rounds each query tile's causal
+extent up to four key tiles; the cost function counts these issued FLOP
+and the corresponding tiled FP16 K/V reads separately. Its time model is
+
+```
+seconds = Q * base_seconds_per_token + stage_bytes / stage_bytes_per_second
+        + max(issued_flops / attention_flops_per_second,
+              kv_tile_bytes * miss_fraction / dram_bytes_per_second)
+```
+
+Use the sum of captured non-attention, non-staging kernels for the base,
+including the sealer. The staging rate can include decode work. Holding
+the base fixed and using hardware peaks gives an optimistic bound for
+attention-only changes. For a dense start the staging term vanishes;
+use its own tile geometry and measured base. For sparse FP8 models, a
+cold launch accessing `E` distinct layer/expert pairs with three one-byte
+matrices of shape `width × intermediate` needs at least
+`3*E*width*intermediate` bytes of expert weights before scales. This
+traffic is already included in a measured base; do not add it twice.
+
+Decode uses a
 tensor-core grouped split kernel:
 sealed tiles are staged through a packed payload tile and a shared codebook,
 dense sink/ring tiles bypass the payload, and the same online-softmax partial

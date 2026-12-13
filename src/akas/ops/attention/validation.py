@@ -1804,6 +1804,7 @@ def sealkv_seal_validation(kind, parameters, signature):
 
 
 VALIDATIONS["seal"] = sealkv_seal_validation
+VALIDATIONS["sealkv_stage"] = sealkv_seal_validation
 VALIDATIONS["attention_cache_extent"] = extent_validation
 VALIDATIONS["attention_cache_pad"] = pad_validation
 VALIDATIONS.update(

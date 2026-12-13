@@ -263,6 +263,12 @@ def _pad_prefill(graph, call, workspaces):
     return extent, pad, replace(call, parameters={**p, "staged_kv": True})
 
 
+def _cache_abi(p):
+    return not any(
+        p.get(mode) for mode in ("dense_prefill", "mixed_prefill", "staged_mixed")
+    )
+
+
 def _can_stage_prefill(call):
     """Limit full-cache materialization to compatible, amortized MMA chunks."""
     p = call.parameters
@@ -277,6 +283,8 @@ def _can_stage_prefill(call):
     )
     if not eligible:
         return False
+    if p["kv_dtype"] == "sealkv":
+        return p.get("mixed_prefill", False) and p["chunk"] >= 512
     from akas.quantization.kv import get
 
     try:
@@ -300,6 +308,56 @@ def _stage_prefill(graph, call, workspaces):
         p["capacity"],
         p["d"],
     )
+    if p.get("mixed_prefill"):
+        # These are transient, row-local tiles, not a second persistent cache.
+        # The current chunk must bypass the just-written ring and sealed payload.
+        names = dict(call.bindings) or dict(
+            zip(
+                (
+                    "q",
+                    "keys",
+                    "values",
+                    "kc",
+                    "vc",
+                    "ks",
+                    "vs",
+                    "out",
+                    "positions",
+                    "enabled",
+                ),
+                call.arguments,
+                strict=True,
+            )
+        )
+        shape = (slots, heads, capacity, depth)
+        key = ("mixed", shape)
+        if key not in workspaces:
+            prefix = f"pipeline.attention.mixed.{len(workspaces)}."
+            workspaces[key] = tuple(
+                graph.buffer(prefix + role, shape, "float16").name
+                for role in ("keys", "values")
+            )
+        keys, values = workspaces[key]
+        params = {k: v for k, v in p.items() if k != "mixed_prefill"}
+        controls = (names["positions"], names["enabled"])
+        return (
+            Call(
+                "sealkv_stage",
+                params,
+                (names["keys"], names["kc"], names["ks"], *controls, keys),
+            ),
+            Call(
+                "sealkv_stage",
+                params,
+                (names["values"], names["vc"], names["vs"], *controls, values),
+            ),
+            Call(
+                "attention",
+                {**params, "staged_mixed": True},
+                (names["q"], keys, values, *controls, names["out"]),
+                label=call.label,
+            ),
+        )
     names = (
         dict(call.bindings)
         if call.bindings
@@ -732,6 +790,7 @@ OUTPUT_ARGUMENTS = {
         "attention_adaptive_partial": (5,),
         "attention_merge": (1,),
         "attention_cache_extent": OutputABI((-1,), ("lengths",)),
+        "sealkv_stage": OutputABI((-1,), ("out",)),
         "attention_cache_pad": OutputABI((0, 1), ("kc", "vc")),
         "rotary_pair": (2, 3),
         "rotary_cache_q8": (0, 1, 2, 3, 4),
@@ -1078,6 +1137,7 @@ IMPLEMENTATIONS = (
         "attention",
         "akas.ops.attention.kernel",
         "reference",
+        accepts=_cache_abi,
         factory="attention",
         name="attention.reference",
     ),
@@ -1127,7 +1187,7 @@ IMPLEMENTATIONS = (
         "reference",
         priority=30,
         defaults=(("prefill_precision", "float16"),),
-        accepts=lambda p: p.get("optimized", False) and p["d"] == 64,
+        accepts=lambda p: _cache_abi(p) and p.get("optimized", False) and p["d"] == 64,
         factory="floating",
         name="attention.cuda.floating",
     ),

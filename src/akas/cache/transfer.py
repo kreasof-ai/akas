@@ -1,6 +1,7 @@
 """Contiguous state-buffer region transfers used by checkpoint tiers."""
 
 import ctypes as _ct
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -72,10 +73,9 @@ def copy_region(device, source, source_offset, destination, destination_offset, 
     """Copy one byte range, using device-to-device DMA when available."""
     if source_offset < 0 or destination_offset < 0 or nbytes < 0:
         raise ValueError("invalid checkpoint region")
-    if (
-        source_offset + nbytes > _buffer_nbytes(source)
-        or destination_offset + nbytes > _buffer_nbytes(destination)
-    ):
+    if source_offset + nbytes > _buffer_nbytes(
+        source
+    ) or destination_offset + nbytes > _buffer_nbytes(destination):
         raise ValueError("checkpoint region exceeds its state buffer")
     if device.info.get("provider") == "cuda":
         device.driver.call(
@@ -91,21 +91,64 @@ def copy_region(device, source, source_offset, destination, destination_offset, 
     write_region(device, destination, destination_offset, data)
 
 
+def _regions(block):
+    return ((0, block.nbytes),) if block.ranges is None else block.ranges
+
+
+def _clear_gaps(device, buffer, offset, block, stream):
+    """Clear omitted storage locally, including any stale seal flags."""
+    if block.ranges is None:
+        return
+    if device.info.get("provider") == "cuda" and block.stored_bytes < block.nbytes // 2:
+        # For sparse planes one device-local fill before the scatter avoids
+        # dispatching a separate memset for each head and metadata field.
+        device.driver.call(
+            "cuMemsetD8Async", buffer.pointer + offset, 0, block.nbytes, stream
+        )
+        return
+    cursor = 0
+    for start, size in (*block.ranges, (block.nbytes, 0)):
+        if start > cursor:
+            if device.info.get("provider") == "cuda":
+                device.driver.call(
+                    "cuMemsetD8Async",
+                    buffer.pointer + offset + cursor,
+                    0,
+                    start - cursor,
+                    stream,
+                )
+            else:
+                write_region(device, buffer, offset + cursor, bytes(start - cursor))
+        cursor = start + size
+
+
 def copy_slot(executor, source, destination, layout):
-    """Copy a complete slot while keeping both slots' lifecycle unchanged."""
+    """Copy a committed prefix while keeping both slots' lifecycle unchanged."""
     if not 0 <= source < executor.capacity or not 0 <= destination < executor.capacity:
         raise ValueError("invalid checkpoint slot")
+    if source == destination:
+        return
+    device = executor.device
+    cuda = device.info.get("provider") == "cuda"
     for block in layout.blocks:
-        source_buffer = executor.batches.states[block.name]
-        destination_buffer = executor.batches.states[block.name]
-        copy_region(
-            executor.device,
-            source_buffer,
-            source * block.nbytes,
-            destination_buffer,
-            destination * block.nbytes,
-            block.nbytes,
-        )
+        buffer = executor.batches.states[block.name]
+        src, dst = source * block.nbytes, destination * block.nbytes
+        if max(src, dst) + block.nbytes > _buffer_nbytes(buffer):
+            raise ValueError("checkpoint region exceeds its state buffer")
+        _clear_gaps(device, buffer, dst, block, getattr(device, "stream", None))
+        for start, size in _regions(block):
+            if cuda:
+                device.driver.call(
+                    "cuMemcpyDtoDAsync_v2",
+                    buffer.pointer + dst + start,
+                    buffer.pointer + src + start,
+                    size,
+                    device.stream,
+                )
+            else:
+                copy_region(device, buffer, src + start, buffer, dst + start, size)
+    if cuda:
+        device.synchronize()
     executor.positions[destination] = executor.positions[source]
 
 
@@ -132,9 +175,9 @@ def write_region(device, buffer, offset, data):
     if str(buffer.dtype) == "bfloat16":
         from tensor.runtime.dtypes import decode_bfloat16
 
-        values = decode_bfloat16(
-            np.frombuffer(bytes(raw), dtype=np.uint16)
-        ).reshape(buffer.shape)
+        values = decode_bfloat16(np.frombuffer(bytes(raw), dtype=np.uint16)).reshape(
+            buffer.shape
+        )
         device.write(buffer, values)
     else:
         values = np.frombuffer(bytes(raw), dtype=buffer.dtype).reshape(buffer.shape)
@@ -146,13 +189,67 @@ def export_slot(executor, layout, slot):
     if not 0 <= slot < executor.capacity:
         raise ValueError("invalid checkpoint slot")
     blocks = {}
+    device = executor.device
+    cuda = device.info.get("provider") == "cuda"
+    if cuda:
+        device.synchronize()
     for block in layout.blocks:
         buffer = executor.batches.states[block.name]
         offset = slot * block.nbytes
-        blocks[block.name] = read_region(
-            executor.device, buffer, offset, block.nbytes
-        )
+        if offset + block.nbytes > _buffer_nbytes(buffer):
+            raise ValueError("checkpoint region exceeds its state buffer")
+        if cuda:
+            host = np.empty(block.stored_bytes, dtype=np.uint8)
+            cursor = 0
+            for start, size in _regions(block):
+                device.driver.call(
+                    "cuMemcpyDtoH_v2",
+                    _ct.c_void_p(host.ctypes.data + cursor),
+                    buffer.pointer + offset + start,
+                    size,
+                )
+                cursor += size
+            blocks[block.name] = host.tobytes()
+        else:
+            raw = _storage_bytes(buffer)
+            blocks[block.name] = b"".join(
+                raw[offset + start : offset + start + size]
+                for start, size in _regions(block)
+            )
     return blocks
+
+
+def _restore_block(device, buffer, slot, block, data):
+    offset = slot * block.nbytes
+    if (
+        offset + block.nbytes > _buffer_nbytes(buffer)
+        or len(data) != block.stored_bytes
+    ):
+        raise ValueError(f"state block {block.name} has an invalid size")
+    if block.ranges is None:
+        write_region(device, buffer, offset, data)
+        return
+    _clear_gaps(device, buffer, offset, block, getattr(device, "stream", None))
+    cursor = 0
+    cuda = device.info.get("provider") == "cuda"
+    if cuda:
+        device.synchronize()
+        host = np.frombuffer(data, dtype=np.uint8)
+    else:
+        host = memoryview(data)
+    for start, size in block.ranges:
+        if cuda:
+            device.driver.call(
+                "cuMemcpyHtoD_v2",
+                buffer.pointer + offset + start,
+                _ct.c_void_p(host.ctypes.data + cursor),
+                size,
+            )
+        else:
+            write_region(device, buffer, offset + start, host[cursor : cursor + size])
+        cursor += size
+    if cuda and cursor:
+        device.driver.call("cuStreamSynchronize", None)
 
 
 def restore_slot(executor, layout, slot, payload, *, blocks=None):
@@ -163,15 +260,12 @@ def restore_slot(executor, layout, slot, payload, *, blocks=None):
     for block in layout.blocks:
         if selected is not None and block.name not in selected:
             continue
-        data = payload[block.name]
-        if len(data) != block.nbytes:
-            raise ValueError(f"state block {block.name} has an invalid size")
-        buffer = executor.batches.states[block.name]
-        write_region(
+        _restore_block(
             executor.device,
-            buffer,
-            slot * block.nbytes,
-            data,
+            executor.batches.states[block.name],
+            slot,
+            block,
+            payload[block.name],
         )
 
 
@@ -188,9 +282,7 @@ class PinnedAllocation:
         self._array = None
         if self.nbytes:
             pointer = _ct.c_void_p()
-            device.driver.call(
-                "cuMemAllocHost_v2", _ct.byref(pointer), self.nbytes
-            )
+            device.driver.call("cuMemAllocHost_v2", _ct.byref(pointer), self.nbytes)
             self.pointer = pointer.value
             self._array = np.ctypeslib.as_array(
                 _ct.cast(pointer, _ct.POINTER(_ct.c_ubyte)),
@@ -223,7 +315,6 @@ class AsyncTransferContext:
         self.sizes = sizes
         self.synchronous = synchronous or self.device.info.get("provider") != "cuda"
         self.owned = {}
-        self.offsets = {}
         self.stream = None
         self.events = {}
         if not self.synchronous:
@@ -237,41 +328,69 @@ class AsyncTransferContext:
         if arena is not None:
             return arena
         if slot not in self.owned:
-            self.owned[slot] = PinnedAllocation(
-                self.device, self.sizes.get(slot, 0)
-            )
+            self.owned[slot] = PinnedAllocation(self.device, self.sizes.get(slot, 0))
         return self.owned[slot]
+
+    def reserve(self):
+        if not self.synchronous:
+            for slot, size in self.sizes.items():
+                arena = self._arena(slot)
+                if arena.nbytes < size:
+                    raise ValueError("layer restore arena is too small")
+                self.staging[slot] = arena
+
+    def stage(self, group, items):
+        """Run on a host worker. No CUDA calls or device ownership here."""
+        offsets = {slot: (group % 2) * (size // 2) for slot, size in self.sizes.items()}
+        ready = []
+        for slot, block, payload in items:
+            arena = self.staging[slot]
+            offset = offsets[slot]
+            end = offset + block.stored_bytes
+            if len(payload) != block.stored_bytes or end > (group % 2 + 1) * (
+                self.sizes[slot] // 2
+            ):
+                raise ValueError("invalid layer restore range")
+            arena._array[offset:end] = np.frombuffer(payload, dtype=np.uint8)
+            offsets[slot] = end
+            ready.append((slot, block, offset))
+        return ready
+
+    def prepare(self, group, items, pool):
+        if self.synchronous:
+            return items
+        if group >= 2:
+            self.device.driver.call("cuEventSynchronize", self.events[group - 2])
+        return pool.submit(self.stage, group, items)
 
     def issue(self, layer, items):
         if self.synchronous:
             for slot, block, payload in items:
-                write_region(
+                _restore_block(
                     self.device,
                     self.executor_states[block.name],
-                    slot * block.nbytes,
+                    slot,
+                    block,
                     payload,
                 )
             self.events[layer] = None
             return
-        for slot, block, payload in items:
-            arena = self._arena(slot)
-            offset = self.offsets.get(slot, 0)
-            if offset + block.nbytes > arena.nbytes:
-                raise ValueError("layer restore arena is too small")
-            arena._array[offset : offset + block.nbytes] = (
-                np.frombuffer(payload, dtype=np.uint8)
-                if isinstance(payload, (bytes, bytearray, memoryview))
-                else np.ascontiguousarray(payload, dtype=np.uint8)
-            )
+        for slot, block, offset in items.result():
+            arena = self.staging[slot]
             buffer = self.executor_states[block.name]
-            self.device.driver.call(
-                "cuMemcpyHtoDAsync_v2",
-                buffer.pointer + slot * block.nbytes,
-                _ct.c_void_p(arena.pointer + offset),
-                block.nbytes,
-                self.stream,
-            )
-            self.offsets[slot] = offset + block.nbytes
+            base = slot * block.nbytes
+            if base + block.nbytes > _buffer_nbytes(buffer):
+                raise ValueError("checkpoint region exceeds its state buffer")
+            _clear_gaps(self.device, buffer, base, block, self.stream)
+            for start, size in _regions(block):
+                self.device.driver.call(
+                    "cuMemcpyHtoDAsync_v2",
+                    buffer.pointer + base + start,
+                    _ct.c_void_p(arena.pointer + offset),
+                    size,
+                    self.stream,
+                )
+                offset += size
         event = _ct.c_void_p()
         self.device.driver.call("cuEventCreate", _ct.byref(event), 2)
         self.device.driver.call("cuEventRecord", event, self.stream)
@@ -280,11 +399,13 @@ class AsyncTransferContext:
     def wait(self, layer):
         event = self.events.get(layer)
         if event is not None:
-            self.device.driver.call(
-                "cuStreamWaitEvent", self.device.stream, event, 0
-            )
+            self.device.driver.call("cuStreamWaitEvent", self.device.stream, event, 0)
 
     def close(self):
+        # Also drain partially submitted groups if a copy failed before
+        # the group's completion event could be recorded.
+        if self.stream is not None:
+            self.device.driver.call("cuStreamSynchronize", self.stream)
         for event in self.events.values():
             if event is not None:
                 self.device.driver.call("cuEventSynchronize", event)
@@ -296,47 +417,34 @@ class AsyncTransferContext:
         for arena in self.owned.values():
             arena.close()
         self.owned.clear()
-        self.offsets.clear()
 
 
 class LayerRestorePlan:
-    """Bounded one-layer-ahead KV restore interleaved with forward execution."""
+    """Choose and schedule a restore for one physical forward, after batching."""
 
-    def __init__(self, executor, slots, streams):
+    def __init__(self, executor, slots, streams, lengths):
         self.executor = executor
         self.device = executor.device
         self.layers = {}
-        self.staging = {}
-        self.sizes = {}
+        self.pending = {s: streams[s] for s in slots if s in streams}
+        self.rows = [
+            (int(executor.positions[s]), int(q)) for s, q in zip(slots, lengths)
+        ]
         self.group_layers = 1
-        for slot in slots:
-            pending = streams.get(slot)
-            if pending is None:
-                continue
+        for slot, pending in self.pending.items():
             checkpoint, layout = pending.checkpoint, pending.layout
             self.group_layers = max(
                 self.group_layers, int(getattr(pending, "group_layers", 1))
-            )
-            self.staging[slot] = pending.staging
-            self.sizes[slot] = sum(
-                block.nbytes
-                for blocks in layout.kv_layers().values()
-                for block in blocks
             )
             for layer, blocks in layout.kv_layers().items():
                 for block in blocks:
                     self.layers.setdefault(layer, []).append(
                         (slot, block, checkpoint.payload[block.name])
                     )
-        self.issued = set()
         self.context = None
 
     def _uses(self, forward):
-        wanted = {
-            block.name
-            for items in self.layers.values()
-            for _, block, _ in items
-        }
+        wanted = {block.name for items in self.layers.values() for _, block, _ in items}
         uses = {}
         for index, call in enumerate(forward.definition.calls):
             for name in (*call.arguments, *call.bindings.values()):
@@ -345,75 +453,124 @@ class LayerRestorePlan:
                     uses[owner] = index
         return uses
 
-    def _issue(self, layer):
-        if layer in self.issued:
-            return
-        self.issued.add(layer)
-        if self.context is None:
-            self.context = AsyncTransferContext(
-                self.executor, self.staging, self.sizes
-            )
-        self.context.issue(layer, self.layers[layer])
-
-    def _wait(self, layer):
-        if self.context is not None:
-            self.context.wait(layer)
-
-    def run(self, forward):
-        if not self.layers:
-            forward.run()
-            return
+    def _groups(self, forward):
         uses = self._uses(forward)
         first_use = {}
         for layer, items in self.layers.items():
-            indices = [
-                uses[block.name]
-                for _, block, _ in items
-                if block.name in uses
-            ]
+            indices = [uses[block.name] for _, block, _ in items if block.name in uses]
             if indices:
                 first_use[layer] = min(indices)
+        if len(first_use) != len(self.layers):
+            return {}
         boundaries = {}
         ordered = sorted(first_use, key=first_use.get)
         for start in range(0, len(ordered), self.group_layers):
             group = ordered[start : start + self.group_layers]
             boundary = min(first_use[layer] for layer in group)
-            boundaries.setdefault(boundary, []).extend(group)
-        points = sorted(boundaries)
-        if not points:
-            for layer in self.layers:
-                self._issue(layer)
-            forward.run()
-            self._finish()
-            return
-        following = {
-            point: points[index + 1]
-            for index, point in enumerate(points[:-1])
-        }
+            for layer in group:
+                boundaries.setdefault(boundary, []).extend(self.layers[layer])
+        return boundaries
 
-        def before(index):
-            for layer in boundaries.get(index, ()):
-                self._wait(layer)
-            if index in following:
-                self._issue_many(boundaries[following[index]])
-
-        forward.submit_scheduled(
-            {point: before for point in points},
-            prepare=lambda: self._issue_many(boundaries[points[0]]),
+    def _select(self, groups):
+        config = next(iter(self.pending.values())).config
+        sizes = {slot: 0 for slot in self.pending}
+        costs = []
+        for items in groups:
+            current = dict.fromkeys(sizes, 0)
+            for slot, block, _ in items:
+                current[slot] += block.stored_bytes
+            for slot, size in current.items():
+                sizes[slot] = max(sizes[slot], 2 * size)
+            costs.append(
+                (
+                    sum(current.values()),
+                    sum(
+                        block.stored_bytes
+                        for slot, block, payload in items
+                        if self.pending[slot].tier == "ssd"
+                        and isinstance(payload, memoryview)
+                    ),
+                )
+            )
+        total = sum(x for x, _ in costs)
+        ranges = sum(len(_regions(b)) for items in groups for _, b, _ in items)
+        use = bool(groups) and self.device.info.get("provider") == "cuda"
+        prediction = {}
+        if config is not None and groups:
+            use = use and (
+                total >= config.streaming_min_kv_bytes
+                and max(q for _, q in self.rows) >= config.streaming_min_suffix
+            )
+            if config.streaming_cost is not None:
+                prediction = config.streaming_cost.estimate(
+                    costs, self.rows, ssd_bandwidth=config.ssd_bandwidth, ranges=ranges
+                )
+                use = use and prediction["worth_streaming"]
+        self.executor.last_restore = dict(
+            **prediction,
+            streamed=use,
+            groups=len(groups),
+            kv_bytes=total,
+            upload_ranges=ranges,
+            batch=len(self.rows),
+            pinned_bytes=sum(sizes.values()) if use else 0,
         )
-        for layer in self.layers:
-            self._issue(layer)
-        self._finish()
+        return sizes if use else None
 
-    def _issue_many(self, layers):
-        for layer in layers:
-            self._issue(layer)
+    def run(self, forward):
+        boundaries = self._groups(forward)
+        groups = list(boundaries.values())
+        sizes = self._select(groups)
+        if sizes:
+            try:
+                staging = {
+                    s: p.allocate(s, sizes[s]) if p.allocate else p.staging
+                    for s, p in self.pending.items()
+                }
+                self.context = AsyncTransferContext(self.executor, staging, sizes)
+                self.context.reserve()
+            except (MemoryError, RuntimeError, OSError):
+                # No copies or forward launches have started. Restore directly
+                # if page-lock limits prevent reserving both buffers.
+                self.executor.last_restore.update(
+                    streamed=False, pinned_bytes=0, fallback="staging unavailable"
+                )
+                sizes = None
+        if not sizes:
+            for slot, pending in self.pending.items():
+                names = [
+                    b.name
+                    for layer in pending.layout.kv_layers().values()
+                    for b in layer
+                ]
+                restore_slot(
+                    self.executor,
+                    pending.layout,
+                    slot,
+                    pending.checkpoint.payload,
+                    blocks=names,
+                )
+            forward.run()
+            return
+        context = self.context
+        indices = {point: i for i, point in enumerate(boundaries)}
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="akas-kv") as pool:
+            ready = {}
 
-    def _finish(self):
+            def prepare(i=0):
+                ready[i] = context.prepare(i, groups[i], pool)
+
+            def before(point):
+                i = indices[point]
+                context.issue(i, ready.pop(i))
+                context.wait(i)
+                if i + 1 < len(groups):
+                    prepare(i + 1)
+
+            forward.submit_scheduled(dict.fromkeys(boundaries, before), prepare=prepare)
+
+    def close(self):
         if self.context is not None:
             self.context.close()
             self.context = None
         self.device.synchronize()
-
-    def close(self):
-        self._finish()

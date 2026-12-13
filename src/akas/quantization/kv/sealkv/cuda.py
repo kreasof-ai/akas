@@ -52,6 +52,14 @@ def attention_mixed(spec, schedule):
     return _kernel.attention_mixed(spec, schedule)
 
 
+def stage(spec, schedule):
+    return _kernel.stage(spec, schedule)
+
+
+def attention_staged(spec, schedule):
+    return _kernel.attention_staged(spec, schedule)
+
+
 def attention_partial(spec, schedule):
     return _kernel.attention_partial(spec, schedule)
 
