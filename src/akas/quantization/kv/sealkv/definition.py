@@ -83,6 +83,55 @@ def checkpoint_ranges(plane, shape, capacity, position):
     )
 
 
+def snapshot_ranges(plane, shape, capacity, position, *, previous=None):
+    """Split a live plane into private state or a new immutable extent.
+
+    With no previous position, return the mutable header and physical ring.
+    Otherwise include only newly committed sink rows and sealed records.
+    """
+    checkpoint_ranges(plane, shape, capacity, position)
+    fields = geometry(capacity)
+    if previous is not None and not 0 <= previous <= position:
+        raise ValueError("invalid SealKV checkpoint predecessor")
+    if plane in ("kc", "vc"):
+        if previous is None:
+            return ()
+        stride = max(1, fields["sealed"]) * (DEPTH // 2)
+        start = sealed_tokens(previous)
+        spans = (
+            (start * (DEPTH // 2), (sealed_tokens(position) - start) * (DEPTH // 2)),
+        )
+    else:
+        stride = fields["stride"]
+        if previous is None:
+            spans = (
+                (0, HEADER),
+                (fields["window"], min(WINDOW, max(0, position - SINK)) * DEPTH * 2),
+            )
+        else:
+            start = sealed_tokens(previous)
+            new = sealed_tokens(position) - start
+            sink = min(SINK, previous)
+            spans = (
+                (
+                    fields["sink"] + sink * DEPTH * 2,
+                    (min(position, SINK) - sink) * DEPTH * 2,
+                ),
+                (fields["scales"] + start * 2, new * 2),
+                (
+                    fields["means"] + start // BLOCK * MEAN_RECORD,
+                    new // BLOCK * MEAN_RECORD,
+                ),
+                (fields["flags"] + start // BLOCK, new // BLOCK),
+            )
+    return tuple(
+        (head * stride + offset, size)
+        for head in range(shape[0])
+        for offset, size in spans
+        if size
+    )
+
+
 def layout(shape):
     if len(shape) != 4:
         raise ValueError("SealKV KV requires [slots, heads, capacity, channels]")

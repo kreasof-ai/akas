@@ -586,6 +586,13 @@ class Executor(DeviceOwner):
     def _release_slot(self, slot):
         if self._reset_state is None:
             raise NotImplementedError
+        program = getattr(self, "program", None) or {}
+        if program.get("model_options", {}).get("kv_dtype") == "sealkv":
+            # Older reset graphs clear flags and scales but leave code rows
+            # beyond a shorter next occupant's prefix intact.
+            from akas.cache.transfer import clear_sealed_codes
+
+            clear_sealed_codes(self, slot, int(self.positions[slot]))
         self._reset_state(slot)
         for journal in self.journals.values():
             journal.dirty[slot] = False

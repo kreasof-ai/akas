@@ -1,10 +1,89 @@
-# Automatic prefix checkpoints
+# Workload and prefix checkpoints
 
-`akas.cache` owns checkpoint identity, exact token-prefix lookup, request-slot
-reuse, and GPU/RAM/SSD placement. The executor owns live state; Tensor remains a
-generic buffer/transfer runtime.
+`akas.cache` shares byte budgets, LRU/value eviction, promotion, SSD recovery,
+and checkpoint spacing across adapters. A workload declares what is safe to
+reuse. Registration alone does not imply causal or deterministic execution.
 
-## Enable
+## Array workloads
+
+`WorkloadCache` takes named numeric arrays and uses RAM and SSD. It needs no
+tokenizer, prediction, request slot, or KV layout. Each SSD directory has one
+active owner. Pass a `CacheConfig` as `cache=` to either audio service:
+
+- **Voice Isolator** reuses complete enhancement windows before crossfading.
+- **Qwen3 ASR** reuses embeddings of complete log-Mel windows before language
+  conditioning. Changing a single frame invalidates its entire window.
+
+Both adapters bind the forward index, weight file digests and device identity.
+`profile=True` bypasses reuse so the phase timings measure execution.
+
+For another deterministic transform, include every dependency in the execution
+identity or named inputs. For example, a stochastic phase would also require
+the exact RNG state. Prefer caching deterministic conditioning instead.
+
+```python
+from akas.cache import CacheConfig, WorkloadCache
+
+cache = WorkloadCache(
+    CacheConfig(ram_bytes=64 << 20), identity=program_and_weights_digest
+)
+try:
+    conditioning = cache.phase(
+        "image-encoder-v1",
+        {"pixels": pixels},
+        {"features": ((256, 768), "float32")},
+        lambda: {"features": encode(pixels)},
+    )["features"]
+finally:
+    cache.close()
+```
+
+`phase` keys cover the full logical C-order bytes, dtype, shape and name of
+each input and the declared output layout. `recompute_seconds=` enables
+fetch-versus-recompute selection. The `akas.array-checkpoint.v1` manifest
+stores checksummed outputs and the input digest. Hits return writable copies.
+
+For a causal reduction, `advance(state, block, offset)` must return **all**
+state needed to resume, including any history, phase, RNG or accumulated
+result. The initial state defines the fixed layout. Use leading-axis units
+such as samples, frames or simulation steps:
+
+```python
+import numpy as np
+from akas.cache import CacheConfig, WorkloadCache
+
+
+def advance(state, block, offset):
+    for frame in block:
+        state["memory"] *= np.float32(0.9)
+        state["memory"] += frame
+    return state
+
+
+cache = WorkloadCache(CacheConfig(), identity="smoother-f32-v1")
+try:
+    result = cache.reduce(
+        "smoother-v1",
+        frames,
+        {"memory": np.zeros(frames.shape[1:], np.float32)},
+        advance,
+        chunk=16,
+        units_per_second=measured_frames_per_second,
+    )
+finally:
+    cache.close()
+```
+
+The reducer hashes frame prefixes incrementally at stored positions. It
+includes the initial state, chunk geometry and optional static `inputs=`.
+Short terminal chunks can only satisfy an exact request. The selector
+compares saved execution time with tier setup and actual state bytes.
+`CacheConfig.spacing()` plans in the same units, reserving the final state.
+The scheduler's token minimum and attention calibration do not apply.
+GPU slot retention, layer streaming and immutable SealKV extents belong to
+the token adapter.
+
+## Token programs
 
 ```python
 from akas import Engine, EngineConfig
@@ -12,14 +91,17 @@ from akas.cache import CacheConfig
 
 cache = CacheConfig(
     namespace="tenant-a",
-    model=None,                 # defaults to checkpoint/program identity
-    gpu_slots=2,                # retained prompt/turn slots
-    gpu_bytes=None,             # optional byte budget
+    model=None,  # defaults to checkpoint/program identity
+    gpu_slots=2,  # retained prompt/turn slots
+    gpu_bytes=None,  # optional byte budget
     ram_bytes=8 * 1024**3,
     ssd_path="/var/cache/akas",
     ssd_bytes=64 * 1024**3,
-    policy="value",             # prefill tokens saved per byte, or "lru"
-    prefill_tokens_per_second=None,  # enables fetch-vs-recompute gating
+    policy="lru",  # or "value" for tokens saved per byte
+    checkpoint_interval="auto",  # None disables intermediate checkpoints
+    checkpoint_min_tokens=2048,
+    checkpoint_expected_hits=1.0,
+    prefill_tokens_per_second=None,  # override the base continuation rate
 )
 engine = Engine(model, config=EngineConfig(), cache=cache)
 ```
@@ -30,16 +112,50 @@ factory can pass `cache=` to `akas.optimization.deployment.service`, or set
 
 ## Lifecycle
 
-1. Prefill completes. AKAS exports that request's committed prompt boundary
+1. During prefill, the scheduler publishes selected committed chunk boundaries.
+   AKAS exports the final prompt boundary
    before decode advances recurrent state.
 2. Completion exports the turn boundary (the last emitted token is still the
    pending next input). Prompt state is therefore reusable by repeated prompts;
    recurrent state is never rolled back.
-3. Warm GPU slots are retained and reclaimed by generation. Otherwise the
-   longest exact prefix is restored from RAM/SSD into a free slot.
+3. A path-compressed radix tree enumerates exact token-prefix boundaries.
+   Choose the greatest net avoided work across GPU/RAM/SSD and cold
+   recomputation. A full hit also requires a saved next-token prediction.
 4. RAM/SSD eviction is byte-bounded. RAM eviction demotes to SSD. SSD files are
    written to a temporary file, `fsync`ed, and atomically renamed; a startup
    scan indexes only committed files.
+
+### Adaptive state checkpoints
+
+The scheduler observes existing prefill launches; it never subdivides a
+forward to meet a checkpoint interval. The interval is a token target. A
+fixed positive integer selects the first committed boundary at or beyond
+each target. `None` retains prompt and turn boundaries only. `"auto"` uses
+`checkpoint_interval()` in `akas.cache.cost` to select a multiple of the
+execution budget. Per-request `cache_interval` exposes this choice (zero
+means no intermediate captures). Shorter turns and ragged rows can round
+the actual boundary up. If 9,500 tokens match and the latest affordable
+boundary is 8,192, replay 1,308 matched tokens along with the new suffix.
+
+Let `N` be prompt length, `S` incremental snapshot bytes, `H` projected
+reuse count, `W` write bandwidth and `B` fetch bandwidth. The estimated
+time saved per extra matched token is `d = 1/R - history_bytes_per_token/B`
+at effective continuation rate `R`. Under uniform divergence the continuous
+spacing estimate is `sqrt(2*N*S/(H*d*W))`. Compare nearby aligned spacings
+using the finite tail, reserve space for the terminal checkpoint, limit
+snapshot count by remaining tier capacity, and include a no-snapshot option.
+Nonpositive `d` disables intermediate captures. The planner accounts for
+the physical ring, headers, small state and a conservative token-vector
+allowance. It uses observed hits on the restored parent as a lower bound on
+`H`. `checkpoint_write_bandwidth` overrides the chosen tier's read rate for
+writes. This is a per-request budget estimate; shared capacity across
+requests and serialized file overhead are enforced by the backends.
+
+Reuse moves the selected key to the recent end of retained RAM and SSD
+queues and refreshes GPU recency. Demotion skips an existing SSD copy.
+RAM/SSD eviction removes a boundary independently of the immutable bytes
+still referenced by other boundaries. The SSD directory has a single owner;
+recency after restart starts in file modification order.
 
 The checkpoint layout is slot-major and includes every persistent state buffer:
 full/sliding KV, quantization scales and SealKV metadata, convolution or
@@ -62,9 +178,22 @@ and pinned staging use the stored KV size. GPU retention still charges the
 whole slot; RAM charges payload bytes and SSD charges the serialized file.
 Full-capacity exports and legacy checkpoints use the original full layout.
 
+For scheduled intermediate SealKV checkpoints, the `.akc` file holds only
+private state (including the original physical BF16 ring, header, recurrent
+state and position), token IDs, auxiliary records and a list of immutable
+`.akv` extents. Each extent stores newly occupied sink rows and newly sealed
+codes, scales, means and flags across all layers. The extent hash chains the
+parent identity, namespace, model, layout, interval, token IDs and encoded
+content digest. Reads recompute the offsets from codec geometry; layerwise
+restore gathers directly into the pinned group. Every boundary references
+its entire extent list and survives removal of earlier manifests. Only
+SealKV uses this split; other layouts keep complete state at each boundary.
+Engine-created SealKV caches scope identities by resolved prefill chunk
+because changing the dense/history split can change outputs.
+
 ## Fetch versus recompute
 
-When `prefill_tokens_per_second` is set, admission uses arXiv:2610.21500v1
+When `prefill_tokens_per_second` is set, admission starts from arXiv:2610.21500v1
 Eq. (1):
 
 ```
@@ -78,6 +207,12 @@ n_min       = R*T0 / (1 - B*/B)    when B > B*
 in favor of recomputation. `CostModel.queue_utilization()` exposes the paper's
 synchronous-loader stability check. SealKV uses the indexed checkpoint payload
 size for `n*s` unless `kv_bytes_per_token` is set explicitly.
+With automatic scheduled SealKV checkpoints the default rate comes from
+`streaming_cost`. The selector adds the calibrated attention pair cost,
+estimates exposed transfer for the first forward, and compares the GPU
+alternative before opening a backend file. Actual layerwise scheduling is
+decided after physical batching. Without a cost model, choose the longest
+restorable match, preferring GPU then RAM at equal length.
 
 ## Benchmark
 

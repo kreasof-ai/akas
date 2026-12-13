@@ -23,6 +23,11 @@ with llama.cpp b12521. Audio attention covers up to eight chunks per window.
 The model card documents possible extra words on short clips with this
 padding behavior.
 
+Pass `cache=CacheConfig(...)` to `service` or `Qwen3ASR` to reuse complete
+log-Mel window embeddings across transcriptions. Language conditioning and
+decoding run per request. `profile=True` bypasses window reuse.
+See [workload checkpoints](../../cache/README.md#array-workloads).
+
 Place the two GGUF files at the paths in the benchmark model declaration.
 Compile the speech bundle with the existing forward-set profile.
 

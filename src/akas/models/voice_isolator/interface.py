@@ -9,7 +9,7 @@ from akas.tensor.device import vulkan_device
 
 
 @contextmanager
-def service(checkpoint, bundle, *, device=0, compact_scratch=True):
+def service(checkpoint, bundle, *, device=0, compact_scratch=True, cache=None):
     """Expose isolation with the weight precision selected at compilation."""
     filename, _ = VoiceIsolator.forward_index
     index = json.loads((Path(bundle) / filename).read_text(encoding="utf-8"))
@@ -21,7 +21,7 @@ def service(checkpoint, bundle, *, device=0, compact_scratch=True):
     with (
         vulkan_device(device) as adapter,
         VoiceIsolator(
-            loaded, bundle, adapter, compact_scratch=compact_scratch
+            loaded, bundle, adapter, compact_scratch=compact_scratch, cache=cache
         ) as model,
     ):
         yield model

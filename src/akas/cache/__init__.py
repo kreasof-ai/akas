@@ -1,4 +1,4 @@
-"""Automatic request-state checkpoints and tiered prefix reuse."""
+"""Tiered phase, causal state and token-prefix reuse."""
 
 from akas.cache.backend import RamBackend, SSDBackend
 from akas.cache.checkpoint import (
@@ -11,9 +11,10 @@ from akas.cache.checkpoint import (
     key_for,
     make_checkpoint,
 )
-from akas.cache.cost import CostModel, StreamingCost, TierCost
+from akas.cache.cost import CostModel, StreamingCost, TierCost, checkpoint_interval
 from akas.cache.index import PrefixIndex
 from akas.cache.manager import CacheConfig, CacheManager, GpuEntry
+from akas.cache.workload import WorkloadCache
 
 __all__ = [
     "CacheConfig",
@@ -30,6 +31,8 @@ __all__ = [
     "StateLayout",
     "StreamingCost",
     "TierCost",
+    "WorkloadCache",
+    "checkpoint_interval",
     "checkpoint_from_serialized",
     "key_for",
     "make_checkpoint",

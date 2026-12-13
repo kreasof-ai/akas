@@ -416,22 +416,24 @@ def test_ram_and_ssd_restore_match_cold_output(tmp_path):
     assert computed == 0
 
 
-def test_benchmark_separates_prefill_decode_and_end_to_end_rates():
-    from akas.benchmarking.cache import request_metrics
-    from akas.requests import Request
+def test_prompt_only_cache_adapter_can_handle_multiple_prefill_turns():
+    def build(executor, *, owner):
+        cache = CacheConfig(gpu_slots=0).build(executor, owner=owner)
+        return SimpleNamespace(
+            admit_request=cache.admit_request,
+            checkpoint_request=cache.checkpoint_request,
+            finish_request=cache.finish_request,
+            close=cache.close,
+            stats=cache.stats,
+        )
 
-    request = Request([1, 2, 3], 2)
-    request.submitted_at = 10.0
-    request.admitted_at = 10.1
-    request.first_token_at = 10.4
-    request.finished_at = 10.6
-    request.output = [4, 5]
-    metrics = request_metrics(request, computed_tokens=3)
-    assert metrics["prefill_seconds"] == pytest.approx(0.3)
-    assert metrics["prefill_tokens_per_second"] == pytest.approx(10.0)
-    assert metrics["decode_seconds"] == pytest.approx(0.2)
-    assert metrics["decode_tokens_per_second"] == pytest.approx(5.0)
-    assert metrics["throughput_tokens_per_second"] == pytest.approx(2 / 0.6)
+    prompt = list(range(7))
+    outputs, computed, stats, _ = run_requests(
+        SimpleNamespace(build=build), [prompt, prompt]
+    )
+    assert outputs[0] == outputs[1]
+    assert computed == len(prompt)
+    assert stats["ram_hits"] == 1
 
 
 def test_benchmark_separates_prefill_decode_and_end_to_end_rates():
@@ -582,3 +584,276 @@ def test_streaming_prefill_advances_host_positions_and_frame():
         else:
             assert result is None
             assert executor.forwarded
+
+
+def test_radix_splits_and_merges_only_complete_prefixes():
+    from akas.cache import PrefixIndex
+
+    index = PrefixIndex()
+    prefix = list(range(4097))
+    a, b = prefix + [9, 10], prefix + [9, 11]
+    index.add(a, "a")
+    index.add(b, "b")
+    index.add(prefix, "parent")
+    index.add(prefix, "second")
+    a[-1] = 99
+    assert index.longest(prefix + [9, 10]) == "a"
+    assert set(index.deepest(prefix + [9, 8])[1]) == {"parent", "second"}
+    assert index.longest(prefix[:-1]) is None
+    index.remove(a, "a")
+    assert len(index) == 4
+    index.discard("second")
+    index.discard("parent")
+    index.add(b, "a")
+    assert index.longest(prefix + [9, 10]) is None
+    index.remove(b, "b")
+    assert list(index.entries(b + [1])) == [(len(b), "a")]
+    index.discard("a")
+    assert not index.root.children
+
+
+def test_spacing_respects_capacity_bandwidth_replay_and_reuse():
+    from akas.cache import checkpoint_interval
+
+    def interval(**overrides):
+        args = dict(
+            chunk=256,
+            snapshot_bytes=6_000_000,
+            capacity_bytes=600_000_000,
+            prefill_tokens_per_second=25000,
+            write_bandwidth=2e9,
+            read_bandwidth=2e9,
+            history_bytes_per_token=6174,
+        )
+        return checkpoint_interval(131072, **{**args, **overrides})
+
+    base = interval()
+    assert base % 256 == 0 and base > 0
+    assert interval(expected_hits=4) < base < interval(write_bandwidth=5e8)
+    assert interval(prefill_tokens_per_second=50000) > base
+    assert interval(read_bandwidth=250e6) > base
+    assert interval(read_bandwidth=100e6) == interval(capacity_bytes=0) == 0
+    assert interval(capacity_bytes=6_000_000) == 65536
+
+
+@pytest.mark.parametrize("tier", ["ram", "ssd"])
+def test_branch_replay_recovers_nearest_committed_state(tmp_path, tier):
+    config = CacheConfig(
+        gpu_slots=0,
+        ram_bytes=0 if tier == "ssd" else 1 << 20,
+        ssd_path=str(tmp_path) if tier == "ssd" else None,
+        ssd_bytes=1 << 20,
+        checkpoint_interval=4,
+    )
+    prompts = [list(range(13)), list(range(11)) + [51, 52], list(range(8))]
+    predictions, computed, stats, _ = run_requests(config, prompts, limit=3)
+    assert computed == 13 + 5
+    assert stats["chunk_hits"] == 2
+    assert stats["chunk_captures"] == 4
+    for row, prompt in zip(predictions, prompts):
+        cold, _, _, _ = run_requests(
+            CacheConfig(checkpoint_interval=None), [prompt], limit=3
+        )
+        assert row == cold[0]
+    if tier == "ssd":
+        _, computed, _, _ = run_requests(config, [list(range(10)) + [55]])
+        assert computed == 3
+
+
+def test_lru_refresh_and_duplicate_demotion(tmp_path):
+    from akas.requests import Request
+
+    model = FakeExecutor()
+    size = StateLayout.from_executor(model).nbytes + 4
+    cache = CacheConfig(
+        ram_bytes=2 * size,
+        ssd_path=str(tmp_path),
+        ssd_bytes=1 << 20,
+        write_through=True,
+    ).build(model)
+
+    def add(token):
+        request = Request([token], 1, slot=model.admit())
+        key = cache.capture_prompt(
+            model, request, model._apply(request.slot, request.prompt)
+        )
+        model.release(request.slot)
+        return key
+
+    a, b = add(1), add(2)
+    original = {p: p.stat().st_ino for p in tmp_path.glob("*.akc")}
+    assert cache.get(a)[1] == "ram"
+    c = add(3)
+    assert list(cache.ram.entries) == [a, c]
+    assert list(cache.ssd.entries) == [b, a, c]
+    assert {p: p.stat().st_ino for p in original} == original
+    cache.warm_gpu(cache.get(a)[0])
+    cache.discard(a)
+    assert a not in cache.index and len(model.state.free_slots()) == model.capacity
+    cache.close()
+
+
+def test_sealkv_shared_extents_survive_eviction_and_restart(tmp_path):
+    from akas.requests import Request
+    from akas.quantization.kv.sealkv.definition import geometry
+
+    model = FakeExecutor(context=1024)
+    model.program = {"model_options": {"kv_dtype": "sealkv"}}
+    fields = geometry(model.context)
+    live = model.batches.states
+    for plane in ("kc", "vc", "ks", "vs"):
+        shape = (fields["sealed"], 32) if plane.endswith("c") else (fields["stride"],)
+        live[f"blk.2.{plane}"] = Buffer(
+            np.zeros((model.capacity, 2, *shape), dtype=np.uint8)
+        )
+    layout = StateLayout.from_executor(model)
+    cache = CacheConfig(
+        gpu_slots=0,
+        ram_bytes=1 << 24,
+        ssd_path=str(tmp_path),
+        write_through=True,
+        ssd_bytes=1 << 24,
+        checkpoint_interval=1,
+    ).build(model)
+    request = Request(list(range(901)), 1, slot=model.admit())
+    rng = np.random.default_rng(19)
+    references = {}
+    previous = 0
+    for pos in (129, 384, 385, 400, 401, 800, 901):
+        for part in (layout.snapshot(pos, previous=previous), layout.snapshot(pos)):
+            for block in part.blocks:
+                if block.ranges is None:
+                    continue
+                dest = live[block.name].values[request.slot].reshape(-1)
+                for start, size in block.ranges:
+                    dest[start : start + size] = rng.integers(
+                        1, 255, size, dtype=np.uint8
+                    )
+        model._apply(request.slot, request.prompt[previous:pos])
+        request.offset = pos
+        if pos == len(request.prompt):
+            key = cache.capture_prompt(model, request, 12)
+        else:
+            cache.checkpoint_chunk(request, 12, 1)
+            key = request.cache_parent
+        reference = model.export_state(request.slot, layout)
+        references[key] = reference
+        cp = cache.ram.peek(key)
+        assert (
+            cp.nbytes
+            == sum(b.stored_bytes for b in layout.for_prefix(pos).blocks) + 4 * pos
+        )
+        restore_slot(model, cp.transfer_layout(layout), 1, cp.payload)
+        assert export_slot(model, layout, 1) == reference
+        previous = pos
+    checkpoints = list(cache.ram.entries.values())
+    assert len(checkpoints) == 7
+    assert cache.ram.nbytes == sum(c.private_bytes for c in checkpoints) + sum(
+        s.size for s in checkpoints[-1].segments
+    )
+    assert cache.ram.nbytes < sum(c.nbytes for c in checkpoints)
+    assert cache.ssd.nbytes == sum(p.stat().st_size for p in tmp_path.iterdir())
+    keys = list(references)
+    for key in keys[:-2]:
+        cache.discard(key)
+    cache.close()
+    disk = SSDBackend(tmp_path, 1 << 24)
+    assert {c.key for c in disk.scan(mapped=True)} == set(keys[-2:])
+    cp = disk.get(keys[-1], mapped=True)
+    assert cp.segments
+    for key in keys[-2:]:
+        disk.discard(key)
+    assert not list(tmp_path.iterdir()) and disk.nbytes == 0
+    restore_slot(model, cp.transfer_layout(layout), 2, cp.payload)
+    assert export_slot(model, layout, 2) == references[keys[-1]]
+    for block in cp.transfer_layout(layout).kv_layers()[2]:
+        staged = np.empty(block.stored_bytes, dtype="uint8")
+        cp.payload[block.name].copy_into(staged)
+        assert staged.tobytes() == bytes(cp.payload[block.name])
+    disk.close()
+
+
+def test_reused_slot_clears_sealed_rows_without_touching_neighbours():
+    from akas.cache.transfer import clear_sealed_codes
+
+    model = FakeExecutor(context=2048)
+    codes = np.zeros((3, 2, 1664, 32), dtype=np.uint8)
+    codes[0] = codes[2] = 11
+    codes[1, :, :32] = 42
+    model.batches.states["blk.0.kc"] = Buffer(codes)
+    clear_sealed_codes(model, 1, 401)
+    assert not codes[1].any()
+    assert np.all(codes[[0, 2]] == 11)
+
+
+def test_select_shorter_fast_prefix_before_opening_ssd(tmp_path):
+    from akas.requests import Request
+
+    model = FakeExecutor()
+    cache = CacheConfig(
+        gpu_slots=1,
+        ssd_path=str(tmp_path),
+        ssd_bytes=1 << 20,
+        prefill_tokens_per_second=100,
+        kv_bytes_per_token=10,
+        ssd_fixed_seconds=0.06,
+        ssd_bandwidth=1e6,
+    ).build(model)
+    layout = StateLayout.from_executor(model)
+    tokens = list(range(13))
+
+    def prefix(n):
+        slot = model.admit()
+        token = model._apply(slot, tokens[:n])
+        state = model.export_state(slot, layout)
+        model.release(slot)
+        return make_checkpoint(
+            namespace=cache.namespace,
+            model=cache.model,
+            tokens=tokens[:n],
+            position=n,
+            next_token=token,
+            kind="prompt",
+            layout=layout,
+            state=state,
+        )
+
+    gpu, disk, host = prefix(8), prefix(12), prefix(9)
+    cache.warm_gpu(gpu)
+    cache.put(disk, tiers=("ssd",))
+    for cp in (gpu, host):
+        if cp is host:
+            cache.put(host)
+        request = Request(tokens, 1)
+        request.slot, token = cache.admit_request(request)
+        assert token is None and request.cached_tokens == cp.position
+        assert disk.key not in cache.ram
+        assert (
+            model.export_state(request.slot, layout)["recurrent"]
+            == cp.payload["recurrent"]
+        )
+        cache.finish_request(request, cancelled=True)
+    cache.close()
+
+
+def test_gpu_lru_refresh_preserves_recent_clone():
+    from akas.requests import Request
+
+    model = FakeExecutor(capacity=3)
+    cache = CacheConfig(gpu_slots=2, ram_bytes=1 << 20).build(model)
+
+    def warm(token):
+        r = Request([token], 1, slot=model.admit())
+        key = cache.capture_prompt(model, r, model._apply(r.slot, r.prompt))
+        model.release(r.slot)
+        cache.warm_gpu(r.cache_prompt_checkpoint)
+        return key
+
+    a, b = warm(10), warm(11)
+    request = Request([10, 12], 1)
+    request.slot, _ = cache.admit_request(request)
+    cache.finish_request(request, cancelled=True)
+    c = warm(12)
+    assert {e.key for e in cache.gpu.values()} == {a, c}
+    assert cache.locations[b] == {"ram"}
+    cache.close()

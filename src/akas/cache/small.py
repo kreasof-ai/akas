@@ -31,9 +31,7 @@ class SmallStateStore:
         if self._cuda():
             for block in self.blocks:
                 value = self.device.empty((1, *block.shape), block.dtype)
-                write_region(
-                    self.device, value, 0, payload[block.name]
-                )
+                write_region(self.device, value, 0, payload[block.name])
                 records[block.name] = value
                 size += block.nbytes
         else:

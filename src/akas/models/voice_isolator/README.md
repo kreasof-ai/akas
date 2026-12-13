@@ -35,6 +35,11 @@ bundle)` opens the compiled model as a context manager. Call
 `model.isolate(wav_bytes)` within that context to get voice and background
 samples. The enhancement benchmark uses the same factory.
 
+Pass `cache=CacheConfig(...)` to `service` or `VoiceIsolator` to reuse
+complete enhanced windows across recordings. The runtime recomputes the
+crossfade and background for each recording. `profile=True` bypasses reuse.
+See [workload checkpoints](../../cache/README.md#array-workloads).
+
 ## Shared GPU scratch
 
 With Tensor's WebGPU `capacity_prefix_views` capability, the two exact-length

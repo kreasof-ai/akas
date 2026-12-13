@@ -5,7 +5,70 @@ The latency model follows arXiv:2610.21500v1, Eq. (1):
 """
 
 from dataclasses import dataclass, field
-from math import isfinite
+from math import ceil, isfinite, sqrt
+
+
+def checkpoint_interval(
+    tokens,
+    *,
+    chunk,
+    snapshot_bytes,
+    capacity_bytes,
+    prefill_tokens_per_second,
+    write_bandwidth,
+    read_bandwidth,
+    history_bytes_per_token=0.0,
+    expected_hits=1.0,
+    minimum=1,
+):
+    """Choose an aligned spacing, or zero for prompt/turn boundaries only.
+
+    Capacity is the remaining budget after the terminal checkpoint. Under
+    uniform divergence, moving the boundary forward by one token avoids one
+    replay token but adds one token's immutable history to the fetch.
+    """
+    if (
+        any(
+            type(x) is not int or x <= 0
+            for x in (tokens, chunk, snapshot_bytes, minimum)
+        )
+        or type(capacity_bytes) is not int
+        or capacity_bytes < 0
+        or not isfinite(history_bytes_per_token)
+        or history_bytes_per_token < 0
+        or any(
+            not isfinite(x) or x <= 0
+            for x in (
+                prefill_tokens_per_second,
+                write_bandwidth,
+                read_bandwidth,
+                expected_hits,
+            )
+        )
+    ):
+        raise ValueError("invalid checkpoint interval parameters")
+    slots = capacity_bytes // snapshot_bytes
+    saving = 1 / prefill_tokens_per_second - history_bytes_per_token / read_bandwidth
+    if not slots or saving <= 0 or chunk >= tokens:
+        return 0
+    optimum = sqrt(
+        2 * tokens * snapshot_bytes / (expected_hits * saving * write_bandwidth)
+    )
+    # floor((tokens-1)/spacing) intermediate snapshots must fit. Evaluate
+    # both neighbours of the continuous optimum, including no snapshot.
+    lower = max(ceil(minimum / chunk), ceil(tokens / ((slots + 1) * chunk)))
+    steps = max(lower, int(optimum / chunk))
+    candidates = (tokens, steps * chunk, (steps + 1) * chunk)
+
+    def cost(interval):
+        count, tail = divmod(tokens - 1, interval)
+        replay = (count * interval * (interval - 1) + tail * (tail + 1)) / (2 * tokens)
+        return (
+            expected_hits * replay * saving + count * snapshot_bytes / write_bandwidth
+        )
+
+    best = min(candidates, key=cost)
+    return best if best < tokens else 0
 
 
 @dataclass(frozen=True)

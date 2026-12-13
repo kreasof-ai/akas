@@ -95,6 +95,36 @@ def _regions(block):
     return ((0, block.nbytes),) if block.ranges is None else block.ranges
 
 
+def clear_sealed_codes(executor, slot, position):
+    """Clear the previous occupant's codes in stream order, before slot reuse."""
+    from akas.quantization.kv.sealkv.definition import sealed_tokens
+
+    rows = sealed_tokens(position)
+    if not rows:
+        return
+    device = executor.device
+    for name, buffer in executor.batches.states.items():
+        if not name.endswith((".kc", ".vc")):
+            continue
+        pool, heads, capacity, width = buffer.shape
+        if str(buffer.dtype) != "uint8" or rows > capacity or not 0 <= slot < pool:
+            raise ValueError("invalid SealKV code plane")
+        stride = capacity * width
+        offset = slot * heads * stride
+        # Use a single fill for dense slots; otherwise clear only live rows.
+        count, size = (
+            (1, heads * stride) if rows * 2 >= capacity else (heads, rows * width)
+        )
+        for head in range(count):
+            start = offset + head * stride
+            if device.info.get("provider") == "cuda":
+                device.driver.call(
+                    "cuMemsetD8Async", buffer.pointer + start, 0, size, device.stream
+                )
+            else:
+                write_region(device, buffer, start, bytes(size))
+
+
 def _clear_gaps(device, buffer, offset, block, stream):
     """Clear omitted storage locally, including any stale seal flags."""
     if block.ranges is None:
@@ -220,6 +250,8 @@ def export_slot(executor, layout, slot):
 
 
 def _restore_block(device, buffer, slot, block, data):
+    if hasattr(data, "copy_into"):
+        data = bytes(data)
     offset = slot * block.nbytes
     if (
         offset + block.nbytes > _buffer_nbytes(buffer)
@@ -351,7 +383,10 @@ class AsyncTransferContext:
                 self.sizes[slot] // 2
             ):
                 raise ValueError("invalid layer restore range")
-            arena._array[offset:end] = np.frombuffer(payload, dtype=np.uint8)
+            if hasattr(payload, "copy_into"):
+                payload.copy_into(arena._array[offset:end])
+            else:
+                arena._array[offset:end] = np.frombuffer(payload, dtype=np.uint8)
             offsets[slot] = end
             ready.append((slot, block, offset))
         return ready
@@ -488,7 +523,10 @@ class LayerRestorePlan:
                         block.stored_bytes
                         for slot, block, payload in items
                         if self.pending[slot].tier == "ssd"
-                        and isinstance(payload, memoryview)
+                        and (
+                            isinstance(payload, memoryview)
+                            or getattr(payload, "mapped", False)
+                        )
                     ),
                 )
             )

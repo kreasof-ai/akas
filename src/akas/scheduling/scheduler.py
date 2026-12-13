@@ -273,6 +273,9 @@ class Scheduler:
                     self._checkpoint(request, token)
                 else:
                     self.prefilling.append(request)
+                    capture = getattr(self.lifecycle, "checkpoint_chunk", None)
+                    if capture is not None:
+                        capture(request, token, self.prefill_chunk)
             if self.prefill_priority:
                 self.ready.extend(zip(finished, first))
             else:

@@ -1,4 +1,4 @@
-"""Immutable per-slot state checkpoints and compatibility identities."""
+"""Immutable array and per-slot state checkpoints and compatibility identities."""
 
 from dataclasses import dataclass, field, replace
 import hashlib
@@ -10,6 +10,7 @@ import numpy as np
 
 
 STATE_FORMAT = "akas.slot-checkpoint.v1"
+ARRAY_FORMAT = "akas.array-checkpoint.v1"
 TOKENS_FIELD = "\x00tokens"
 AUXILIARY_PREFIX = "\x00aux:"
 
@@ -35,7 +36,7 @@ class CacheKey:
             raise ValueError("cache key requires namespace, model, and layout")
         if type(self.length) is not int or self.length < 0:
             raise ValueError("cache key length must be a nonnegative integer")
-        if self.kind not in ("prompt", "turn"):
+        if self.kind not in ("prompt", "turn", "chunk", "phase", "state"):
             raise ValueError("unsupported checkpoint kind")
         if len(self.digest) != 64:
             raise ValueError("cache key digest must be a SHA-256 hex string")
@@ -79,6 +80,29 @@ class StateLayout:
     packed_position: int | None = None
 
     @classmethod
+    def arrays(cls, specs):
+        """A named numeric array contract, independent of slots and devices."""
+        blocks = []
+        for name, (shape, dtype) in sorted(specs.items()):
+            dtype = np.dtype(dtype)
+            if (
+                not isinstance(name, str)
+                or not name
+                or "\x00" in name
+                or dtype.kind not in "biufc"
+            ):
+                raise ValueError("expected a named numeric array")
+            size = dtype.itemsize
+            for extent in shape:
+                if type(extent) is not int or extent <= 0:
+                    raise ValueError("invalid array extent")
+                size *= extent
+            blocks.append(StateBlock(name, tuple(shape), dtype.str, size))
+        if not blocks:
+            raise ValueError("empty array layout")
+        return cls(tuple(blocks), version=ARRAY_FORMAT)
+
+    @classmethod
     def from_executor(cls, executor):
         states = getattr(getattr(executor, "batches", None), "states", {})
         capacity = executor.capacity
@@ -86,14 +110,10 @@ class StateLayout:
             states = cls._program_states(executor)
         blocks = []
         for name, buffer in states.items():
-            shape = tuple(
-                buffer.shape if hasattr(buffer, "shape") else buffer["shape"]
-            )
+            shape = tuple(buffer.shape if hasattr(buffer, "shape") else buffer["shape"])
             if not shape:
                 raise ValueError(f"state buffer {name} is not slot-major")
-            dtype = str(
-                buffer.dtype if hasattr(buffer, "dtype") else buffer["dtype"]
-            )
+            dtype = str(buffer.dtype if hasattr(buffer, "dtype") else buffer["dtype"])
             itemsize = 2 if dtype == "bfloat16" else np.dtype(dtype).itemsize
             if shape[0] == capacity:
                 per_slot = shape[1:]
@@ -135,6 +155,28 @@ class StateLayout:
                 )
                 block = replace(block, ranges=ranges)
             blocks.append(block)
+        return replace(self, blocks=tuple(blocks), packed_position=position)
+
+    def snapshot(self, position, *, previous=None):
+        """Private boundary state, or the immutable append since previous."""
+        if self.sealkv_capacity is None:
+            return self
+        from akas.quantization.kv.sealkv.definition import snapshot_ranges
+
+        blocks = []
+        for block in self.blocks:
+            if self.kv_layer(block.name) is None:
+                if previous is None:
+                    blocks.append(block)
+                continue
+            ranges = snapshot_ranges(
+                block.name.rsplit(".", 1)[1],
+                block.shape,
+                self.sealkv_capacity,
+                position,
+                previous=previous,
+            )
+            blocks.append(replace(block, ranges=ranges))
         return replace(self, blocks=tuple(blocks), packed_position=position)
 
     @property
@@ -202,7 +244,10 @@ class StateLayout:
 
     @classmethod
     def from_manifest(cls, data):
-        if data.get("version") != STATE_FORMAT:
+        if not isinstance(data, dict) or data.get("version") not in (
+            STATE_FORMAT,
+            ARRAY_FORMAT,
+        ):
             raise ValueError("unsupported state checkpoint format")
         return cls(
             tuple(
@@ -251,18 +296,19 @@ class StateLayout:
 
 @dataclass
 class Checkpoint:
-    """Immutable host checkpoint: manifest plus raw per-slot state bytes."""
+    """Immutable host checkpoint: manifest plus named array bytes."""
 
     key: CacheKey
     manifest: dict
     payload: dict = field(default_factory=dict)
+    segments: tuple = ()
 
     def __post_init__(self):
-        if set(self.payload) != {
-            TOKENS_FIELD,
-            *self.array_names,
-            *(AUXILIARY_PREFIX + name for name in self.auxiliary_names),
-        }:
+        expected = set(self.array_names)
+        if self.manifest["version"] == STATE_FORMAT:
+            expected.add(TOKENS_FIELD)
+            expected.update(AUXILIARY_PREFIX + name for name in self.auxiliary_names)
+        if set(self.payload) != expected:
             raise ValueError("checkpoint payload does not match its manifest")
         if self.nbytes <= 0:
             raise ValueError("checkpoint has no payload")
@@ -285,6 +331,47 @@ class Checkpoint:
     def tokens(self):
         return np.frombuffer(self.payload[TOKENS_FIELD], dtype=np.int32)
 
+    @classmethod
+    def from_arrays(cls, key, layout, arrays, *, value):
+        if key.kind not in ("phase", "state") or layout.digest() != key.layout:
+            raise ValueError("invalid array checkpoint identity")
+        if set(arrays) != {b.name for b in layout.blocks}:
+            raise ValueError("incomplete array checkpoint")
+        payload = {}
+        for block in layout.blocks:
+            array = np.asarray(arrays[block.name])
+            if array.shape != block.shape or array.dtype.str != block.dtype:
+                raise ValueError(f"unexpected array layout for {block.name}")
+            payload[block.name] = array.tobytes()
+        manifest = dict(
+            version=ARRAY_FORMAT,
+            key=vars(key).copy(),
+            position=key.length,
+            layout=layout.manifest(),
+            value=value,
+            arrays={name: len(data) for name, data in payload.items()},
+            checksums={
+                name: hashlib.sha256(data).hexdigest() for name, data in payload.items()
+            },
+        )
+        return cls(key, manifest, payload)
+
+    def arrays(self, layout):
+        """Validate against the caller's contract before returning mutable copies."""
+        self.transfer_layout(layout)
+        result = {}
+        for block in layout.blocks:
+            data = self.payload[block.name]
+            if (
+                hashlib.sha256(data).hexdigest()
+                != self.manifest["checksums"][block.name]
+            ):
+                raise ValueError("array checkpoint checksum mismatch")
+            result[block.name] = (
+                np.frombuffer(data, dtype=block.dtype).reshape(block.shape).copy()
+            )
+        return result
+
     @property
     def position(self):
         return int(self.manifest["position"])
@@ -297,6 +384,15 @@ class Checkpoint:
     @property
     def nbytes(self):
         return sum(len(value) for value in self.payload.values())
+
+    @property
+    def private_bytes(self):
+        return self.nbytes - sum(segment.size for segment in self.segments)
+
+    def private_payload(self):
+        return {
+            name: getattr(data, "private", data) for name, data in self.payload.items()
+        }
 
     @property
     def value(self):
@@ -340,6 +436,8 @@ class PendingRestore:
 
 
 def key_for(namespace, model, layout, tokens, kind, *, position=None):
+    if kind not in ("prompt", "turn", "chunk") or layout.version != STATE_FORMAT:
+        raise ValueError("expected a token checkpoint")
     tokens = np.ascontiguousarray(tokens, dtype=np.int32)
     if tokens.ndim != 1:
         raise ValueError("checkpoint tokens must be one-dimensional")
@@ -366,6 +464,7 @@ def make_checkpoint(
     value=None,
     created_at=0.0,
     auxiliary=None,
+    segments=(),
 ):
     """Build a checkpoint from raw per-slot state blocks."""
     tokens = np.ascontiguousarray(tokens, dtype=np.int32)
@@ -381,7 +480,12 @@ def make_checkpoint(
             raise ValueError(f"checkpoint state size mismatch for {name}")
     payload = {
         TOKENS_FIELD: tokens.tobytes(),
-        **{name: bytes(data) for name, data in state.items()},
+        **{
+            name: data
+            if segments and layout.kv_layer(name) is not None
+            else bytes(data)
+            for name, data in state.items()
+        },
         **{
             AUXILIARY_PREFIX + name: bytes(data)
             for name, data in (auxiliary or {}).items()
@@ -411,31 +515,69 @@ def make_checkpoint(
         manifest["packing"] = dict(
             format="sealkv-prefix-v1", capacity=layout.sealkv_capacity
         )
-    return Checkpoint(key, manifest, payload)
+    if segments:
+        manifest["segments"] = [segment.record() for segment in segments]
+    return Checkpoint(key, manifest, payload, segments)
 
 
-def checkpoint_from_serialized(manifest, payload):
+def checkpoint_from_serialized(
+    manifest, payload, *, read_segment=None, segment_cache=None
+):
     """Validate a checkpoint read from a backend."""
-    if manifest.get("version") != STATE_FORMAT:
+    if not isinstance(manifest, dict) or manifest.get("version") not in (
+        STATE_FORMAT,
+        ARRAY_FORMAT,
+    ):
         raise ValueError("unsupported checkpoint version")
     key_data = manifest["key"]
     key = CacheKey(**key_data)
     layout = StateLayout.from_manifest(manifest["layout"])
-    if key.layout != layout.digest():
+    if layout.version != manifest["version"] or key.layout != layout.digest():
         raise ValueError("checkpoint layout identity mismatch")
+    if key.kind in ("phase", "state"):
+        if (
+            manifest["version"] != ARRAY_FORMAT
+            or "packing" in manifest
+            or "segments" in manifest
+            or not isinstance(manifest.get("checksums"), dict)
+            or set(manifest["checksums"]) != set(payload)
+        ):
+            raise ValueError("invalid array checkpoint")
+        checkpoint = Checkpoint(key, manifest, payload)
+        checkpoint.transfer_layout(layout)
+        return checkpoint
+    if manifest["version"] != STATE_FORMAT:
+        raise ValueError("unsupported slot checkpoint version")
     expected = {TOKENS_FIELD, *manifest.get("arrays", ())}
-    expected |= {
-        AUXILIARY_PREFIX + name for name in manifest.get("auxiliary", ())
-    }
+    expected |= {AUXILIARY_PREFIX + name for name in manifest.get("auxiliary", ())}
     if set(payload) != expected:
         raise ValueError("checkpoint payload is incomplete")
+    if "packing" in manifest:
+        packing = manifest["packing"]
+        capacity = packing.get("capacity") if isinstance(packing, dict) else None
+        if type(capacity) is not int or capacity <= key.length:
+            raise ValueError("invalid packed capacity")
+        layout = replace(layout, sealkv_capacity=capacity)
+    segments = ()
+    if "segments" in manifest:
+        from akas.cache.segments import recover
+
+        segments, payload = recover(
+            layout,
+            key,
+            manifest["segments"],
+            payload,
+            payload[TOKENS_FIELD],
+            read_segment,
+            segment_cache,
+        )
     for name, size in manifest["arrays"].items():
         if len(payload[name]) != size:
             raise ValueError(f"checkpoint payload size mismatch for {name}")
     for name, size in manifest.get("auxiliary", {}).items():
         if len(payload[AUXILIARY_PREFIX + name]) != size:
             raise ValueError(f"checkpoint payload size mismatch for {name}")
-    checkpoint = Checkpoint(key, manifest, payload)
+    checkpoint = Checkpoint(key, manifest, payload, segments)
     tokens = checkpoint.tokens
     if (
         len(tokens) != key.length
@@ -443,11 +585,5 @@ def checkpoint_from_serialized(manifest, payload):
         or digest_tokens(tokens) != key.digest
     ):
         raise ValueError("checkpoint token identity mismatch")
-    if "packing" in manifest:
-        packing = manifest["packing"]
-        capacity = packing.get("capacity") if isinstance(packing, dict) else None
-        if type(capacity) is not int or capacity <= key.length:
-            raise ValueError("invalid packed capacity")
-        layout = replace(layout, sealkv_capacity=capacity)
     checkpoint.transfer_layout(layout)
     return checkpoint

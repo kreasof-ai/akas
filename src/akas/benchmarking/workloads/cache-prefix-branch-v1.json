@@ -1,0 +1,13 @@
+{
+  "schema": "akas.cache-workload.v1",
+  "id": "cache-prefix-branch-v1",
+  "description": "Exact state after intermediate prefix restore and diverging continuation, compared with uninterrupted execution using identical physical batches.",
+  "chunk": 2048,
+  "batches": [1, 4],
+  "prompt_tokens": 12288,
+  "common_tokens": 9500,
+  "branch_tokens": 895,
+  "tiers": ["ram", "ssd"],
+  "restart_ssd": true,
+  "timing": "Untimed correctness and storage qualification including full raw state digests and a verification decode."
+}

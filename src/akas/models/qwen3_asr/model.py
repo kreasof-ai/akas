@@ -2,11 +2,13 @@
 
 from contextlib import ExitStack
 from dataclasses import dataclass
+from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 
 from akas.artifacts.read import read_forward_set
+from akas.cache.workload import WorkloadCache
 from akas.execution.forward import Forward
 from akas.execution.plan import ExecutionPlan
 from akas.memory.transfer import write_many
@@ -206,7 +208,7 @@ class Qwen3ASR:
             for phase, rows in shapes
         )
 
-    def __init__(self, checkpoint, directory, device):
+    def __init__(self, checkpoint, directory, device, *, cache=None):
         self.checkpoint, self.config, self.device = (
             checkpoint,
             checkpoint.config,
@@ -240,6 +242,15 @@ class Qwen3ASR:
                     )
         self.context = shared["rope"]["shape"][0]
         try:
+            self.cache = None
+            if cache is not None:
+                self.cache = WorkloadCache.for_forward(
+                    cache,
+                    index=Path(directory) / filename,
+                    weights=[checkpoint.backbone.path, checkpoint.projector.path],
+                    device=device,
+                )
+                self._resources.callback(self.cache.close)
             supplied = checkpoint.upload(
                 device,
                 sorted(
@@ -361,35 +372,50 @@ class Qwen3ASR:
             window = mel[i : i + frames]
             count = (len(window) + CONV_FRAMES - 1) // CONV_FRAMES * CONV_ROWS
             capacity = next(rows for rows in self.encoder_rows if rows >= count)
-            positions = np.arange(capacity, dtype="int32")
-            features = self._encoder_features[capacity]
-            start = perf_counter()
-            for first in range(0, len(window), CONV_FRAMES):
-                chunk = window[first : first + CONV_FRAMES]
-                if len(chunk) < CONV_FRAMES:
-                    chunk = np.pad(chunk, ((0, CONV_FRAMES - len(chunk)), (0, 0)))
-                row = first // CONV_FRAMES * CONV_ROWS
-                self._run("frontend", CONV_ROWS, None, mel=chunk[:, :, None])
-                features.copy_columns_from(
-                    self._chunk_features, row * self.config.audio_width
-                )
-            if profile:
-                self.device.synchronize()
-            mark("audio_frontend", start)
-            # Match llama.cpp b12521's padded 100-frame convolution chunks.
-            start = perf_counter()
-            streams.append(
-                self._run(
-                    "encoder",
-                    capacity,
-                    "audio_embedding",
-                    positions=positions,
-                    limits=np.full(capacity, count - 1, dtype="int32"),
-                    active=(positions < count).astype("int32"),
-                )[:count]
-            )
-            mark("audio_transformer", start)
+            if self.cache is None or profile:
+                embedding = self._encode_window(window, count, capacity, mark, profile)
+            else:
+                embedding = self.cache.phase(
+                    "audio_encoder",
+                    {"mel": window, "capacity": capacity},
+                    {"embedding": ((count, self.config.width), "float32")},
+                    lambda: {
+                        "embedding": self._encode_window(
+                            window, count, capacity, mark, profile
+                        )
+                    },
+                )["embedding"]
+            streams.append(embedding)
         return np.concatenate(streams)
+
+    def _encode_window(self, window, count, capacity, mark, profile):
+        positions = np.arange(capacity, dtype="int32")
+        features = self._encoder_features[capacity]
+        start = perf_counter()
+        for first in range(0, len(window), CONV_FRAMES):
+            chunk = window[first : first + CONV_FRAMES]
+            if len(chunk) < CONV_FRAMES:
+                chunk = np.pad(chunk, ((0, CONV_FRAMES - len(chunk)), (0, 0)))
+            row = first // CONV_FRAMES * CONV_ROWS
+            self._run("frontend", CONV_ROWS, None, mel=chunk[:, :, None])
+            features.copy_columns_from(
+                self._chunk_features, row * self.config.audio_width
+            )
+        if profile:
+            self.device.synchronize()
+        mark("audio_frontend", start)
+        # Match llama.cpp b12521's padded 100-frame convolution chunks.
+        start = perf_counter()
+        embedding = self._run(
+            "encoder",
+            capacity,
+            "audio_embedding",
+            positions=positions,
+            limits=np.full(capacity, count - 1, dtype="int32"),
+            active=(positions < count).astype("int32"),
+        )[:count]
+        mark("audio_transformer", start)
+        return embedding
 
     def _token_ids(self, text):
         return self.tokenizer.encode(text, add_bos=False, parse_special=True)

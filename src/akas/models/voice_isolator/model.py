@@ -2,10 +2,12 @@
 
 from contextlib import ExitStack
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
 from akas.artifacts.read import read_forward_set
+from akas.cache.workload import WorkloadCache
 from akas.execution.forward import Forward
 from akas.execution.workspace import CompactScratchPool
 from akas.graph import Graph
@@ -61,7 +63,9 @@ class VoiceIsolator:
             for samples in sorted(set(chunks))
         )
 
-    def __init__(self, checkpoint, directory, device, *, compact_scratch=True):
+    def __init__(
+        self, checkpoint, directory, device, *, compact_scratch=True, cache=None
+    ):
         self.checkpoint, self.config, self.device = (
             checkpoint,
             checkpoint.config,
@@ -84,6 +88,15 @@ class VoiceIsolator:
                         f"incompatible Voice Isolator weight: {spec['name']}"
                     )
         try:
+            self.cache = None
+            if cache is not None:
+                self.cache = WorkloadCache.for_forward(
+                    cache,
+                    index=Path(directory) / filename,
+                    weights=[checkpoint.path],
+                    device=device,
+                )
+                self._resources.callback(self.cache.close)
             supplied = checkpoint.upload(device, sorted(shared))
             for buffer in supplied.values():
                 self._resources.callback(buffer.release)
@@ -151,7 +164,7 @@ class VoiceIsolator:
             width=self.config.width,
         )
 
-    def enhance_chunk(self, samples):
+    def enhance_chunk(self, samples, *, use_cache=True):
         values = np.ascontiguousarray(samples, dtype="float32")
         if values.ndim != 1 or not 1 <= len(values) <= self.config.chunk_samples:
             raise ValueError("one enhancement chunk needs 1 to 8 seconds of mono audio")
@@ -161,6 +174,18 @@ class VoiceIsolator:
             raise ValueError(
                 "this exact audio length has no compiled Voice Isolator graph"
             )
+        if self.cache is not None and use_cache:
+            # Attention spans the entire window. Crossfades belong to isolate(),
+            # since the same window can have different neighbours.
+            return self.cache.phase(
+                "enhance",
+                {"samples": values},
+                {"voice": (values.shape, "float32")},
+                lambda: {"voice": self._enhance(values)},
+            )["voice"]
+        return self._enhance(values)
+
+    def _enhance(self, values):
         forward = self._forwards[len(values)]
         write(self.device, forward.buffers["audio"], values)
         enhanced = forward.graph.launch(readback=forward.buffers["enhanced_audio"])
@@ -181,7 +206,7 @@ class VoiceIsolator:
             int(self.config.overlap_seconds * rate),
         )
         if len(samples) <= chunk:
-            voice = self.enhance_chunk(samples)
+            voice = self.enhance_chunk(samples, use_cache=not profile)
             return Enhancement(voice, samples - voice, rate, 1, None)
         from time import perf_counter
 
@@ -206,7 +231,7 @@ class VoiceIsolator:
             if timings is not None:
                 timings["prepare"] += perf_counter() - start
                 start = perf_counter()
-            enhanced = self.enhance_chunk(samples[first:end])
+            enhanced = self.enhance_chunk(samples[first:end], use_cache=not profile)
             if timings is not None:
                 timings["gpu"] += perf_counter() - start
                 start = perf_counter()

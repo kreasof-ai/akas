@@ -49,6 +49,14 @@ class Engine:
             executor = getattr(self.model, "target", None)
         if executor is None or not hasattr(executor, "export_state"):
             raise TypeError("cache requires an executor with per-slot state export")
+        if isinstance(selected, CacheConfig):
+            geometry = getattr(self.model, "prefill_geometry", None)
+            chunk = self.config.prefill_chunk
+            return selected.build(
+                executor,
+                owner=self.model,
+                prefill_chunk=geometry(chunk) if geometry else chunk,
+            )
         return selected.build(executor, owner=self.model)
 
     @classmethod
@@ -84,6 +92,11 @@ class Engine:
     def checkpoint_request(self, request, token):
         if self.cache is not None:
             self.cache.checkpoint_request(request, token)
+
+    def checkpoint_chunk(self, request, token, chunk):
+        capture = getattr(self.cache, "checkpoint_chunk", None)
+        if capture is not None:
+            capture(request, token, chunk)
 
     def finish_request(self, request, *, cancelled=False):
         if self.cache is None:
