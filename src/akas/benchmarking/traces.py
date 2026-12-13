@@ -107,7 +107,11 @@ def prepare(directory, tokenizer, workload, output):
     Path(output).write_bytes(raw)
 
 
-def load_sessions(path, workload, users, *, smoke=False):
+def load_sessions(path, workload, users, *, smoke=False, midpoint_turns=None):
+    if midpoint_turns is not None and (
+        smoke or type(midpoint_turns) is not int or midpoint_turns < 1
+    ):
+        raise ValueError("midpoint replay needs a positive count without smoke")
     if users not in workload["users"] or (
         smoke and users not in workload["smoke_users"]
     ):
@@ -145,6 +149,20 @@ def load_sessions(path, workload, users, *, smoke=False):
                 raise ValueError("invalid trace context")
             if smoke:
                 session["turns"] = session["turns"][: workload["smoke_turns"]]
+            if midpoint_turns is not None:
+                turns = session["turns"]
+                start = len(turns) // 2
+                if start + midpoint_turns > len(turns):
+                    raise ValueError("midpoint window exceeds a frozen session")
+                # Reconstruct the actual recorded input, including any rewrites.
+                prompt = []
+                for row in turns[: start + 1]:
+                    prompt = prompt[: row["keep"]] + row["append"]
+                session["first_turn"] = start
+                session["turns"] = turns[start : start + midpoint_turns]
+                session["turns"][0] = dict(
+                    turns[start], keep=0, append=prompt, pre_gap=0
+                )
             sessions.append(session)
     if len(sessions) != users or len({s["index"] for s in sessions}) != users:
         raise ValueError("incomplete or duplicate cohort")

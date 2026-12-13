@@ -181,6 +181,9 @@ def main():
         "--binary", type=Path, help="override the speech runtime executable"
     )
     parser.add_argument("--bundle", type=Path, help="compiled AKAS program bundle")
+    parser.add_argument(
+        "--prefill-chunk", type=int, help="select a compiled AKAS text prefill chunk"
+    )
     parser.add_argument("--tensor-source", type=Path, help="snapshot the local Tensor source for AKAS")
     parser.add_argument(
         "--runtime-source",
@@ -230,6 +233,10 @@ def main():
         help="fail unless every canonical rate matches or beats the comparator",
     )
     args = parser.parse_args()
+    if args.prefill_chunk is not None and not (
+        args.runtime == "akas" and args.streaming and not args.decision
+    ):
+        parser.error("--prefill-chunk requires an AKAS streaming text run")
     if (
         args.seconds <= 0
         or (args.repeats is not None and args.repeats < 1)
@@ -476,6 +483,15 @@ def main():
 
         config["bundle"] = str(args.bundle.resolve())
         program = read_program(config["bundle"])
+        if native_text and max(b for b, _ in config["shapes"]) > program["max_requests"]:
+            parser.error("streaming burst exceeds the program's request capacity")
+        if args.prefill_chunk is not None:
+            if not any(
+                phase["phase"] == "prefill" and phase["chunk"] == args.prefill_chunk
+                for phase in program["phases"]
+            ):
+                parser.error("--prefill-chunk must match a compiled prefill phase")
+            config["prefill_chunk"] = args.prefill_chunk
         if program["provider"] != args.provider:
             parser.error("AKAS bundle provider does not match this run")
         if args.provider == "cuda" and not matches_device(

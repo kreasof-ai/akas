@@ -127,6 +127,8 @@ def main():
     cache.add_argument("--users", type=int, choices=(1, 4, 32, 128))
     cache.add_argument("--smoke", action="store_true", help="first four turns per user, 1 or 4 users")
     cache.add_argument("--trace-gaps", action="store_true", help="honor recorded inter-turn delays")
+    cache.add_argument("--midpoint-turns", type=int, help="diagnostic: replay N turns starting halfway through each session")
+    cache.add_argument("--profile-phases", action="store_true", help="diagnostic: time scheduler, cache and CUDA graph spans")
     cache.add_argument("--cache-options", type=_settings, default={}, help="trace CacheConfig options as JSON")
     cache.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
     cache.add_argument("--device", type=int, default=0)
@@ -539,7 +541,8 @@ def _cache_run(args, measure, description):
 
 def _cache_benchmark(args):
     _checkpoint_progress()
-    if args.trace is not None or args.users is not None or args.smoke or args.trace_gaps or args.cache_options:
+    if (args.trace is not None or args.users is not None or args.smoke or args.trace_gaps
+            or args.cache_options or args.profile_phases or args.midpoint_turns is not None):
         from akas.benchmarking.agentic import measure
         from akas.benchmarking.workload import load
 

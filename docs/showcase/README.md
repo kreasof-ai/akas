@@ -7,9 +7,10 @@ them. Run the reproduction commands from the AKAS repository root.
 
 [**Tiered prefix caching on SWE-bench**](cache-backend.md) · NVIDIA L40S
 
-With 128 users sharing 32 slots, AKAS reused 95.90% of prompt tokens and served
-3,289 requests from local NVMe. The same run shows why a high reuse rate can
-coexist with a 77-second median queue.
+With 128 users sharing 64 slots and a 16 GiB RAM tier, AKAS reused 95.78% of
+prompt tokens; RAM supplied 3,954 requests and local NVMe supplied 70. Faster
+B64 decode and fewer SSD restores reduced wall time from 76.12 to 47.30 minutes,
+while the median queue fell from 77.31 to 24.96 seconds.
 
 ## Language and decision models
 

@@ -143,7 +143,7 @@ def run(config):
     checkpoint = config["checkpoint"]
     definition = symbol(discover(checkpoint))
     prefill = [phase for phase in program["phases"] if phase["phase"] == "prefill"]
-    chunk = max((phase["chunk"] for phase in prefill), default=1)
+    chunk = config.get("prefill_chunk", max((phase["chunk"] for phase in prefill), default=1))
     group = max(
         (phase["rows"] for phase in prefill if phase["chunk"] == chunk), default=1
     )

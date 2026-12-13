@@ -5,6 +5,8 @@ from queue import Empty, Queue
 from threading import Event
 import time
 
+from akas.profiling import forward, timed
+
 
 class Scheduler:
     """Model-independent policy; engine implements admit/release/batch/decode.
@@ -78,6 +80,7 @@ class Scheduler:
             raise RuntimeError("scheduler stopped")
         self.incoming.put(request)
 
+    @timed("finish")
     def _finish(self, request, *, cancelled=False, discard_state=False):
         if request.slot is not None:
             if self.lifecycle is None:
@@ -91,6 +94,7 @@ class Scheduler:
             request.finished_at = time.perf_counter()
         self.stats["cancelled" if cancelled else "completed"] += 1
 
+    @timed("admission")
     def _admit(self, request):
         request.dequeued_at = time.perf_counter()
         if self.lifecycle is None:
@@ -103,6 +107,7 @@ class Scheduler:
         request.admitted_at = time.perf_counter()
         return token
 
+    @timed("prompt_checkpoint")
     def _checkpoint(self, request, token):
         if self.lifecycle is not None:
             self.lifecycle.checkpoint_request(request, token)
@@ -110,6 +115,7 @@ class Scheduler:
     def _emit(self, requests, tokens):
         return self._emit_sequences(requests, [[token] for token in tokens])
 
+    @timed("emit")
     def _emit_sequences(self, requests, sequences):
         if len(requests) != len(sequences):
             raise ValueError("missing generated request result")
@@ -175,6 +181,7 @@ class Scheduler:
             self.publish(events)
         return continuing
 
+    @timed("scheduler")
     def turn(self):
         while True:
             try:
@@ -230,7 +237,11 @@ class Scheduler:
                 sequences = self.engine.decode_many(self.decoding)
                 self.decoding = self._emit_sequences(self.decoding, sequences)
             else:
-                tokens = self.engine.decode(
+                tokens = forward(
+                    "decode",
+                    capacity,
+                    count,
+                    self.engine.decode,
                     [r.slot for r in self.decoding],
                     [r.output[-1] for r in self.decoding],
                 )
@@ -258,10 +269,17 @@ class Scheduler:
                     request.prompt[request.offset : request.offset + count]
                 )
                 remaining -= count
+            live_tokens = sum(map(len, sequences))
             try:
                 if hasattr(self.engine, "prefill_batch"):
-                    tokens = self.engine.prefill_batch(
-                        selected, sequences, self.prefill_chunk
+                    tokens = forward(
+                        "prefill",
+                        len(selected),
+                        live_tokens,
+                        self.engine.prefill_batch,
+                        selected,
+                        sequences,
+                        self.prefill_chunk,
                     )
                 else:
                     batch = self.engine.batch(len(selected), self.prefill_chunk)
@@ -271,7 +289,6 @@ class Scheduler:
                 self.prefilling.extendleft(reversed(selected))
                 raise
             self.stats["prefill_rounds"] += 1
-            live_tokens = sum(map(len, sequences))
             self.stats["prefill_tokens"] += live_tokens
             self.stats["prompt_tokens_computed"] += live_tokens
             self.stats["max_prefill_tokens_per_turn"] = max(

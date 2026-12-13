@@ -5,6 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+from akas.profiling import kv_upload, timed
+
 
 def _cuda_transfer_bindings(device):
     """Bind async/pinned entry points for older installed Tensor wheels."""
@@ -410,7 +412,16 @@ class AsyncTransferContext:
                 )
             self.events[layer] = None
             return
-        for slot, block, offset in items.result():
+        ready = items.result()
+        with kv_upload(self.stream):
+            self._upload(ready)
+        event = _ct.c_void_p()
+        self.device.driver.call("cuEventCreate", _ct.byref(event), 2)
+        self.device.driver.call("cuEventRecord", event, self.stream)
+        self.events[layer] = event
+
+    def _upload(self, ready):
+        for slot, block, offset in ready:
             arena = self.staging[slot]
             buffer = self.executor_states[block.name]
             base = slot * block.nbytes
@@ -426,10 +437,6 @@ class AsyncTransferContext:
                     self.stream,
                 )
                 offset += size
-        event = _ct.c_void_p()
-        self.device.driver.call("cuEventCreate", _ct.byref(event), 2)
-        self.device.driver.call("cuEventRecord", event, self.stream)
-        self.events[layer] = event
 
     def wait(self, layer):
         event = self.events.get(layer)
@@ -555,6 +562,7 @@ class LayerRestorePlan:
         )
         return sizes if use else None
 
+    @timed("deferred_restore_and_submit")
     def run(self, forward):
         boundaries = self._groups(forward)
         groups = list(boundaries.values())
@@ -581,13 +589,7 @@ class LayerRestorePlan:
                     for layer in pending.layout.kv_layers().values()
                     for b in layer
                 ]
-                restore_slot(
-                    self.executor,
-                    pending.layout,
-                    slot,
-                    pending.checkpoint.payload,
-                    blocks=names,
-                )
+                self._bulk(slot, pending, names)
             forward.run()
             return
         context = self.context
@@ -606,6 +608,16 @@ class LayerRestorePlan:
                     prepare(i + 1)
 
             forward.submit_scheduled(dict.fromkeys(boundaries, before), prepare=prepare)
+
+    @timed("bulk_kv_restore")
+    def _bulk(self, slot, pending, names):
+        restore_slot(
+            self.executor,
+            pending.layout,
+            slot,
+            pending.checkpoint.payload,
+            blocks=names,
+        )
 
     def close(self):
         if self.context is not None:

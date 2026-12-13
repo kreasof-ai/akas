@@ -7,6 +7,7 @@ from akas.execution.plan import ExecutionPlan
 from akas.execution.plan import bind_graph
 from akas.execution.workspace import release
 from akas.execution.workspace import Workspace
+from akas.profiling import graph_launch
 
 
 class Forward:
@@ -71,7 +72,7 @@ class Forward:
         if self.graph is None:
             self.plan.submit()
         else:
-            self.graph.launch()
+            graph_launch(self.graph)
 
     def submit_scheduled(self, callbacks, *, prepare=None):
         """Run the plan, waiting/prefetching at selected call boundaries.
@@ -99,7 +100,7 @@ class Forward:
                 callback = callbacks.get(start)
                 if callback is not None:
                     callback(start)
-                graph.launch()
+                graph_launch(graph)
             return
 
         if prepare is not None:

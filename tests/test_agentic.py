@@ -12,6 +12,7 @@ from akas.benchmarking.provenance import digest
 from akas.benchmarking.traces import load_sessions
 from akas.benchmarking.workload import load, prompt_digest
 from akas.cache import CacheConfig
+from akas.profiling import _overlap
 from akas.serving import Service
 from test_prefix_cache import FakeExecutor
 
@@ -64,7 +65,18 @@ def test_replay_replaces_generated_history_and_reuses_only_committed_prefixes(us
         )
         for i in range(users)
     ]
-    summary, results, info = asyncio.run(_local(factory, sessions, users == 4))
+    summary, results, info = asyncio.run(
+        _local(factory, sessions, users == 4, profile_phases=users == 4)
+    )
+    if users == 4:
+        profile = summary["phase_profile"]
+        assert profile["calls"]["decode"] == info["stats"]["decode_rounds"]
+        assert profile["calls"]["admission"] == 12
+        assert sum(profile["exclusive_seconds"].values()) == pytest.approx(
+            profile["inclusive_seconds"]["scheduler"]
+        )
+    else:
+        assert "phase_profile" not in summary
     assert summary["requests"] == 3 * users
     assert summary["decode_tokens"] == 6 * users
     assert summary["hits_by_tier"] == dict(miss=users, ram=2 * users)
@@ -80,4 +92,32 @@ def test_replay_replaces_generated_history_and_reuses_only_committed_prefixes(us
             request = cold.submit(prompt, max_tokens=3)
             while cold.step():
                 pass
-            assert last["output_sha256"] == prompt_digest([request.output])
+        assert last["output_sha256"] == prompt_digest([request.output])
+
+
+def test_midpoint_reconstructs_rewrites_and_keeps_following_gap(tmp_path):
+    path = tmp_path / "trace.jsonl"
+    turns = [
+        dict(keep=0, append=[1, 2, 3], output_length=5, pre_gap=0),
+        dict(keep=2, append=[4, 5], output_length=4, pre_gap=2),
+        dict(keep=3, append=[6], output_length=2, pre_gap=3),
+        dict(keep=4, append=[7], output_length=3, pre_gap=4),
+    ]
+    path.write_text(
+        json.dumps(dict(index=7, session_id="swebench__x", peak=5, turns=turns))
+    )
+    workload = dict(
+        load("cache-swebench-v1"), indices=[7], min_peak=1, trace_sha256=digest(path)
+    )
+    (session,) = load_sessions(path, workload, 1, midpoint_turns=2)
+    assert session["first_turn"] == 2
+    assert session["turns"] == [
+        dict(keep=0, append=[1, 2, 4, 6], output_length=2, pre_gap=0),
+        turns[3],
+    ]
+    with pytest.raises(ValueError, match="window"):
+        load_sessions(path, workload, 1, midpoint_turns=3)
+
+
+def test_transfer_spanning_multiple_graphs_counts_only_intersections():
+    assert _overlap([(1, 4), (6, 9), (10, 11)], [(0, 2), (3, 8), (9, 10)]) == 4

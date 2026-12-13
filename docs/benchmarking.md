@@ -87,7 +87,8 @@ requires `shader-f16` support from the adapter.
 ## Replay SWE-bench cache traffic
 
 See the [tiered cache showcase](showcase/cache-backend.md) for the 4-, 32- and
-128-user results, including the archived compile settings and per-turn records.
+128-user results, including the B64 decode program, 16 GiB RAM tier, archived
+compile settings and per-turn records.
 
 [`cache-swebench-v1`](../src/akas/benchmarking/workloads/cache-swebench-v1.json)
 uses the SWE-bench sessions from the [LMCache Agentic Dataset Collection](https://huggingface.co/buckets/ChavyvAkvar/lmcache-agentic-traces-bucket)
@@ -145,6 +146,35 @@ count logical RAM/SSD checkpoints, not physical PCIe traffic. Model startup
 and preparation are outside replay timing. Keep smoke, gaps, cache settings,
 program and cohort fixed for repeat runs. These are cache diagnostics, separate
 from the empty-cache burst performance tables.
+
+For a shorter diagnostic, replace `--smoke` with `--midpoint-turns 3
+--trace-gaps --profile-phases`. Each user starts with the reconstructed
+prompt at zero-based turn `len(turns) // 2`, without a preceding gap or
+checkpoint. The next two turns preserve the recorded delays and rewrites.
+The `cache-swebench-midpoint-v1` protocol keeps the original turn numbers.
+
+In `metadata.summary.phase_profile`, `exclusive_seconds` partitions scheduler
+work; `inclusive_seconds` includes nested work such as eviction during capture.
+Admission by tier includes lookup and eager restore. Deferred KV transfers
+occur during prefill. `scheduler_batches` groups prefill by selected request
+count and decode by scheduler capacity. Divide summed tokens by summed
+`wall_seconds` for a phase rate including dispatch and readback. On CUDA with
+graphs, `graph_seconds` measures only graph launch spans. `cuda_seconds`
+also reports layer upload spans and their intersection with graph spans.
+Events measure stream intervals, including submission gaps, not individual
+kernel busy time or physical disk I/O. HTTP and replay CPU time runs on a
+separate thread and can overlap scheduler work. Do not add it or CUDA time
+to the scheduler totals.
+
+For a fixed-batch control, use `python -m tools.baselines akas` with the
+model ID, `--optimized --streaming --bundle <program> --prefill-chunk 2048
+--workload concurrent-decode-length-v1`. This selects B16/B32 at 2,048 and
+20,480 prompt tokens. The chunk must be compiled into the program; omitting
+the flag selects its largest prefill chunk. This is a separate empty-cache
+burst measurement, with 127 decode tokens after the first arrival per row.
+`concurrent-decode-wide-v1` adds B64 and B128 with the same prompts and
+output lengths. Use a program with 128 slots and at least 20,608 positions
+for this workload; a smaller slot pool would measure queued waves.
 
 ## Run an AKAS measurement
 

@@ -2,13 +2,14 @@
 
 import asyncio
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import asdict
 from functools import partial
 import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
-from time import perf_counter
+from time import perf_counter, thread_time
 
 import numpy as np
 
@@ -89,7 +90,8 @@ async def replay(client, sessions, *, gaps=False, progress=False):
     async def user(session):
         prompt = []
         last = start
-        for turn, row in enumerate(session["turns"]):
+        for index, row in enumerate(session["turns"]):
+            turn = session.get("first_turn", 0) + index
             # The recorded next input includes the actual assistant/tool history.
             # It may rewrite earlier messages. Never relabel generated KV as trace KV.
             prompt = prompt[: row["keep"]] + row["append"]
@@ -107,7 +109,7 @@ async def replay(client, sessions, *, gaps=False, progress=False):
                 trace_shared_tokens=row["keep"],
                 shared_tokens_recomputed=max(0, row["keep"] - result["cached_tokens"]),
                 trace_gap=row["pre_gap"],
-                observed_gap_seconds=submitted - (previous - start) if turn else None,
+                observed_gap_seconds=submitted - (previous - start) if index else None,
                 last_token_seconds=last - start,
                 submitted_seconds=submitted,
                 prompt_sha256=prompt_digest([prompt]),
@@ -156,12 +158,29 @@ async def replay(client, sessions, *, gaps=False, progress=False):
     return summary, dict(sorted(results.items()))
 
 
-async def _local(factory, sessions, gaps, *, progress=False):
+async def _local(factory, sessions, gaps, *, progress=False, profile_phases=False):
     from aiohttp import ClientSession, ClientTimeout, TCPConnector, web
     from akas.serving.http import create_app
 
+    profiles = []
+
+    @contextmanager
+    def profiled():
+        from akas.profiling import PhaseProfile
+
+        with factory() as instance:
+            model = instance.engine.model
+            device = getattr(model, "device", None)
+            cuda = getattr(device, "info", {}).get("provider") == "cuda"
+            profile = PhaseProfile(device if cuda else None)
+            profiles.append(profile)
+            with profile.active():
+                yield instance
+
     runner = web.AppRunner(
-        create_app(factory), handler_cancellation=True, access_log=None
+        create_app(profiled if profile_phases else factory),
+        handler_cancellation=True,
+        access_log=None,
     )
     await runner.setup()
     try:
@@ -194,13 +213,42 @@ async def _local(factory, sessions, gaps, *, progress=False):
                     file=sys.stderr,
                     flush=True,
                 )
+            cpu_start = thread_time()
             summary, results = await replay(
                 client, sessions, gaps=gaps, progress=progress
             )
+            loop_cpu = thread_time() - cpu_start
             async with client.get("/server_info") as response:
                 response.raise_for_status()
                 info = await response.json()
             stats = info["stats"]
+            if profile_phases:
+                profile = profiles[0].report()
+                profile["http_and_replay_thread_cpu_seconds"] = loop_cpu
+                for phase in ("prefill", "decode"):
+                    rows = [
+                        row
+                        for key, row in profile["scheduler_batches"].items()
+                        if key.startswith(phase + "_")
+                    ]
+                    if (
+                        sum(row["tokens"] for row in rows)
+                        != summary[
+                            "decode_tokens"
+                            if phase == "decode"
+                            else "prompt_tokens_computed"
+                        ]
+                    ):
+                        raise ValueError(f"incomplete {phase} profile")
+                profile["admission_seconds_by_tier"] = {
+                    tier: sum(
+                        row["admission_seconds"]
+                        for row in results.values()
+                        if (row["cache_tier"] or "miss") == tier
+                    )
+                    for tier in summary["hits_by_tier"]
+                }
+                summary["phase_profile"] = profile
             if (
                 stats["completed"] != summary["requests"]
                 or stats["tokens"] != summary["completion_tokens"]
@@ -232,7 +280,13 @@ def measure(args, workload):
         raise ValueError("trace request lengths are frozen")
     if digest(Path(args.checkpoint) / "tokenizer.json") != workload["tokenizer_sha256"]:
         raise ValueError("program tokenizer differs from frozen trace")
-    sessions = load_sessions(args.trace, workload, args.users, smoke=args.smoke)
+    sessions = load_sessions(
+        args.trace,
+        workload,
+        args.users,
+        smoke=args.smoke,
+        midpoint_turns=args.midpoint_turns,
+    )
     scheduler = dict(
         prefill_chunk=workload["chunk"],
         prefill_requests=args.users,
@@ -259,11 +313,21 @@ def measure(args, workload):
             cache=config,
         )
         summary, results, info = asyncio.run(
-            _local(factory, sessions, args.trace_gaps, progress=True)
+            _local(
+                factory,
+                sessions,
+                args.trace_gaps,
+                progress=True,
+                profile_phases=args.profile_phases,
+            )
         )
     return dict(
         runtime="akas",
-        protocol=workload["protocol"],
+        protocol=workload["protocol"]
+        if args.midpoint_turns is None
+        else "cache-swebench-midpoint-v1",
+        midpoint_turns=args.midpoint_turns,
+        profile_phases=args.profile_phases,
         workload=workload,
         purpose="diagnostic",
         timing=workload["timing"],

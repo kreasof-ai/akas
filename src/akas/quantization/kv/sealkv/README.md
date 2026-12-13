@@ -52,11 +52,12 @@ matrices of shape `width × intermediate` needs at least
 `3*E*width*intermediate` bytes of expert weights before scales. This
 traffic is already included in a measured base; do not add it twice.
 
-Decode uses a
-tensor-core grouped split kernel:
-sealed tiles are staged through a packed payload tile and a shared codebook,
-dense sink/ring tiles bypass the payload, and the same online-softmax partial
-ABI feeds the standard merge.  WebGPU has no SealKV provider.
+Decode reads the compressed cache directly. The grouped FP32 kernel unpacks
+32 keys at a time into shared memory. The tensor-core candidate stages sealed
+tiles through a packed payload tile and a shared codebook; dense sink/ring
+tiles bypass the payload. Both feed the same online-softmax partials to the
+merge. The selected implementation depends on full-context qualification,
+not just the requested decode precision. WebGPU has no SealKV provider.
 
 The codec owns `cache_write`, the `seal` block sealer, prefill `attention`,
 decode `attention_partial`, and the `rht` operation. Decode invokes `seal`

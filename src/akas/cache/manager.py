@@ -21,6 +21,7 @@ from akas.cache.index import PrefixIndex
 from akas.cache.segments import capture
 from akas.cache.small import SmallStateStore
 from akas.cache.transfer import PinnedAllocation
+from akas.profiling import timed
 
 
 @dataclass(frozen=True)
@@ -535,6 +536,7 @@ class CacheManager(CheckpointStore):
         if restore is not None:
             restore(slot, dict(auxiliary or {}))
 
+    @timed("restore_small")
     def _restore_small(self, executor, slot, checkpoint):
         """Restore recurrent/linear state first; KV can stream afterwards."""
         if self.small_gpu is not None and self.small_gpu.restore(
@@ -561,6 +563,7 @@ class CacheManager(CheckpointStore):
             self.staging[slot] = PinnedAllocation(self.executor.device, nbytes)
         return self.staging[slot]
 
+    @timed("restore_checkpoint")
     def _restore_checkpoint(self, executor, slot, checkpoint):
         """Restore all state, using the GPU small-state pool when possible."""
         if (
@@ -647,6 +650,7 @@ class CacheManager(CheckpointStore):
             parent = self.ssd.get(key, mapped=True, refresh=False)
         return parent.segments if parent is not None else ()
 
+    @timed("capture")
     def _capture(self, executor, request, token, *, prompt, intermediate=False):
         self._ensure_layout()
         self._last_checkpoint = None
@@ -875,6 +879,7 @@ class CacheManager(CheckpointStore):
             return checkpoint, actual
         return None
 
+    @timed("gpu_evict")
     def _evict_gpu(self, slot, entry, executor=None):
         executor = self.executor if executor is None else executor
         occupied = getattr(executor, "occupied", None)
@@ -946,6 +951,7 @@ class CacheManager(CheckpointStore):
             return executor.retain(slot)
         return retain(slot)
 
+    @timed("gpu_clone")
     def _clone_gpu(self, executor, slot, entry):
         """Copy a retained GPU entry to a free slot, keeping the source warm."""
         if not executor.has_free_slot():
@@ -1158,6 +1164,7 @@ class CacheManager(CheckpointStore):
         )
         return True
 
+    @timed("gpu_install")
     def _install_gpu_checkpoint(self, executor, key, checkpoint):
         if self._gpu_has_key(key):
             return True

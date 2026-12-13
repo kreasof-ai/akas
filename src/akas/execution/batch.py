@@ -2,6 +2,7 @@
 
 import numpy as np
 from akas.memory.transfer import write, write_many
+from akas.profiling import timed
 
 
 class Batch:
@@ -329,6 +330,7 @@ class BatchBank:
         record = min(choices, key=lambda row: (row["chunk"], row["rows"]))
         return self.select(count, record["chunk"], phase=phase)
 
+    @timed("load_phase")
     def _load(self, record):
         import json
         from pathlib import Path

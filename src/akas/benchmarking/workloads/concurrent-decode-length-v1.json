@@ -1,0 +1,15 @@
+{
+  "schema": "akas.workload.v1",
+  "id": "concurrent-decode-length-v1",
+  "description": "Fixed-concurrency streaming decode at short and long context lengths.",
+  "batches": [16, 32],
+  "prefix_tokens": [2048, 20480],
+  "output_tokens": 128,
+  "cached_prefix_tokens": 0,
+  "early_eos": false,
+  "sampling": {"temperature": 0},
+  "prefix_cache": false,
+  "cpu_offload": false,
+  "timing": "The first predicted token ends prefill; decode measures the remaining 127 tokens per stream.",
+  "metrics": ["prefill_tokens_per_second", "decode_tokens_per_second", "ttft_seconds", "inter_token_seconds", "peak_vram_bytes"]
+}

@@ -11,6 +11,7 @@ import threading
 
 from akas.cache.checkpoint import TOKENS_FIELD, checkpoint_from_serialized
 from akas.cache.segments import intern
+from akas.profiling import timed
 
 
 MAGIC = b"AKAS-C\x01\x00"
@@ -48,6 +49,7 @@ class RamBackend:
         if self.closed:
             raise RuntimeError("cache backend is closed")
 
+    @timed("ram_get")
     def get(self, key, deadline=None):
         self._check()
         _check_deadline(deadline)
@@ -100,6 +102,7 @@ class RamBackend:
                 self.nbytes -= segment.size
         return checkpoint
 
+    @timed("ram_evict")
     def _evict(self):
         while self.entries and self.nbytes > self.capacity_bytes:
             key = (
@@ -267,6 +270,7 @@ class SSDBackend:
             checkpoint for checkpoint in recovered if checkpoint.key in self.entries
         ]
 
+    @timed("ssd_get")
     def get(self, key, deadline=None, *, mapped=False, refresh=True):
         self._check()
         _check_deadline(deadline)
@@ -303,6 +307,7 @@ class SSDBackend:
         finally:
             temporary.unlink(missing_ok=True)
 
+    @timed("ssd_put")
     def put(self, key, checkpoint, deadline=None):
         self._check()
         _check_deadline(deadline)
@@ -329,6 +334,7 @@ class SSDBackend:
             self._evict()
             return key in self.entries
 
+    @timed("ssd_evict")
     def _evict(self):
         while self.entries and self.nbytes > self.capacity_bytes:
             key = (
