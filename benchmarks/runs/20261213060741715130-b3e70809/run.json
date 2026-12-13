@@ -1,13 +1,13 @@
 {
   "schema": "akas.benchmark-run.v1",
-  "id": "20261213055628250638-3793debe",
-  "started_at": "2026-12-13T05:56:28.250638Z",
-  "completed_at": "2026-12-13T06:05:54.817262Z",
+  "id": "20261213060741715130-b3e70809",
+  "started_at": "2026-12-13T06:07:41.715130Z",
+  "completed_at": "2026-12-13T06:17:39.051853Z",
   "status": "passed",
   "source": {
     "revision": "f05e141121db687878c1d410cd9d92321948c267",
     "dirty": true,
-    "tree_sha256": "7e842677b16f62f72d18c4db4188a4261869e57adb77607330c6ce4f344fb499",
+    "tree_sha256": "5bf10aac00d744391bc95c69684a3bd4ecdfebc3cc6628ddae4a6fc6aa93390f",
     "files": {
       "MANIFEST.in": "8afdb8a7eb227704fa0b2cb64afa1ca9866eff4ba997350d7f9512760c47198d",
       "examples/graphs/residual/config.py": "62db23515fac60c8331c3de4f7029e301eb6a97d887b7ec8c082360a5cbdccd2",
@@ -33,7 +33,7 @@
       "src/akas/benchmarking/cases.py": "6730ec0ad2623f13b0417f705b6b819531a49eb9472390a56147fd4bbd01ec01",
       "src/akas/benchmarking/enhancement.py": "73bc1789b8abae6ba8d9716fbaa46d0d4418f2a4424565b6b2ef0577e5cdae83",
       "src/akas/benchmarking/history.py": "e75a696054bd93ae6f0088fe0daff986882dcdcdd28142a5b063b79c79628e30",
-      "src/akas/benchmarking/layer_restore.py": "e730e0c860cca60ceaab5af9a90d931e987094a9bf76e59bb10ac8853f10f94d",
+      "src/akas/benchmarking/layer_restore.py": "6b043b65899e1496357ea0b1eb7721a05d898bca7ad4045f0ce7021c50be23b6",
       "src/akas/benchmarking/provenance.py": "0f80df33d3339db7c1a558d5482d0fd3fed1f0898a7df97fd517f0dd94e73bc7",
       "src/akas/benchmarking/replay.py": "e9efdbdb7416eb7b12e37dde87ce1600620c0493157c961dba568a8ed915becf",
       "src/akas/benchmarking/report.py": "872b21b4a654a57a66cbdb9dc2a7a7e77a926b4f997c57307a4bf5f21ae9aa9d",
@@ -51,6 +51,7 @@
       "src/akas/benchmarking/workloads/asr-demo-v1.json": "74620e510fd0c0fddcdbcfe4d79a371c8823d3f1b1f52e82546ef12f6857e96f",
       "src/akas/benchmarking/workloads/asr-length-v1.json": "c6e01ef8be0d54d30a48b52ebcd4a65bac286d7d4215418563e67caf7f0afa12",
       "src/akas/benchmarking/workloads/cache-latency-v1.json": "6f52e9e530b0d130c79a7df6728457e35ac5a7cf8798570c7557975987a9e31c",
+      "src/akas/benchmarking/workloads/cache-layer-holdout-v1.json": "b8d1be344f4e8a1421c2c358596e077f75c5e7208e84570ae4e3182ad69d4998",
       "src/akas/benchmarking/workloads/cache-layer-streaming-v2.json": "cac0b8504c44ad079cbfde5f4f4a447973a4a0189c4f60e3ba7c4550b0332e73",
       "src/akas/benchmarking/workloads/cache-scaling-v1.json": "3bc3273ac66bd34bd1bd327b174b06e18d8ee9bc01159ca1cd7d8b9b82b974ba",
       "src/akas/benchmarking/workloads/concurrent-prefill-c1024-v1.json": "2a1b778fdadb4f4b6381c75512ca16b83b75c3e0def1ca83e712a36a16e701ba",
@@ -70,15 +71,15 @@
       "src/akas/benchmarking/workloads/vision-640-v1.json": "24037e85e708439e3aa06e0bdd9cc3e515431f1c9ae84483e2648d3f20ac96a5",
       "src/akas/benchmarking/workloads/voice-enhancement-demo-v1.json": "6e4d0bde4bcc90fe5347e714a6e76237c85fcd4d4cd3a24f3df20207f5dbe294",
       "src/akas/benchmarking/workloads/voice-enhancement-golden-3s-v1.json": "90f732b10db46604615cef5c5c280ae5db6e7d99abd2955691e43ef7f4df3322",
-      "src/akas/cache/README.md": "dbd292a00454abd0a17245235ecf3fcd1c351f4584434f8dafcdd379434d1af1",
+      "src/akas/cache/README.md": "5129bba4ca0f576d52d58e8145aaa487dc64fc42d45485b65ce42779f58442e7",
       "src/akas/cache/__init__.py": "27048e3b17ec6566a1ab72d51d0bc1cd3d4b5108c3571f28e8c7e17dca0abaab",
       "src/akas/cache/backend.py": "eed803a73e1200ece16b694418a483fe5e4e4681a893e6f813038c241e9429fc",
       "src/akas/cache/checkpoint.py": "fa927daeb87cacb13572be4babdddd7d2404df4a76e06d45f1ca239885dae167",
-      "src/akas/cache/cost.py": "2e46f439a5c8c45810fc8a30922c1d88faf6da1030d277f395779789b5399ab7",
+      "src/akas/cache/cost.py": "8554bea9313081d9a4934b964784b4fd9d5a8c8e82f3842ccc249a28c3b5db94",
       "src/akas/cache/index.py": "ed0053348efaf7d56794e95e569427bb9e94984544b0a1faa07af68923104847",
       "src/akas/cache/manager.py": "fff2c02805310785f039f332319737b52da7c201659bd80800d14e4c65e2833a",
       "src/akas/cache/small.py": "7b9498100cd97885924635c2f3b0df47e883b94e8ba11d3305b633d760fc3c4d",
-      "src/akas/cache/transfer.py": "0b8fceeaefb9c3bc67fdd33c4230bd9749daea26b0b07aa8be29f191773c4041",
+      "src/akas/cache/transfer.py": "94ff9b7253cb2ad1a52ffb9aef699cce2c6c0abe13c9cfcd77fa3851caacca96",
       "src/akas/checkpoints/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "src/akas/checkpoints/gguf.py": "f53b4ba96bc8065211e5f4cb2709dfe63d9e2cf06c5de58068582755f59ac990",
       "src/akas/checkpoints/identity.py": "051cf1be028eca29389025bfbf298d2ba12fbcb900bf677c62fe378e6c435621",
@@ -86,7 +87,7 @@
       "src/akas/checkpoints/partition.py": "9523993bfc648ed1a1617021f53e602d94950a3782938740dc326e181cd9487f",
       "src/akas/checkpoints/safetensors.py": "9cb7d23272b33b8086aea38dc534107ebc13fcc53a9af44373fb00b798011c49",
       "src/akas/checkpoints/upload.py": "93f7eaffa88b1f3ad9c3273d85919ec984e7506b576d127d89e005d0c5271c70",
-      "src/akas/cli.py": "3b25ca9a521da50eb53e849850c152ed112977b3800f36670d5ce96f902af465",
+      "src/akas/cli.py": "9b47162eaa6e350aca977f1c29c443a9b6a260ccbe3ef6b72b0278d260c59259",
       "src/akas/compilation/README.md": "eb8f9a973b46c51480d487d8e3709cc3a21593686afb60d3340b0594e2659cd3",
       "src/akas/compilation/__init__.py": "0717599663c854b7b62ef49a1699ce68d601d5753d2cfc96fa509c8c27a7bd9e",
       "src/akas/compilation/buffers.py": "240ffe915424dbd43cee9eef913d04f8cc6b37712d0c0984d70b816ccaa024aa",
@@ -115,7 +116,7 @@
       "src/akas/execution/README.md": "b8797867cdfad25d7395baebdbf89c4771a775bc46ca79be8e113da09bfa0c43",
       "src/akas/execution/__init__.py": "583149b81c2fb616257fbffaa86b2026a07c2ed162a2b901d520d00337ec7b73",
       "src/akas/execution/batch.py": "670fc2d18528febdfe6b713d695ddb11ed7d7939450ea1622f896a2734c024ab",
-      "src/akas/execution/executor.py": "dc99c0dbdcb8de5585ebf9b54e1b9360363145761a4904750458a71e95effda8",
+      "src/akas/execution/executor.py": "a840cf78faac10f1ea75ba299b057d5be57c2cb15fb45a2775cfdd4b984e1a55",
       "src/akas/execution/forward.py": "97a693a44600ccc7e8c4c008b054028d50a6f3bd6c4d74d4b88ead94017ad482",
       "src/akas/execution/plan.py": "7f1e5b75a77a1f3d7ee99e613d26aae1f5d08184956f4bd78add2d1dd721151f",
       "src/akas/execution/replay.py": "2c4e7fe25a359f3044456aa9eeaafb09bb810de55bc27b9cd8401a557996684d",
@@ -685,7 +686,7 @@
       "tests/test_plot_comparison.py": "c0c78dbe3de394a6ccabbb202ba8cd6a73970656ffa3ca04574d9b216fb612a1",
       "tests/test_portable_decode_stages.py": "972ea7bf81ecb788474a943526f8df39ed77a186bb96c9c2cd65a400ed8816d2",
       "tests/test_precision_report.py": "15b64a7f0bfa92a28933fb2ace43ca8a9b3a0452eb645b00c3eb73df7eee764d",
-      "tests/test_prefix_cache.py": "ba43f5998ed6a9aef6d902c91b306642dc6f0fcefda0e0eee168536cc63eff56",
+      "tests/test_prefix_cache.py": "ca9f1a13a037fe915cecd2c73f4fe7e93f3d012c7c3b304b65a2c19f4a0ae70c",
       "tests/test_program_contracts.py": "82d54ededa53b976617f4087197cb6a66c167ffc1eb7f4a4e64a985a65fa9f82",
       "tests/test_program_geometry.py": "45d8b0ddd3777dcc09c3d1a2607e29549de41be466794d7c880da0ba95b9bc2e",
       "tests/test_q6_small_subgroups.py": "7e051b70d5a5b6c95242c2d1b723b2e73b6ab1d3e8b2a3021f4d10abb365b536",
@@ -791,24 +792,31 @@
       "tools/vulkan_tune.py": "7851139ff0aadc9b95e25468b78c51ec67f1d2869bf625a0b8971920967be266",
       "uv.lock": "bbde4f9ad7b3577d28a9ac20ecd6b04d26ffb055733070391992c187e914e041"
     },
-    "captured_at": "2026-12-13T05:56:28.250638Z",
+    "captured_at": "2026-12-13T06:07:41.715130Z",
     "changed_during_run": false
   },
   "metadata": {
     "runtime": "akas",
     "protocol": "cache-layer-streaming-v2",
+    "definition": "akas.models.lfm2.model:LFM2MoE",
+    "kv_dtype": "sealkv",
     "workload": {
       "schema": "akas.cache-workload.v1",
-      "id": "cache-layer-streaming-v2",
-      "description": "Batched distinct-prefix restore and one continuation forward, with a subsequent untimed decode check.",
+      "id": "cache-layer-holdout-v1",
+      "protocol": "cache-layer-streaming-v2",
+      "description": "Unseen lengths for the calibrated batch restore selector.",
+      "calibration_run": "20261213055628250638-3793debe",
+      "calibration": {
+        "ssd_bandwidth": 240000000
+      },
       "batches": [
         1,
         4
       ],
       "prompt_tokens": [
-        8192,
-        32768,
-        65536
+        12288,
+        24576,
+        49152
       ],
       "suffix_tokens": 2048,
       "tiers": [
@@ -836,7 +844,7 @@
       "prefill_tokens_per_second": null,
       "kv_bytes_per_token": null,
       "ram_bandwidth": 20000000000.0,
-      "ssd_bandwidth": 2000000000.0,
+      "ssd_bandwidth": 240000000,
       "ram_fixed_seconds": 0.0,
       "ssd_fixed_seconds": 0.001,
       "ram_queue_seconds": 0.0,
@@ -855,7 +863,8 @@
         "ssd"
       ],
       "streaming_cost": {
-        "bulk_bandwidth": 12000000000.0,
+        "bulk_bandwidth": 7250000000.0,
+        "bulk_range_seconds": 1.7e-05,
         "staging_bandwidth": 8000000000.0,
         "dma_bandwidth": 22000000000.0,
         "prefill_tokens_per_second": 27000,
@@ -988,254 +997,254 @@
     "shapes": [
       {
         "batch": 1,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 1,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 10240,
+        "prefix_tokens": 14336,
         "output_tokens": 1,
-        "cached_prefix_tokens": 8192,
+        "cached_prefix_tokens": 12288,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 34816,
+        "prefix_tokens": 26624,
         "output_tokens": 1,
-        "cached_prefix_tokens": 32768,
+        "cached_prefix_tokens": 24576,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       },
       {
         "batch": 4,
-        "prefix_tokens": 67584,
+        "prefix_tokens": 51200,
         "output_tokens": 1,
-        "cached_prefix_tokens": 65536,
+        "cached_prefix_tokens": 49152,
         "ragged": false
       }
     ]
@@ -1244,228 +1253,45 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 10240,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 8192,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-bulk-b1-p8192",
+      "tier": "ram-bulk-b1-p12288",
       "batch": 1,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        2086
+        229
       ],
       "verified_decode_ids": [
-        8
+        23087
       ],
-      "ttft_seconds": 0.11571215497679077,
-      "total_seconds": 0.11571215497679077,
-      "restored_bytes": 56566532,
+      "ttft_seconds": 0.12497753699426539,
+      "total_seconds": 0.12497753699426539,
+      "restored_bytes": 81855236,
       "samples": [
         {
-          "seconds": 0.1156196829979308,
-          "restored_bytes": 56566532,
+          "seconds": 0.12497753699426539,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.1160462299885694,
-          "restored_bytes": 56566532,
+          "seconds": 0.1248193450155668,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.11571215497679077,
-          "restored_bytes": 56566532,
-          "decision": {
-            "streamed": false
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 1,
-        "prompt": 10240,
-        "generated": 1,
-        "depth": 8192,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ram-stream-b1-p8192",
-      "batch": 1,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        2086
-      ],
-      "verified_decode_ids": [
-        8
-      ],
-      "ttft_seconds": 0.10418277399730869,
-      "total_seconds": 0.10418277399730869,
-      "restored_bytes": 56566532,
-      "samples": [
-        {
-          "seconds": 0.10436456798925065,
-          "restored_bytes": 56566532,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 56042240,
-            "batch": 1,
-            "pinned_bytes": 22416896
-          }
-        },
-        {
-          "seconds": 0.10418277399730869,
-          "restored_bytes": 56566532,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 56042240,
-            "batch": 1,
-            "pinned_bytes": 22416896
-          }
-        },
-        {
-          "seconds": 0.10415170202031732,
-          "restored_bytes": 56566532,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 56042240,
-            "batch": 1,
-            "pinned_bytes": 22416896
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 1,
-        "prompt": 10240,
-        "generated": 1,
-        "depth": 8192,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ram-auto-b1-p8192",
-      "batch": 1,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        2086
-      ],
-      "verified_decode_ids": [
-        8
-      ],
-      "ttft_seconds": 0.1159686699975282,
-      "total_seconds": 0.1159686699975282,
-      "restored_bytes": 56566532,
-      "samples": [
-        {
-          "seconds": 0.1159686699975282,
-          "restored_bytes": 56566532,
-          "decision": {
-            "bulk_seconds": 0.08769468747851851,
-            "stream_seconds": 0.09193503172094278,
-            "compute_seconds": 0.08302450081185185,
-            "predicted_saving_seconds": -0.004240344242424268,
-            "worth_streaming": false,
-            "streamed": false,
-            "groups": 5,
-            "kv_bytes": 56042240,
-            "batch": 1,
-            "pinned_bytes": 0
-          }
-        },
-        {
-          "seconds": 0.11588882800424471,
-          "restored_bytes": 56566532,
-          "decision": {
-            "bulk_seconds": 0.08769468747851851,
-            "stream_seconds": 0.09193503172094278,
-            "compute_seconds": 0.08302450081185185,
-            "predicted_saving_seconds": -0.004240344242424268,
-            "worth_streaming": false,
-            "streamed": false,
-            "groups": 5,
-            "kv_bytes": 56042240,
-            "batch": 1,
-            "pinned_bytes": 0
-          }
-        },
-        {
-          "seconds": 0.11639627700787969,
-          "restored_bytes": 56566532,
-          "decision": {
-            "bulk_seconds": 0.08769468747851851,
-            "stream_seconds": 0.09193503172094278,
-            "compute_seconds": 0.08302450081185185,
-            "predicted_saving_seconds": -0.004240344242424268,
-            "worth_streaming": false,
-            "streamed": false,
-            "groups": 5,
-            "kv_bytes": 56042240,
-            "batch": 1,
-            "pinned_bytes": 0
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 1,
-        "prompt": 10240,
-        "generated": 1,
-        "depth": 8192,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ssd-bulk-b1-p8192",
-      "batch": 1,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        2086
-      ],
-      "verified_decode_ids": [
-        8
-      ],
-      "ttft_seconds": 0.36004685299121775,
-      "total_seconds": 0.36004685299121775,
-      "restored_bytes": 56566532,
-      "samples": [
-        {
-          "seconds": 0.35805515400716104,
-          "restored_bytes": 56566532,
-          "decision": {
-            "streamed": false
-          }
-        },
-        {
-          "seconds": 0.36004685299121775,
-          "restored_bytes": 56566532,
-          "decision": {
-            "streamed": false
-          }
-        },
-        {
-          "seconds": 0.3619360390002839,
-          "restored_bytes": 56566532,
+          "seconds": 0.12678051501279697,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": false
           }
@@ -1475,59 +1301,62 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 10240,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 8192,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-stream-b1-p8192",
+      "tier": "ram-stream-b1-p12288",
       "batch": 1,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        2086
+        229
       ],
       "verified_decode_ids": [
-        8
+        23087
       ],
-      "ttft_seconds": 0.3241236709873192,
-      "total_seconds": 0.3241236709873192,
-      "restored_bytes": 56566532,
+      "ttft_seconds": 0.10912842099787667,
+      "total_seconds": 0.10912842099787667,
+      "restored_bytes": 81855236,
       "samples": [
         {
-          "seconds": 0.3290896260004956,
-          "restored_bytes": 56566532,
+          "seconds": 0.10910864098696038,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 56042240,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 22416896
+            "pinned_bytes": 32525824
           }
         },
         {
-          "seconds": 0.3241236709873192,
-          "restored_bytes": 56566532,
+          "seconds": 0.10912842099787667,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 56042240,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 22416896
+            "pinned_bytes": 32525824
           }
         },
         {
-          "seconds": 0.3188556100067217,
-          "restored_bytes": 56566532,
+          "seconds": 0.10921976101235487,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 56042240,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 22416896
+            "pinned_bytes": 32525824
           }
         }
       ]
@@ -1535,74 +1364,77 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 10240,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 8192,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-auto-b1-p8192",
+      "tier": "ram-auto-b1-p12288",
       "batch": 1,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        2086
+        229
       ],
       "verified_decode_ids": [
-        8
+        23087
       ],
-      "ttft_seconds": 0.3165288449963555,
-      "total_seconds": 0.3165288449963555,
-      "restored_bytes": 56566532,
+      "ttft_seconds": 0.11027366301277652,
+      "total_seconds": 0.11027366301277652,
+      "restored_bytes": 81855236,
       "samples": [
         {
-          "seconds": 0.31159189000027254,
-          "restored_bytes": 56566532,
+          "seconds": 0.11111250298563391,
+          "restored_bytes": 81855236,
           "decision": {
-            "bulk_seconds": 0.11571580747851853,
-            "stream_seconds": 0.09753925572094277,
-            "compute_seconds": 0.08302450081185185,
-            "predicted_saving_seconds": 0.018176551757575765,
+            "bulk_seconds": 0.10830797323116216,
+            "stream_seconds": 0.09598425912457911,
+            "compute_seconds": 0.08621217185185184,
+            "predicted_saving_seconds": 0.012323714106583047,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 56042240,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 22416896
+            "pinned_bytes": 32525824
           }
         },
         {
-          "seconds": 0.3165288449963555,
-          "restored_bytes": 56566532,
+          "seconds": 0.11027366301277652,
+          "restored_bytes": 81855236,
           "decision": {
-            "bulk_seconds": 0.11571580747851853,
-            "stream_seconds": 0.09753925572094277,
-            "compute_seconds": 0.08302450081185185,
-            "predicted_saving_seconds": 0.018176551757575765,
+            "bulk_seconds": 0.10830797323116216,
+            "stream_seconds": 0.09598425912457911,
+            "compute_seconds": 0.08621217185185184,
+            "predicted_saving_seconds": 0.012323714106583047,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 56042240,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 22416896
+            "pinned_bytes": 32525824
           }
         },
         {
-          "seconds": 0.31876267900224775,
-          "restored_bytes": 56566532,
+          "seconds": 0.10975160100497305,
+          "restored_bytes": 81855236,
           "decision": {
-            "bulk_seconds": 0.11571580747851853,
-            "stream_seconds": 0.09753925572094277,
-            "compute_seconds": 0.08302450081185185,
-            "predicted_saving_seconds": 0.018176551757575765,
+            "bulk_seconds": 0.10830797323116216,
+            "stream_seconds": 0.09598425912457911,
+            "compute_seconds": 0.08621217185185184,
+            "predicted_saving_seconds": 0.012323714106583047,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 56042240,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 22416896
+            "pinned_bytes": 32525824
           }
         }
       ]
@@ -1610,45 +1442,45 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 34816,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 32768,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-bulk-b1-p32768",
+      "tier": "ssd-bulk-b1-p12288",
       "batch": 1,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        816
+        229
       ],
       "verified_decode_ids": [
-        24485
+        23087
       ],
-      "ttft_seconds": 0.1689834279823117,
-      "total_seconds": 0.1689834279823117,
-      "restored_bytes": 208298756,
+      "ttft_seconds": 0.45538128999760374,
+      "total_seconds": 0.45538128999760374,
+      "restored_bytes": 81855236,
       "samples": [
         {
-          "seconds": 0.17045074902125634,
-          "restored_bytes": 208298756,
+          "seconds": 0.46180256200022995,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.1689834279823117,
-          "restored_bytes": 208298756,
+          "seconds": 0.44533939301618375,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.16875107298255898,
-          "restored_bytes": 208298756,
+          "seconds": 0.45538128999760374,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": false
           }
@@ -1658,59 +1490,62 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 34816,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 32768,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-stream-b1-p32768",
+      "tier": "ssd-stream-b1-p12288",
       "batch": 1,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        816
+        229
       ],
       "verified_decode_ids": [
-        24485
+        23087
       ],
-      "ttft_seconds": 0.1345250419981312,
-      "total_seconds": 0.1345250419981312,
-      "restored_bytes": 208298756,
+      "ttft_seconds": 0.4271185880061239,
+      "total_seconds": 0.4271185880061239,
+      "restored_bytes": 81855236,
       "samples": [
         {
-          "seconds": 0.13448943200637586,
-          "restored_bytes": 208298756,
+          "seconds": 0.43847660097526386,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 32525824
           }
         },
         {
-          "seconds": 0.1345250419981312,
-          "restored_bytes": 208298756,
+          "seconds": 0.39821794000454247,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 32525824
           }
         },
         {
-          "seconds": 0.13465831501525827,
-          "restored_bytes": 208298756,
+          "seconds": 0.4271185880061239,
+          "restored_bytes": 81855236,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 32525824
           }
         }
       ]
@@ -1718,74 +1553,77 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 34816,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 32768,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-auto-b1-p32768",
+      "tier": "ssd-auto-b1-p12288",
       "batch": 1,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        816
+        229
       ],
       "verified_decode_ids": [
-        24485
+        23087
       ],
-      "ttft_seconds": 0.1340699830034282,
-      "total_seconds": 0.1340699830034282,
-      "restored_bytes": 208298756,
+      "ttft_seconds": 0.4304464739980176,
+      "total_seconds": 0.4304464739980176,
+      "restored_bytes": 81855236,
       "samples": [
         {
-          "seconds": 0.1340699830034282,
-          "restored_bytes": 208298756,
+          "seconds": 0.4304464739980176,
+          "restored_bytes": 81855236,
           "decision": {
-            "bulk_seconds": 0.11945687371851853,
-            "stream_seconds": 0.11623039614276093,
-            "compute_seconds": 0.10215052705185185,
-            "predicted_saving_seconds": 0.0032264775757575997,
+            "bulk_seconds": 0.4471186398978288,
+            "stream_seconds": 0.3739566443097644,
+            "compute_seconds": 0.08621217185185184,
+            "predicted_saving_seconds": 0.07316199558806441,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 32525824
           }
         },
         {
-          "seconds": 0.1343030069838278,
-          "restored_bytes": 208298756,
+          "seconds": 0.4874219009943772,
+          "restored_bytes": 81855236,
           "decision": {
-            "bulk_seconds": 0.11945687371851853,
-            "stream_seconds": 0.11623039614276093,
-            "compute_seconds": 0.10215052705185185,
-            "predicted_saving_seconds": 0.0032264775757575997,
+            "bulk_seconds": 0.4471186398978288,
+            "stream_seconds": 0.3739566443097644,
+            "compute_seconds": 0.08621217185185184,
+            "predicted_saving_seconds": 0.07316199558806441,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 32525824
           }
         },
         {
-          "seconds": 0.13242681699921377,
-          "restored_bytes": 208298756,
+          "seconds": 0.4296905719966162,
+          "restored_bytes": 81855236,
           "decision": {
-            "bulk_seconds": 0.11945687371851853,
-            "stream_seconds": 0.11623039614276093,
-            "compute_seconds": 0.10215052705185185,
-            "predicted_saving_seconds": 0.0032264775757575997,
+            "bulk_seconds": 0.4471186398978288,
+            "stream_seconds": 0.3739566443097644,
+            "compute_seconds": 0.08621217185185184,
+            "predicted_saving_seconds": 0.07316199558806441,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 81314560,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 32525824
           }
         }
       ]
@@ -1793,45 +1631,45 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 34816,
+        "prompt": 26624,
         "generated": 1,
-        "depth": 32768,
+        "depth": 24576,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-bulk-b1-p32768",
+      "tier": "ram-bulk-b1-p24576",
       "batch": 1,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        816
+        1621
       ],
       "verified_decode_ids": [
-        24485
+        229
       ],
-      "ttft_seconds": 1.0466539549815934,
-      "total_seconds": 1.0466539549815934,
-      "restored_bytes": 208298756,
+      "ttft_seconds": 0.1548162830004003,
+      "total_seconds": 0.1548162830004003,
+      "restored_bytes": 157721348,
       "samples": [
         {
-          "seconds": 1.0045165440242272,
-          "restored_bytes": 208298756,
+          "seconds": 0.1548162830004003,
+          "restored_bytes": 157721348,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 1.0466539549815934,
-          "restored_bytes": 208298756,
+          "seconds": 0.15486445400165394,
+          "restored_bytes": 157721348,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 1.0720718399970792,
-          "restored_bytes": 208298756,
+          "seconds": 0.15332696097902954,
+          "restored_bytes": 157721348,
           "decision": {
             "streamed": false
           }
@@ -1841,59 +1679,62 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 34816,
+        "prompt": 26624,
         "generated": 1,
-        "depth": 32768,
+        "depth": 24576,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-stream-b1-p32768",
+      "tier": "ram-stream-b1-p24576",
       "batch": 1,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        816
+        1621
       ],
       "verified_decode_ids": [
-        24485
+        229
       ],
-      "ttft_seconds": 0.9673892809951212,
-      "total_seconds": 0.9673892809951212,
-      "restored_bytes": 208298756,
+      "ttft_seconds": 0.12521221200586297,
+      "total_seconds": 0.12521221200586297,
+      "restored_bytes": 157721348,
       "samples": [
         {
-          "seconds": 0.9702250460104551,
-          "restored_bytes": 208298756,
+          "seconds": 0.12471368201659061,
+          "restored_bytes": 157721348,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 62852608
           }
         },
         {
-          "seconds": 0.9673892809951212,
-          "restored_bytes": 208298756,
+          "seconds": 0.12521221200586297,
+          "restored_bytes": 157721348,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 62852608
           }
         },
         {
-          "seconds": 0.8860918990103528,
-          "restored_bytes": 208298756,
+          "seconds": 0.13159661399549805,
+          "restored_bytes": 157721348,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 62852608
           }
         }
       ]
@@ -1901,74 +1742,77 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 34816,
+        "prompt": 26624,
         "generated": 1,
-        "depth": 32768,
+        "depth": 24576,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-auto-b1-p32768",
+      "tier": "ram-auto-b1-p24576",
       "batch": 1,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        816
+        1621
       ],
       "verified_decode_ids": [
-        24485
+        229
       ],
-      "ttft_seconds": 0.8934563029906712,
-      "total_seconds": 0.8934563029906712,
-      "restored_bytes": 208298756,
+      "ttft_seconds": 0.12317060100031085,
+      "total_seconds": 0.12317060100031085,
+      "restored_bytes": 157721348,
       "samples": [
         {
-          "seconds": 0.9254738260060549,
-          "restored_bytes": 208298756,
+          "seconds": 0.12313384900335222,
+          "restored_bytes": 157721348,
           "decision": {
-            "bulk_seconds": 0.22329495371851854,
-            "stream_seconds": 0.15911567050127948,
-            "compute_seconds": 0.10215052705185185,
-            "predicted_saving_seconds": 0.06417928321723906,
+            "bulk_seconds": 0.1283284980753001,
+            "stream_seconds": 0.10813194133548823,
+            "compute_seconds": 0.09577518497185185,
+            "predicted_saving_seconds": 0.020196556739811883,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 62852608
           }
         },
         {
-          "seconds": 0.8934563029906712,
-          "restored_bytes": 208298756,
+          "seconds": 0.12317060100031085,
+          "restored_bytes": 157721348,
           "decision": {
-            "bulk_seconds": 0.22329495371851854,
-            "stream_seconds": 0.15911567050127948,
-            "compute_seconds": 0.10215052705185185,
-            "predicted_saving_seconds": 0.06417928321723906,
+            "bulk_seconds": 0.1283284980753001,
+            "stream_seconds": 0.10813194133548823,
+            "compute_seconds": 0.09577518497185185,
+            "predicted_saving_seconds": 0.020196556739811883,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 62852608
           }
         },
         {
-          "seconds": 0.8899417939828709,
-          "restored_bytes": 208298756,
+          "seconds": 0.12420337999355979,
+          "restored_bytes": 157721348,
           "decision": {
-            "bulk_seconds": 0.22329495371851854,
-            "stream_seconds": 0.15911567050127948,
-            "compute_seconds": 0.10215052705185185,
-            "predicted_saving_seconds": 0.06417928321723906,
+            "bulk_seconds": 0.1283284980753001,
+            "stream_seconds": 0.10813194133548823,
+            "compute_seconds": 0.09577518497185185,
+            "predicted_saving_seconds": 0.020196556739811883,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 207676160,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 83070464
+            "pinned_bytes": 62852608
           }
         }
       ]
@@ -1976,45 +1820,45 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 67584,
+        "prompt": 26624,
         "generated": 1,
-        "depth": 65536,
+        "depth": 24576,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-bulk-b1-p65536",
+      "tier": "ssd-bulk-b1-p24576",
       "batch": 1,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        8
+        1621
       ],
       "verified_decode_ids": [
-        6
+        229
       ],
-      "ttft_seconds": 0.2291112829989288,
-      "total_seconds": 0.2291112829989288,
-      "restored_bytes": 410608388,
+      "ttft_seconds": 0.807648480986245,
+      "total_seconds": 0.807648480986245,
+      "restored_bytes": 157721348,
       "samples": [
         {
-          "seconds": 0.22665900600259192,
-          "restored_bytes": 410608388,
+          "seconds": 0.807648480986245,
+          "restored_bytes": 157721348,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.2291112829989288,
-          "restored_bytes": 410608388,
+          "seconds": 0.8105202289880253,
+          "restored_bytes": 157721348,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.2298376380058471,
-          "restored_bytes": 410608388,
+          "seconds": 0.8070520070032217,
+          "restored_bytes": 157721348,
           "decision": {
             "streamed": false
           }
@@ -2024,180 +1868,186 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 67584,
+        "prompt": 26624,
         "generated": 1,
-        "depth": 65536,
+        "depth": 24576,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-stream-b1-p65536",
+      "tier": "ssd-stream-b1-p24576",
       "batch": 1,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        1621
+      ],
+      "verified_decode_ids": [
+        229
+      ],
+      "ttft_seconds": 0.7487454109941609,
+      "total_seconds": 0.7487454109941609,
+      "restored_bytes": 157721348,
+      "samples": [
+        {
+          "seconds": 0.7764382000023033,
+          "restored_bytes": 157721348,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 62852608
+          }
+        },
+        {
+          "seconds": 0.7487454109941609,
+          "restored_bytes": 157721348,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 62852608
+          }
+        },
+        {
+          "seconds": 0.7408610630081967,
+          "restored_bytes": 157721348,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 62852608
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 26624,
+        "generated": 1,
+        "depth": 24576,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b1-p24576",
+      "batch": 1,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        1621
+      ],
+      "verified_decode_ids": [
+        229
+      ],
+      "ttft_seconds": 0.7354646630119532,
+      "total_seconds": 0.7354646630119532,
+      "restored_bytes": 157721348,
+      "samples": [
+        {
+          "seconds": 0.7354646630119532,
+          "restored_bytes": 157721348,
+          "decision": {
+            "bulk_seconds": 0.7830431647419669,
+            "stream_seconds": 0.7019396120246736,
+            "compute_seconds": 0.09577518497185185,
+            "predicted_saving_seconds": 0.0811035527172933,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 62852608
+          }
+        },
+        {
+          "seconds": 0.7333444200048689,
+          "restored_bytes": 157721348,
+          "decision": {
+            "bulk_seconds": 0.7830431647419669,
+            "stream_seconds": 0.7019396120246736,
+            "compute_seconds": 0.09577518497185185,
+            "predicted_saving_seconds": 0.0811035527172933,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 62852608
+          }
+        },
+        {
+          "seconds": 0.805187419988215,
+          "restored_bytes": 157721348,
+          "decision": {
+            "bulk_seconds": 0.7830431647419669,
+            "stream_seconds": 0.7019396120246736,
+            "compute_seconds": 0.09577518497185185,
+            "predicted_saving_seconds": 0.0811035527172933,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 157131520,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 62852608
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-bulk-b1-p49152",
+      "batch": 1,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8
       ],
       "verified_decode_ids": [
-        6
+        597
       ],
-      "ttft_seconds": 0.1788900490209926,
-      "total_seconds": 0.1788900490209926,
-      "restored_bytes": 410608388,
+      "ttft_seconds": 0.19926478000706993,
+      "total_seconds": 0.19926478000706993,
+      "restored_bytes": 309453572,
       "samples": [
         {
-          "seconds": 0.1788900490209926,
-          "restored_bytes": 410608388,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 409854720,
-            "batch": 1,
-            "pinned_bytes": 163941888
-          }
-        },
-        {
-          "seconds": 0.17920913599664345,
-          "restored_bytes": 410608388,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 409854720,
-            "batch": 1,
-            "pinned_bytes": 163941888
-          }
-        },
-        {
-          "seconds": 0.17710886400891468,
-          "restored_bytes": 410608388,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 409854720,
-            "batch": 1,
-            "pinned_bytes": 163941888
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 1,
-        "prompt": 67584,
-        "generated": 1,
-        "depth": 65536,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ram-auto-b1-p65536",
-      "batch": 1,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8
-      ],
-      "verified_decode_ids": [
-        6
-      ],
-      "ttft_seconds": 0.17363480699714273,
-      "total_seconds": 0.17363480699714273,
-      "restored_bytes": 410608388,
-      "samples": [
-        {
-          "seconds": 0.17363480699714273,
-          "restored_bytes": 410608388,
-          "decision": {
-            "bulk_seconds": 0.16180645537185182,
-            "stream_seconds": 0.14862421537185183,
-            "compute_seconds": 0.12765189537185184,
-            "predicted_saving_seconds": 0.013182239999999984,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 409854720,
-            "batch": 1,
-            "pinned_bytes": 163941888
-          }
-        },
-        {
-          "seconds": 0.1735158630181104,
-          "restored_bytes": 410608388,
-          "decision": {
-            "bulk_seconds": 0.16180645537185182,
-            "stream_seconds": 0.14862421537185183,
-            "compute_seconds": 0.12765189537185184,
-            "predicted_saving_seconds": 0.013182239999999984,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 409854720,
-            "batch": 1,
-            "pinned_bytes": 163941888
-          }
-        },
-        {
-          "seconds": 0.17425675701815635,
-          "restored_bytes": 410608388,
-          "decision": {
-            "bulk_seconds": 0.16180645537185182,
-            "stream_seconds": 0.14862421537185183,
-            "compute_seconds": 0.12765189537185184,
-            "predicted_saving_seconds": 0.013182239999999984,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 409854720,
-            "batch": 1,
-            "pinned_bytes": 163941888
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 1,
-        "prompt": 67584,
-        "generated": 1,
-        "depth": 65536,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ssd-bulk-b1-p65536",
-      "batch": 1,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8
-      ],
-      "verified_decode_ids": [
-        6
-      ],
-      "ttft_seconds": 1.9486075150198303,
-      "total_seconds": 1.9486075150198303,
-      "restored_bytes": 410608388,
-      "samples": [
-        {
-          "seconds": 1.9238579049997497,
-          "restored_bytes": 410608388,
+          "seconds": 0.19926478000706993,
+          "restored_bytes": 309453572,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 1.9647054380038753,
-          "restored_bytes": 410608388,
+          "seconds": 0.21329232497373596,
+          "restored_bytes": 309453572,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 1.9486075150198303,
-          "restored_bytes": 410608388,
+          "seconds": 0.19728534101159312,
+          "restored_bytes": 309453572,
           "decision": {
             "streamed": false
           }
@@ -2207,59 +2057,62 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 67584,
+        "prompt": 51200,
         "generated": 1,
-        "depth": 65536,
+        "depth": 49152,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-stream-b1-p65536",
+      "tier": "ram-stream-b1-p49152",
       "batch": 1,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8
       ],
       "verified_decode_ids": [
-        6
+        597
       ],
-      "ttft_seconds": 1.7818805989809334,
-      "total_seconds": 1.7818805989809334,
-      "restored_bytes": 410608388,
+      "ttft_seconds": 0.16325265800696798,
+      "total_seconds": 0.16325265800696798,
+      "restored_bytes": 309453572,
       "samples": [
         {
-          "seconds": 1.722224091005046,
-          "restored_bytes": 410608388,
+          "seconds": 0.1584013570100069,
+          "restored_bytes": 309453572,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 409854720,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 163941888
+            "pinned_bytes": 123506176
           }
         },
         {
-          "seconds": 1.7832124389824457,
-          "restored_bytes": 410608388,
+          "seconds": 0.17183291699620895,
+          "restored_bytes": 309453572,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 409854720,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 163941888
+            "pinned_bytes": 123506176
           }
         },
         {
-          "seconds": 1.7818805989809334,
-          "restored_bytes": 410608388,
+          "seconds": 0.16325265800696798,
+          "restored_bytes": 309453572,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 409854720,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 163941888
+            "pinned_bytes": 123506176
           }
         }
       ]
@@ -2267,74 +2120,266 @@
     {
       "case": {
         "batch": 1,
-        "prompt": 67584,
+        "prompt": 51200,
         "generated": 1,
-        "depth": 65536,
+        "depth": 49152,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-auto-b1-p65536",
+      "tier": "ram-auto-b1-p49152",
       "batch": 1,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8
       ],
       "verified_decode_ids": [
-        6
+        597
       ],
-      "ttft_seconds": 1.7932448040228337,
-      "total_seconds": 1.7932448040228337,
-      "restored_bytes": 410608388,
+      "ttft_seconds": 0.1564313779817894,
+      "total_seconds": 0.1564313779817894,
+      "restored_bytes": 309453572,
       "samples": [
         {
-          "seconds": 1.6473854630021378,
-          "restored_bytes": 410608388,
+          "seconds": 0.15508648799732327,
+          "restored_bytes": 309453572,
           "decision": {
-            "bulk_seconds": 0.3667338153718518,
-            "stream_seconds": 0.29241553107437035,
-            "compute_seconds": 0.12765189537185184,
-            "predicted_saving_seconds": 0.07431828429748144,
+            "bulk_seconds": 0.16836954776357604,
+            "stream_seconds": 0.1324273057573064,
+            "compute_seconds": 0.11490121121185184,
+            "predicted_saving_seconds": 0.03594224200626964,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 409854720,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 163941888
+            "pinned_bytes": 123506176
           }
         },
         {
-          "seconds": 1.7945168809965253,
-          "restored_bytes": 410608388,
+          "seconds": 0.1564313779817894,
+          "restored_bytes": 309453572,
           "decision": {
-            "bulk_seconds": 0.3667338153718518,
-            "stream_seconds": 0.29241553107437035,
-            "compute_seconds": 0.12765189537185184,
-            "predicted_saving_seconds": 0.07431828429748144,
+            "bulk_seconds": 0.16836954776357604,
+            "stream_seconds": 0.1324273057573064,
+            "compute_seconds": 0.11490121121185184,
+            "predicted_saving_seconds": 0.03594224200626964,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 409854720,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 163941888
+            "pinned_bytes": 123506176
           }
         },
         {
-          "seconds": 1.7932448040228337,
-          "restored_bytes": 410608388,
+          "seconds": 0.16233822799404152,
+          "restored_bytes": 309453572,
           "decision": {
-            "bulk_seconds": 0.3667338153718518,
-            "stream_seconds": 0.29241553107437035,
-            "compute_seconds": 0.12765189537185184,
-            "predicted_saving_seconds": 0.07431828429748144,
+            "bulk_seconds": 0.16836954776357604,
+            "stream_seconds": 0.1324273057573064,
+            "compute_seconds": 0.11490121121185184,
+            "predicted_saving_seconds": 0.03594224200626964,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 409854720,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
             "batch": 1,
-            "pinned_bytes": 163941888
+            "pinned_bytes": 123506176
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-bulk-b1-p49152",
+      "batch": 1,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8
+      ],
+      "verified_decode_ids": [
+        597
+      ],
+      "ttft_seconds": 1.4723936179943848,
+      "total_seconds": 1.4723936179943848,
+      "restored_bytes": 309453572,
+      "samples": [
+        {
+          "seconds": 1.4707928450079635,
+          "restored_bytes": 309453572,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 1.4723936179943848,
+          "restored_bytes": 309453572,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 1.4959502999845427,
+          "restored_bytes": 309453572,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-stream-b1-p49152",
+      "batch": 1,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8
+      ],
+      "verified_decode_ids": [
+        597
+      ],
+      "ttft_seconds": 1.3633262509829365,
+      "total_seconds": 1.3633262509829365,
+      "restored_bytes": 309453572,
+      "samples": [
+        {
+          "seconds": 1.3633262509829365,
+          "restored_bytes": 309453572,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 123506176
+          }
+        },
+        {
+          "seconds": 1.3581331120221876,
+          "restored_bytes": 309453572,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 123506176
+          }
+        },
+        {
+          "seconds": 1.4165924430126324,
+          "restored_bytes": 309453572,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 123506176
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b1-p49152",
+      "batch": 1,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8
+      ],
+      "verified_decode_ids": [
+        597
+      ],
+      "ttft_seconds": 1.3749792860180605,
+      "total_seconds": 1.3749792860180605,
+      "restored_bytes": 309453572,
+      "samples": [
+        {
+          "seconds": 1.3749792860180605,
+          "restored_bytes": 309453572,
+          "decision": {
+            "bulk_seconds": 1.4548922144302425,
+            "stream_seconds": 1.3579055474544912,
+            "compute_seconds": 0.11490121121185184,
+            "predicted_saving_seconds": 0.09698666697575131,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 123506176
+          }
+        },
+        {
+          "seconds": 1.3862497579830233,
+          "restored_bytes": 309453572,
+          "decision": {
+            "bulk_seconds": 1.4548922144302425,
+            "stream_seconds": 1.3579055474544912,
+            "compute_seconds": 0.11490121121185184,
+            "predicted_saving_seconds": 0.09698666697575131,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 123506176
+          }
+        },
+        {
+          "seconds": 1.3672623420134187,
+          "restored_bytes": 309453572,
+          "decision": {
+            "bulk_seconds": 1.4548922144302425,
+            "stream_seconds": 1.3579055474544912,
+            "compute_seconds": 0.11490121121185184,
+            "predicted_saving_seconds": 0.09698666697575131,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 308765440,
+            "upload_ranges": 640,
+            "batch": 1,
+            "pinned_bytes": 123506176
           }
         }
       ]
@@ -2342,453 +2387,51 @@
     {
       "case": {
         "batch": 4,
-        "prompt": 10240,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 8192,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-bulk-b4-p8192",
+      "tier": "ram-bulk-b4-p12288",
       "batch": 4,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8,
-        310,
-        238,
-        795
+        619,
+        8,
+        229
       ],
       "verified_decode_ids": [
-        1942,
-        229,
-        91,
-        816
-      ],
-      "ttft_seconds": 0.4181287719984539,
-      "total_seconds": 0.4181287719984539,
-      "restored_bytes": 226266128,
-      "samples": [
-        {
-          "seconds": 0.4166616519796662,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": false
-          }
-        },
-        {
-          "seconds": 0.4273018340172712,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": false
-          }
-        },
-        {
-          "seconds": 0.4181287719984539,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": false
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 4,
-        "prompt": 10240,
-        "generated": 1,
-        "depth": 8192,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ram-stream-b4-p8192",
-      "batch": 4,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8,
-        310,
-        238,
-        795
-      ],
-      "verified_decode_ids": [
-        1942,
-        229,
-        91,
-        816
-      ],
-      "ttft_seconds": 0.35644098100601695,
-      "total_seconds": 0.35644098100601695,
-      "restored_bytes": 226266128,
-      "samples": [
-        {
-          "seconds": 0.35644098100601695,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        },
-        {
-          "seconds": 0.3550701650092378,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        },
-        {
-          "seconds": 0.3768168049864471,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 4,
-        "prompt": 10240,
-        "generated": 1,
-        "depth": 8192,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ram-auto-b4-p8192",
-      "batch": 4,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8,
-        310,
-        238,
-        795
-      ],
-      "verified_decode_ids": [
-        1942,
-        229,
-        91,
-        816
-      ],
-      "ttft_seconds": 0.35643354200874455,
-      "total_seconds": 0.35643354200874455,
-      "restored_bytes": 226266128,
-      "samples": [
-        {
-          "seconds": 0.35595862101763487,
-          "restored_bytes": 226266128,
-          "decision": {
-            "bulk_seconds": 0.3507787499140741,
-            "stream_seconds": 0.3467401268837711,
-            "compute_seconds": 0.33209800324740746,
-            "predicted_saving_seconds": 0.004038623030303001,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        },
-        {
-          "seconds": 0.36109058500733227,
-          "restored_bytes": 226266128,
-          "decision": {
-            "bulk_seconds": 0.3507787499140741,
-            "stream_seconds": 0.3467401268837711,
-            "compute_seconds": 0.33209800324740746,
-            "predicted_saving_seconds": 0.004038623030303001,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        },
-        {
-          "seconds": 0.35643354200874455,
-          "restored_bytes": 226266128,
-          "decision": {
-            "bulk_seconds": 0.3507787499140741,
-            "stream_seconds": 0.3467401268837711,
-            "compute_seconds": 0.33209800324740746,
-            "predicted_saving_seconds": 0.004038623030303001,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 4,
-        "prompt": 10240,
-        "generated": 1,
-        "depth": 8192,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ssd-bulk-b4-p8192",
-      "batch": 4,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8,
-        310,
-        238,
-        795
-      ],
-      "verified_decode_ids": [
-        1942,
-        229,
-        91,
-        816
-      ],
-      "ttft_seconds": 1.446774973999709,
-      "total_seconds": 1.446774973999709,
-      "restored_bytes": 226266128,
-      "samples": [
-        {
-          "seconds": 1.446774973999709,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": false
-          }
-        },
-        {
-          "seconds": 1.4978528599895071,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": false
-          }
-        },
-        {
-          "seconds": 1.420733727980405,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": false
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 4,
-        "prompt": 10240,
-        "generated": 1,
-        "depth": 8192,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ssd-stream-b4-p8192",
-      "batch": 4,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8,
-        310,
-        238,
-        795
-      ],
-      "verified_decode_ids": [
-        1942,
-        229,
-        91,
-        816
-      ],
-      "ttft_seconds": 1.275470808002865,
-      "total_seconds": 1.275470808002865,
-      "restored_bytes": 226266128,
-      "samples": [
-        {
-          "seconds": 1.3016821850033011,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        },
-        {
-          "seconds": 1.275470808002865,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        },
-        {
-          "seconds": 1.2713718000159133,
-          "restored_bytes": 226266128,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 4,
-        "prompt": 10240,
-        "generated": 1,
-        "depth": 8192,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ssd-auto-b4-p8192",
-      "batch": 4,
-      "prompt_tokens": 10240,
-      "cached_tokens": 8192,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8,
-        310,
-        238,
-        795
-      ],
-      "verified_decode_ids": [
-        1942,
-        229,
-        91,
-        816
-      ],
-      "ttft_seconds": 1.2679920529772062,
-      "total_seconds": 1.2679920529772062,
-      "restored_bytes": 226266128,
-      "samples": [
-        {
-          "seconds": 1.309790902014356,
-          "restored_bytes": 226266128,
-          "decision": {
-            "bulk_seconds": 0.4628632299140742,
-            "stream_seconds": 0.3691570228837711,
-            "compute_seconds": 0.33209800324740746,
-            "predicted_saving_seconds": 0.09370620703030308,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        },
-        {
-          "seconds": 1.2679920529772062,
-          "restored_bytes": 226266128,
-          "decision": {
-            "bulk_seconds": 0.4628632299140742,
-            "stream_seconds": 0.3691570228837711,
-            "compute_seconds": 0.33209800324740746,
-            "predicted_saving_seconds": 0.09370620703030308,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        },
-        {
-          "seconds": 1.2668166749936063,
-          "restored_bytes": 226266128,
-          "decision": {
-            "bulk_seconds": 0.4628632299140742,
-            "stream_seconds": 0.3691570228837711,
-            "compute_seconds": 0.33209800324740746,
-            "predicted_saving_seconds": 0.09370620703030308,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 224168960,
-            "batch": 4,
-            "pinned_bytes": 89667584
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 4,
-        "prompt": 34816,
-        "generated": 1,
-        "depth": 32768,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ram-bulk-b4-p32768",
-      "batch": 4,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8,
-        8,
-        273,
-        1209
-      ],
-      "verified_decode_ids": [
+        29959,
+        13173,
         8748,
-        597,
-        816,
-        8
+        5056
       ],
-      "ttft_seconds": 0.6151342139928602,
-      "total_seconds": 0.6151342139928602,
-      "restored_bytes": 833195024,
+      "ttft_seconds": 0.451431836001575,
+      "total_seconds": 0.451431836001575,
+      "restored_bytes": 327420944,
       "samples": [
         {
-          "seconds": 0.6151342139928602,
-          "restored_bytes": 833195024,
+          "seconds": 0.4503434450016357,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.6139970320218708,
-          "restored_bytes": 833195024,
+          "seconds": 0.4543874159862753,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.6162250080087688,
-          "restored_bytes": 833195024,
+          "seconds": 0.451431836001575,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": false
           }
@@ -2798,65 +2441,68 @@
     {
       "case": {
         "batch": 4,
-        "prompt": 34816,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 32768,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-stream-b4-p32768",
+      "tier": "ram-stream-b4-p12288",
       "batch": 4,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8,
+        619,
         8,
-        273,
-        1209
+        229
       ],
       "verified_decode_ids": [
+        29959,
+        13173,
         8748,
-        597,
-        816,
-        8
+        5056
       ],
-      "ttft_seconds": 0.47255622601369396,
-      "total_seconds": 0.47255622601369396,
-      "restored_bytes": 833195024,
+      "ttft_seconds": 0.3738474549900275,
+      "total_seconds": 0.3738474549900275,
+      "restored_bytes": 327420944,
       "samples": [
         {
-          "seconds": 0.47115787098300643,
-          "restored_bytes": 833195024,
+          "seconds": 0.37631553699611686,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         },
         {
-          "seconds": 0.4726049989985768,
-          "restored_bytes": 833195024,
+          "seconds": 0.3738474549900275,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         },
         {
-          "seconds": 0.47255622601369396,
-          "restored_bytes": 833195024,
+          "seconds": 0.3737005709845107,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         }
       ]
@@ -2864,80 +2510,83 @@
     {
       "case": {
         "batch": 4,
-        "prompt": 34816,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 32768,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-auto-b4-p32768",
+      "tier": "ram-auto-b4-p12288",
       "batch": 4,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8,
+        619,
         8,
-        273,
-        1209
+        229
       ],
       "verified_decode_ids": [
+        29959,
+        13173,
         8748,
-        597,
-        816,
-        8
+        5056
       ],
-      "ttft_seconds": 0.4722150510060601,
-      "total_seconds": 0.4722150510060601,
-      "restored_bytes": 833195024,
+      "ttft_seconds": 0.37282470500213094,
+      "total_seconds": 0.37282470500213094,
+      "restored_bytes": 327420944,
       "samples": [
         {
-          "seconds": 0.4722150510060601,
-          "restored_bytes": 833195024,
+          "seconds": 0.37282470500213094,
+          "restored_bytes": 327420944,
           "decision": {
-            "bulk_seconds": 0.4778274948740741,
-            "stream_seconds": 0.44392158457104375,
-            "compute_seconds": 0.4086021082074074,
-            "predicted_saving_seconds": 0.03390591030303036,
+            "bulk_seconds": 0.43323189292464864,
+            "stream_seconds": 0.36293703649831643,
+            "compute_seconds": 0.3448486874074074,
+            "predicted_saving_seconds": 0.07029485642633221,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         },
         {
-          "seconds": 0.4723572729853913,
-          "restored_bytes": 833195024,
+          "seconds": 0.3726187290158123,
+          "restored_bytes": 327420944,
           "decision": {
-            "bulk_seconds": 0.4778274948740741,
-            "stream_seconds": 0.44392158457104375,
-            "compute_seconds": 0.4086021082074074,
-            "predicted_saving_seconds": 0.03390591030303036,
+            "bulk_seconds": 0.43323189292464864,
+            "stream_seconds": 0.36293703649831643,
+            "compute_seconds": 0.3448486874074074,
+            "predicted_saving_seconds": 0.07029485642633221,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         },
         {
-          "seconds": 0.4718655399919953,
-          "restored_bytes": 833195024,
+          "seconds": 0.3749636569991708,
+          "restored_bytes": 327420944,
           "decision": {
-            "bulk_seconds": 0.4778274948740741,
-            "stream_seconds": 0.44392158457104375,
-            "compute_seconds": 0.4086021082074074,
-            "predicted_saving_seconds": 0.03390591030303036,
+            "bulk_seconds": 0.43323189292464864,
+            "stream_seconds": 0.36293703649831643,
+            "compute_seconds": 0.3448486874074074,
+            "predicted_saving_seconds": 0.07029485642633221,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         }
       ]
@@ -2945,51 +2594,51 @@
     {
       "case": {
         "batch": 4,
-        "prompt": 34816,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 32768,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-bulk-b4-p32768",
+      "tier": "ssd-bulk-b4-p12288",
       "batch": 4,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8,
+        619,
         8,
-        273,
-        1209
+        229
       ],
       "verified_decode_ids": [
+        29959,
+        13173,
         8748,
-        597,
-        816,
-        8
+        5056
       ],
-      "ttft_seconds": 4.182175354013452,
-      "total_seconds": 4.182175354013452,
-      "restored_bytes": 833195024,
+      "ttft_seconds": 1.8729857990110759,
+      "total_seconds": 1.8729857990110759,
+      "restored_bytes": 327420944,
       "samples": [
         {
-          "seconds": 4.275702596001793,
-          "restored_bytes": 833195024,
+          "seconds": 1.8729857990110759,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 4.180027667985996,
-          "restored_bytes": 833195024,
+          "seconds": 1.8584692899894435,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 4.182175354013452,
-          "restored_bytes": 833195024,
+          "seconds": 1.8831750769750215,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": false
           }
@@ -2999,65 +2648,68 @@
     {
       "case": {
         "batch": 4,
-        "prompt": 34816,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 32768,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-stream-b4-p32768",
+      "tier": "ssd-stream-b4-p12288",
       "batch": 4,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8,
+        619,
         8,
-        273,
-        1209
+        229
       ],
       "verified_decode_ids": [
+        29959,
+        13173,
         8748,
-        597,
-        816,
-        8
+        5056
       ],
-      "ttft_seconds": 3.731085973995505,
-      "total_seconds": 3.731085973995505,
-      "restored_bytes": 833195024,
+      "ttft_seconds": 1.7267489370133262,
+      "total_seconds": 1.7267489370133262,
+      "restored_bytes": 327420944,
       "samples": [
         {
-          "seconds": 3.738707954005804,
-          "restored_bytes": 833195024,
+          "seconds": 1.7267489370133262,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         },
         {
-          "seconds": 3.7012629980163183,
-          "restored_bytes": 833195024,
+          "seconds": 1.7149064500117674,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         },
         {
-          "seconds": 3.731085973995505,
-          "restored_bytes": 833195024,
+          "seconds": 1.741487125022104,
+          "restored_bytes": 327420944,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         }
       ]
@@ -3065,80 +2717,83 @@
     {
       "case": {
         "batch": 4,
-        "prompt": 34816,
+        "prompt": 14336,
         "generated": 1,
-        "depth": 32768,
+        "depth": 12288,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-auto-b4-p32768",
+      "tier": "ssd-auto-b4-p12288",
       "batch": 4,
-      "prompt_tokens": 34816,
-      "cached_tokens": 32768,
+      "prompt_tokens": 14336,
+      "cached_tokens": 12288,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8,
+        619,
         8,
-        273,
-        1209
+        229
       ],
       "verified_decode_ids": [
+        29959,
+        13173,
         8748,
-        597,
-        816,
-        8
+        5056
       ],
-      "ttft_seconds": 3.7184663560183253,
-      "total_seconds": 3.7184663560183253,
-      "restored_bytes": 833195024,
+      "ttft_seconds": 1.7085941740078852,
+      "total_seconds": 1.7085941740078852,
+      "restored_bytes": 327420944,
       "samples": [
         {
-          "seconds": 3.736269266984891,
-          "restored_bytes": 833195024,
+          "seconds": 1.7049154279811773,
+          "restored_bytes": 327420944,
           "decision": {
-            "bulk_seconds": 0.8931798148740742,
-            "stream_seconds": 0.6154626820051179,
-            "compute_seconds": 0.4086021082074074,
-            "predicted_saving_seconds": 0.2777171328689563,
+            "bulk_seconds": 1.7884745595913152,
+            "stream_seconds": 1.4748265772390574,
+            "compute_seconds": 0.3448486874074074,
+            "predicted_saving_seconds": 0.31364798235225777,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         },
         {
-          "seconds": 3.7089779249799903,
-          "restored_bytes": 833195024,
+          "seconds": 1.7085941740078852,
+          "restored_bytes": 327420944,
           "decision": {
-            "bulk_seconds": 0.8931798148740742,
-            "stream_seconds": 0.6154626820051179,
-            "compute_seconds": 0.4086021082074074,
-            "predicted_saving_seconds": 0.2777171328689563,
+            "bulk_seconds": 1.7884745595913152,
+            "stream_seconds": 1.4748265772390574,
+            "compute_seconds": 0.3448486874074074,
+            "predicted_saving_seconds": 0.31364798235225777,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         },
         {
-          "seconds": 3.7184663560183253,
-          "restored_bytes": 833195024,
+          "seconds": 1.7113823329855222,
+          "restored_bytes": 327420944,
           "decision": {
-            "bulk_seconds": 0.8931798148740742,
-            "stream_seconds": 0.6154626820051179,
-            "compute_seconds": 0.4086021082074074,
-            "predicted_saving_seconds": 0.2777171328689563,
+            "bulk_seconds": 1.7884745595913152,
+            "stream_seconds": 1.4748265772390574,
+            "compute_seconds": 0.3448486874074074,
+            "predicted_saving_seconds": 0.31364798235225777,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 830704640,
+            "kv_bytes": 325258240,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 332281856
+            "pinned_bytes": 130103296
           }
         }
       ]
@@ -3146,252 +2801,51 @@
     {
       "case": {
         "batch": 4,
-        "prompt": 67584,
+        "prompt": 26624,
         "generated": 1,
-        "depth": 65536,
+        "depth": 24576,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ram-bulk-b4-p65536",
+      "tier": "ram-bulk-b4-p24576",
       "batch": 4,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        8,
-        327,
-        8,
+        4804,
+        375,
+        86,
         71
       ],
       "verified_decode_ids": [
-        8748,
-        816,
-        8748,
+        2693,
+        207,
+        229,
         976
       ],
-      "ttft_seconds": 0.8555478240014054,
-      "total_seconds": 0.8555478240014054,
-      "restored_bytes": 1642433552,
+      "ttft_seconds": 0.5506276650121436,
+      "total_seconds": 0.5506276650121436,
+      "restored_bytes": 630885392,
       "samples": [
         {
-          "seconds": 0.8555478240014054,
-          "restored_bytes": 1642433552,
+          "seconds": 0.557052187010413,
+          "restored_bytes": 630885392,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.8498486030148342,
-          "restored_bytes": 1642433552,
+          "seconds": 0.5481380319979507,
+          "restored_bytes": 630885392,
           "decision": {
             "streamed": false
           }
         },
         {
-          "seconds": 0.8627540890011005,
-          "restored_bytes": 1642433552,
-          "decision": {
-            "streamed": false
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 4,
-        "prompt": 67584,
-        "generated": 1,
-        "depth": 65536,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ram-stream-b4-p65536",
-      "batch": 4,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8,
-        327,
-        8,
-        71
-      ],
-      "verified_decode_ids": [
-        8748,
-        816,
-        8748,
-        976
-      ],
-      "ttft_seconds": 0.645519969984889,
-      "total_seconds": 0.645519969984889,
-      "restored_bytes": 1642433552,
-      "samples": [
-        {
-          "seconds": 0.6448047279845923,
-          "restored_bytes": 1642433552,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 1639418880,
-            "batch": 4,
-            "pinned_bytes": 655767552
-          }
-        },
-        {
-          "seconds": 0.6467430560151115,
-          "restored_bytes": 1642433552,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 1639418880,
-            "batch": 4,
-            "pinned_bytes": 655767552
-          }
-        },
-        {
-          "seconds": 0.645519969984889,
-          "restored_bytes": 1642433552,
-          "decision": {
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 1639418880,
-            "batch": 4,
-            "pinned_bytes": 655767552
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 4,
-        "prompt": 67584,
-        "generated": 1,
-        "depth": 65536,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ram-auto-b4-p65536",
-      "batch": 4,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8,
-        327,
-        8,
-        71
-      ],
-      "verified_decode_ids": [
-        8748,
-        816,
-        8748,
-        976
-      ],
-      "ttft_seconds": 0.6450946800177917,
-      "total_seconds": 0.6450946800177917,
-      "restored_bytes": 1642433552,
-      "samples": [
-        {
-          "seconds": 0.6431401029985864,
-          "restored_bytes": 1642433552,
-          "decision": {
-            "bulk_seconds": 0.6472258214874073,
-            "stream_seconds": 0.5734968614874073,
-            "compute_seconds": 0.5106075814874074,
-            "predicted_saving_seconds": 0.07372895999999995,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 1639418880,
-            "batch": 4,
-            "pinned_bytes": 655767552
-          }
-        },
-        {
-          "seconds": 0.6450946800177917,
-          "restored_bytes": 1642433552,
-          "decision": {
-            "bulk_seconds": 0.6472258214874073,
-            "stream_seconds": 0.5734968614874073,
-            "compute_seconds": 0.5106075814874074,
-            "predicted_saving_seconds": 0.07372895999999995,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 1639418880,
-            "batch": 4,
-            "pinned_bytes": 655767552
-          }
-        },
-        {
-          "seconds": 0.6472901770030148,
-          "restored_bytes": 1642433552,
-          "decision": {
-            "bulk_seconds": 0.6472258214874073,
-            "stream_seconds": 0.5734968614874073,
-            "compute_seconds": 0.5106075814874074,
-            "predicted_saving_seconds": 0.07372895999999995,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 1639418880,
-            "batch": 4,
-            "pinned_bytes": 655767552
-          }
-        }
-      ]
-    },
-    {
-      "case": {
-        "batch": 4,
-        "prompt": 67584,
-        "generated": 1,
-        "depth": 65536,
-        "mixed": false
-      },
-      "status": "ok",
-      "tier": "ssd-bulk-b4-p65536",
-      "batch": 4,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
-      "prompt_tokens_computed": 2048,
-      "completion_tokens": 1,
-      "output_ids": [
-        8,
-        327,
-        8,
-        71
-      ],
-      "verified_decode_ids": [
-        8748,
-        816,
-        8748,
-        976
-      ],
-      "ttft_seconds": 7.658276734990068,
-      "total_seconds": 7.658276734990068,
-      "restored_bytes": 1642433552,
-      "samples": [
-        {
-          "seconds": 7.65371782600414,
-          "restored_bytes": 1642433552,
-          "decision": {
-            "streamed": false
-          }
-        },
-        {
-          "seconds": 7.658807378989877,
-          "restored_bytes": 1642433552,
-          "decision": {
-            "streamed": false
-          }
-        },
-        {
-          "seconds": 7.658276734990068,
-          "restored_bytes": 1642433552,
+          "seconds": 0.5506276650121436,
+          "restored_bytes": 630885392,
           "decision": {
             "streamed": false
           }
@@ -3401,65 +2855,68 @@
     {
       "case": {
         "batch": 4,
-        "prompt": 67584,
+        "prompt": 26624,
         "generated": 1,
-        "depth": 65536,
+        "depth": 24576,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-stream-b4-p65536",
+      "tier": "ram-stream-b4-p24576",
       "batch": 4,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
-        8,
-        327,
-        8,
+        4804,
+        375,
+        86,
         71
       ],
       "verified_decode_ids": [
-        8748,
-        816,
-        8748,
+        2693,
+        207,
+        229,
         976
       ],
-      "ttft_seconds": 7.10065448799287,
-      "total_seconds": 7.10065448799287,
-      "restored_bytes": 1642433552,
+      "ttft_seconds": 0.43396102800033987,
+      "total_seconds": 0.43396102800033987,
+      "restored_bytes": 630885392,
       "samples": [
         {
-          "seconds": 7.10065448799287,
-          "restored_bytes": 1642433552,
+          "seconds": 0.43396102800033987,
+          "restored_bytes": 630885392,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 1639418880,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 655767552
+            "pinned_bytes": 251410432
           }
         },
         {
-          "seconds": 7.120271238993155,
-          "restored_bytes": 1642433552,
+          "seconds": 0.433372799976496,
+          "restored_bytes": 630885392,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 1639418880,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 655767552
+            "pinned_bytes": 251410432
           }
         },
         {
-          "seconds": 7.095874830993125,
-          "restored_bytes": 1642433552,
+          "seconds": 0.4375039739825297,
+          "restored_bytes": 630885392,
           "decision": {
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 1639418880,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 655767552
+            "pinned_bytes": 251410432
           }
         }
       ]
@@ -3467,80 +2924,704 @@
     {
       "case": {
         "batch": 4,
-        "prompt": 67584,
+        "prompt": 26624,
         "generated": 1,
-        "depth": 65536,
+        "depth": 24576,
         "mixed": false
       },
       "status": "ok",
-      "tier": "ssd-auto-b4-p65536",
+      "tier": "ram-auto-b4-p24576",
       "batch": 4,
-      "prompt_tokens": 67584,
-      "cached_tokens": 65536,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        4804,
+        375,
+        86,
+        71
+      ],
+      "verified_decode_ids": [
+        2693,
+        207,
+        229,
+        976
+      ],
+      "ttft_seconds": 0.4339588930015452,
+      "total_seconds": 0.4339588930015452,
+      "restored_bytes": 630885392,
+      "samples": [
+        {
+          "seconds": 0.43225422099931166,
+          "restored_bytes": 630885392,
+          "decision": {
+            "bulk_seconds": 0.5133139923012005,
+            "stream_seconds": 0.4115277653419529,
+            "compute_seconds": 0.3831007398874074,
+            "predicted_saving_seconds": 0.10178622695924755,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 251410432
+          }
+        },
+        {
+          "seconds": 0.4344860239943955,
+          "restored_bytes": 630885392,
+          "decision": {
+            "bulk_seconds": 0.5133139923012005,
+            "stream_seconds": 0.4115277653419529,
+            "compute_seconds": 0.3831007398874074,
+            "predicted_saving_seconds": 0.10178622695924755,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 251410432
+          }
+        },
+        {
+          "seconds": 0.4339588930015452,
+          "restored_bytes": 630885392,
+          "decision": {
+            "bulk_seconds": 0.5133139923012005,
+            "stream_seconds": 0.4115277653419529,
+            "compute_seconds": 0.3831007398874074,
+            "predicted_saving_seconds": 0.10178622695924755,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 251410432
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 26624,
+        "generated": 1,
+        "depth": 24576,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-bulk-b4-p24576",
+      "batch": 4,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        4804,
+        375,
+        86,
+        71
+      ],
+      "verified_decode_ids": [
+        2693,
+        207,
+        229,
+        976
+      ],
+      "ttft_seconds": 3.31835332501214,
+      "total_seconds": 3.31835332501214,
+      "restored_bytes": 630885392,
+      "samples": [
+        {
+          "seconds": 3.286461599986069,
+          "restored_bytes": 630885392,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 3.31835332501214,
+          "restored_bytes": 630885392,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 3.3192261229851283,
+          "restored_bytes": 630885392,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 26624,
+        "generated": 1,
+        "depth": 24576,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-stream-b4-p24576",
+      "batch": 4,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        4804,
+        375,
+        86,
+        71
+      ],
+      "verified_decode_ids": [
+        2693,
+        207,
+        229,
+        976
+      ],
+      "ttft_seconds": 2.946031084022252,
+      "total_seconds": 2.946031084022252,
+      "restored_bytes": 630885392,
+      "samples": [
+        {
+          "seconds": 2.94575493701268,
+          "restored_bytes": 630885392,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 251410432
+          }
+        },
+        {
+          "seconds": 2.946031084022252,
+          "restored_bytes": 630885392,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 251410432
+          }
+        },
+        {
+          "seconds": 2.9539564489969052,
+          "restored_bytes": 630885392,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 251410432
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 26624,
+        "generated": 1,
+        "depth": 24576,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b4-p24576",
+      "batch": 4,
+      "prompt_tokens": 26624,
+      "cached_tokens": 24576,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        4804,
+        375,
+        86,
+        71
+      ],
+      "verified_decode_ids": [
+        2693,
+        207,
+        229,
+        976
+      ],
+      "ttft_seconds": 2.9552262350043748,
+      "total_seconds": 2.9552262350043748,
+      "restored_bytes": 630885392,
+      "samples": [
+        {
+          "seconds": 2.9552262350043748,
+          "restored_bytes": 630885392,
+          "decision": {
+            "bulk_seconds": 3.1321726589678676,
+            "stream_seconds": 2.7867584480986944,
+            "compute_seconds": 0.3831007398874074,
+            "predicted_saving_seconds": 0.3454142108691731,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 251410432
+          }
+        },
+        {
+          "seconds": 2.9131971500173677,
+          "restored_bytes": 630885392,
+          "decision": {
+            "bulk_seconds": 3.1321726589678676,
+            "stream_seconds": 2.7867584480986944,
+            "compute_seconds": 0.3831007398874074,
+            "predicted_saving_seconds": 0.3454142108691731,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 251410432
+          }
+        },
+        {
+          "seconds": 2.956237605016213,
+          "restored_bytes": 630885392,
+          "decision": {
+            "bulk_seconds": 3.1321726589678676,
+            "stream_seconds": 2.7867584480986944,
+            "compute_seconds": 0.3831007398874074,
+            "predicted_saving_seconds": 0.3454142108691731,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 628526080,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 251410432
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-bulk-b4-p49152",
+      "batch": 4,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
       "prompt_tokens_computed": 2048,
       "completion_tokens": 1,
       "output_ids": [
         8,
-        327,
-        8,
-        71
+        229,
+        71,
+        229
       ],
       "verified_decode_ids": [
-        8748,
-        816,
-        8748,
-        976
+        6826,
+        5056,
+        367,
+        6151
       ],
-      "ttft_seconds": 7.0968470300140325,
-      "total_seconds": 7.0968470300140325,
-      "restored_bytes": 1642433552,
+      "ttft_seconds": 0.7311665000161156,
+      "total_seconds": 0.7311665000161156,
+      "restored_bytes": 1237814288,
       "samples": [
         {
-          "seconds": 7.060157606989378,
-          "restored_bytes": 1642433552,
+          "seconds": 0.727435897977557,
+          "restored_bytes": 1237814288,
           "decision": {
-            "bulk_seconds": 1.4669352614874072,
-            "stream_seconds": 1.1486621242974813,
-            "compute_seconds": 0.5106075814874074,
-            "predicted_saving_seconds": 0.3182731371899259,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 1639418880,
-            "batch": 4,
-            "pinned_bytes": 655767552
+            "streamed": false
           }
         },
         {
-          "seconds": 7.101631501020165,
-          "restored_bytes": 1642433552,
+          "seconds": 0.7311665000161156,
+          "restored_bytes": 1237814288,
           "decision": {
-            "bulk_seconds": 1.4669352614874072,
-            "stream_seconds": 1.1486621242974813,
-            "compute_seconds": 0.5106075814874074,
-            "predicted_saving_seconds": 0.3182731371899259,
-            "worth_streaming": true,
-            "streamed": true,
-            "groups": 5,
-            "kv_bytes": 1639418880,
-            "batch": 4,
-            "pinned_bytes": 655767552
+            "streamed": false
           }
         },
         {
-          "seconds": 7.0968470300140325,
-          "restored_bytes": 1642433552,
+          "seconds": 0.7358314759912901,
+          "restored_bytes": 1237814288,
           "decision": {
-            "bulk_seconds": 1.4669352614874072,
-            "stream_seconds": 1.1486621242974813,
-            "compute_seconds": 0.5106075814874074,
-            "predicted_saving_seconds": 0.3182731371899259,
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-stream-b4-p49152",
+      "batch": 4,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        229,
+        71,
+        229
+      ],
+      "verified_decode_ids": [
+        6826,
+        5056,
+        367,
+        6151
+      ],
+      "ttft_seconds": 0.5551600510079879,
+      "total_seconds": 0.5551600510079879,
+      "restored_bytes": 1237814288,
+      "samples": [
+        {
+          "seconds": 0.5533677719940897,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        },
+        {
+          "seconds": 0.5551600510079879,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        },
+        {
+          "seconds": 0.5583374949928839,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ram-auto-b4-p49152",
+      "batch": 4,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        229,
+        71,
+        229
+      ],
+      "verified_decode_ids": [
+        6826,
+        5056,
+        367,
+        6151
+      ],
+      "ttft_seconds": 0.5525804539793171,
+      "total_seconds": 0.5525804539793171,
+      "restored_bytes": 1237814288,
+      "samples": [
+        {
+          "seconds": 0.5514127489877865,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "bulk_seconds": 0.6734781910543042,
+            "stream_seconds": 0.5087092230292256,
+            "compute_seconds": 0.4596048448474074,
+            "predicted_saving_seconds": 0.16476896802507857,
             "worth_streaming": true,
             "streamed": true,
             "groups": 5,
-            "kv_bytes": 1639418880,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
             "batch": 4,
-            "pinned_bytes": 655767552
+            "pinned_bytes": 494024704
+          }
+        },
+        {
+          "seconds": 0.5525804539793171,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "bulk_seconds": 0.6734781910543042,
+            "stream_seconds": 0.5087092230292256,
+            "compute_seconds": 0.4596048448474074,
+            "predicted_saving_seconds": 0.16476896802507857,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        },
+        {
+          "seconds": 0.5586262010037899,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "bulk_seconds": 0.6734781910543042,
+            "stream_seconds": 0.5087092230292256,
+            "compute_seconds": 0.4596048448474074,
+            "predicted_saving_seconds": 0.16476896802507857,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-bulk-b4-p49152",
+      "batch": 4,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        229,
+        71,
+        229
+      ],
+      "verified_decode_ids": [
+        6826,
+        5056,
+        367,
+        6151
+      ],
+      "ttft_seconds": 6.029251475993078,
+      "total_seconds": 6.029251475993078,
+      "restored_bytes": 1237814288,
+      "samples": [
+        {
+          "seconds": 6.029251475993078,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 6.028442817012547,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "streamed": false
+          }
+        },
+        {
+          "seconds": 6.030070154985879,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "streamed": false
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-stream-b4-p49152",
+      "batch": 4,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        229,
+        71,
+        229
+      ],
+      "verified_decode_ids": [
+        6826,
+        5056,
+        367,
+        6151
+      ],
+      "ttft_seconds": 5.5120896519802045,
+      "total_seconds": 5.5120896519802045,
+      "restored_bytes": 1237814288,
+      "samples": [
+        {
+          "seconds": 5.520771359995706,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        },
+        {
+          "seconds": 5.502235758001916,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        },
+        {
+          "seconds": 5.5120896519802045,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        }
+      ]
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 51200,
+        "generated": 1,
+        "depth": 49152,
+        "mixed": false
+      },
+      "status": "ok",
+      "tier": "ssd-auto-b4-p49152",
+      "batch": 4,
+      "prompt_tokens": 51200,
+      "cached_tokens": 49152,
+      "prompt_tokens_computed": 2048,
+      "completion_tokens": 1,
+      "output_ids": [
+        8,
+        229,
+        71,
+        229
+      ],
+      "verified_decode_ids": [
+        6826,
+        5056,
+        367,
+        6151
+      ],
+      "ttft_seconds": 5.506594376987778,
+      "total_seconds": 5.506594376987778,
+      "restored_bytes": 1237814288,
+      "samples": [
+        {
+          "seconds": 5.506594376987778,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "bulk_seconds": 5.81956885772097,
+            "stream_seconds": 5.410622189817965,
+            "compute_seconds": 0.4596048448474074,
+            "predicted_saving_seconds": 0.40894666790300516,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        },
+        {
+          "seconds": 5.461948106996715,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "bulk_seconds": 5.81956885772097,
+            "stream_seconds": 5.410622189817965,
+            "compute_seconds": 0.4596048448474074,
+            "predicted_saving_seconds": 0.40894666790300516,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
+          }
+        },
+        {
+          "seconds": 5.511236361984629,
+          "restored_bytes": 1237814288,
+          "decision": {
+            "bulk_seconds": 5.81956885772097,
+            "stream_seconds": 5.410622189817965,
+            "compute_seconds": 0.4596048448474074,
+            "predicted_saving_seconds": 0.40894666790300516,
+            "worth_streaming": true,
+            "streamed": true,
+            "groups": 5,
+            "kv_bytes": 1235061760,
+            "upload_ranges": 2560,
+            "batch": 4,
+            "pinned_bytes": 494024704
           }
         }
       ]
@@ -4492,18 +4573,18 @@
   "artifacts": [
     {
       "path": "source.tar.gz",
-      "sha256": "a606488dc52ad31a5553af801428fa251cee2b8575680a09bbf5ad7626e87368",
-      "bytes": 1596975
+      "sha256": "185fca9169caefb7ca0339f8a4fad6c26480a714627e82480c0493b46e558d9a",
+      "bytes": 1598773
     },
     {
       "path": "dependencies/tensor/source.tar.gz",
-      "sha256": "091c15ce6764e54f56982a8fbb7efbbbb32072fc997c88e16af3b9cbe837cb79",
+      "sha256": "e7e5f9a36ac9e0c4ab7daa656fbfb1afff8703f2afb75e65c8869d06b562204a",
       "bytes": 270328
     },
     {
       "path": "source.patch",
-      "sha256": "4d33d359e53149d7143fb881e5c1322625ed6cbd6d1797551d051410769ef331",
-      "bytes": 170739
+      "sha256": "61f622fd1a53cf1d6e3ea5e4ba10453d92d2cfebd8d30238445c54f820004799",
+      "bytes": 177153
     },
     {
       "path": "programs/a5e92685fc3910daa8b21c05534a5bd08558a77972953c29939481df7af8cace/program.json",
@@ -4582,8 +4663,8 @@
     },
     {
       "path": "report.json",
-      "sha256": "5d48bf1e974a5a3029ddfdfb83736f7ad8210dc5d46f6c7d961c7785798f0343",
-      "bytes": 61409
+      "sha256": "f9f2123f4bdbd3f6d5eca147dbecbb7c7f03770d657c282b8775c04d4e81bf85",
+      "bytes": 64251
     }
   ],
   "dependency_sources": {
@@ -4790,7 +4871,7 @@
         "tools/validation/webgpu_validation.py": "f50f6a81646903911bcacfd2ab286585f9f5afc43e1d1ce6eb165d50df5f365e",
         "uv.lock": "86c0a11f412b58399cefe14cdbad47fa5aab6d01c35aed3a772bfc84c62951b3"
       },
-      "captured_at": "2026-12-13T05:56:28.250638Z",
+      "captured_at": "2026-12-13T06:07:41.715130Z",
       "changed_during_run": false
     }
   }

@@ -190,7 +190,7 @@ index 6cf1855c..71ff1150 100644
 +        / (base + stage_transfer + max(compute, transfer)),
 +    )
 diff --git a/src/akas/cache/README.md b/src/akas/cache/README.md
-index f11d705f..ab8d8a90 100644
+index f11d705f..e16e6825 100644
 --- a/src/akas/cache/README.md
 +++ b/src/akas/cache/README.md
 @@ -46,6 +46,22 @@ full/sliding KV, quantization scales and SealKV metadata, convolution or
@@ -226,6 +226,80 @@ index f11d705f..ab8d8a90 100644
  
  ## Benchmark
  
+@@ -72,10 +89,66 @@ SSD-restored requests, including the multi-turn continuation. Cold runs perform
+ an untimed setup request first; their rates remain specific to the configured
+ request shape and are not canonical peak-throughput claims.
+ 
+-For RAM/SSD partial-prefix hits, AKAS restores the small recurrent/linear state
+-first and streams KV by transformer layer. A bounded prefetch window (five
+-layers by default) overlaps pinned-memory HtoD copies with earlier-layer
+-compute, while CUDA graph segments are captured before replay. Small state is
+-also kept in a byte-bounded GPU pool; the backend retains a fallback copy.
+-Streaming defaults to SSD-tier hits with at least 256 suffix tokens; RAM hits,
+-short suffixes, and compressed KV below 32 MiB use the faster full restore.
++## Batched layer restore
++
++Admission restores small recurrent/linear state first, from the GPU pool
++when available. For a partial-prefix hit the executor decides between bulk
++and pipelined KV upload **after** grouping requests into actual forwards.
++Only the first forward can hide the initial restore. Full hits, GPU-resident
++slots and suffixes shorter than `streaming_min_suffix` (256) bypass this path.
++Both RAM and SSD are eligible. `streaming_min_kv_bytes` (32 MiB) counts the
++aggregate compact KV payload of the pending slots in that forward.
++
++For an SSD hit too large for RAM promotion, read-only file views keep the
++checkpoint alive across atomic replacement or eviction. Admission touches
++the manifest, tokens and any required small state. A host worker copies
++successive layer groups from the views into two reusable pinned buffers per
++slot. SSD read-ahead and page residency are controlled by the OS. Hits that
++fit the configured RAM promotion budget are read eagerly, so their subsequent
++upload is modeled as RAM. The owner thread issues async DMA and inserts a
++CUDA event wait before the first use of each group. A pinned buffer is not
++recycled until its previous DMA has finished. With ten equal KV layers and
++two layers per group, staging needs 40% of the compact KV bytes; per-slot
++allocations retain their high-water mark until cache teardown.
++
++`StreamingCost.estimate(groups, sequences, ssd_bandwidth=...)` returns both
++predictions in seconds. Each group supplies `(total_bytes, file_backed_bytes)`
++and each executing row supplies `(prior_tokens, query_tokens)`. Let `G` be
++the number of groups, `b_i` the group's bytes, and `r_i` its file-backed
++bytes divided by estimated SSD bandwidth. Starting with zero ready times:
++
++```
++C      = sum(q/R + a*q*(p + (q+1)/2) for p,q in sequences)
++bulk   = C + ranges*bulk_range_seconds + sum(r_i + b_i/B_bulk)
++host_i = max(host_(i-1), dma_(i-2)) + r_i + b_i/B_stage
++dma_i  = max(dma_(i-1), host_i) + b_i/B_DMA
++done_i = max(done_(i-1), dma_i) + C/G
++stream = setup + G*group_overhead + done_last
++```
++
++Stream only if there are multiple groups and `bulk - stream > margin`.
++These are steady-state estimates: common admission costs cancel, compute is
++assumed evenly distributed, and cold graph capture, allocation and OS cache
++effects can change the result. Configure rates in bytes/s and seconds via
++`CacheConfig(streaming_cost=StreamingCost(...), ssd_bandwidth=...)`.
++`layer_streaming=False` forces bulk; `streaming_cost=None` bypasses the
++cost gate but keeps the eligibility thresholds. `executor.last_restore`
++reports the latest planned forward's decision and estimated times.
++
++The L40S calibration run `20261213055628250638-3793debe` observed
++approximately 11 ms of fixed bulk-vs-stream overhead per compact slot
++(640 pageable scatter ranges) and 0.104 seconds/GB of incremental
++difference in the compute-limited RAM regime. The effective bulk model
++uses 17 µs per range and 7.25 GB/s, allowing for the first of five groups
++to stage and upload before compute. These are fitted costs, not hardware
++specifications. The holdout workload sets SSD bandwidth to 240 MB/s from
++the observed bulk SSD-minus-RAM slope on this filesystem. The generic
++configuration still uses the deployment's `ssd_bandwidth` setting.
++
++Use `akas cache-bench --workload src/akas/benchmarking/workloads/cache-layer-streaming-v2.json`
++with the usual definition, checkpoint, bundle, SSD path and Tensor source.
++The diagnostic compares bulk, streaming and automatic decisions for distinct
++prefixes, rotating order and recording all samples after warmup. It times
++admission through the continuation prediction, excluding checkpoint creation
++and the subsequent verification decode. SSD files get a cache-drop advisory,
++not a guarantee of uncached physical I/O. These are not client burst timings.
 diff --git a/src/akas/cache/__init__.py b/src/akas/cache/__init__.py
 index 6a46459b..d4174e1f 100644
 --- a/src/akas/cache/__init__.py
@@ -525,10 +599,10 @@ index 76a78785..89de0363 100644
 +    checkpoint.transfer_layout(layout)
 +    return checkpoint
 diff --git a/src/akas/cache/cost.py b/src/akas/cache/cost.py
-index 62f1ed1b..654d9955 100644
+index 62f1ed1b..140d03d0 100644
 --- a/src/akas/cache/cost.py
 +++ b/src/akas/cache/cost.py
-@@ -5,6 +5,76 @@ The latency model follows arXiv:2610.21500v1, Eq. (1):
+@@ -5,6 +5,81 @@ The latency model follows arXiv:2610.21500v1, Eq. (1):
  """
  
  from dataclasses import dataclass, field
@@ -539,7 +613,10 @@ index 62f1ed1b..654d9955 100644
 +class StreamingCost:
 +    """Steady-state batch restore model. Times in seconds, bandwidth in bytes/s."""
 +
-+    bulk_bandwidth: float = 12e9
++    # Effective pageable scatter calibration, including per-range dispatch.
++    # See cache/README.md for the L40S measurement and deployment overrides.
++    bulk_bandwidth: float = 7.25e9
++    bulk_range_seconds: float = 17e-6
 +    staging_bandwidth: float = 8e9
 +    dma_bandwidth: float = 22e9
 +    prefill_tokens_per_second: float = 27000
@@ -561,17 +638,19 @@ index 62f1ed1b..654d9955 100644
 +        ):
 +            raise ValueError("invalid layer streaming calibration")
 +
-+    def estimate(self, groups, sequences, *, ssd_bandwidth):
++    def estimate(self, groups, sequences, *, ssd_bandwidth, ranges=0):
 +        """Compare serial upload with two pinned buffers and one copy stream.
 +
 +        groups: ordered (all KV bytes, file-backed subset) per layer group.
 +        sequences: (cached tokens, live queries) per actual forward row.
++        ranges: number of synchronous upload calls on the bulk path.
 +        """
 +        if (
 +            not groups
 +            or not sequences
 +            or not isfinite(ssd_bandwidth)
 +            or ssd_bandwidth <= 0
++            or ranges < 0
 +        ):
 +            raise ValueError("invalid layer streaming geometry")
 +        compute = 0.0
@@ -582,7 +661,7 @@ index 62f1ed1b..654d9955 100644
 +            compute += (
 +                queries * (prefix + (queries + 1) / 2) * self.attention_seconds_per_pair
 +            )
-+        bulk = compute
++        bulk = compute + ranges * self.bulk_range_seconds
 +        staged = dma = executed = 0.0
 +        reusable = [0.0, 0.0]
 +        for i, (size, disk) in enumerate(groups):
@@ -605,7 +684,7 @@ index 62f1ed1b..654d9955 100644
  
  
  @dataclass(frozen=True)
-@@ -87,4 +157,4 @@ class CostModel:
+@@ -87,4 +162,4 @@ class CostModel:
              * max(0, int(tokens))
              * self.kv_bytes_per_token
              / cost.bandwidth_bytes_per_second
@@ -917,7 +996,7 @@ index d80d012a..f9f2e018 100644
 \ No newline at end of file
 +        self.closed = True
 diff --git a/src/akas/cache/transfer.py b/src/akas/cache/transfer.py
-index 1bacda92..0ad1c080 100644
+index 1bacda92..628d2aff 100644
 --- a/src/akas/cache/transfer.py
 +++ b/src/akas/cache/transfer.py
 @@ -1,6 +1,7 @@
@@ -1310,7 +1389,7 @@ index 1bacda92..0ad1c080 100644
          uses = {}
          for index, call in enumerate(forward.definition.calls):
              for name in (*call.arguments, *call.bindings.values()):
-@@ -345,75 +453,112 @@ class LayerRestorePlan:
+@@ -345,75 +453,124 @@ class LayerRestorePlan:
                      uses[owner] = index
          return uses
  
@@ -1382,16 +1461,17 @@ index 1bacda92..0ad1c080 100644
 +                )
 +            )
 +        total = sum(x for x, _ in costs)
-+        use = bool(groups)
++        ranges = sum(len(_regions(b)) for items in groups for _, b, _ in items)
++        use = bool(groups) and self.device.info.get("provider") == "cuda"
 +        prediction = {}
 +        if config is not None and groups:
-+            use = (
++            use = use and (
 +                total >= config.streaming_min_kv_bytes
 +                and max(q for _, q in self.rows) >= config.streaming_min_suffix
 +            )
 +            if config.streaming_cost is not None:
 +                prediction = config.streaming_cost.estimate(
-+                    costs, self.rows, ssd_bandwidth=config.ssd_bandwidth
++                    costs, self.rows, ssd_bandwidth=config.ssd_bandwidth, ranges=ranges
 +                )
 +                use = use and prediction["worth_streaming"]
 +        self.executor.last_restore = dict(
@@ -1399,6 +1479,7 @@ index 1bacda92..0ad1c080 100644
 +            streamed=use,
 +            groups=len(groups),
 +            kv_bytes=total,
++            upload_ranges=ranges,
 +            batch=len(self.rows),
 +            pinned_bytes=sum(sizes.values()) if use else 0,
 +        )
@@ -1408,6 +1489,21 @@ index 1bacda92..0ad1c080 100644
 +        boundaries = self._groups(forward)
 +        groups = list(boundaries.values())
 +        sizes = self._select(groups)
++        if sizes:
++            try:
++                staging = {
++                    s: p.allocate(s, sizes[s]) if p.allocate else p.staging
++                    for s, p in self.pending.items()
++                }
++                self.context = AsyncTransferContext(self.executor, staging, sizes)
++                self.context.reserve()
++            except (MemoryError, RuntimeError, OSError):
++                # No copies or forward launches have started. Restore directly
++                # if page-lock limits prevent reserving both buffers.
++                self.executor.last_restore.update(
++                    streamed=False, pinned_bytes=0, fallback="staging unavailable"
++                )
++                sizes = None
 +        if not sizes:
 +            for slot, pending in self.pending.items():
 +                names = [
@@ -1428,24 +1524,14 @@ index 1bacda92..0ad1c080 100644
 -        following = {
 -            point: points[index + 1]
 -            for index, point in enumerate(points[:-1])
-+        staging = {
-+            s: p.allocate(s, sizes[s]) if p.allocate else p.staging
-+            for s, p in self.pending.items()
-         }
-+        self.context = context = AsyncTransferContext(self.executor, staging, sizes)
-+        context.reserve()
-+        indices = {point: i for i, point in enumerate(boundaries)}
-+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="akas-kv") as pool:
-+            ready = {}
- 
+-        }
+-
 -        def before(index):
 -            for layer in boundaries.get(index, ()):
 -                self._wait(layer)
 -            if index in following:
 -                self._issue_many(boundaries[following[index]])
-+            def prepare(i=0):
-+                ready[i] = context.prepare(i, groups[i], pool)
- 
+-
 -        forward.submit_scheduled(
 -            {point: before for point in points},
 -            prepare=lambda: self._issue_many(boundaries[points[0]]),
@@ -1453,6 +1539,17 @@ index 1bacda92..0ad1c080 100644
 -        for layer in self.layers:
 -            self._issue(layer)
 -        self._finish()
++        context = self.context
++        indices = {point: i for i, point in enumerate(boundaries)}
++        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="akas-kv") as pool:
++            ready = {}
++
++            def prepare(i=0):
++                ready[i] = context.prepare(i, groups[i], pool)
+ 
+-    def _issue_many(self, layers):
+-        for layer in layers:
+-            self._issue(layer)
 +            def before(point):
 +                i = indices[point]
 +                context.issue(i, ready.pop(i))
@@ -1460,12 +1557,9 @@ index 1bacda92..0ad1c080 100644
 +                if i + 1 < len(groups):
 +                    prepare(i + 1)
  
--    def _issue_many(self, layers):
--        for layer in layers:
--            self._issue(layer)
-+            forward.submit_scheduled(dict.fromkeys(boundaries, before), prepare=prepare)
- 
 -    def _finish(self):
++            forward.submit_scheduled(dict.fromkeys(boundaries, before), prepare=prepare)
++
 +    def close(self):
          if self.context is not None:
              self.context.close()
@@ -1476,7 +1570,7 @@ index 1bacda92..0ad1c080 100644
 -        self._finish()
 \ No newline at end of file
 diff --git a/src/akas/cli.py b/src/akas/cli.py
-index a880b194..e2125fd7 100644
+index a880b194..617eb5ff 100644
 --- a/src/akas/cli.py
 +++ b/src/akas/cli.py
 @@ -141,6 +141,8 @@ def main():
@@ -1488,7 +1582,7 @@ index a880b194..e2125fd7 100644
      scale.add_argument("--kv-dtype", default="")
      scale.add_argument("--ssd-path", type=Path)
      scale.add_argument("--history", type=Path, default=Path("benchmarks"))
-@@ -471,21 +473,85 @@ def _benchmark(args):
+@@ -471,21 +473,88 @@ def _benchmark(args):
              recorder.update(report, final=True, status=outcome)
  
  
@@ -1550,7 +1644,7 @@ index a880b194..e2125fd7 100644
              / "benchmarking/workloads/multi-turn-cache-v1.json"
          )
      )
-+    if workload["id"] == "cache-layer-streaming-v2":
++    if workload.get("protocol", workload.get("id")) == "cache-layer-streaming-v2":
 +        import tensor
 +        from akas.benchmarking.layer_restore import compare
 +
@@ -1560,10 +1654,13 @@ index a880b194..e2125fd7 100644
 +            with args.definition(
 +                args.checkpoint, args.bundle, device, **args.config
 +            ) as model:
++                kv_dtype = model.program.get("model_options", {}).get("kv_dtype")
 +                config, results = compare(model, workload, ssd_root=args.ssd_path)
 +        return dict(
 +            runtime="akas",
-+            protocol=workload["id"],
++            protocol="cache-layer-streaming-v2",
++            definition=args.definition.__module__ + ":" + args.definition.__name__,
++            kv_dtype=kv_dtype,
 +            workload=workload,
 +            timing=workload["timing"],
 +            defaults=config,
@@ -1576,7 +1673,7 @@ index a880b194..e2125fd7 100644
      lengths = args.prompt_tokens or workload["prompt_tokens"]
      output_tokens = args.max_tokens or workload["output_tokens"]
      if any(type(n) is not int or n < 1 for n in lengths) or output_tokens < 1:
-@@ -561,6 +627,7 @@ def _cache_benchmark(args):
+@@ -561,6 +630,7 @@ def _cache_benchmark(args):
      metadata = dict(
          runtime="akas",
          protocol="cache-tier-v1",
@@ -1584,7 +1681,7 @@ index a880b194..e2125fd7 100644
          definition=args.definition.__module__ + ":" + args.definition.__name__,
          checkpoint=str(args.checkpoint.resolve()),
          checkpoint_sha256=checkpoint_digest(args.checkpoint),
-@@ -573,38 +640,22 @@ def _cache_benchmark(args):
+@@ -573,38 +643,22 @@ def _cache_benchmark(args):
          revision=revision(),
          timing=workload["timing"],
      )
@@ -1632,7 +1729,7 @@ index a880b194..e2125fd7 100644
      with tensor.Device(
          args.device,
          provider=args.provider,
-@@ -616,12 +667,15 @@ def _cache_scaling(args):
+@@ -616,12 +670,15 @@ def _cache_scaling(args):
              results = sweep(
                  model,
                  lengths,
@@ -1648,7 +1745,7 @@ index a880b194..e2125fd7 100644
          definition=args.definition.__module__ + ":" + args.definition.__name__,
          checkpoint=str(args.checkpoint.resolve()),
          checkpoint_sha256=checkpoint_digest(args.checkpoint),
-@@ -633,19 +687,7 @@ def _cache_scaling(args):
+@@ -633,19 +690,7 @@ def _cache_scaling(args):
          timing="untimed prefill geometry warmup, then cold prefill and full-prefix restore latency; the longest case is prefill-only when it fills the compiled context",
          revision=revision(),
      )
@@ -2486,7 +2583,7 @@ index 6580e675..3e0a5e01 100644
          )
          gaps = coverage_gaps(report)
 diff --git a/src/akas/execution/executor.py b/src/akas/execution/executor.py
-index 1a9562dd..6f71a7e7 100644
+index 1a9562dd..3373bd52 100644
 --- a/src/akas/execution/executor.py
 +++ b/src/akas/execution/executor.py
 @@ -129,6 +129,8 @@ class Executor(DeviceOwner):
@@ -2528,7 +2625,15 @@ index 1a9562dd..6f71a7e7 100644
          chunks = {
              row["chunk"] for row in records if row["phase"] in ("decode", "prefill")
          }
-@@ -363,7 +376,9 @@ class Executor(DeviceOwner):
+@@ -303,6 +316,7 @@ class Executor(DeviceOwner):
+         return self.batches.select(count, chunk, phase="verify" if verify else None)
+ 
+     def prefill_batch(self, requests, sequences, chunk, *, on_chunk=None):
++        self.last_restore = None
+         streams = {}
+         for request in requests:
+             pending = getattr(request, "cache_stream", None)
+@@ -363,7 +377,9 @@ class Executor(DeviceOwner):
                  )
              )
              if on_chunk is not None:
@@ -2539,7 +2644,7 @@ index 1a9562dd..6f71a7e7 100644
          return result
  
      def prefill(
-@@ -403,6 +418,9 @@ class Executor(DeviceOwner):
+@@ -403,6 +419,9 @@ class Executor(DeviceOwner):
              if row["phase"] in ("decode", "prefill") and row["chunk"] <= budget
          }
          qualified = qualified or {budget}
@@ -2549,7 +2654,7 @@ index 1a9562dd..6f71a7e7 100644
          predicted = [None] * len(slots)
          self.last_prefill_chunk, self.last_prefill_frame = None, None
          streams = {} if streams is None else streams
-@@ -449,12 +467,22 @@ class Executor(DeviceOwner):
+@@ -449,12 +468,22 @@ class Executor(DeviceOwner):
                          )
                      if check is not None:
                          check()
@@ -2576,7 +2681,7 @@ index 1a9562dd..6f71a7e7 100644
                      check=check,
                      on_chunk=on_chunk,
                      streams=streams,
-@@ -464,7 +492,7 @@ class Executor(DeviceOwner):
+@@ -464,7 +493,7 @@ class Executor(DeviceOwner):
                  )
                  for index, token in zip(final, result):
                      predicted[index] = token
@@ -2585,7 +2690,7 @@ index 1a9562dd..6f71a7e7 100644
                  self.last_prefill_frame = getattr(self, "last_frame", None)
              begin += chunk
          if check is not None:
-@@ -564,7 +592,7 @@ class Executor(DeviceOwner):
+@@ -564,7 +593,7 @@ class Executor(DeviceOwner):
      def _execute_streaming(self, frame, slots, sequences, streams):
          from akas.cache.transfer import LayerRestorePlan
  
@@ -2594,7 +2699,7 @@ index 1a9562dd..6f71a7e7 100644
          try:
              return frame.run(
                  slots,
-@@ -578,7 +606,7 @@ class Executor(DeviceOwner):
+@@ -578,7 +607,7 @@ class Executor(DeviceOwner):
      def _run_streaming_forward(self, frame, streams):
          from akas.cache.transfer import LayerRestorePlan
  
@@ -3724,10 +3829,10 @@ index 1ae2ceb3..710c3e38 100644
  
  def test_fixed_image_workload_has_independent_deterministic_checks():
 diff --git a/tests/test_prefix_cache.py b/tests/test_prefix_cache.py
-index 493888d9..bc0bd0bc 100644
+index 493888d9..88b0c772 100644
 --- a/tests/test_prefix_cache.py
 +++ b/tests/test_prefix_cache.py
-@@ -169,6 +169,42 @@ def test_fetch_model_matches_remote_cache_paper_equations():
+@@ -169,6 +169,44 @@ def test_fetch_model_matches_remote_cache_paper_equations():
      assert model.queue_utilization("slow", 16_000, 1.21) > 0.5
  
  
@@ -3736,15 +3841,17 @@ index 493888d9..bc0bd0bc 100644
 +
 +    model = StreamingCost()
 +
-+    def decide(batch, suffix, disk=False):
++    def decide(batch, suffix, disk=False, ranges=0):
 +        size = batch * 12_000_000
 +        return model.estimate(
 +            [(size, size if disk else 0)] * 5,
 +            [(8192, suffix)] * batch,
 +            ssd_bandwidth=2e9,
++            ranges=ranges,
 +        )
 +
 +    assert not decide(1, 2048)["worth_streaming"]
++    assert decide(1, 2048, ranges=640)["worth_streaming"]
 +    assert decide(4, 2048)["worth_streaming"]
 +    assert not decide(4, 1)["worth_streaming"]
 +    assert decide(1, 2048, disk=True)["worth_streaming"]
@@ -3770,7 +3877,7 @@ index 493888d9..bc0bd0bc 100644
  def test_checkpoint_bytes_round_trip_through_ram_and_ssd(tmp_path):
      model = FakeExecutor()
      layout = StateLayout.from_executor(model)
-@@ -203,6 +239,10 @@ def test_checkpoint_bytes_round_trip_through_ram_and_ssd(tmp_path):
+@@ -203,6 +241,10 @@ def test_checkpoint_bytes_round_trip_through_ram_and_ssd(tmp_path):
      assert restored.payload == checkpoint.payload
      assert restored.auxiliary == checkpoint.auxiliary
      assert [entry.key for entry in ssd.scan()] == [key]
@@ -3781,7 +3888,7 @@ index 493888d9..bc0bd0bc 100644
      ram.close()
      ssd.close()
  
-@@ -242,6 +282,76 @@ def test_export_restore_preserves_quantized_and_recurrent_bytes_in_another_slot(
+@@ -242,6 +284,76 @@ def test_export_restore_preserves_quantized_and_recurrent_bytes_in_another_slot(
      assert payload["payload"] == bytes([10, 20, 30, 40, 50, 60])
  
  
@@ -3858,7 +3965,7 @@ index 493888d9..bc0bd0bc 100644
  def test_small_linear_state_is_separated_from_streamed_kv():
      from akas.cache import StateBlock
  
-@@ -363,6 +473,14 @@ def test_record_accepts_tier_annotated_metrics(tmp_path):
+@@ -363,6 +475,14 @@ def test_record_accepts_tier_annotated_metrics(tmp_path):
      )
      recorder = record(tmp_path, {"protocol": "cache-tier-v1"}, {"gpu": metrics})
      assert recorder.record["status"] == "passed"
