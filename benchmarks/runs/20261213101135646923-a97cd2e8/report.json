@@ -1,0 +1,265 @@
+{
+  "metadata": {
+    "protocol": "operation-search",
+    "purpose": "diagnostic",
+    "runtime": "akas",
+    "provider": "cuda",
+    "target": "sm_89",
+    "max_context": 40960,
+    "max_requests": 32,
+    "device": {
+      "name": "NVIDIA L40S"
+    },
+    "checkpoint_sha256": "dff2336439834c4ce4e2c6f0f7b6cd829987f7e9d57ec8074354e0b2cacb2830",
+    "geometries": [
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        4,
+        1
+      ],
+      [
+        8,
+        1
+      ],
+      [
+        16,
+        1
+      ],
+      [
+        32,
+        1
+      ],
+      [
+        1,
+        256
+      ],
+      [
+        1,
+        256,
+        "prefill_start"
+      ],
+      [
+        1,
+        512
+      ],
+      [
+        1,
+        512,
+        "prefill_start"
+      ],
+      [
+        1,
+        1024
+      ],
+      [
+        1,
+        1024,
+        "prefill_start"
+      ],
+      [
+        1,
+        2048
+      ],
+      [
+        1,
+        2048,
+        "prefill_start"
+      ],
+      [
+        4,
+        2048
+      ],
+      [
+        4,
+        2048,
+        "prefill_start"
+      ],
+      [
+        8,
+        1024
+      ],
+      [
+        8,
+        1024,
+        "prefill_start"
+      ],
+      [
+        16,
+        512
+      ],
+      [
+        16,
+        512,
+        "prefill_start"
+      ],
+      [
+        32,
+        256
+      ],
+      [
+        32,
+        256,
+        "prefill_start"
+      ],
+      [
+        1,
+        8192
+      ],
+      [
+        1,
+        8192,
+        "prefill_start"
+      ]
+    ],
+    "policy": {
+      "moe": {
+        "block_m": 32,
+        "fused_swiglu": true,
+        "max_block_m": 128,
+        "fused_quantize_minimum_rows": 9,
+        "intermediate_dtype": "bfloat16",
+        "activation_dtype": "bfloat16",
+        "packed": true,
+        "packed_minimum_rows": 2048
+      },
+      "linear": {
+        "stage_inputs": true,
+        "floating_matmul": true,
+        "partitions": 1,
+        "minimum_split_groups": null,
+        "minimum_rows": 9,
+        "columns": 128,
+        "block_m": 32,
+        "threads": 256,
+        "stages": 2,
+        "packed_copy": true
+      },
+      "normalization": {
+        "fused_residual": true,
+        "fused_staging": true
+      },
+      "convolution": {
+        "fused_staging": true
+      },
+      "attention": {
+        "decode_precision": "float16",
+        "minimum_split_groups": 256,
+        "decoded_kv": true
+      }
+    },
+    "model_options": {
+      "kv_dtype": "sealkv",
+      "optimized": true
+    },
+    "search_settings": {
+      "budget": 8,
+      "width": 4,
+      "warmup": 1,
+      "samples": 3,
+      "repeats": 2,
+      "cache_working_set_bytes": 134217728,
+      "cover_implementations": true,
+      "reuse": true,
+      "only": [
+        "attention_partial",
+        "attention_merge",
+        "attention",
+        "sealkv_stage"
+      ],
+      "efficiency": [],
+      "matmul_relative": null,
+      "upstream_relative": {}
+    },
+    "prior_run": "20261213034610001272-e87049fa",
+    "comparator_run_id": null,
+    "reuse_from": "build/lfm25-sealkv-replay32",
+    "prior_program": "8b367174176fa1442a1eaa7b06961d7de1d872f51fae8afccd55093c4c525562",
+    "origins": [
+      {
+        "phase": "prefill",
+        "run_id": "20261211052424772481-466c0bdb",
+        "entries": 16
+      },
+      {
+        "phase": "prefill",
+        "run_id": "20261211222707860152-c1001d42",
+        "entries": 51
+      },
+      {
+        "phase": "prefill",
+        "run_id": "20261211224622937917-87725ba6",
+        "entries": 12
+      },
+      {
+        "phase": "prefill",
+        "run_id": "20261211054537399270-15163453",
+        "entries": 2
+      },
+      {
+        "phase": "prefill",
+        "run_id": "20261210232133722341-b7e5e16b",
+        "entries": 5
+      },
+      {
+        "phase": "prefill",
+        "run_id": "20261210205928868294-8152f964",
+        "entries": 1
+      },
+      {
+        "phase": "decode",
+        "run_id": "20261211052424772481-466c0bdb",
+        "entries": 13
+      },
+      {
+        "phase": "decode",
+        "run_id": "20261210232133722341-b7e5e16b",
+        "entries": 5
+      },
+      {
+        "phase": "decode",
+        "run_id": "20261211001741340230-2d0e209c",
+        "entries": 8
+      },
+      {
+        "phase": "decode",
+        "run_id": "20261211222707860152-c1001d42",
+        "entries": 31
+      },
+      {
+        "phase": "decode",
+        "run_id": "20261211034628573641-5827ff1f",
+        "entries": 14
+      },
+      {
+        "phase": "decode",
+        "run_id": "20261210230831416283-4b74ee8e",
+        "entries": 7
+      },
+      {
+        "phase": "decode",
+        "run_id": "20261210205928868294-8152f964",
+        "entries": 3
+      },
+      {
+        "phase": "prefill",
+        "run_id": "20261211001741340230-2d0e209c",
+        "entries": 5
+      },
+      {
+        "phase": "prefill",
+        "run_id": "20261210230831416283-4b74ee8e",
+        "entries": 1
+      }
+    ],
+    "seed": "86417b7dec95345c205105f6c4c014f507a7f62fa930aa649580285559a90ad4",
+    "program_sha256": "7bc741037b7844cdb5f59a3f0a38dc6146c8f66808200f5e8c5a19da100c062e"
+  },
+  "results": []
+}
