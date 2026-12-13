@@ -1,0 +1,104 @@
+{
+  "metadata": {
+    "runtime": "akas",
+    "protocol": "operation-search",
+    "provider": "cuda",
+    "target": "sm_89",
+    "checkpoint_sha256": "dff2336439834c4ce4e2c6f0f7b6cd829987f7e9d57ec8074354e0b2cacb2830",
+    "comparator_run_id": null,
+    "results": {
+      "attention": {
+        "library": "aten._scaled_dot_product_flash_attention",
+        "reference": 0.010763605435689291,
+        "akas": 0.01065233039855957,
+        "met": true,
+        "deadline_seconds": 0.011959561595210322,
+        "relative": 1.0104460745176256
+      },
+      "projection_partial": {
+        "library": "DeepSeek-V3.fp8_gemm",
+        "reference": 0.00046214399735132846,
+        "akas": 0.0003791679938634237,
+        "met": true,
+        "deadline_seconds": 0.000513493330390365,
+        "relative": 1.2188370454015502
+      },
+      "linear": {
+        "library": "torch.mm",
+        "reference": 9.386666864156724e-05,
+        "akas": 0.00011438933511575064,
+        "met": false,
+        "deadline_seconds": 0.00010429629849063026,
+        "relative": 0.8205893368169638
+      },
+      "rms": {
+        "library": "torch.rms_norm",
+        "reference": 4.4373333454132074e-05,
+        "akas": 3.103999979794026e-05,
+        "met": true,
+        "deadline_seconds": 4.9303703837924526e-05,
+        "relative": 1.429553277802424
+      },
+      "add_rms": {
+        "library": "torch.add+rms_norm",
+        "reference": 9.142400075991948e-05,
+        "akas": 6.144000093142193e-05,
+        "met": true,
+        "deadline_seconds": 0.0001015822230665772,
+        "relative": 1.488020823143624
+      },
+      "swiglu": {
+        "library": "torch.nn.functional.silu+mul",
+        "reference": 0.0006958826780319214,
+        "akas": 0.0003617706596851349,
+        "met": true,
+        "deadline_seconds": 0.0007732029755910237,
+        "relative": 1.9235464773112863
+      },
+      "matmul": {
+        "library": "torch.mm",
+        "reference": 4.573866724967956e-05,
+        "akas": 5.0858666499455764e-05,
+        "met": false,
+        "deadline_seconds": 5.0820741388532846e-05,
+        "relative": 0.8993288734805701
+      },
+      "dense": {
+        "library": "aten._scaled_dot_product_flash_attention",
+        "reference": 0.00021737599869569145,
+        "akas": 0.00024881066878636675,
+        "met": false,
+        "deadline_seconds": 0.00024152888743965716,
+        "relative": 0.8736602805498438
+      },
+      "bf16_linear": {
+        "library": "torch.mm",
+        "reference": 9.178666770458222e-05,
+        "akas": 0.00031945600112279253,
+        "met": false,
+        "deadline_seconds": 0.00010198518633842469,
+        "relative": 0.28732178259910435
+      }
+    },
+    "errors": {},
+    "device": {
+      "ordinal": 0,
+      "name": "NVIDIA L40S",
+      "arch": "sm_89",
+      "provider": "cuda"
+    },
+    "origins": [
+      {
+        "phase": "prefill",
+        "run_id": "20261211222707860152-c1001d42",
+        "entries": 5
+      },
+      {
+        "phase": "prefill",
+        "run_id": "20261211052424772481-466c0bdb",
+        "entries": 1
+      }
+    ]
+  },
+  "results": []
+}

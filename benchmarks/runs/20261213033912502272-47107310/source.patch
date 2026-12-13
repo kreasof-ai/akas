@@ -1,0 +1,781 @@
+diff --git a/src/akas/compilation/compile.py b/src/akas/compilation/compile.py
+index edcf78b3..f48ecce7 100644
+--- a/src/akas/compilation/compile.py
++++ b/src/akas/compilation/compile.py
+@@ -44,6 +44,9 @@ def build(
+                 latency_history=latency_history,
+             )
+             graph = Graph.from_metadata(manifest["forward"])
++            retained = {
++                k.key: k for k in bundle.kernels if k.key in report.get("excluded", ())
++            }
+             mappings = {
+                 item.key: item.mapping
+                 for item in bundle.kernels
+@@ -74,6 +77,8 @@ def build(
+                     else item
+                     for item in bundle.kernels
+                 ]
++            if retained:
++                bundle.kernels = [retained.get(k.key, k) for k in bundle.kernels]
+             manifest["tuning"] = report
+         else:
+             manifest["tuning"] = {"status": "explicitly disabled"}
+diff --git a/src/akas/compilation/tuning.py b/src/akas/compilation/tuning.py
+index 6580e675..09755e74 100644
+--- a/src/akas/compilation/tuning.py
++++ b/src/akas/compilation/tuning.py
+@@ -74,6 +74,7 @@ def tune(
+     on_skip=None,
+     latency_history=None,
+     device=None,
++    reuse=True,
+ ):
+     """Minimize the worst slowdown versus the default on representative workloads.
+ 
+@@ -159,8 +160,11 @@ def tune(
+                 dict(family=family, **incumbent),
+                 *(seed for seed in seeds if seed["family"] != family),
+             ]
++    reused = False
+     if latency_history is not None:
+-        winner = latency_history.best(
++        from akas.optimization.latency import length_class
++
++        winner = latency_history.seed(
+             kind,
+             parameters,
+             provider=provider,
+@@ -168,14 +172,18 @@ def tune(
+             device=device,
+         )
+         if winner is not None:
+-            family = winner["schedule"].get("implementation")
++            family = winner.get("implementation")
+             if family in spaces:
+                 axes = spaces[family]
++                defaults = dict(by_family[family].defaults)
+                 candidate = {
+-                    axis: winner["schedule"].get(axis, values[0])
++                    axis: winner.get(axis, defaults.get(axis, values[0]))
+                     for axis, values in axes.items()
+                 }
+-                if all(candidate[axis] in axes[axis] for axis in axes):
++                if all(candidate[axis] in axes[axis] for axis in axes) and not set(
++                    winner
++                ).difference(axes, {"implementation"}):
++                    reused = reuse and length_class(kind) != "dependent"
+                     seeds = [
+                         dict(family=family, **candidate),
+                         *(seed for seed in seeds if seed["family"] != family),
+@@ -252,6 +260,11 @@ def tune(
+     resumed = bool(events)
+     trials = 0
+     while trials < budget:
++        # A transferred schedule is only a hint. It must independently pass
++        # and preserve every baseline on this geometry. Otherwise explore the
++        # full beam. Coverage mode still visits all implementation families.
++        if reused and trials >= (len(variants) if cover_implementations else 1):
++            break
+         try:
+             config = search.next()
+         except StopIteration:
+@@ -305,6 +318,8 @@ def tune(
+                         sha256=checksum,
+                     ),
+                 )
++        if trials == 1 and (recorded_score is None or recorded_score > 1):
++            reused = False
+         if recorded_score is None:
+             continue
+         search.record(config, recorded_score)
+@@ -361,6 +376,8 @@ class SearchSettings:
+     repeats: int = 3
+     cache_working_set_bytes: int = 0
+     cover_implementations: bool = False
++    reuse: bool = True
++    only: tuple[str, ...] = ()
+ 
+     def __post_init__(self):
+         for name in ("budget", "width", "samples", "repeats"):
+@@ -375,11 +392,17 @@ class SearchSettings:
+             raise ValueError("search cache working-set bytes must be nonnegative")
+         if type(self.cover_implementations) is not bool:
+             raise ValueError("search cover_implementations must be boolean")
++        if (
++            type(self.reuse) is not bool
++            or not isinstance(self.only, tuple)
++            or not all(isinstance(k, str) and k for k in self.only)
++        ):
++            raise ValueError("expected boolean reuse and a tuple of operation names")
+ 
+ 
+ def coverage_gaps(tuning):
+     """Return eligible implementation identifiers with no measured outcome."""
+-    gaps = {}
++    gaps = {key: ["outside search scope"] for key in tuning.get("excluded", ())}
+     for operation in tuning.get("operations", ()):
+         eligible = set(operation.get("eligible_implementations", ()))
+         if "eligible_implementations" not in operation:
+@@ -430,6 +453,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+     from akas.graph import Graph
+     from akas.memory.transfer import write
+     from akas.ops.planning import validation
++    from akas.optimization.latency import length_class
+ 
+     settings = SearchSettings() if settings is None else settings
+     graph = Graph.from_metadata(bundle.manifest["forward"])
+@@ -463,7 +487,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+             metadata=dict(phase=phase),
+         )
+ 
+-    trace, entries = [], []
++    trace, entries, excluded = [], [], []
+     with ExitStack() as stack:
+         if device is None:
+             max_buffer_size = None
+@@ -513,6 +537,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+                     "akas.compilation.selection",
+                     "akas.compilation.state",
+                     "akas.compilation.validate",
++                    "akas.optimization.latency",
+                 )
+             ),
+             tensor_search_sources=source_hashes(
+@@ -551,6 +576,11 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+ 
+         for key, (kind, semantic) in graph.requirements().items():
+             original = next(item for item in bundle.kernels if item.key == key)
++            if settings.only and kind not in settings.only:
++                # The build retains the original declaration. Never export an
++                # unmeasured schedule as a qualified historical winner.
++                excluded.append(key)
++                continue
+             available_variants = [
+                 v.identifier
+                 for v in candidates(
+@@ -574,6 +604,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+                         "contract": graph.contract,
+                         "variants": available_variants,
+                         "kind": kind,
++                        "length_class": length_class(kind),
+                         "parameters": semantic,
+                         "mapping": original.mapping,
+                         "baseline": original.schedule,
+@@ -873,6 +904,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+                     ),
+                     latency_history=history,
+                     device=device.info.get("name"),
++                    reuse=settings.reuse,
+                 )
+             except ValueError as error:
+                 rejected = [row for row in measurements if row["status"] == "rejected"]
+@@ -904,6 +936,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+             trace_row = dict(
+                 key=key,
+                 kind=kind,
++                length_class=length_class(kind),
+                 parameters=semantic,
+                 selected=asdict(result),
+                 candidates=measurements,
+@@ -930,6 +963,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+             context=context,
+             profile=profile_data,
+             operations=trace,
++            excluded=excluded,
+             cache_hit=False,
+         )
+         gaps = coverage_gaps(report)
+diff --git a/src/akas/execution/executor.py b/src/akas/execution/executor.py
+index 1a9562dd..36b00be1 100644
+--- a/src/akas/execution/executor.py
++++ b/src/akas/execution/executor.py
+@@ -363,7 +363,9 @@ class Executor(DeviceOwner):
+                 )
+             )
+             if on_chunk is not None:
+-                on_chunk(slots[start:stop], sequences[start:stop], self.last_frame)
++                on_chunk(
++                    slots[start_row:stop], sequences[start_row:stop], self.last_frame
++                )
+         return result
+ 
+     def prefill(
+diff --git a/src/akas/ops/attention/definition.py b/src/akas/ops/attention/definition.py
+index 79578e9d..97e6dae9 100644
+--- a/src/akas/ops/attention/definition.py
++++ b/src/akas/ops/attention/definition.py
+@@ -263,6 +263,12 @@ def _pad_prefill(graph, call, workspaces):
+     return extent, pad, replace(call, parameters={**p, "staged_kv": True})
+ 
+ 
++def _cache_abi(p):
++    return not any(
++        p.get(mode) for mode in ("dense_prefill", "mixed_prefill", "staged_mixed")
++    )
++
++
+ def _can_stage_prefill(call):
+     """Limit full-cache materialization to compatible, amortized MMA chunks."""
+     p = call.parameters
+@@ -277,6 +283,8 @@ def _can_stage_prefill(call):
+     )
+     if not eligible:
+         return False
++    if p["kv_dtype"] == "sealkv":
++        return p.get("mixed_prefill", False) and p["chunk"] >= 512
+     from akas.quantization.kv import get
+ 
+     try:
+@@ -300,6 +308,56 @@ def _stage_prefill(graph, call, workspaces):
+         p["capacity"],
+         p["d"],
+     )
++    if p.get("mixed_prefill"):
++        # These are transient, row-local tiles, not a second persistent cache.
++        # The current chunk must bypass the just-written ring and sealed payload.
++        names = dict(call.bindings) or dict(
++            zip(
++                (
++                    "q",
++                    "keys",
++                    "values",
++                    "kc",
++                    "vc",
++                    "ks",
++                    "vs",
++                    "out",
++                    "positions",
++                    "enabled",
++                ),
++                call.arguments,
++                strict=True,
++            )
++        )
++        shape = (slots, heads, capacity, depth)
++        key = ("mixed", shape)
++        if key not in workspaces:
++            prefix = f"pipeline.attention.mixed.{len(workspaces)}."
++            workspaces[key] = tuple(
++                graph.buffer(prefix + role, shape, "float16").name
++                for role in ("keys", "values")
++            )
++        keys, values = workspaces[key]
++        params = {k: v for k, v in p.items() if k != "mixed_prefill"}
++        controls = (names["positions"], names["enabled"])
++        return (
++            Call(
++                "sealkv_stage",
++                params,
++                (names["keys"], names["kc"], names["ks"], *controls, keys),
++            ),
++            Call(
++                "sealkv_stage",
++                params,
++                (names["values"], names["vc"], names["vs"], *controls, values),
++            ),
++            Call(
++                "attention",
++                {**params, "staged_mixed": True},
++                (names["q"], keys, values, *controls, names["out"]),
++                label=call.label,
++            ),
++        )
+     names = (
+         dict(call.bindings)
+         if call.bindings
+@@ -732,6 +790,7 @@ OUTPUT_ARGUMENTS = {
+         "attention_adaptive_partial": (5,),
+         "attention_merge": (1,),
+         "attention_cache_extent": OutputABI((-1,), ("lengths",)),
++        "sealkv_stage": OutputABI((-1,), ("out",)),
+         "attention_cache_pad": OutputABI((0, 1), ("kc", "vc")),
+         "rotary_pair": (2, 3),
+         "rotary_cache_q8": (0, 1, 2, 3, 4),
+@@ -1078,6 +1137,7 @@ IMPLEMENTATIONS = (
+         "attention",
+         "akas.ops.attention.kernel",
+         "reference",
++        accepts=_cache_abi,
+         factory="attention",
+         name="attention.reference",
+     ),
+@@ -1127,7 +1187,7 @@ IMPLEMENTATIONS = (
+         "reference",
+         priority=30,
+         defaults=(("prefill_precision", "float16"),),
+-        accepts=lambda p: p.get("optimized", False) and p["d"] == 64,
++        accepts=lambda p: _cache_abi(p) and p.get("optimized", False) and p["d"] == 64,
+         factory="floating",
+         name="attention.cuda.floating",
+     ),
+diff --git a/src/akas/ops/attention/validation.py b/src/akas/ops/attention/validation.py
+index 2f4ea028..a3366662 100644
+--- a/src/akas/ops/attention/validation.py
++++ b/src/akas/ops/attention/validation.py
+@@ -1804,6 +1804,7 @@ def sealkv_seal_validation(kind, parameters, signature):
+ 
+ 
+ VALIDATIONS["seal"] = sealkv_seal_validation
++VALIDATIONS["sealkv_stage"] = sealkv_seal_validation
+ VALIDATIONS["attention_cache_extent"] = extent_validation
+ VALIDATIONS["attention_cache_pad"] = pad_validation
+ VALIDATIONS.update(
+diff --git a/src/akas/optimization/latency.py b/src/akas/optimization/latency.py
+index 69b6d6cb..101f1138 100644
+--- a/src/akas/optimization/latency.py
++++ b/src/akas/optimization/latency.py
+@@ -11,6 +11,66 @@ import time
+ 
+ SCHEMA = "akas.operation-latency.v1"
+ 
++# Opt in by operation, never by a parameter name alone. An unknown op may
++# address the entire prefix, even when its only explicit size is `r`.
++_INVARIANT = frozenset(
++    """
++    add add_rms rms embedding linear matmul fp8_linear split_linear
++    projection_partial swiglu quantize rht biased_router quantized_routes
++    expert_tile_map expert_pack expert_partial expert_swiglu fp8_expert_swiglu
++    routed_combine ffn mlp moe argmax masked_copy next_tokens
++    bf16_linear linear_add linear_bias_activation linear_half_input linear_w16a16
++    projection_merge q4_q8_ffn q4_q8_linear quantized_linear split_merge
++    embedding_f32 embedding_offset block_scaled_experts fp8_experts
++    expert_merge expert_pair_partial expert_routes expert_tiles moe_combine
++    moe_groups quantized_experts swiglu_experts routed_expert_sum router
++    biased_softmax_router capped_expert_activation capped_expert_activation_f32
++    capped_expert_activation_split gdn_prepare gdn_norm qwen4_gdn_norm
++    silu gelu geglu geglu_linear sigmoid gelu_bias gelu_tanh post_add_rms
++""".split()
++)
++_STATEFUL = frozenset(
++    """
++    conv conv_commit gdn_conv gdn_conv_tiled gdn_scan gdn_recurrent
++    gdn_chunk_factors gdn_chunk_recurrent gdn_chunk_recurrent_int8
++    gdn_mapped_recurrent gdn_mapped_recurrent_int8 chunk_gdn gdn ssm rnn
++    cache_write seal selective_scan qwen4_gdn_scan qwen4_gdn_scan_int8
++    residual_short_conv residual_short_conv_commit residual_short_conv_verify
++    dynamic_residual_short_conv dynamic_residual_short_conv_verify
++    causal_depthwise_state causal_depthwise_sequences conv_verify conv_commit_prefix
++""".split()
++)
++
++
++def length_class(operation):
++    """Dependence on prior context, not on the number of rows in a launch."""
++    if operation in _INVARIANT:
++        return "invariant"
++    if operation in _STATEFUL:
++        return "stateful"
++    return "dependent"
++
++
++def _family(operation, parameters):
++    category = length_class(operation)
++    if category == "dependent":
++        return None
++    # State passing, filter length, checkpoint mode, tile size, dtype, etc.
++    # remain semantic. Never transfer between token and chunk recurrence.
++    axes = {"r", "rows", "slots", "chunk", "capacity", "max_context"}
++    signature = {k: v for k, v in parameters.items() if k not in axes}
++    if category == "stateful":
++        signature["chunked"] = parameters.get("chunk", 1) > 1
++    return signature
++
++
++def _distance(source, target):
++    # Compare geometry, not raw latencies from different amounts of work.
++    return sum(
++        abs(math.log2(max(1, source.get(k, 1)) / max(1, target.get(k, 1))))
++        for k in ("r", "rows", "slots", "chunk")
++    )
++
+ 
+ def _canonical(value):
+     return json.loads(json.dumps(value, sort_keys=True, allow_nan=False))
+@@ -112,6 +172,33 @@ class OperationLatencyHistory:
+         entry = self._entries.get(key)
+         return None if entry is None else json.loads(json.dumps(entry))
+ 
++    def seed(self, operation, parameters, *, provider, target, device=None):
++        """Return a schedule hint; timing and compiled ABI never transfer."""
++        device = self.device if device is None else _device_name(device)
++        exact = self.best(
++            operation, parameters, provider=provider, target=target, device=device
++        )
++        if exact is not None:
++            return exact["schedule"]
++        family = _family(operation, _canonical(parameters))
++        if family is None:
++            return None
++        matches = (
++            e
++            for e in self._entries.values()
++            if e["operation"] == operation
++            and e["provider"] == provider
++            and e["target"] == target
++            and e["device"] == device
++            and _family(operation, e["parameters"]) == family
++        )
++        closest = min(
++            matches,
++            key=lambda e: (_distance(e["parameters"], parameters), e["key"]),
++            default=None,
++        )
++        return None if closest is None else _canonical(closest["schedule"])
++
+     def profile(self, requirements, *, provider, target, device=None):
+         """Export matching winners as a Tensor schedule profile."""
+         from tensor.compiler.search import ScheduleProfile
+diff --git a/src/akas/quantization/kv/sealkv/cuda.py b/src/akas/quantization/kv/sealkv/cuda.py
+index 655c7d9c..6c67b8f5 100644
+--- a/src/akas/quantization/kv/sealkv/cuda.py
++++ b/src/akas/quantization/kv/sealkv/cuda.py
+@@ -52,6 +52,14 @@ def attention_mixed(spec, schedule):
+     return _kernel.attention_mixed(spec, schedule)
+ 
+ 
++def stage(spec, schedule):
++    return _kernel.stage(spec, schedule)
++
++
++def attention_staged(spec, schedule):
++    return _kernel.attention_staged(spec, schedule)
++
++
+ def attention_partial(spec, schedule):
+     return _kernel.attention_partial(spec, schedule)
+ 
+diff --git a/src/akas/quantization/kv/sealkv/definition.py b/src/akas/quantization/kv/sealkv/definition.py
+index 5f29b857..b82a7d12 100644
+--- a/src/akas/quantization/kv/sealkv/definition.py
++++ b/src/akas/quantization/kv/sealkv/definition.py
+@@ -71,6 +71,12 @@ FORMAT = Format(
+ )
+ 
+ 
++def _cache_attention(p):
++    return p.get("kv_dtype") == NAME and not any(
++        p.get(mode) for mode in ("mixed_prefill", "dense_prefill", "staged_mixed")
++    )
++
++
+ IMPLEMENTATIONS = (
+     Implementation(
+         "rht",
+@@ -108,7 +114,7 @@ IMPLEMENTATIONS = (
+         "akas.quantization.kv.sealkv.cuda",
+         "reference",
+         priority=50,
+-        accepts=lambda p: p.get("kv_dtype") == NAME,
++        accepts=_cache_attention,
+         factory="attention",
+         name="akas.quantization.kv.sealkv.attention",
+     ),
+@@ -117,10 +123,31 @@ IMPLEMENTATIONS = (
+         "akas.quantization.kv.sealkv.cuda",
+         "reference",
+         priority=40,
+-        accepts=lambda p: p.get("kv_dtype") == NAME,
++        accepts=_cache_attention,
+         factory="attention_blocked",
+         name="akas.quantization.kv.sealkv.attention_blocked",
+     ),
++    Implementation(
++        "sealkv_stage",
++        "akas.quantization.kv.sealkv.cuda",
++        "reference",
++        accepts=lambda p: p.get("kv_dtype") == NAME and p["capacity"] % 512 == 0,
++        defaults=(("stage_rows", 32),),
++        space=(("stage_rows", (32, 64, 16)),),
++        factory="stage",
++        name="akas.quantization.kv.sealkv.stage",
++    ),
++    Implementation(
++        "attention",
++        "akas.quantization.kv.sealkv.cuda",
++        "reference",
++        priority=80,
++        accepts=lambda p: p.get("kv_dtype") == NAME and p.get("staged_mixed", False),
++        defaults=(("query_rows", 128), ("key_rows", 64), ("stages", 2)),
++        space=(("query_rows", (128, 64)), ("key_rows", (64, 128)), ("stages", (2, 1))),
++        factory="attention_staged",
++        name="akas.quantization.kv.sealkv.attention_staged",
++    ),
+     Implementation(
+         "attention",
+         "akas.quantization.kv.sealkv.cuda",
+diff --git a/src/akas/quantization/kv/sealkv/kernel.py b/src/akas/quantization/kv/sealkv/kernel.py
+index 3b31cf38..cba7362a 100644
+--- a/src/akas/quantization/kv/sealkv/kernel.py
++++ b/src/akas/quantization/kv/sealkv/kernel.py
+@@ -3,8 +3,8 @@
+ The storage contract lives in ``definition.py``.  This module owns the device
+ implementations: a randomized Hadamard rotation, a 16-token block sealer with
+ a two-pass circular Viterbi encoder, and scalar cache reads that reconstruct
+-values in registers.  Dense sink/window values are BF16; sealed values are
+-never materialized back to HBM by attention.
++values in registers. Dense sink/window values are BF16. Large mixed prefill
++can share a layer-local decoded workspace across query tiles.
+ """
+ 
+ from akas.kernels.kernel import Tensor, kernel, output
+@@ -2152,6 +2152,154 @@ def attention_blocked(spec, schedule):
+     return compute
+ 
+ 
++def stage(spec, schedule):
++    """Decode each historical row once, appending rotated dense current rows."""
++    import tilelang.language as T
++    from akas.quantization.kv.sealkv.definition import FORMAT
++
++    p = {**spec.parameters, **schedule}
++    r, chunk, kh, cap, d = (p[n] for n in ("r", "chunk", "kh", "capacity", "d"))
++    slots = r // chunk
++    shape = (slots, kh, cap, d)
++    payload, metadata = FORMAT.storage(shape, provider="cuda").buffers
++    tile = p.get("stage_rows", 32)
++    if cap % 512 or tile not in (16, 32, 64):
++        raise ValueError("mixed staging requires aligned capacity and whole blocks")
++    read = _read_macro(cap, d, shared=True)
++
++    @kernel
++    def compute(
++        dense: Tensor((r, kh * d), "float32"),
++        cache: Tensor(payload.shape, payload.dtype),
++        scales: Tensor(metadata.shape, metadata.dtype),
++        positions: Tensor(r, "int32"),
++        enabled: Tensor(r, "int32"),
++    ) -> Tensor(shape, "float16"):
++        out = output(shape, "float16")
++        with T.Kernel(cap // tile, kh, slots, threads=128) as (bx, head, slot):
++            T.import_source(_cuda_source())
++            start = positions[slot * chunk]
++            table = T.alloc_shared((1024,), "float32")
++            if bx * tile < start:
++                for i in T.Parallel(1024):
++                    table[i] = T.call_extern("float32", "sealkv_cb_value", i)
++            T.sync_threads()
++            # Clear the last partial tile too: masked zero probabilities must
++            # never multiply a stale NaN. Later tiles are never consumed.
++            if bx * tile < T.ceildiv(start + chunk, 512) * 512:
++                tx = T.get_thread_binding()
++                for step in T.serial(tile * d // 128):
++                    pos = bx * tile + step * (128 // d) + tx // d
++                    j = tx % d
++                    if pos < start:
++                        out[slot, head, pos, j] = read(
++                            cache, scales, slot, head, pos, j, table
++                        )
++                    else:
++                        row = slot * chunk + T.min(pos - start, chunk - 1)
++                        out[slot, head, pos, j] = T.if_then_else(
++                            pos < start + chunk and enabled[row] != 0,
++                            dense[row, head * d + j],
++                            0,
++                        )
++        return out
++
++    return compute
++
++
++def attention_staged(spec, schedule):
++    """Causal online softmax over contiguous half tiles in the rotated basis."""
++    import tilelang.language as T
++
++    p = {**spec.parameters, **schedule}
++    r, chunk, h, kh, cap, d = (p[n] for n in ("r", "chunk", "h", "kh", "capacity", "d"))
++    slots = r // chunk
++    shape = (slots, kh, cap, d)
++    bq, bk = p.get("query_rows", 128), p.get("key_rows", 64)
++    stages = p.get("stages", 2)
++    if d != 64 or h % kh or bq not in (64, 128) or bk not in (64, 128) or cap % bk:
++        raise ValueError("unsupported staged attention geometry")
++    policy = T.GemmWarpPolicy.FullRow
++    scale = d ** (-0.5) * 1.4426950408889634
++
++    @kernel
++    def compute(
++        q: Tensor((r, h * d), "float32"),
++        keys: Tensor(shape, "float16"),
++        values: Tensor(shape, "float16"),
++        positions: Tensor(r, "int32"),
++        enabled: Tensor(r, "int32"),
++    ) -> Tensor(r * h * d, "float32"):
++        out = output(r * h * d, "float32")
++        with T.Kernel(T.ceildiv(chunk, bq), h, slots, threads=128) as (bx, head, slot):
++            query = T.alloc_shared((bq, d), "float16")
++            key = T.alloc_shared((bk, d), "float16")
++            value = T.alloc_shared((bk, d), "float16")
++            scores = T.alloc_fragment((bq, bk), "float32")
++            prob = T.alloc_fragment((bq, bk), "float16")
++            result = T.alloc_fragment((bq, d), "float32")
++            maximum = T.alloc_fragment((bq,), "float32")
++            previous = T.alloc_fragment((bq,), "float32")
++            factor = T.alloc_fragment((bq,), "float32")
++            normalizer = T.alloc_fragment((bq,), "float32")
++            total = T.alloc_fragment((bq,), "float32")
++            limits = T.alloc_fragment((bq,), "int32")
++            live = T.alloc_fragment((1,), "int32")
++            for i, j in T.Parallel(bq, d):
++                row = slot * chunk + T.min(bx * bq + i, chunk - 1)
++                query[i, j] = q[row, head * d + j]
++            for i in T.Parallel(bq):
++                row = slot * chunk + T.min(bx * bq + i, chunk - 1)
++                limits[i] = T.if_then_else(enabled[row] != 0, positions[row] + 1, 0)
++            T.reduce_max(limits, live, dim=0)
++            T.clear(result)
++            T.clear(normalizer)
++            T.fill(maximum, -T.infinity("float32"))
++            for block in T.serial(T.ceildiv(live[0], 4 * bk)):
++                for local in T.Pipelined(4, num_stages=stages):
++                    tile = block * 4 + local
++                    T.copy(keys[slot, head // (h // kh), tile * bk, 0], key)
++                    T.copy(values[slot, head // (h // kh), tile * bk, 0], value)
++                    T.gemm(
++                        query,
++                        key,
++                        scores,
++                        transpose_B=True,
++                        clear_accum=True,
++                        policy=policy,
++                    )
++                    if (tile + 1) * bk > positions[slot * chunk] + bx * bq + 1:
++                        for i, j in T.Parallel(bq, bk):
++                            row = slot * chunk + T.min(bx * bq + i, chunk - 1)
++                            scores[i, j] = T.if_then_else(
++                                tile * bk + j <= positions[row],
++                                scores[i, j],
++                                -T.infinity("float32"),
++                            )
++                    T.copy(maximum, previous)
++                    T.reduce_max(scores, maximum, dim=1, clear=False)
++                    for i in T.Parallel(bq):
++                        factor[i] = T.exp2((previous[i] - maximum[i]) * scale)
++                    for i, j in T.Parallel(bq, bk):
++                        scores[i, j] = T.exp2(scores[i, j] * scale - maximum[i] * scale)
++                    T.reduce_sum(scores, total, dim=1)
++                    for i in T.Parallel(bq):
++                        normalizer[i] = normalizer[i] * factor[i] + total[i]
++                    for i, j in T.Parallel(bq, d):
++                        result[i, j] *= factor[i]
++                    T.copy(scores, prob)
++                    T.gemm(prob, value, result, policy=policy)
++            for i, j in T.Parallel(bq, d):
++                row = slot * chunk + bx * bq + i
++                if bx * bq + i < chunk:
++                    out[(row * h + head) * d + j] = T.if_then_else(
++                        enabled[row] != 0, result[i, j] / normalizer[i], 0
++                    )
++        return out
++
++    return compute
++
++
+ def attention_mixed(spec, schedule):
+     """Prefill with a compressed prefix and the current chunk's dense K/V."""
+     import tilelang.language as T
+diff --git a/src/akas/quantization/kv/sealkv/validation.py b/src/akas/quantization/kv/sealkv/validation.py
+index 0baf56e4..f5ee2fe5 100644
+--- a/src/akas/quantization/kv/sealkv/validation.py
++++ b/src/akas/quantization/kv/sealkv/validation.py
+@@ -1126,6 +1126,91 @@ def _large_seal(parameters, values):
+     )
+ 
+ 
++def _staged_prefill(kind, p, values):
++    """Exercise unaligned chunk boundaries, distinct slots and inactive tails."""
++    from akas.validation import ValidationCase
++    from akas.quantization.kv.sealkv.definition import geometry, SINK, BLOCK, WINDOW
++
++    r, chunk, h, kh, cap, d = (p[n] for n in ("r", "chunk", "h", "kh", "capacity", "d"))
++    slots = r // chunk
++    # Use a long live history rather than a fixed 1K prefix at every capacity.
++    starts = [max(0, cap - chunk - 17 - 131 * slot) for slot in range(slots)]
++    positions = values["positions"].reshape(slots, chunk)
++    positions[:] = np.asarray(starts)[:, None] + np.arange(chunk)
++    enabled = values["enabled"].reshape(slots, chunk)
++    enabled[:] = 1
++    enabled[-1, -3:] = 0
++    expected = dict(values)
++    expected["out"] = values["out"].copy()
++    if kind == "sealkv_stage":
++        fields = geometry(cap, d)
++        meta = values["scales"]
++        meta.fill(0)
++        rng = np.random.default_rng(29)
++        for slot, start in enumerate(starts):
++            # Nonzero sink, ring, packed means and residuals, all exactly
++            # representable. Leave the suffix after the last tile untouched.
++            meta[slot, :, fields["sink"] + 1 : fields["scales"] : 2] = 62
++            meta[slot, :, fields["scales"] + 1 : fields["means"] : 2] = 61
++            means = meta[slot, :, fields["means"] : fields["flags"]].reshape(kh, -1, 72)
++            means[:, :, :32] = rng.integers(
++                0, 256, means[:, :, :32].shape, dtype="uint8"
++            )
++            means[:, :, 65] = 60
++            blocks = max(0, (start - SINK - WINDOW + BLOCK - 1) // BLOCK)
++            meta[slot, :, fields["flags"] : fields["flags"] + blocks] = 1
++            dest = expected["out"][slot]
++            for head in range(kh):
++                dest[head, :start] = decode_plane(
++                    values["cache"], meta, slot, head, cap, d, start
++                )
++            end = start + chunk
++            dense = values["dense"].reshape(slots, chunk, kh, d)[slot]
++            dest[:, start:end] = np.where(
++                enabled[slot, :, None, None], dense, 0
++            ).transpose(1, 0, 2)
++            dest[:, end : (end + 511) // 512 * 512] = 0
++        return ValidationCase(values, expected, rtol=0, atol=0)
++
++    # Independent FP64 reference; sample every tile boundary class without
++    # constructing the multi-billion-element score matrix.
++    # Near 131K the mean of small zero-centered random values can be within
++    # tolerance of zero. Give each probe a strong causal boundary signal.
++    queries = values["q"].reshape(slots, chunk, kh, h // kh, d)
++    actual_rows = sorted({0, 1, 63, 64, 127, 128, chunk // 2, chunk - 4, chunk - 1})
++    rows = [i for i in actual_rows if 0 <= i < chunk]
++    reference = expected["out"].reshape(slots, chunk, kh, h // kh, d)
++    for slot in range(slots):
++        for channel, i in enumerate(rows):
++            if enabled[slot, i]:
++                pos = int(positions[slot, i])
++                queries[slot, i, :, :, channel] = 12
++                values["keys"][slot, :, pos, channel] = 12
++                if pos + 1 < cap:
++                    values["keys"][slot, :, pos + 1, channel] = 15
++        for head in range(kh):
++            q = queries[slot, rows, head].astype(np.float64)
++            keys = values["keys"][slot, head].astype(np.float64)
++            vals = values["values"][slot, head].astype(np.float64)
++            scores = (q @ keys.T) * d**-0.5
++            valid = np.arange(cap) <= positions[slot, rows, None, None]
++            scores = np.where(valid, scores, -np.inf)
++            weights = np.exp(scores - scores.max(axis=-1, keepdims=True))
++            result = (weights / weights.sum(axis=-1, keepdims=True)) @ vals
++            reference[slot, rows, head] = np.where(
++                enabled[slot, rows, None, None], result, 0
++            )
++
++    def check(actual, expected):
++        out = actual.reshape(reference.shape)
++        np.testing.assert_array_equal(out[enabled == 0], 0)
++        np.testing.assert_allclose(
++            out[:, rows], reference[:, rows], rtol=0.02, atol=0.002
++        )
++
++    return ValidationCase(values, expected, comparators={"out": check})
++
++
+ def canonical_validation(kind, parameters, signature):
+     """Validate cache writes and consuming attention for SealKV storage."""
+     from akas.validation import ValidationCase, sample_arguments
+@@ -1134,6 +1219,8 @@ def canonical_validation(kind, parameters, signature):
+ 
+     p = parameters
+     values = sample_arguments(signature)
++    if kind == "sealkv_stage" or p.get("staged_mixed"):
++        return _staged_prefill(kind, p, values)
+     if kind == "seal":
+         large = (
+             p["r"] * p.get("chunk", 1) > 4096
