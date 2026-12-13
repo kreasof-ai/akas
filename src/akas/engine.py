@@ -105,7 +105,7 @@ class Engine:
             return
         self.cache.finish_request(request, cancelled=cancelled)
 
-    def submit(self, prompt, *, max_tokens):
+    def submit(self, prompt, *, max_tokens, stop_token_ids=()):
         prompt = list(prompt)
         if not prompt or any(
             type(token) is not int or token < 0 or token >= self.model.config.vocab
@@ -116,7 +116,12 @@ class Engine:
             raise ValueError("max_tokens must be positive")
         if len(prompt) + max_tokens > self.model.context:
             raise ValueError("generation exceeds context capacity")
-        request = Request(prompt, max_tokens)
+        stops = tuple(stop_token_ids)
+        if any(
+            type(t) is not int or not 0 <= t < self.model.config.vocab for t in stops
+        ):
+            raise ValueError("invalid stop token IDs")
+        request = Request(prompt, max_tokens, stop_token_ids=stops)
         self.scheduler.submit(request)
         return request
 

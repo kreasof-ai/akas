@@ -84,6 +84,65 @@ allocations separately. Use physical buffer storage width when planning VRAM.
 Native FP16 caches occupy two bytes per value on CUDA and WebGPU; the latter
 requires `shader-f16` support from the adapter.
 
+## Replay SWE-bench cache traffic
+
+[`cache-swebench-v1`](../src/akas/benchmarking/workloads/cache-swebench-v1.json)
+uses the SWE-bench sessions from the [LMCache Agentic Dataset Collection](https://huggingface.co/buckets/ChavyvAkvar/lmcache-agentic-traces-bucket)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Each user runs
+one trajectory, with one request outstanding at a time. Users start together
+and advance independently. Concurrency falls as users finish. The scheduler
+queues excess requests when the compiled program has fewer physical slots.
+
+| Users | Turns | Prompt tokens | Output tokens |
+| ---: | ---: | ---: | ---: |
+| 1 | 32 | 608,883 | 4,838 |
+| 4 | 137 | 2,991,958 | 26,258 |
+| 32 | 928 | 19,114,277 | 176,516 |
+| 128 | 4,219 | 92,703,155 | 739,646 |
+
+The manifest fixes the zero-based session indices across concatenated shards.
+Each mode takes the first N in that order. The cohort was selected by peak
+**prompt** length (15,000–40,000 tokens); allow at least 40,489 tokens including
+generation for all modes. The trace provides message text and output lengths,
+not original token IDs. Preparation uses the pinned LFM tokenizer and ChatML
+role delimiters, appending canonical JSON for any tool fields. It verifies all
+five shards, the tokenizer and the prepared JSONL against SHA-256 digests.
+
+```sh
+export CKPT=build/checkpoints/lfm2.5-24b-a2b-fp8
+export TRACES=build/swebench-traces
+curl -fLsS --retry 3 --create-dirs -o "$TRACES/train-0000#1-of-00005.parquet" \
+  'https://huggingface.co/buckets/ChavyvAkvar/lmcache-agentic-traces-bucket/resolve/data/train-0000[0-4]-of-00005.parquet'
+uv run --with pyarrow==21.0.0 --with tokenizers==0.22.2 akas cache-prepare \
+  --directory "$TRACES" --tokenizer "$CKPT/tokenizer.json" \
+  --output "$TRACES/swebench-v1.jsonl"
+
+uv run --no-sync akas cache-bench --definition akas.models.lfm2.model:LFM2MoE \
+  --checkpoint "$CKPT" --bundle build/lfm25-sealkv-staged \
+  --config '{"checkpoint_options":{"tokenizer":false}}' \
+  --trace "$TRACES/swebench-v1.jsonl" --users 4 --smoke \
+  --ssd-path build/replay-cache --history build/replay-history --tensor-source ../tensor
+```
+
+Install the `serving` extra for replay. `--smoke` runs the first four turns
+for 1 or 4 users; omit it for complete trajectories. `--trace-gaps` honors
+recorded delays instead of immediately submitting the next request. No tools,
+repositories or tests from a trace are executed. Each `/generate` call emits
+exactly `output_length` tokens with EOS ignored. Prefill supplies the first;
+the remaining tokens are real autoregressive decode steps. The next request
+uses the next recorded input, including history rewrites. Generated state is
+reusable only under its actual committed prefix.
+
+The local server starts cold with a private SSD directory per run. Change
+`--ram-bytes`, `--ssd-bytes` and `--cache-options '{"gpu_slots":0}'` to stress
+specific tiers. `report.json` retains per-turn input/output hashes and timing,
+plus `metadata.summary` for client wall time, queue and admission latency,
+TTFT, cache hits, checkpoint bytes, recomputation and evictions. Restored bytes
+count logical RAM/SSD checkpoints, not physical PCIe traffic. Model startup
+and preparation are outside replay timing. Keep smoke, gaps, cache settings,
+program and cohort fixed for repeat runs. These are cache diagnostics, separate
+from the empty-cache burst performance tables.
+
 ## Run an AKAS measurement
 
 Compile a model through [the shared compiler](../src/akas/compilation/README.md).

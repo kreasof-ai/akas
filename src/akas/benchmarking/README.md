@@ -19,6 +19,8 @@ Start with [the measurement guide](../../../docs/benchmarking.md) and
 | `history.py` | Source snapshots, run records, indexes and incumbent schedule exports |
 | `archive.py` | Commit-pinned artifact lookup, checksums and on-demand bundle retrieval |
 | `replay.py` | Independent numerical evidence |
+| `traces.py` | Validate and tokenize the frozen SWE-bench trace cohort |
+| `agentic.py` | Replay ordered turns over HTTP and reconcile cache and scheduler counts |
 | `research.py` | Program preparation and token workload execution |
 
 `akas bench` archives results by default. `akas history list` finds earlier runs;

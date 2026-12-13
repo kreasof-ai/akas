@@ -873,6 +873,34 @@ context lengths. `akas bench --help` lists compilation, timing, baseline compari
 and scaling regression options. `akas serve --factory module:callable` runs the
 shared HTTP server with a caller-supplied service factory.
 
+For an existing compiled token program, use the built-in service factory:
+
+```sh
+akas serve --factory akas.serving.http:service --config '{
+  "definition":"akas.models.lfm2.model:LFM2MoE", "model_id":"lfm",
+  "checkpoint":"build/checkpoints/lfm2.5-24b-a2b-fp8",
+  "bundle":"build/lfm25-sealkv-staged",
+  "scheduler":{"prefill_chunk":2048,"prefill_priority":false},
+  "cache":{"gpu_slots":1,"ram_bytes":8589934592}
+}'
+```
+
+Point an OpenAI client at `http://127.0.0.1:8103/v1` with model `lfm`.
+`GET /v1/models`, `POST /v1/completions` and `POST /v1/chat/completions`
+support model discovery and single greedy text requests (`temperature: 0`).
+Use a string or token IDs for completions, or text role/content messages for
+chat. Set `stream: true` for SSE deltas and `stream_options.include_usage: true`
+for a final usage chunk with `prompt_tokens_details.cached_tokens`. Text
+requires a decoder; chat also requires a ChatML tokenizer or service formatter.
+Sampling, string stops, tool calling and logprobs are unsupported.
+
+`POST /generate` accepts `input_ids` or `text` and `sampling_params` with
+`max_new_tokens`, `ignore_eos` and `stop_token_ids`. It streams cumulative IDs
+by default; use `stream: false` for JSON. `/tokenize` and `/detokenize` convert
+text and IDs. `/health`, `/server_info` and `/metrics` expose health, capacity
+and cache counters. See [SWE-bench cache replay](docs/benchmarking.md#replay-swe-bench-cache-traffic)
+to stress this API with frozen multi-turn requests.
+
 The package layout is documented beside the implementation:
 
 - [Models](src/akas/models/README.md): architecture, checkpoint mapping and composition.

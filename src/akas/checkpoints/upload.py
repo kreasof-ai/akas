@@ -1,7 +1,11 @@
 """Bit-preserving checkpoint transfers with cleanup on partial failure."""
 
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import ctypes as ct
+import logging
 import mmap
+import os
 from math import prod
 from types import MappingProxyType
 import numpy as np
@@ -143,10 +147,68 @@ def convert_storage(raw, source_dtype, target_dtype):
     return np.ascontiguousarray(values.astype(target_dtype)).view("uint8")
 
 
+def _read_range(fd, offset, destination):
+    # Large positional reads let the filesystem coalesce sparse page-cache
+    # misses. Each worker owns a disjoint slice of ordinary host memory.
+    while destination.size:
+        size = os.preadv(fd, [destination], offset)
+        if not size:
+            raise ValueError("truncated checkpoint shard")
+        destination = destination[size:]
+        offset += size
+
+
+def _read_ahead(pool, stream, tensors, sources):
+    """Read in parallel but deliver in file order, bounding queued host bytes."""
+    fd = stream.fileno()
+    if not hasattr(os, "preadv"):
+        with mmap.mmap(fd, 0, access=mmap.ACCESS_READ) as mapped:
+            for name in sources:
+                info = tensors[name]
+                yield (
+                    name,
+                    np.frombuffer(
+                        mapped, dtype="uint8", count=info.nbytes, offset=info.offset
+                    ).copy(),
+                )
+        return
+
+    def submit(info):
+        data = np.empty(info.nbytes, dtype="uint8")
+        block = 1024**2
+        reads = [
+            pool.submit(_read_range, fd, info.offset + i, data[i : i + block])
+            for i in range(0, info.nbytes, block)
+        ]
+        return data, reads
+
+    def ready(entry):
+        data, reads = entry
+        for read in reads:
+            read.result()
+        return data
+
+    pending = deque()
+    queued = 0
+    for name in sources:
+        info = tensors[name]
+        # A single large embedding can exceed the window. Read it alone.
+        while pending and (len(pending) >= 16 or queued + info.nbytes > 64 * 1024**2):
+            key, entry = pending.popleft()
+            queued -= tensors[key].nbytes
+            yield key, ready(entry)
+            del entry
+        pending.append((name, submit(info)))
+        queued += info.nbytes
+    while pending:
+        name, entry = pending.popleft()
+        yield name, ready(entry)
+
+
 def upload_shards(
     device, tensors, wanted, layouts, *, conversions=None, transforms=None
 ):
-    """Map one shard at a time and copy bytes into declared grouped layouts.
+    """Read one shard at a time and copy bytes into declared grouped layouts.
 
     ``transforms`` maps a tensor name to a callable ``transform(raw_u8) -> bytes``
     applied to that tensor's host bytes before the HtoD copy (e.g. a bit-exact
@@ -204,10 +266,14 @@ def upload_shards(
                 buffers[group] = (
                     device.zeros(shape, dtype) if padded else device.empty(shape, dtype)
                 )
-        for shard in sorted({tensors[name].shard for name in wanted}):
+        shards = sorted({tensors[name].shard for name in wanted})
+        for index, shard in enumerate(shards, 1):
+            logging.getLogger(__name__).info(
+                "Loading checkpoint shard %d/%d: %s", index, len(shards), shard.name
+            )
             with (
                 shard.open("rb") as stream,
-                mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as mapped,
+                ThreadPoolExecutor(max_workers=16) as pool,
             ):
                 # Preserve logical destinations while visiting file pages in
                 # physical order, independent of expert or projection grouping.
@@ -215,17 +281,10 @@ def upload_shards(
                     (name for name in wanted if tensors[name].shard == shard),
                     key=lambda name: tensors[name].offset,
                 )
-                for name in sources:
+                for name, data in _read_ahead(pool, stream, tensors, sources):
                     info = tensors[name]
                     group, offset, _ = layouts[name]
-                    view = np.frombuffer(
-                        mapped, dtype="uint8", count=info.nbytes, offset=info.offset
-                    )
                     try:
-                        # Fault file-backed pages into ordinary host storage before
-                        # CUDA pins them for DMA. Direct copies from cold mappings
-                        # can serialize storage faults inside the driver.
-                        data = view.copy() if group not in conversions else view
                         if name in transforms:
                             data = np.ascontiguousarray(
                                 transforms[name](np.ascontiguousarray(data))
@@ -236,9 +295,7 @@ def upload_shards(
                                 )
                         destination_offset = offset
                         if group in conversions:
-                            data = convert_storage(
-                                view.copy(), info.dtype, conversions[group]
-                            )
+                            data = convert_storage(data, info.dtype, conversions[group])
                             source_width = (
                                 8
                                 if info.dtype == "I64"
@@ -264,7 +321,6 @@ def upload_shards(
                         device.driver.call("cuStreamSynchronize", None)
                     finally:
                         del data
-                        del view
         return MappingProxyType(buffers)
     except BaseException:
         for buffer in buffers.values():

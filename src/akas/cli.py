@@ -111,6 +111,11 @@ def main():
     _benchmark_arguments(
         commands.add_parser("bench", help="native prefill/decode performance matrix")
     )
+    prepare = commands.add_parser("cache-prepare", help="verify and tokenize frozen SWE-bench traces")
+    prepare.add_argument("--directory", type=Path, required=True)
+    prepare.add_argument("--tokenizer", type=Path, required=True)
+    prepare.add_argument("--output", type=Path, required=True)
+    prepare.set_defaults(run=_prepare_cache)
     cache = commands.add_parser(
         "cache-bench", help="cold, GPU-resident, RAM-restored and SSD-restored requests"
     )
@@ -118,6 +123,11 @@ def main():
     cache.add_argument("--checkpoint", required=True, type=Path)
     cache.add_argument("--bundle", required=True, type=Path)
     cache.add_argument("--workload", type=Path)
+    cache.add_argument("--trace", type=Path, help="prepared SWE-bench JSONL")
+    cache.add_argument("--users", type=int, choices=(1, 4, 32, 128))
+    cache.add_argument("--smoke", action="store_true", help="first four turns per user, 1 or 4 users")
+    cache.add_argument("--trace-gaps", action="store_true", help="honor recorded inter-turn delays")
+    cache.add_argument("--cache-options", type=_settings, default={}, help="trace CacheConfig options as JSON")
     cache.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
     cache.add_argument("--device", type=int, default=0)
     cache.add_argument("--config", type=_settings, default={})
@@ -246,9 +256,17 @@ def _settings(value):
         raise argparse.ArgumentTypeError(str(error)) from error
 
 
+def _checkpoint_progress():
+    import logging
+
+    logging.basicConfig(format="%(asctime)s %(message)s")
+    logging.getLogger("akas.checkpoints.upload").setLevel(logging.INFO)
+
+
 def _serve(args):
     from aiohttp import web
 
+    _checkpoint_progress()
     speech = getattr(args, "speech", False)
     if speech:
         from akas.serving.speech import create_app
@@ -473,6 +491,15 @@ def _benchmark(args):
             recorder.update(report, final=True, status=outcome)
 
 
+def _prepare_cache(args):
+    from akas.benchmarking.workload import load
+    from akas.benchmarking.traces import prepare
+
+    workload = load("cache-swebench-v1")
+    prepare(args.directory, args.tokenizer, workload, args.output)
+    print(workload["trace_sha256"], args.output)
+
+
 def _cache_run(args, measure, description):
     from akas.benchmarking.cache import record
     from akas.benchmarking.history import Recorder
@@ -505,13 +532,23 @@ def _cache_run(args, measure, description):
                 status="interrupted" if isinstance(error, KeyboardInterrupt) else "failed",
             )
         raise
-    print(json.dumps(results, indent=2, sort_keys=True))
+    print(json.dumps(metadata.get("summary", results), indent=2, sort_keys=True))
     if recorder is not None and recorder.record["status"] != "passed":
         raise RuntimeError(f"cache benchmark {recorder.id} did not pass")
 
 
 def _cache_benchmark(args):
-    _cache_run(args, _measure_tiers, "automatic prefix cache tier comparison")
+    _checkpoint_progress()
+    if args.trace is not None or args.users is not None or args.smoke or args.trace_gaps or args.cache_options:
+        from akas.benchmarking.agentic import measure
+        from akas.benchmarking.workload import load
+
+        workload = load("cache-swebench-v1")
+        if args.workload is not None and load(args.workload) != workload:
+            raise ValueError("trace replay requires the frozen cache-swebench-v1 workload")
+        _cache_run(args, partial(measure, workload=workload), "SWE-bench cache trace replay")
+    else:
+        _cache_run(args, _measure_tiers, "automatic prefix cache tier comparison")
 
 
 def _measure_tiers(args):

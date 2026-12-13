@@ -10,6 +10,29 @@ from akas.checkpoints.upload import convert_storage
 from akas.checkpoints.upload import upload_shards
 
 
+def test_shard_read_ahead_handles_short_reads_and_truncation(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import os
+    from akas.checkpoints.upload import _read_ahead
+
+    if not hasattr(os, "preadv"):
+        pytest.skip("requires positional reads")
+    read = os.preadv
+    monkeypatch.setattr(
+        os, "preadv", lambda fd, dest, offset: read(fd, [dest[0][:65537]], offset)
+    )
+    path = tmp_path / "shard"
+    raw = bytes(range(251)) * 5000
+    path.write_bytes(raw)
+    tensors = {0: SimpleNamespace(offset=7, nbytes=len(raw) - 7)}
+    with path.open("rb") as stream, ThreadPoolExecutor(3) as pool:
+        ((_, data),) = _read_ahead(pool, stream, tensors, [0])
+        assert data.tobytes() == raw[7:]
+        tensors[0].nbytes += 1
+        with pytest.raises(ValueError, match="truncated"):
+            list(_read_ahead(pool, stream, tensors, [0]))
+
+
 def test_e4m3_resident_conversion_is_exact_for_signed_normal_and_subnormal_values():
     raw = np.array([0, 1, 7, 8, 56, 64, 126, 128, 184, 254], dtype="uint8")
     expected = np.array([0, 1/512, 7/512, 1/64, 1, 2, 448, -0., -1, -448], dtype="float16")

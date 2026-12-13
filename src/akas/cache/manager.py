@@ -1007,6 +1007,7 @@ class CacheManager(CheckpointStore):
             if destination is not None:
                 request.offset = entry.position
                 request.cached_tokens = entry.position
+                request.cache_tier = "gpu"
                 entry.last_used = time.time()
                 self._reuse(entry.key)
                 self._hit(entry.key, "gpu")
@@ -1064,6 +1065,8 @@ class CacheManager(CheckpointStore):
             else:
                 request.offset = checkpoint.position
                 request.cached_tokens = checkpoint.position
+                request.cache_tier = tier
+                request.restored_bytes = checkpoint.nbytes
                 request.cache_parent = checkpoint.key
                 self._hit(checkpoint.key, tier, checkpoint.nbytes)
                 if checkpoint.key.kind == "chunk":
@@ -1102,6 +1105,15 @@ class CacheManager(CheckpointStore):
         ):
             return False
         return True
+
+    def residency(self):
+        """Current occupied checkpoint bytes, excluding scratch and active slots."""
+        return dict(
+            ram=self.ram.nbytes,
+            ssd=self.ssd.nbytes if self.ssd is not None else 0,
+            gpu=sum(entry.nbytes for entry in tuple(self.gpu.values())),
+            small_gpu=self.small_gpu.nbytes if self.small_gpu is not None else 0,
+        )
 
     def _ensure_gpu_capacity(self, executor, nbytes):
         while not self._gpu_capacity_available(nbytes):

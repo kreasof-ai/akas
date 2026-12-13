@@ -258,3 +258,77 @@ def test_speculative_adapter_exposes_target_limits_for_engine_submission(monkeyp
         with pytest.raises(ValueError, match="token IDs"):
             engine.submit([73], max_tokens=1)
     assert closed == ["draft", "target"]
+
+
+def test_completion_protocols_eos_usage_and_incremental_text():
+    @contextmanager
+    def text_service():
+        with Engine(Independent(19)) as engine:
+            yield Service(
+                engine,
+                encode=lambda text: [len(text)],
+                decode=lambda ids: "".join(chr(96 + i) for i in ids),
+                chat=lambda messages: [1, len(messages[-1]["content"])],
+                eos=7,
+            )
+
+    async def check():
+        async with TestClient(TestServer(create_app(text_service))) as client:
+            models = await (await client.get("/v1/models")).json()
+            model = models["data"][0]["id"]
+            messages = [dict(role="user", content="hi")]
+            tokens = await (
+                await client.post("/tokenize", json=dict(messages=messages))
+            ).json()
+            assert tokens["tokens"] == [1, 2]
+            assert (await (await client.post("/detokenize", json=tokens)).json())[
+                "prompt"
+            ] == "ab"
+            data = dict(model=model, prompt="hi", max_tokens=9)
+            reply = await (await client.post("/v1/completions", json=data)).json()
+            assert reply["choices"][0]["text"] == "cdef"
+            assert reply["choices"][0]["finish_reason"] == "stop"
+            assert reply["usage"]["total_tokens"] == 6
+            chat = dict(model=model, messages=messages, max_completion_tokens=9)
+            url = "/v1/chat/completions"
+            reply = await (await client.post(url, json=chat)).json()
+            assert reply["choices"][0]["message"] == dict(
+                role="assistant", content="cdef"
+            )
+            chunks = await events(
+                await client.post(
+                    url,
+                    json=dict(
+                        chat, stream=True, stream_options=dict(include_usage=True)
+                    ),
+                )
+            )
+            assert len({c["id"] for c in chunks}) == 1
+            assert chunks[-1]["choices"] == [] and chunks[-1]["usage"] == reply["usage"]
+            assert chunks[-1]["usage"]["prompt_tokens_details"]["cached_tokens"] == 0
+            assert (
+                "".join(c["choices"][0]["delta"]["content"] for c in chunks[:-1])
+                == "cdef"
+            )
+            assert chunks[-2]["choices"][0]["finish_reason"] == "stop"
+            assert (
+                await client.post(url, json=dict(chat, model="other"))
+            ).status == 404
+            assert (
+                await client.post(url, json=dict(chat, temperature=1))
+            ).status == 400
+            native = await client.post(
+                "/generate",
+                json=dict(
+                    text="hi",
+                    stream=False,
+                    sampling_params=dict(max_new_tokens=6, ignore_eos=True),
+                ),
+            )
+            assert (await native.json())["text"] == "cdefgh"
+            assert (
+                "akas_scheduler_completed 4\n"
+                in await (await client.get("/metrics")).text()
+            )
+
+    asyncio.run(check())

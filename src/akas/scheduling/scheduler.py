@@ -78,18 +78,21 @@ class Scheduler:
             raise RuntimeError("scheduler stopped")
         self.incoming.put(request)
 
-    def _finish(self, request, *, cancelled=False):
+    def _finish(self, request, *, cancelled=False, discard_state=False):
         if request.slot is not None:
             if self.lifecycle is None:
                 self.engine.release(request.slot)
             else:
-                self.lifecycle.finish_request(request, cancelled=cancelled)
+                self.lifecycle.finish_request(
+                    request, cancelled=cancelled or discard_state
+                )
             request.slot = None
         if request.finished_at is None:
             request.finished_at = time.perf_counter()
         self.stats["cancelled" if cancelled else "completed"] += 1
 
     def _admit(self, request):
+        request.dequeued_at = time.perf_counter()
         if self.lifecycle is None:
             request.slot = self.engine.admit()
             request.offset = 0
@@ -115,12 +118,21 @@ class Scheduler:
         for request, tokens in zip(requests, sequences):
             if not tokens or len(tokens) > request.limit - len(request.output):
                 raise ValueError("invalid generated token count")
+            stopped = False
+            overrun = False
+            if request.stop_token_ids:
+                for end, token in enumerate(tokens, 1):
+                    if token in request.stop_token_ids:
+                        stopped = True
+                        overrun = end < len(tokens)
+                        tokens = tokens[:end]
+                        break
             request.output.extend(tokens)
             self.stats["tokens"] += len(tokens)
             now = time.perf_counter()
             if request.first_token_at is None:
                 request.first_token_at = now
-            finished = len(request.output) >= request.limit
+            finished = stopped or len(request.output) >= request.limit
             if finished:
                 request.finished_at = now
             # Publish the first token immediately. Later chunks amortize HTTP
@@ -139,8 +151,12 @@ class Scheduler:
                                 prompt_tokens=len(request.prompt),
                                 completion_tokens=len(request.output),
                                 cached_tokens=request.cached_tokens,
+                                cache_tier=request.cache_tier,
+                                restored_bytes=request.restored_bytes,
                                 finish_reason=(
-                                    dict(type="length", length=request.limit)
+                                    dict(type="stop", matched=tokens[-1])
+                                    if stopped
+                                    else dict(type="length", length=request.limit)
                                     if finished
                                     else None
                                 ),
@@ -150,7 +166,9 @@ class Scheduler:
                 )
                 request.published = len(request.output)
             if finished:
-                self._finish(request)
+                # A speculative batch may have advanced past the stop. Never
+                # publish that state under the shorter visible token history.
+                self._finish(request, discard_state=overrun)
             else:
                 continuing.append(request)
         if events:
