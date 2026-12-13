@@ -86,6 +86,9 @@ requires `shader-f16` support from the adapter.
 
 ## Replay SWE-bench cache traffic
 
+See the [tiered cache showcase](showcase/cache-backend.md) for the 4-, 32- and
+128-user results, including the archived compile settings and per-turn records.
+
 [`cache-swebench-v1`](../src/akas/benchmarking/workloads/cache-swebench-v1.json)
 uses the SWE-bench sessions from the [LMCache Agentic Dataset Collection](https://huggingface.co/buckets/ChavyvAkvar/lmcache-agentic-traces-bucket)
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Each user runs

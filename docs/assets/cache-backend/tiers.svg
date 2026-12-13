@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 258" role="img" aria-labelledby="title desc">
+  <title id="title">Which tier supplied the cached prefix?</title>
+  <desc id="desc">Share of requests on a single L40S. NVMe supplied zero of 137 requests at 4 users, 3 of 928 at 32 users, and 3,289 of 4,219 at 128 users. Each run had one miss.</desc>
+  <rect width="820" height="258" rx="12" fill="#f6f8fa"/>
+  <g font-family="system-ui, sans-serif" font-size="16" fill="#172435">
+    <text x="24" y="34" font-size="21" font-weight="bold">Which tier supplied the cached prefix?</text>
+    <text x="24" y="60">Share of requests · 1 GPU cache slot · 8 GiB RAM · 64 GiB local NVMe</text>
+    <g text-anchor="end">
+      <text x="114" y="105">4 users</text>
+      <text x="114" y="147">32 users</text>
+      <text x="114" y="189">128 users</text>
+    </g>
+    <!-- Cumulative request counts on an axis scaled to each cohort. -->
+    <g transform="translate(134 82)">
+      <path d="M0 0h600v32H0z M0 42h600v32H0z M0 84h600v32H0z" fill="#8793a4"/>
+      <path d="M0 0h254.015v32H0z M0 42h163.578v32H0z M0 84h6.4v32H0z" fill="#414e98"/>
+      <path d="M254.015 0H595.62v32H254.015z M163.578 42H597.414v32H163.578z M6.4 84H132.117v32H6.4z" fill="#087565"/>
+      <path d="M597.414 42H599.353v32H597.414z M132.117 84H599.858v32H132.117z" fill="#ffb854"/>
+      <g text-anchor="middle" font-weight="bold" fill="white">
+        <text x="127" y="22">GPU 42.3%</text><text x="425" y="22">RAM 56.9%</text>
+        <text x="82" y="64">GPU 27.3%</text><text x="380" y="64">RAM 72.3%</text>
+        <text x="69" y="106">RAM 21.0%</text><text x="366" y="106" fill="#172435">NVMe 78.0%</text>
+      </g>
+    </g>
+    <text x="134" y="232">One miss per cohort (gray). Exact counts in the table below.</text>
+  </g>
+</svg>

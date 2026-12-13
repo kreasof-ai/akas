@@ -107,9 +107,9 @@ requires-dist = [
     { name = "huggingface-hub", marker = "extra == 'cloud'", specifier = ">=0.36,<2" },
     { name = "modal", marker = "extra == 'cloud'", specifier = ">=1,<2" },
     { name = "regex", specifier = "==2026.9.29" },
-    { name = "tensor-workspace", git = "https://github.com/kreasof-ai/tensor?rev=d854b5399e5124673fde931445c630d3e598ca76" },
-    { name = "tensor-workspace", extras = ["compiler"], marker = "extra == 'compiler'", git = "https://github.com/kreasof-ai/tensor?rev=d854b5399e5124673fde931445c630d3e598ca76" },
-    { name = "tensor-workspace", extras = ["webgpu"], marker = "extra == 'webgpu'", git = "https://github.com/kreasof-ai/tensor?rev=d854b5399e5124673fde931445c630d3e598ca76" },
+    { name = "tensor-workspace", git = "https://github.com/kreasof-ai/tensor?rev=9fbe57535e467ac6bdbe049827b5e470a7875aaf" },
+    { name = "tensor-workspace", extras = ["compiler"], marker = "extra == 'compiler'", git = "https://github.com/kreasof-ai/tensor?rev=9fbe57535e467ac6bdbe049827b5e470a7875aaf" },
+    { name = "tensor-workspace", extras = ["webgpu"], marker = "extra == 'webgpu'", git = "https://github.com/kreasof-ai/tensor?rev=9fbe57535e467ac6bdbe049827b5e470a7875aaf" },
     { name = "torch", marker = "extra == 'reference'", specifier = ">=2.8" },
     { name = "transformers", marker = "extra == 'reference'", specifier = ">=4.57,<6" },
 ]
@@ -1233,7 +1233,7 @@ wheels = [
 [[package]]
 name = "tensor-workspace"
 version = "0.1.0"
-source = { git = "https://github.com/kreasof-ai/tensor?rev=d854b5399e5124673fde931445c630d3e598ca76#d854b5399e5124673fde931445c630d3e598ca76" }
+source = { git = "https://github.com/kreasof-ai/tensor?rev=9fbe57535e467ac6bdbe049827b5e470a7875aaf#9fbe57535e467ac6bdbe049827b5e470a7875aaf" }
 dependencies = [
     { name = "numpy" },
 ]

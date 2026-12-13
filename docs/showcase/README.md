@@ -1,0 +1,35 @@
+# Benchmark showcases
+
+Each page pairs measurements with the hardware, workload and evidence behind
+them. Run the reproduction commands from the AKAS repository root.
+
+## Serving and cache
+
+[**Tiered prefix caching on SWE-bench**](cache-backend.md) · NVIDIA L40S
+
+With 128 users sharing 32 slots, AKAS reused 95.90% of prompt tokens and served
+3,289 requests from local NVMe. The same run shows why a high reuse rate can
+coexist with a 77-second median queue.
+
+## Language and decision models
+
+| Model | Hardware | What the benchmark measures |
+| --- | --- | --- |
+| [LFM2.5](lfm25.md) | L40S, H200, RX 6700 XT | Concurrent generation, memory use and the SealKV K4V4 trade-off |
+| [Qwen4-35B-A3B-FP8](qwen4.md) | RTX PRO 6000 Blackwell | Prefill, decode and complete bursts against vLLM and SGLang |
+| [LFM3-1.7B](lfm3.md) | L4, RX 6700 XT | Single-request inference across long prefixes |
+| [Spark X2.6-4B](spark.md) | L4 | Q4_K_M prefill, decode and memory use |
+| [Inkling-2-Mini](inkling.md) | L4 | Concurrent Q4_K_M generation |
+| [Elephant-1](elephant-1.md) | L40S | Text and multimodal decisions with BF16 and FP8 weights |
+
+## Audio and images
+
+| Model | Hardware | What to explore |
+| --- | --- | --- |
+| [ZONOS3-Mini](zonos3-mini.md) | L40S, RX 6700 XT, CPU | Time to first audio, streaming throughput and multilingual samples |
+| [Qwen3 ASR](qwen3-asr.md) | RX 6700 XT | Transcription latency, real-time factor and transcript agreement |
+| [Inworld Voice Isolator](voice-isolator.md) | RX 6700 XT | Enhancement latency, isolated speech and removed background audio |
+| [Qwen-Image, FLUX.3 and MOSS](image-generation.md) | L4 | Side-by-side images and latency from 512² to 2048² |
+
+[Benchmarking guide](../benchmarking.md) · [Run index](../../benchmarks/RESULTS.md) ·
+[AKAS setup](../../README.md#getting-started)
