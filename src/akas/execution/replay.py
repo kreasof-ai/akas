@@ -59,7 +59,9 @@ class CapturedRound:
                 else:
                     supplied[name] = frame.buffers[frame.inputs[field]]
             self.controls = Forward(engine.target.bundle,self.device,supplied,
-                                    filename=records[0]["path"],graphs=False)
+                                    filename=records[0]["path"],graphs=False,
+                                     communicator=getattr(engine.target, "communicator", None),
+                                     parallelism=getattr(engine.target, "parallelism", None))
             controls = {entry[2]:entry for entry in self.controls.plan}
             calls = [controls["setup"]]
             for depth in range(1,self.window-1):

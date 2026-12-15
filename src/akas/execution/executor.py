@@ -20,12 +20,17 @@ class Executor(DeviceOwner):
     prefill_group_size = 32
     supports_layer_streaming = True
 
-    def __init__(self, *, capacity, context, device=None, batches=None, reset=None):
+    def __init__(
+        self, *, capacity, context, device=None, batches=None, reset=None,
+        communicator=None, parallelism=None,
+    ):
         if type(capacity) is not int or capacity < 1:
             raise ValueError("capacity must be a positive integer")
         self.capacity = capacity
         self.context = context
         self.batches = batches
+        self.communicator = communicator
+        self.parallelism = parallelism
         if batches is not None:
             batches.owner = self
         self._reset_state = reset
@@ -37,7 +42,10 @@ class Executor(DeviceOwner):
         self.journals = {}
 
     @classmethod
-    def from_program(cls, checkpoint, directory, device, *, graphs=True):
+    def from_program(
+        cls, checkpoint, directory, device, *, graphs=True,
+        communicator=None, parallelism=None,
+    ):
         from dataclasses import asdict
         from akas.artifacts.read import read_program
         from akas.execution.batch import BatchBank
@@ -69,6 +77,8 @@ class Executor(DeviceOwner):
                 reset=program.get("reset"),
                 state_arena=program.get("model_options", {}).get("weight_arena", False),
                 scratch_arena=program.get("scratch_arena", False),
+                communicator=communicator,
+                parallelism=parallelism,
             )
             executor = cls(
                 capacity=program["max_requests"],
@@ -76,6 +86,8 @@ class Executor(DeviceOwner):
                 device=device,
                 batches=bank,
                 reset=bank.reset,
+                communicator=communicator,
+                parallelism=parallelism,
             )
             executor.checkpoint, executor.config = checkpoint, checkpoint.config
             from pathlib import Path

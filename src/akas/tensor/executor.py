@@ -15,7 +15,9 @@ def submit(device, calls, *, before_launch=None, after_launch=None):
     for index, entry in enumerate(calls):
         if before_launch is not None:
             before_launch(index)
-        if getattr(entry[1], "executable", None) is not None:
+        if hasattr(entry[1], "submit"):
+            entry[1].submit()
+        elif getattr(entry[1], "executable", None) is not None:
             entry[1].launch()
         else:
             device._launch(entry[0], entry[1])
@@ -24,6 +26,8 @@ def submit(device, calls, *, before_launch=None, after_launch=None):
 
 
 def capture(device, calls, *, resources):
+    if any(getattr(entry[1], "capturable", True) is False for entry in calls):
+        raise ValueError("communication plan is not capturable")
     if device.info.get("provider", "cuda") == "webgpu":
         return device.prepare_plan([(entry[0], entry[1]) for entry in calls])
     from tensor.providers.cuda.graph import CudaGraph

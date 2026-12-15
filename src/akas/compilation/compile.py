@@ -8,6 +8,7 @@ from akas.benchmarking.provenance import digest as checksum
 from akas.artifacts.write import publish
 from akas.compilation.emit import compile_kernel
 from akas.compilation.selection import kernels as assemble
+from akas.parallel import kernel_requirements
 
 
 def build(
@@ -53,7 +54,7 @@ def build(
                 if item.mapping is not None
             }
             bundle.kernels = kernels(
-                graph.requirements(),
+                kernel_requirements(graph),
                 contract=graph.contract,
                 provider=bundle.provider,
                 phase=graph.phase,
@@ -115,7 +116,7 @@ def plan(
 
     target = target or ("sm_89" if provider == "cuda" else "webgpu-portable-v1")
     kernels = assemble(
-        forward.requirements(),
+        kernel_requirements(forward),
         contract=forward.contract,
         provider=provider,
         phase=forward.phase,
@@ -542,7 +543,7 @@ def compile_program(
                     "kernels": {
                         key: value
                         for key, value in built["kernels"].items()
-                        if key in state_graph.requirements()
+                        if key in kernel_requirements(state_graph)
                     },
                 }
                 state_manifest["tuning"] = {

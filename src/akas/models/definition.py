@@ -82,6 +82,8 @@ class Definition:
         checkpoint_options=None,
         capacity=None,
         context=None,
+        communicator=None,
+        parallelism=None,
         **model_options,
     ):
         from akas.artifacts.read import read_program
@@ -104,4 +106,11 @@ class Definition:
                     f"requested {name} differs from the compiled program; compile that option first"
                 )
         loaded = cls.checkpoint_type(checkpoint, **(checkpoint_options or {}))
-        return Executor.from_program(loaded, bundle, device, graphs=graphs)
+        return Executor.from_program(
+            loaded,
+            bundle,
+            device,
+            graphs=graphs,
+            communicator=communicator,
+            parallelism=parallelism,
+        )

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from akas.kernels.registry import candidates, select
 from akas.compilation.efficiency import EfficiencyTarget, match_target, with_reference
 from akas.compilation import upstream
+from akas.parallel import kernel_requirements
 
 
 @dataclass(frozen=True)
@@ -662,7 +663,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             except (OSError, ValueError, KeyError, TypeError):
                 pass
 
-        for key, (kind, semantic) in graph.requirements().items():
+        for key, (kind, semantic) in kernel_requirements(graph).items():
             original = next(item for item in bundle.kernels if item.key == key)
             if settings.only and kind not in settings.only:
                 # The build retains the original declaration. Never export an

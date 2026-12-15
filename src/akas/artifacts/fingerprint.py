@@ -43,6 +43,7 @@ def backbone_hashes():
             "quantization",
             "validation",
             "checkpoints.upload",
+            "parallel",
         )
     )
 
@@ -68,6 +69,8 @@ def runtime_hashes(provider="cuda"):
         names.add("tensor.runtime.tensor_map")
     if find_spec("tensor.runtime.domain") is not None:
         names.add("tensor.runtime.domain")
+    if find_spec("tensor.runtime.communication") is not None:
+        names.add("tensor.runtime.communication")
     if provider == "cuda":
         names.update(
             "tensor.providers.cuda." + name for name in ("device", "driver", "graph")

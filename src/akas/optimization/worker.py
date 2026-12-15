@@ -195,10 +195,12 @@ def candidate(job, output):
         metadata["incumbents"] = origins
         from akas.optimization.context import identity as param_identity
 
+        from akas.parallel import kernel_requirements
+
         required_ops = {
             (kind, param_identity(params))
             for _, g in graphs
-            for kind, params in g.requirements().values()
+            for kind, params in kernel_requirements(g).values()
         }
         seeded_ops = (
             set()

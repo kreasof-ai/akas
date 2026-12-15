@@ -103,7 +103,9 @@ class Journal:
                     available["mapping"] = frame.buffers[frame.inputs["mapping"]]
                 supplied = {name:value for name,value in available.items()
                             if name in definition.buffers and definition.buffers[name].alias_of is None}
-                forward = Forward(executor.bundle,executor.device,supplied,filename=record["path"],graphs=phase=="materialize")
+                forward = Forward(executor.bundle,executor.device,supplied,filename=record["path"],graphs=phase=="materialize",
+                                  communicator=getattr(executor, "communicator", None),
+                                  parallelism=getattr(executor, "parallelism", None))
                 self.forwards[phase] = forward
                 executor.batches._adopt_states(forward)
         except BaseException:

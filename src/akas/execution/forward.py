@@ -7,6 +7,12 @@ from akas.execution.plan import ExecutionPlan
 from akas.execution.plan import bind_graph
 from akas.execution.workspace import release
 from akas.execution.workspace import Workspace
+from akas.parallel import (
+    Parallelism,
+    ParallelPlan,
+    is_communication,
+    kernel_requirements,
+)
 from akas.profiling import graph_launch
 
 
@@ -23,6 +29,8 @@ class Forward:
         kernel_cache=None,
         manifest=None,
         allocate_io=False,
+        communicator=None,
+        parallelism=None,
     ):
         self.device, self.closed = device, False
         self.owns_kernels = kernel_cache is None
@@ -50,15 +58,40 @@ class Forward:
                 device,
                 directory,
                 manifest["kernels"],
-                requirements=self.definition.requirements(),
+                requirements=kernel_requirements(self.definition),
                 cache=kernel_cache,
             )
-            self.plan = bind_graph(self.definition, device, self.kernels, self.buffers)
-            if graphs or getattr(device, "info", {}).get("provider") == "webgpu":
-                self.graph = self.plan.capture(
-                    resources=tuple(self.buffers.values())
-                    + tuple(self.kernels.values())
+            has_communication = any(
+                is_communication(call) for call in self.definition.calls
+            )
+            if has_communication:
+                if communicator is None:
+                    raise ValueError(
+                        "forward contains communication; pass a communicator"
+                    )
+                if parallelism is None:
+                    rank = getattr(communicator, "rank", None)
+                    if rank is None:
+                        raise ValueError(
+                            "local-group communicators require explicit parallelism"
+                        )
+                    parallelism = Parallelism(
+                        rank, communicator.world_size
+                    )
+                self.plan = ParallelPlan(
+                    self.definition, parallelism
+                ).bind(device, self.kernels, self.buffers, communicator)
+                # Capture cannot currently represent host-submitted communication.
+                self.graph = None
+            else:
+                self.plan = bind_graph(
+                    self.definition, device, self.kernels, self.buffers
                 )
+                if graphs or getattr(device, "info", {}).get("provider") == "webgpu":
+                    self.graph = self.plan.capture(
+                        resources=tuple(self.buffers.values())
+                        + tuple(self.kernels.values())
+                    )
             self._capture_resources = tuple(self.buffers.values()) + tuple(
                 self.kernels.values()
             )

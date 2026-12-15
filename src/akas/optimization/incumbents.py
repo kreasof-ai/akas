@@ -13,10 +13,11 @@ from akas.optimization.context import identity
 def seed(history, graphs, *, provider, target, checkpoint_sha256, hardware):
     from tensor.compiler.search import ScheduleProfile
     from akas.kernels.registry import select
+    from akas.parallel import kernel_requirements
 
     required = {}
     for phase, graph in graphs:
-        for kind, parameters in graph.requirements().values():
+        for kind, parameters in kernel_requirements(graph).values():
             required.setdefault((kind, identity(parameters)), []).append(
                 (phase, graph.contract, parameters)
             )

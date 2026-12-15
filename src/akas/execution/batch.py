@@ -198,11 +198,15 @@ class BatchBank:
         reset=None,
         state_arena=False,
         scratch_arena=False,
+        communicator=None,
+        parallelism=None,
     ):
         self.directory, self.device = directory, device
         self.owner = None
         self.records, self.weights = tuple(records), dict(weights)
         self.graphs, self.frames, self.states = graphs, {}, {}
+        self.communicator = communicator
+        self.parallelism = parallelism
         self.reset_record, self.reset_forward = reset, None
         self.owned_controls = []
         self.owned_states = []
@@ -392,6 +396,8 @@ class BatchBank:
                 graphs=self.graphs,
                 scratch_pool=self.scratch_pool,
                 kernel_cache=self.kernel_cache,
+                communicator=self.communicator,
+                parallelism=self.parallelism,
             )
             frame = Batch(
                 forward,
@@ -419,6 +425,8 @@ class BatchBank:
                         {name: forward.buffers[name] for name in commit_graph.buffers},
                         filename=record["commit"]["path"],
                         graphs=self.graphs,
+                        communicator=self.communicator,
+                        parallelism=self.parallelism,
                     )
                 )
             self._adopt_states(forward)
@@ -475,6 +483,8 @@ class BatchBank:
                     supplied,
                     filename=self.reset_record["path"],
                     graphs=self.graphs,
+                    communicator=self.communicator,
+                    parallelism=self.parallelism,
                 )
             except BaseException:
                 mapping.release()
