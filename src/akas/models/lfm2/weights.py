@@ -62,7 +62,16 @@ class LFM2Checkpoint:
             **(dict(dense_weight_layout=dense) if dense != "raw" else {}),
         }
 
-    def upload(self, device, *, expert_weight_layout="raw", dense_weight_layout="raw"):
+    def upload(
+        self,
+        device,
+        *,
+        expert_weight_layout="raw",
+        dense_weight_layout="raw",
+        weight_shards=None,
+    ):
+        if weight_shards:
+            raise NotImplementedError("sharded GGUF weight upload")
         if expert_weight_layout not in ("raw", "planar"):
             raise ValueError("expert weight layout must be raw or planar")
         if dense_weight_layout not in ("raw", "planar"):
@@ -350,14 +359,23 @@ class ReferenceCheckpoint:
         )
 
     def upload(
-        self, device, *, max_weight_bytes=64 * 1024 * 1024, matrix_dtype="float32"
+        self,
+        device,
+        *,
+        max_weight_bytes=64 * 1024 * 1024,
+        matrix_dtype="float32",
+        weight_shards=None,
     ):
         from akas.checkpoints.partition import partitions
+        from akas.checkpoints.upload import apply_weight_shard
 
+        shards = weight_shards or {}
         result = {}
         try:
             for name in self.names:
                 values = self.read(name)
+                if name in shards:
+                    values = apply_weight_shard(values, shards[name])
                 if values.ndim == 2 and (not name.endswith("conv.weight")):
                     values = values.astype(matrix_dtype)
                 for part in partitions(name, values.shape, max_bytes=max_weight_bytes):

@@ -3,6 +3,7 @@
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as ct
+from dataclasses import dataclass
 import logging
 import mmap
 import os
@@ -19,6 +20,56 @@ DTYPES = {
     "U8": "uint8",
     "I64": "int64",
 }
+
+
+@dataclass(frozen=True)
+class WeightShard:
+    """A concatenated slice of one source weight tensor."""
+
+    axis: int
+    ranges: tuple[tuple[int, int], ...]
+
+    def __post_init__(self):
+        if type(self.axis) is not int or self.axis < 0:
+            raise ValueError("weight shard axis must be nonnegative")
+        ranges = tuple((int(start), int(end)) for start, end in self.ranges)
+        if not ranges or any(start < 0 or end <= start for start, end in ranges):
+            raise ValueError("weight shard ranges must be nonempty and ordered")
+        object.__setattr__(self, "ranges", ranges)
+
+    @classmethod
+    def from_metadata(cls, value):
+        if isinstance(value, cls):
+            return value
+        if not isinstance(value, dict):
+            raise TypeError("weight shard must be a mapping")
+        return cls(axis=value["axis"], ranges=tuple(value["ranges"]))
+
+    def metadata(self):
+        return {
+            "axis": self.axis,
+            "ranges": [list(bounds) for bounds in self.ranges],
+        }
+
+    def apply(self, values):
+        if not 0 <= self.axis < values.ndim:
+            raise ValueError("weight shard axis is outside the tensor")
+        parts = []
+        for start, end in self.ranges:
+            if end > values.shape[self.axis]:
+                raise ValueError("weight shard range exceeds the tensor")
+            index = [slice(None)] * values.ndim
+            index[self.axis] = slice(start, end)
+            parts.append(values[tuple(index)])
+        if len(parts) == 1:
+            return parts[0]
+        return np.concatenate(parts, axis=self.axis)
+
+
+def apply_weight_shard(values, shard):
+    if shard is None:
+        return values
+    return WeightShard.from_metadata(shard).apply(values)
 
 
 class UploadBatch:

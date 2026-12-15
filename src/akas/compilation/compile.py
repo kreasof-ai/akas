@@ -19,6 +19,17 @@ def _apply_external_parallel(graph, parallel, parallelism):
     return graph, applied or parallelism
 
 
+def _apply_external_shard(graph, shard, parallelism):
+    from akas.compilation.sharding import apply_sharding
+
+    sharded = apply_sharding(graph, shard)
+    if sharded.parallelism is not None:
+        if parallelism is not None and sharded.parallelism != parallelism:
+            raise ValueError("shard recipe and explicit parallelism disagree")
+        parallelism = sharded.parallelism
+    return sharded.graph, sharded.weight_shards, parallelism
+
+
 def build(
     bundle: Bundle,
     out,
@@ -177,6 +188,7 @@ def compile_forwards(
     search_settings=None,
     parallel=None,
     parallelism=None,
+    shard=None,
     **model_options,
 ):
     """Build a model-declared set of forwards with an atomic, versioned index."""
@@ -201,21 +213,31 @@ def compile_forwards(
     version = uuid4().hex
     phases = {}
     program_parallelism = None
+    program_shards = {}
     with scope as adapter:
         for name, rows, graph in graphs:
             if not name.isidentifier() or type(rows) is not int or rows < 1:
                 raise ValueError("invalid forward phase identity")
+            if shard is not None and name == "verify":
+                raise NotImplementedError("sharded verification programs")
             records = phases.setdefault(name, {})
             if str(rows) in records:
                 raise ValueError(f"duplicate forward phase: {name} at {rows} rows")
+            graph, shard_map, rank_parallelism = _apply_external_shard(
+                graph, shard, parallelism
+            )
             graph, rank_parallelism = _apply_external_parallel(
-                graph, parallel, parallelism
+                graph, parallel, rank_parallelism
             )
             if rank_parallelism is not None:
                 if program_parallelism is None:
                     program_parallelism = rank_parallelism
                 elif rank_parallelism != program_parallelism:
                     raise ValueError("parallelism must be constant across phases")
+            if shard_map:
+                if program_shards and shard_map != program_shards:
+                    raise ValueError("weight shards must be constant across phases")
+                program_shards = shard_map
             phase_directory = f"phases/{version}/{name}-{rows}"
             path = f"{phase_directory}/forward.json"
             print(f"Compiling {name} with {rows} rows", flush=True)
@@ -227,6 +249,13 @@ def compile_forwards(
     manifest = dict(metadata, schema=schema, provider=provider, phases=phases)
     if program_parallelism is not None:
         manifest["parallelism"] = asdict(program_parallelism)
+    if program_shards:
+        manifest["upload_options"] = {
+            **manifest.get("upload_options", {}),
+            "weight_shards": {
+                name: shard.metadata() for name, shard in program_shards.items()
+            },
+        }
     read_forward_set(folder, manifest, schema=schema, provider=provider)
     publish(folder / filename, manifest)
     return manifest
@@ -250,6 +279,7 @@ def compile_model(
     device=None,
     parallel=None,
     parallelism=None,
+    shard=None,
 ):
 
     from akas.compilation.phases import graphs, token_phases
@@ -266,8 +296,13 @@ def compile_model(
     for phase, forward in graphs(
         definition, checkpoint.config, token_phases(prefill_chunk), options
     ):
+        if shard is not None and phase.name == "verify":
+            raise NotImplementedError("sharded verification programs")
+        forward, shard_map, rank_parallelism = _apply_external_shard(
+            forward, shard, parallelism
+        )
         forward, rank_parallelism = _apply_external_parallel(
-            forward, parallel, parallelism
+            forward, parallel, rank_parallelism
         )
         bundle = plan(
             forward,
@@ -295,6 +330,13 @@ def compile_model(
         )
         if rank_parallelism is not None:
             bundle.manifest["parallelism"] = asdict(rank_parallelism)
+        if shard_map:
+            bundle.manifest["upload_options"] = {
+                **bundle.manifest.get("upload_options", {}),
+                "weight_shards": {
+                    name: shard.metadata() for name, shard in shard_map.items()
+                },
+            }
         built = build(
             bundle, out, search=search, search_settings=search_settings, device=device
         )
@@ -332,11 +374,15 @@ def compile_program(
     latency_history=None,
     parallel=None,
     parallelism=None,
+    shard=None,
 ):
     """Compile all model-supplied phase graphs through the common pipeline.
 
     Definitions receive geometry and state-pool bounds, not a runtime adapter.
     Input roles and reset declarations are data; no model-owned tuner is needed.
+    ``parallel`` adds external communication placements; ``shard`` applies a
+    compiler-owned canonical weight/graph sharding recipe and records the
+    resulting per-rank weight slices in ``upload_options``.
     """
     from dataclasses import asdict
     from uuid import uuid4
@@ -346,6 +392,8 @@ def compile_program(
     out = Path(out)
     if type(scratch_arena) is not bool or (scratch_arena and provider != "cuda"):
         raise ValueError("scratch arenas require a CUDA program")
+    if shard is not None and (deferred or round_windows):
+        raise NotImplementedError("sharded verification/deferred programs")
     if any(
         type(value) is not int or value < 1 for value in (max_requests, max_context)
     ):
@@ -398,6 +446,7 @@ def compile_program(
     identities = set()
     resets = set(reset_buffers)
     program_parallelism = None
+    program_shards = None
     for geometry in geometries:
         if len(geometry) not in (2, 3):
             raise ValueError(
@@ -415,6 +464,8 @@ def compile_program(
         phase = purpose or ("decode" if chunk == 1 else "prefill")
         if not isinstance(phase, str) or not phase.isidentifier():
             raise ValueError("program phase must be an identifier")
+        if shard is not None and phase == "verify":
+            raise NotImplementedError("sharded verification programs")
         if (phase, rows, chunk) in identities:
             raise ValueError("duplicate program geometry")
         identities.add((phase, rows, chunk))
@@ -456,12 +507,21 @@ def compile_program(
         graph, commit = lower(
             graph, commit, policy=phase_policy, provider=provider, target=target
         )
-        graph, rank_parallelism = _apply_external_parallel(graph, parallel, parallelism)
+        graph, shard_map, rank_parallelism = _apply_external_shard(
+            graph, shard, parallelism
+        )
+        graph, rank_parallelism = _apply_external_parallel(
+            graph, parallel, rank_parallelism
+        )
         if rank_parallelism is not None:
             if program_parallelism is None:
                 program_parallelism = rank_parallelism
             elif rank_parallelism != program_parallelism:
                 raise ValueError("parallelism must be constant across geometries")
+        if shard_map:
+            if program_shards is not None and shard_map != program_shards:
+                raise ValueError("weight shards must be constant across geometries")
+            program_shards = shard_map
         bindings = graph.request or {}
         phase_inputs = inputs if inputs is not None else bindings.get("inputs")
         phase_prediction = (
@@ -764,6 +824,13 @@ def compile_program(
         upload_options = checkpoint.program_upload_options(
             weight_specs, model_options=model_options
         )
+    if program_shards:
+        upload_options = {
+            **(upload_options or {}),
+            "weight_shards": {
+                name: shard.metadata() for name, shard in program_shards.items()
+            },
+        }
     manifest = dict(
         schema="akas.program.v1",
         provider=provider,

@@ -65,7 +65,20 @@ class Executor(DeviceOwner):
 
         if program["config"] != json.loads(json.dumps(asdict(checkpoint.config))):
             raise ValueError("program belongs to a different checkpoint configuration")
-        weights = checkpoint.upload(device, **program["upload_options"])
+        upload_options = dict(program["upload_options"])
+        shard_options = upload_options.pop("weight_shards", None)
+        if shard_options:
+            import inspect
+
+            parameters = inspect.signature(checkpoint.upload).parameters.values()
+            if not any(
+                parameter.name == "weight_shards" for parameter in parameters
+            ):
+                raise ValueError(
+                    "checkpoint does not support sharded weight upload"
+                )
+            upload_options["weight_shards"] = shard_options
+        weights = checkpoint.upload(device, **upload_options)
         bank = None
         try:
             bank = BatchBank(

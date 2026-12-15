@@ -95,6 +95,34 @@ compile_checkpoint(
 )
 ```
 
+### Automatic TP sharding for short convolution
+
+For canonical channel-parallel short-convolution blocks, the compiler can shard
+the graph and weights together:
+
+```python
+from akas.compilation.sharding import ShardSpec
+
+compile_checkpoint(
+    Model,
+    "/path/to/checkpoint",
+    "build/model",
+    shard=ShardSpec(Parallelism(rank, world_size)),
+)
+```
+
+The sharding pass splits the input projection's three channel gates, the
+depthwise convolution and its state, and the output projection's input columns.
+It inserts the all-reduce after the output projection. The manifest records the
+resulting per-rank weight slices under `upload_options.weight_shards`; checkpoint
+loaders must accept that map (LFM2's floating `ReferenceCheckpoint` does). Packed
+GGUF and other unsupported layouts fail explicitly.
+
+This is currently a short-convolution-only slice, not general TP. It requires
+unpartitioned floating weights and rejects quantized or split projections rather
+than silently producing an incorrect program. Other canonical blocks, including
+attention heads and GDN, remain future sharding rules.
+
 Request mapping lifts each declared state allocation into the request-slot pool.
 Typed views retain their element type: reading byte-backed FP8 storage through an
 FP8 view must decode FP8 values after remapping. Views currently cover the whole
