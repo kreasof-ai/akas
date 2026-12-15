@@ -2,13 +2,21 @@
 
 from pathlib import Path
 from uuid import uuid4
+from dataclasses import asdict
 
 from akas.artifacts.schema import Bundle
 from akas.benchmarking.provenance import digest as checksum
 from akas.artifacts.write import publish
 from akas.compilation.emit import compile_kernel
 from akas.compilation.selection import kernels as assemble
-from akas.parallel import kernel_requirements
+from akas.parallel import apply_parallel, kernel_requirements
+
+
+def _apply_external_parallel(graph, parallel, parallelism):
+    graph, applied = apply_parallel(graph, parallel)
+    if applied is not None and parallelism is not None and applied != parallelism:
+        raise ValueError("parallel recipe and explicit parallelism disagree")
+    return graph, applied or parallelism
 
 
 def build(
@@ -167,6 +175,8 @@ def compile_forwards(
     provider="webgpu",
     device=None,
     search_settings=None,
+    parallel=None,
+    parallelism=None,
     **model_options,
 ):
     """Build a model-declared set of forwards with an atomic, versioned index."""
@@ -190,6 +200,7 @@ def compile_forwards(
     folder = Path(out)
     version = uuid4().hex
     phases = {}
+    program_parallelism = None
     with scope as adapter:
         for name, rows, graph in graphs:
             if not name.isidentifier() or type(rows) is not int or rows < 1:
@@ -197,6 +208,14 @@ def compile_forwards(
             records = phases.setdefault(name, {})
             if str(rows) in records:
                 raise ValueError(f"duplicate forward phase: {name} at {rows} rows")
+            graph, rank_parallelism = _apply_external_parallel(
+                graph, parallel, parallelism
+            )
+            if rank_parallelism is not None:
+                if program_parallelism is None:
+                    program_parallelism = rank_parallelism
+                elif rank_parallelism != program_parallelism:
+                    raise ValueError("parallelism must be constant across phases")
             phase_directory = f"phases/{version}/{name}-{rows}"
             path = f"{phase_directory}/forward.json"
             print(f"Compiling {name} with {rows} rows", flush=True)
@@ -206,6 +225,8 @@ def compile_forwards(
             build(bundle, folder, device=adapter, search_settings=search_settings)
             records[str(rows)] = {"path": path, "sha256": checksum(folder / path)}
     manifest = dict(metadata, schema=schema, provider=provider, phases=phases)
+    if program_parallelism is not None:
+        manifest["parallelism"] = asdict(program_parallelism)
     read_forward_set(folder, manifest, schema=schema, provider=provider)
     publish(folder / filename, manifest)
     return manifest
@@ -227,6 +248,8 @@ def compile_model(
     search=True,
     search_settings=None,
     device=None,
+    parallel=None,
+    parallelism=None,
 ):
 
     from akas.compilation.phases import graphs, token_phases
@@ -243,6 +266,9 @@ def compile_model(
     for phase, forward in graphs(
         definition, checkpoint.config, token_phases(prefill_chunk), options
     ):
+        forward, rank_parallelism = _apply_external_parallel(
+            forward, parallel, parallelism
+        )
         bundle = plan(
             forward,
             provider=provider,
@@ -267,6 +293,8 @@ def compile_model(
                 else {}
             ),
         )
+        if rank_parallelism is not None:
+            bundle.manifest["parallelism"] = asdict(rank_parallelism)
         built = build(
             bundle, out, search=search, search_settings=search_settings, device=device
         )
@@ -302,6 +330,8 @@ def compile_program(
     policy=None,
     catalog=None,
     latency_history=None,
+    parallel=None,
+    parallelism=None,
 ):
     """Compile all model-supplied phase graphs through the common pipeline.
 
@@ -367,6 +397,7 @@ def compile_program(
     weight_specs = {}
     identities = set()
     resets = set(reset_buffers)
+    program_parallelism = None
     for geometry in geometries:
         if len(geometry) not in (2, 3):
             raise ValueError(
@@ -425,6 +456,12 @@ def compile_program(
         graph, commit = lower(
             graph, commit, policy=phase_policy, provider=provider, target=target
         )
+        graph, rank_parallelism = _apply_external_parallel(graph, parallel, parallelism)
+        if rank_parallelism is not None:
+            if program_parallelism is None:
+                program_parallelism = rank_parallelism
+            elif rank_parallelism != program_parallelism:
+                raise ValueError("parallelism must be constant across geometries")
         bindings = graph.request or {}
         phase_inputs = inputs if inputs is not None else bindings.get("inputs")
         phase_prediction = (
@@ -488,6 +525,8 @@ def compile_program(
             record["policy"] = phase_policy
         if bindings.get("features"):
             record["features"] = bindings["features"]
+        if rank_parallelism is not None:
+            record["parallelism"] = asdict(rank_parallelism)
         if commit is not None and commit.calls:
             used = {
                 name
@@ -741,6 +780,8 @@ def compile_program(
     )
     if scratch_arena:
         manifest["scratch_arena"] = True
+    if program_parallelism is not None:
+        manifest["parallelism"] = asdict(program_parallelism)
     from akas.artifacts.read import read_program
 
     read_program(out, manifest=manifest)

@@ -4,6 +4,7 @@ from akas.graph import Graph, identity
 from akas.parallel import (
     Parallelism,
     ParallelPlan,
+    ParallelSpec,
     is_communication,
     kernel_requirements,
 )
@@ -64,26 +65,39 @@ class FakeCommunicator(Communicator):
 class FakeBoundCommunicator(BoundCommunicator):
     def all_reduce(self, buffer, out=None, *, op="sum"):
         self.communicator.log.append(
-            ("all_reduce", getattr(buffer, "name", "buffer"),
-             out.name if out is not None and hasattr(out, "name") else None)
+            (
+                "all_reduce",
+                getattr(buffer, "name", "buffer"),
+                out.name if out is not None and hasattr(out, "name") else None,
+            )
         )
 
     def all_gather(self, buffer, out):
         self.communicator.log.append(
-            ("all_gather", getattr(buffer, "name", "buffer"),
-             getattr(out, "name", "buffer"))
+            (
+                "all_gather",
+                getattr(buffer, "name", "buffer"),
+                getattr(out, "name", "buffer"),
+            )
         )
 
     def reduce_scatter(self, buffer, out):
         self.communicator.log.append(
-            ("reduce_scatter", getattr(buffer, "name", "buffer"),
-             getattr(out, "name", "buffer"))
+            (
+                "reduce_scatter",
+                getattr(buffer, "name", "buffer"),
+                getattr(out, "name", "buffer"),
+            )
         )
 
     def all_to_all(self, buffer, out, *, split_bytes=()):
         self.communicator.log.append(
-            ("all_to_all", getattr(buffer, "name", "buffer"),
-             getattr(out, "name", "buffer"), split_bytes)
+            (
+                "all_to_all",
+                getattr(buffer, "name", "buffer"),
+                getattr(out, "name", "buffer"),
+                split_bytes,
+            )
         )
 
     def send(self, buffer, destination):
@@ -137,8 +151,13 @@ def test_tp_inserts_communication_between_graph_kernels():
         parallelism=Parallelism(0, 2),
         mode="row",
     )
-    buffers = {name: FakeBuffer(name, spec.shape, spec.dtype) for name, spec in graph.buffers.items()}
-    execution = plan.bind(FakeDevice(), kernels(log), buffers, FakeCommunicator(log=log))
+    buffers = {
+        name: FakeBuffer(name, spec.shape, spec.dtype)
+        for name, spec in graph.buffers.items()
+    }
+    execution = plan.bind(
+        FakeDevice(), kernels(log), buffers, FakeCommunicator(log=log)
+    )
     execution.submit()
     assert [entry[0] for entry in log] == ["kernel", "all_reduce", "kernel"]
     assert log[1][1] == "partial"
@@ -233,9 +252,7 @@ def test_bind_accepts_real_tensor_buffers():
             name: device.from_numpy(np.zeros(spec.shape, dtype=spec.dtype))
             for name, spec in graph.buffers.items()
         }
-        execution = plan.bind(
-            device, kernels(log), buffers, FakeCommunicator(log=log)
-        )
+        execution = plan.bind(device, kernels(log), buffers, FakeCommunicator(log=log))
         assert len(execution) == 3
 
 
@@ -351,3 +368,56 @@ def test_compile_uses_tensor_communication_model_without_binding_kernels():
     assert compiled.placements[0].plan.algorithm == "memory"
     assert compiled.placements[0].plan.predicted_seconds > 0
     assert compiled.placements[0].buffers == ("partial",)
+
+
+def test_parallel_spec_applies_without_model_definition_changes():
+    graph = graph_fixture()
+    plan = ParallelSpec.tp("partial", parallelism=Parallelism(0, 2), mode="row").apply(
+        graph
+    )
+    assert [call.kind for call in plan.graph.calls] == [
+        "produce",
+        "comm.all_reduce",
+        "consume",
+    ]
+    assert plan.placements[0].buffers == ("partial",)
+
+
+def test_compile_program_accepts_external_parallel_spec(tmp_path):
+    from dataclasses import dataclass
+    from types import SimpleNamespace
+
+    from akas.compilation.compile import compile_program
+    from akas.models.definition import Composition
+
+    @dataclass(frozen=True)
+    class Config:
+        vocab: int = 8
+
+    def definition(checkpoint, **kwargs):
+        graph = Graph(contract="parallel-test")
+        graph.buffer("x", (4,), "float32", role="input")
+        graph.buffer("out", (4,), "float32", role="output")
+        graph.bind_requests(inputs={"tokens": "x"}, prediction="out")
+        return Composition(graph)
+
+    checkpoint = SimpleNamespace(config=Config())
+    manifest = compile_program(
+        checkpoint,
+        tmp_path,
+        definition=definition,
+        geometries=[(1, 4)],
+        max_requests=1,
+        max_context=4,
+        search=False,
+        parallel=ParallelSpec.dp("out", parallelism=Parallelism(0, 2)),
+    )
+    expected = {"rank": 0, "world_size": 2, "group": (0, 1)}
+    assert manifest["parallelism"] == expected
+    assert manifest["phases"][0]["parallelism"] == expected
+    import json
+
+    forward = json.loads((tmp_path / manifest["phases"][0]["path"]).read_text())[
+        "forward"
+    ]
+    assert [call["kind"] for call in forward["calls"]] == ["comm.all_reduce"]

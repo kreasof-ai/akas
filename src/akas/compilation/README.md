@@ -55,6 +55,46 @@ with each compiled phase, including its derived state-only prefill phase.
 | `phases.py` | Describe token phases and proposal-independent speculative controls |
 | `emit.py` | Export dependency-tracked sources and invoke Tensor compilation |
 
+### External DP/TP/EP/PP
+
+Parallelism is a compile-time option, not a model-definition responsibility.
+Pass a `ParallelSpec` (or a graph callable) to `compile_checkpoint`,
+`compile_program`, or `compile_forwards`:
+
+```python
+from akas.parallel import Parallelism, ParallelPlan, ParallelSpec
+
+rank = Parallelism(0, 2)
+compile_checkpoint(
+    Model,
+    "/path/to/checkpoint",
+    "build/model",
+    parallel=ParallelSpec.tp("partial", parallelism=rank, mode="row"),
+)
+```
+
+`ParallelSpec.dp`, `.tp`, `.ep`, and `.pp` name existing graph buffers and insert
+the corresponding `comm.*` calls after the model has composed its ordinary graph.
+The model's `compose` function is unchanged. Runtime construction remains
+`Model(checkpoint, bundle, device, communicator=comm, parallelism=rank)`.
+
+This is communication composition, not automatic model sharding: TP/EP/PP require
+the model graph to expose parallel-ready buffers and shapes. PP's paired movement
+is rank-directional, so each rank must compile/load its matching program. DP only
+needs the gradient buffer name. A callable can implement a model-specific recipe
+when a fixed `ParallelSpec` is not enough:
+
+```python
+compile_checkpoint(
+    Model,
+    "/path/to/checkpoint",
+    "build/model",
+    parallel=lambda graph: ParallelPlan.tp(
+        graph, "partial", parallelism=rank, mode="row"
+    ),
+)
+```
+
 Request mapping lifts each declared state allocation into the request-slot pool.
 Typed views retain their element type: reading byte-backed FP8 storage through an
 FP8 view must decode FP8 values after remapping. Views currently cover the whole

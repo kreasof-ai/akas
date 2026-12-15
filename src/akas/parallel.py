@@ -87,7 +87,9 @@ class Parallelism:
             )
             or self.rank not in group
         ):
-            raise ValueError("parallel group must contain distinct ranks including self")
+            raise ValueError(
+                "parallel group must contain distinct ranks including self"
+            )
         object.__setattr__(self, "group", tuple(group))
 
     @property
@@ -235,9 +237,7 @@ class ParallelPlan:
                         "all-gather output must concatenate the partial rows"
                     )
             elif out.shape[0] * len(parallelism.group) != spec.shape[0]:
-                raise ValueError(
-                    "reduce-scatter output must be a shard of the input"
-                )
+                raise ValueError("reduce-scatter output must be a shard of the input")
             buffers = (partial, output)
         return plan.with_movement(after, movement, buffers, label=f"tp.{mode}")
 
@@ -422,10 +422,151 @@ class ParallelPlan:
         return result
 
 
+@dataclass(frozen=True)
+class ParallelSpec:
+    """An external DP/TP/EP/PP recipe applied to a model-produced graph.
+
+    The model definition still owns its ordinary graph. A parallel spec only
+    names existing graph buffers and inserts communication; it does not shard
+    weights or rewrite compute. TP/EP/PP therefore require a graph that already
+    exposes the corresponding parallel-ready buffers.
+    """
+
+    strategy: str
+    parallelism: Parallelism
+    buffers: tuple[str, ...] = ()
+    output: str | None = None
+    mode: str | None = None
+    split_bytes: tuple[int, ...] = ()
+    after: int | None = None
+    send: str | None = None
+    receive: str | None = None
+    send_after: int | None = None
+    receive_after: int | None = None
+
+    def __post_init__(self):
+        if self.strategy not in ("dp", "tp", "ep", "pp"):
+            raise ValueError("parallel strategy must be dp, tp, ep, or pp")
+        if not isinstance(self.parallelism, Parallelism):
+            raise TypeError("parallel spec needs a Parallelism")
+        object.__setattr__(self, "buffers", tuple(self.buffers))
+        object.__setattr__(self, "split_bytes", tuple(self.split_bytes))
+
+    @classmethod
+    def dp(cls, gradients, *, parallelism):
+        gradients = (gradients,) if isinstance(gradients, str) else tuple(gradients)
+        return cls("dp", parallelism, buffers=gradients)
+
+    @classmethod
+    def tp(cls, partial, output=None, *, parallelism, mode="row", after=None):
+        return cls(
+            "tp",
+            parallelism,
+            buffers=(partial,),
+            output=output,
+            mode=mode,
+            after=after,
+        )
+
+    @classmethod
+    def ep(cls, tokens, output, *, split_bytes, parallelism, after=None):
+        return cls(
+            "ep",
+            parallelism,
+            buffers=(tokens,),
+            output=output,
+            split_bytes=tuple(split_bytes),
+            after=after,
+        )
+
+    @classmethod
+    def pp(
+        cls,
+        *,
+        send=None,
+        receive=None,
+        parallelism,
+        after=None,
+        send_after=None,
+        receive_after=None,
+    ):
+        return cls(
+            "pp",
+            parallelism,
+            send=send,
+            receive=receive,
+            after=after,
+            send_after=send_after,
+            receive_after=receive_after,
+        )
+
+    def apply(self, graph):
+        """Apply this external recipe to a graph and return a ParallelPlan."""
+        if self.strategy == "dp":
+            return ParallelPlan.dp(graph, self.buffers, self.parallelism)
+        if self.strategy == "tp":
+            return ParallelPlan.tp(
+                graph,
+                self.buffers[0],
+                self.output,
+                parallelism=self.parallelism,
+                mode=self.mode or "row",
+                after=self.after,
+            )
+        if self.strategy == "ep":
+            return ParallelPlan.ep(
+                graph,
+                self.buffers[0],
+                self.output,
+                split_bytes=self.split_bytes,
+                parallelism=self.parallelism,
+                after=self.after,
+            )
+        return ParallelPlan.pp(
+            graph,
+            send=self.send,
+            receive=self.receive,
+            parallelism=self.parallelism,
+            after=self.after,
+            send_after=self.send_after,
+            receive_after=self.receive_after,
+        )
+
+    def metadata(self):
+        return asdict(self)
+
+
 def _check_rank(parallelism):
     if not isinstance(parallelism, Parallelism):
         raise TypeError("parallelism must be a Parallelism")
     return parallelism
+
+
+def apply_parallel(graph, parallel):
+    """Apply external ParallelSpec objects or graph callables to a graph."""
+    if parallel is None:
+        return graph, None
+    entries = parallel if isinstance(parallel, (tuple, list)) else (parallel,)
+    parallelism = None
+    for entry in entries:
+        if isinstance(entry, ParallelSpec):
+            plan = entry.apply(graph)
+        elif callable(entry):
+            result = entry(graph)
+            if isinstance(result, Graph):
+                graph = result
+                continue
+            if not isinstance(result, ParallelPlan):
+                raise TypeError("parallel callable must return a ParallelPlan or Graph")
+            plan = result
+        else:
+            raise TypeError("parallel must be a ParallelSpec or graph callable")
+        if parallelism is None:
+            parallelism = plan.parallelism
+        elif plan.parallelism != parallelism:
+            raise ValueError("parallel entries must share one parallelism")
+        graph = plan.graph
+    return graph, parallelism
 
 
 def _buffer(graph, name):
@@ -438,6 +579,8 @@ __all__ = [
     "Parallelism",
     "Placement",
     "ParallelPlan",
+    "ParallelSpec",
     "is_communication",
     "kernel_requirements",
+    "apply_parallel",
 ]
