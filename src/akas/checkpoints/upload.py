@@ -28,6 +28,7 @@ class WeightShard:
 
     axis: int
     ranges: tuple[tuple[int, int], ...]
+    shape: tuple[int, ...] | None = None
 
     def __post_init__(self):
         if type(self.axis) is not int or self.axis < 0:
@@ -36,6 +37,13 @@ class WeightShard:
         if not ranges or any(start < 0 or end <= start for start, end in ranges):
             raise ValueError("weight shard ranges must be nonempty and ordered")
         object.__setattr__(self, "ranges", ranges)
+        if self.shape is not None:
+            shape = tuple(int(value) for value in self.shape)
+            if not shape or any(value < 1 for value in shape):
+                raise ValueError("weight shard source shape must be positive")
+            if self.axis >= len(shape):
+                raise ValueError("weight shard axis is outside the source shape")
+            object.__setattr__(self, "shape", shape)
 
     @classmethod
     def from_metadata(cls, value):
@@ -43,15 +51,29 @@ class WeightShard:
             return value
         if not isinstance(value, dict):
             raise TypeError("weight shard must be a mapping")
-        return cls(axis=value["axis"], ranges=tuple(value["ranges"]))
+        return cls(
+            axis=value["axis"],
+            ranges=tuple(value["ranges"]),
+            shape=tuple(value["shape"]) if value.get("shape") else None,
+        )
 
     def metadata(self):
-        return {
+        result = {
             "axis": self.axis,
             "ranges": [list(bounds) for bounds in self.ranges],
         }
+        if self.shape is not None:
+            result["shape"] = list(self.shape)
+        return result
 
     def apply(self, values):
+        if self.shape is not None and tuple(values.shape) != self.shape:
+            expected = 1
+            for extent in self.shape:
+                expected *= extent
+            if values.size != expected:
+                raise ValueError("weight shard source shape does not match tensor")
+            values = values.reshape(self.shape)
         if not 0 <= self.axis < values.ndim:
             raise ValueError("weight shard axis is outside the tensor")
         parts = []
