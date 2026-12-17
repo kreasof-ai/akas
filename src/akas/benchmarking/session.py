@@ -72,6 +72,12 @@ class Session:
         return self.tokens if read else None
 
     def decode(self, steps, *, read=True):
+        """Execute a device-feedback window with at most one final readback.
+
+        Passing the whole window avoids a host synchronization per token. The
+        final prediction is read only when ``read`` is true; ``read=False``
+        keeps the whole decode window on the device.
+        """
         if type(steps) is not int or steps < 1:
             raise ValueError("decode steps must be positive")
         if self.tokens is None:

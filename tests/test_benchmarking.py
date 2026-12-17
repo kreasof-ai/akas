@@ -60,6 +60,36 @@ def test_program_session_continues_device_feedback_and_releases_owned_requests()
                      ("release", 1), ("release", 3)]
 
 
+def test_decode_steps_batches_device_feedback_with_one_final_readback():
+    from akas.execution.executor import Executor
+
+    calls = []
+    prediction = SimpleNamespace(
+        to_numpy=lambda: calls.append("read") or np.array([[42]], dtype=np.int32)
+    )
+    frame = SimpleNamespace(
+        feedback=True,
+        slots=(0,),
+        prediction="tokens",
+        buffers={"tokens": prediction},
+        forward=SimpleNamespace(run=lambda: calls.append("step")),
+    )
+    executor = Executor(
+        capacity=1,
+        context=256,
+        batches=SimpleNamespace(select=lambda rows, chunk, phase=None: frame),
+        reset=lambda slot: None,
+    )
+    executor.config = SimpleNamespace(vocab=128)
+    executor.admit_at(0)
+    frame.expected_positions = executor.positions.copy()
+    frame.expected_generations = executor.state.generations.copy()
+
+    assert executor.decode_steps([0], None, 127, read=True) == [[42]]
+    assert calls == ["step"] * 127 + ["read"]
+    assert executor.positions[0] == 127
+
+
 def test_program_session_reclaims_admission_when_batch_setup_fails():
     from akas.benchmarking.session import Session as ProgramSession
 
