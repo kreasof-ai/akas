@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Correctness-qualified beam search over operation-owned spaces and workloads."""
 
 import math
@@ -500,6 +502,7 @@ def coverage_gaps(tuning):
     return gaps
 
 
+# DSPARK-EXPERIMENTAL
 def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
     """Automatically qualify every graph operation and build a schedule profile.
 
@@ -519,6 +522,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
     import tensor
     from tensor.compiler.search import ScheduleProfile
     from tensor.compiler.tuning import measure as time_kernel
+    from tensor.compiler.tuning import measure_webgpu_cold
 
     from akas.artifacts.fingerprint import backbone_hashes
     from akas.benchmarking.provenance import source_hashes
@@ -582,6 +586,8 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     ),
                     default=0,
                 )
+                if settings.cache_working_set_bytes:
+                    needed = max(needed, settings.cache_working_set_bytes)
                 if needed > 134_217_728:
                     max_buffer_size = needed
             device = stack.enter_context(
@@ -590,17 +596,26 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
         if device.info["provider"] != bundle.provider:
             raise ValueError("search device/provider mismatch")
         cache_prepare, cache_description = None, None
+        cache_conditioner = None
         if settings.cache_working_set_bytes:
-            from tensor.compiler.tuning import cuda_working_set
+            if device.info["provider"] == "cuda":
+                from tensor.compiler.tuning import cuda_working_set as working_set
+            elif device.info["provider"] == "webgpu":
+                from tensor.compiler.tuning import webgpu_working_set as working_set
+            else:
+                raise ValueError("working-set conditioning requires CUDA or WebGPU")
 
-            cache_prepare, cache_description = stack.enter_context(
-                cuda_working_set(
+            conditioner = stack.enter_context(
+                working_set(
                     device,
                     settings.cache_working_set_bytes,
                     target=bundle.target,
                     out=out / "measurement-working-set",
                 )
             )
+            cache_prepare, cache_description = conditioner
+            if device.info["provider"] == "webgpu":
+                cache_conditioner = conditioner
         device_identity = {name: str(value) for name, value in device.info.items()}
         context = dict(
             graph=graph.metadata(),
@@ -980,14 +995,34 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     plan.bind(loaded, arguments)
                     prepared = plan.capture(resources=(loaded, *arguments))
                     try:
-                        timing = time_kernel(
-                            device,
-                            prepared.launch,
-                            reset=reset,
-                            warmup=settings.warmup,
-                            samples=settings.samples,
-                            repeats=settings.repeats,
-                        )
+                        if cache_conditioner is not None:
+                            from akas.execution.plan import bind
+
+                            candidate = (loaded, bind(device, loaded, arguments))
+                            timing = measure_webgpu_cold(
+                                device,
+                                cache_conditioner,
+                                candidate,
+                                reset=reset,
+                                warmup=settings.warmup,
+                                samples=settings.samples,
+                                repeats=settings.repeats,
+                                plan_repeats=(
+                                    8
+                                    if kind
+                                    in ("linear", "ffn", "linear_add", "embedding")
+                                    else 1
+                                ),
+                            )
+                        else:
+                            timing = time_kernel(
+                                device,
+                                prepared.launch,
+                                reset=reset,
+                                warmup=settings.warmup,
+                                samples=settings.samples,
+                                repeats=settings.repeats,
+                            )
                     finally:
                         prepared.close()
                     timing["execution"] = "prepared-plan"

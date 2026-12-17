@@ -44,7 +44,8 @@ dev = [
 ]
 
 [tool.uv.sources]
-tensor-workspace = { git = "https://github.com/kreasof-ai/tensor", rev = "9fbe57535e467ac6bdbe049827b5e470a7875aaf" }
+# DSPARK-EXPERIMENTAL: use the matching experimental Tensor branch.
+tensor-workspace = { git = "https://github.com/kreasof-ai/tensor", branch = "dspark-experimental" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -3,7 +3,9 @@
   "id": "lfm2.5-2.6b",
   "model": "LiquidAI/LFM2.5-2.6B",
   "aliases": [],
-  "modes": ["ar"],
+  "modes": [
+    "ar"
+  ],
   "weights": {
     "q4_0": {
       "path": "build/checkpoints/lfm2.5-2.6b/q4_0.gguf",
@@ -12,7 +14,18 @@
         "revision": "e7caca5d835a3901a8e0d63e94009429bafafdfc",
         "file": "LFM2.5-2.6B-Q4_0.gguf"
       }
+    },
+    "q4_0_qad": {
+      "path": "build/checkpoints/lfm2.5-2.6b/q4_0_qad.gguf",
+      "source": {
+        "repo": "LiquidAI/LFM2.5-2.6B-GGUF",
+        "revision": "e7caca5d835a3901a8e0d63e94009429bafafdfc",
+        "file": "LFM2.5-2.6B-QAD-Q4_0.gguf"
+      }
     }
   },
-  "runtime_options": {"llama": {}}
+  "runtime_options": {
+    "llama": {}
+  },
+  "_dspark_experimental": "Unqualified DSpark/Q4xQ8 experimental configuration; see DSPARK_EXPERIMENTAL.md."
 }

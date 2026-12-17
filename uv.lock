@@ -107,9 +107,9 @@ requires-dist = [
     { name = "huggingface-hub", marker = "extra == 'cloud'", specifier = ">=0.36,<2" },
     { name = "modal", marker = "extra == 'cloud'", specifier = ">=1,<2" },
     { name = "regex", specifier = "==2026.9.29" },
-    { name = "tensor-workspace", git = "https://github.com/kreasof-ai/tensor?rev=9fbe57535e467ac6bdbe049827b5e470a7875aaf" },
-    { name = "tensor-workspace", extras = ["compiler"], marker = "extra == 'compiler'", git = "https://github.com/kreasof-ai/tensor?rev=9fbe57535e467ac6bdbe049827b5e470a7875aaf" },
-    { name = "tensor-workspace", extras = ["webgpu"], marker = "extra == 'webgpu'", git = "https://github.com/kreasof-ai/tensor?rev=9fbe57535e467ac6bdbe049827b5e470a7875aaf" },
+    { name = "tensor-workspace", git = "https://github.com/kreasof-ai/tensor?branch=dspark-experimental" },
+    { name = "tensor-workspace", extras = ["compiler"], marker = "extra == 'compiler'", git = "https://github.com/kreasof-ai/tensor?branch=dspark-experimental" },
+    { name = "tensor-workspace", extras = ["webgpu"], marker = "extra == 'webgpu'", git = "https://github.com/kreasof-ai/tensor?branch=dspark-experimental" },
     { name = "torch", marker = "extra == 'reference'", specifier = ">=2.8" },
     { name = "transformers", marker = "extra == 'reference'", specifier = ">=4.57,<6" },
 ]
@@ -1233,7 +1233,7 @@ wheels = [
 [[package]]
 name = "tensor-workspace"
 version = "0.1.0"
-source = { git = "https://github.com/kreasof-ai/tensor?rev=9fbe57535e467ac6bdbe049827b5e470a7875aaf#9fbe57535e467ac6bdbe049827b5e470a7875aaf" }
+source = { git = "https://github.com/kreasof-ai/tensor?branch=dspark-experimental#64269cbce2f5a5cd88b240eb8d65fdf70c420a01" }
 dependencies = [
     { name = "numpy" },
 ]

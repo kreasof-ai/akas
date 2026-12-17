@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Request capacity and scheduling budgets do not imply compiled tensor shapes."""
 
 from types import SimpleNamespace
@@ -27,11 +29,12 @@ def test_prefill_and_decode_partition_requests_by_qualified_phase_rows():
     assert executor.positions.tolist() == [7] * 4
 
 
+# DSPARK-EXPERIMENTAL
 def test_speculative_prefill_geometry_qualifies_both_target_and_proposer():
-    target = SimpleNamespace(capacity=4, context=32, config=object(), batches=SimpleNamespace(records=[
+    target = SimpleNamespace(capacity=4, context=32, config=SimpleNamespace(vocab=100), batches=SimpleNamespace(records=[
         dict(phase="decode", rows=2, chunk=1), dict(phase="prefill", rows=2, chunk=16),
         dict(phase="proposal", rows=2, chunk=1), dict(phase="proposal", rows=2, chunk=4)]))
-    decoder = SpeculativeDecoder(target, SimpleNamespace(phase="proposal"))
+    decoder = SpeculativeDecoder(target, SimpleNamespace(phase="proposal"), allow_greedy=True)
     assert decoder.prefill_geometry(32) == 1
     target.batches.records.append(dict(phase="prefill", rows=2, chunk=4))
     assert decoder.prefill_geometry(32) == 4

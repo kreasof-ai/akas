@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Proposal heads share acceptance and protected-prefix commit semantics."""
 
 from types import SimpleNamespace
@@ -47,10 +49,25 @@ def requests():
             SimpleNamespace(slot=1, output=[8], limit=12)]
 
 
+# DSPARK-EXPERIMENTAL
+def test_greedy_speculative_decoding_requires_explicit_marker():
+    target = Target()
+    with pytest.raises(ValueError, match="allow_greedy"):
+        SpeculativeDecoder(target, FixtureHead([[4], [9]]))
+    decoder = SpeculativeDecoder(
+        target, FixtureHead([[4], [9]]), allow_greedy=True
+    )
+    assert decoder.temperature == 0
+    sampled = SpeculativeDecoder(target, FixtureHead([[4], [9]]), temperature=1)
+    with pytest.raises(ValueError, match="allow_greedy"):
+        sampled.set_sampling(0)
+
+
+# DSPARK-EXPERIMENTAL
 def test_generic_head_acceptance_and_mismatch_share_one_commit_flow():
     target = Target()
     head = FixtureHead([[4, 5, 6], [9, 55, 56]])
-    decoder = SpeculativeDecoder(target, head)
+    decoder = SpeculativeDecoder(target, head, allow_greedy=True)
     result = decoder.decode_many(requests())
     assert result == [[4, 5, 6, 7], [9, 10]]
     np.testing.assert_array_equal(target.positions, [0, 2, 0, 4])
@@ -59,10 +76,11 @@ def test_generic_head_acceptance_and_mismatch_share_one_commit_flow():
     assert decoder.stats == dict(rounds=1, request_rounds=2, proposed=6, accepted=4, emitted=6)
 
 
+# DSPARK-EXPERIMENTAL
 def test_request_limits_bound_proposals_and_bonus_tokens():
     target = Target()
     head = FixtureHead([[4, 5, 6], [9, 10, 11]])
-    decoder = SpeculativeDecoder(target, head)
+    decoder = SpeculativeDecoder(target, head, allow_greedy=True)
     batch = requests()
     batch[0].limit = 2
     batch[1].limit = 3
@@ -70,17 +88,19 @@ def test_request_limits_bound_proposals_and_bonus_tokens():
     np.testing.assert_array_equal(target.positions, [0, 2, 0, 1])
 
 
+# DSPARK-EXPERIMENTAL
 def test_incomplete_verification_discards_pending_state():
     target = Target()
     verify = target.verify
     target.verify = lambda *args, **kwargs: verify(*args, **kwargs)[:1]
-    decoder = SpeculativeDecoder(target, FixtureHead([[4], [9]]))
+    decoder = SpeculativeDecoder(target, FixtureHead([[4], [9]]), allow_greedy=True)
     with pytest.raises(ValueError, match="incomplete batch"):
         decoder.decode_many(requests())
     assert target.pending is None
     np.testing.assert_array_equal(target.positions, 0)
 
 
+# DSPARK-EXPERIMENTAL
 @pytest.mark.parametrize("proposals,expected", [([[], []], 1), ([[4], [9]], 2)])
 def test_filtered_proposals_use_smallest_qualified_verifier(proposals, expected):
     target = Target()
@@ -102,12 +122,13 @@ def test_filtered_proposals_use_smallest_qualified_verifier(proposals, expected)
     target.verify = verify
     head = FixtureHead(proposals)
     head.repair = lambda *args, **kwargs: repaired.append(kwargs["chunk"])
-    result = SpeculativeDecoder(target, head, window=4).decode_many(requests())
+    result = SpeculativeDecoder(target, head, window=4, allow_greedy=True).decode_many(requests())
     assert selected == [4, expected]
     assert verified == repaired == [expected]
     assert result == ([[4], [9]] if expected == 1 else [[4, 5], [9, 10]])
 
 
+# DSPARK-EXPERIMENTAL
 def test_filtered_verification_keeps_shared_head_geometry_constraints():
     target = Target()
     records = [dict(phase="verify", rows=4, chunk=chunk) for chunk in (1, 2, 4)]
@@ -124,7 +145,7 @@ def test_filtered_verification_keeps_shared_head_geometry_constraints():
     target.verify = verify
     head = FixtureHead([[], []])
     head.phase = "proposal"
-    assert SpeculativeDecoder(target, head).decode_many(requests()) == [[4], [9]]
+    assert SpeculativeDecoder(target, head, allow_greedy=True).decode_many(requests()) == [[4], [9]]
 
 
 def test_captured_round_materializes_incompatible_windows_and_preserves_same_window_journals(monkeypatch):

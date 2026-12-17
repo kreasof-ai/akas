@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """MoE MTP uses the same proposal and accepted-prefix engine as dense models."""
 
 import os
@@ -90,6 +92,7 @@ def program(tmp_path_factory):
     return loaded, path
 
 
+# DSPARK-EXPERIMENTAL
 @pytest.mark.skipif(
     os.environ.get("TENSOR_QWEN_CUDA") != "1", reason="native MoE MTP qualification"
 )
@@ -107,7 +110,7 @@ def test_moe_proposal_and_repair_match_common_greedy_executor(program, capture):
             Executor.from_program(loaded, path, device) as baseline,
         ):
             head = MTPHead(target)
-            decoder = SpeculativeDecoder(target, head, window=4, capture=capture)
+            decoder = SpeculativeDecoder(target, head, window=4, capture=capture, allow_greedy=True)
             requests = []
             for slot, prompt in ((3, [1, 2, 3, 4]), (1, [5, 6])):
                 target.admit_at(slot)

@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """The shared scheduler preserves exact independent and speculative stream counts."""
 
 from types import SimpleNamespace
@@ -94,9 +96,10 @@ def test_native_scheduler_preserves_eight_independent_streams():
 
 
 
+# DSPARK-EXPERIMENTAL
 def test_verified_chunks_preserve_exact_stream_counts_and_completion():
     target, proposer = Target(1), Proposer()
-    with Engine(SpeculativeDecoder(target, proposer, window=4)) as engine:
+    with Engine(SpeculativeDecoder(target, proposer, window=4, allow_greedy=True)) as engine:
         request = engine.submit([12, 24], max_tokens=7)
         drain(engine)
         assert request.output == list(range(25, 32))
@@ -107,22 +110,24 @@ def test_verified_chunks_preserve_exact_stream_counts_and_completion():
         assert engine.scheduler.stats["tokens"] == 7
 
 
+# DSPARK-EXPERIMENTAL
 def test_resident_resources_are_released_after_prefix_initialization_failure():
     target, proposer = Target(1), Proposer()
     def fail(*args, **kwargs):
         raise RuntimeError("injected prefix initialization failure")
     target.prefill_batch = fail
     with pytest.raises(RuntimeError, match="injected prefix"):
-        with Engine(SpeculativeDecoder(target, proposer)) as engine:
+        with Engine(SpeculativeDecoder(target, proposer, allow_greedy=True)) as engine:
             engine.submit([12], max_tokens=2)
             engine.step()
     assert target.closes == proposer.closes == 1
     assert not target.live
 
 
+# DSPARK-EXPERIMENTAL
 def test_resident_speculative_resources_reuse_owners_across_fresh_cohorts():
     target, proposer = Target(1), Proposer()
-    backend = SpeculativeDecoder(target, proposer, window=4)
+    backend = SpeculativeDecoder(target, proposer, window=4, allow_greedy=True)
     with Engine(backend) as engine:
         for prompt in (10, 30):
             request = engine.submit([prompt, prompt], max_tokens=5)

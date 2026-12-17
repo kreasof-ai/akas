@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Contracts and implementation choices for vocabulary."""
 
 from akas.kernels.spec import OutputABI
@@ -43,6 +45,10 @@ OUTPUT_ARGUMENTS.setdefault("bf16", {})["embedding_f32"] = OutputABI((-1,), ("ou
 OUTPUT_ARGUMENTS.setdefault("block-fp8", {})["embedding_f32"] = OutputABI(
     (-1,), ("out",)
 )
+OUTPUT_ARGUMENTS["reference"]["categorical_sample"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["reference"]["categorical_sample_stats"] = OutputABI(
+    (-2, -1), ("out", "probability")
+)
 VALIDATIONS["embedding_f32"] = VALIDATIONS["embedding"]
 OUTPUT_ARGUMENTS["reference"]["dspark_block_embedding"] = OutputABI((-1,), ("out",))
 VALIDATIONS["dspark_block_embedding"] = dspark_block_embedding_validation
@@ -53,6 +59,28 @@ IMPLEMENTATIONS = (
         "reference",
         factory="dspark_block_embedding",
     ),
+)
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        "categorical_sample",
+        "akas.ops.vocabulary.kernel",
+        "reference",
+        provider=provider,
+        factory="categorical_sample",
+        name="vocabulary.sample",
+    )
+    for provider in ("cuda", "webgpu")
+)
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        "categorical_sample_stats",
+        "akas.ops.vocabulary.kernel",
+        "reference",
+        provider=provider,
+        factory="categorical_sample_stats",
+        name="vocabulary.sample_stats",
+    )
+    for provider in ("cuda", "webgpu")
 )
 IMPLEMENTATIONS += (
     Implementation(

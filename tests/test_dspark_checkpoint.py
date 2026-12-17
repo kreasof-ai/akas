@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Draft metadata, exact target feature order and borrowed weight lifetimes."""
 
 from types import SimpleNamespace
@@ -92,17 +94,27 @@ def test_dspark_reader_keeps_shared_tied_head_as_one_borrowed_buffer(paired):
         checkpoint.upload(object())
 
 
+# DSPARK-EXPERIMENTAL
 @pytest.mark.parametrize("provider", ["cuda", "webgpu"])
 @pytest.mark.parametrize("phase", ["context", "proposal"])
-def test_dspark_composition_preserves_rotary_matrix_and_phase_contracts(paired, provider, phase):
+def test_dspark_composition_preserves_rotary_matrix_and_phase_contracts(
+    paired, provider, phase
+):
     from akas.models.dspark import DSparkDraft
 
     target, _ = paired
     checkpoint = DSparkDraftCheckpoint("sidecar.gguf", target=target)
-    graph = DSparkDraft.compose(checkpoint, rows=2, chunk=3, max_requests=4,
-                               max_context=32, phase=phase, provider=provider).graph
+    graph = DSparkDraft.compose(
+        checkpoint,
+        rows=2,
+        chunk=3,
+        max_requests=4,
+        max_context=32,
+        phase=phase,
+        provider=provider,
+    ).graph
     for call in graph.calls:
-        if call.kind == "rope":
+        if call.kind in ("rope", "rope_interleaved"):
             source, destination, _ = map(graph.buffers.__getitem__, call.arguments)
             assert source.shape == (6 * call.parameters["h"] * 64,)
             assert destination.shape == (6, call.parameters["h"] * 64)
@@ -110,7 +122,17 @@ def test_dspark_composition_preserves_rotary_matrix_and_phase_contracts(paired, 
         assert graph.request["features"].keys() == {"hidden_input"}
         assert [call.kind for call in graph.calls].count("advance") == 1
     else:
-        assert graph.request["features"].keys() == {"tokens", "confidence", "logits", "anchor_input"}
+        assert graph.request["features"].keys() == {
+            "tokens",
+            "confidence",
+            "logits",
+            "anchor_input",
+            *(f"draft_logits.{index}" for index in range(3)),
+            *(f"draft_probability.{index}" for index in range(3)),
+            "draft_probabilities_all",
+            *(f"uniform.{index}" for index in range(3)),
+            *(f"temperature.{index}" for index in range(3)),
+        }
         assert all(call.kind != "advance" for call in graph.calls)
         assert graph.buffers[graph.request["features"]["confidence"]].shape == (6,)
 
@@ -125,8 +147,11 @@ def test_dspark_reader_rejects_missing_or_quantized_draft_norm(paired):
         DSparkDraftCheckpoint("sidecar.gguf", target=target)
 
 
+# DSPARK-EXPERIMENTAL
 @pytest.mark.parametrize("provider", ["cuda", "webgpu"])
-def test_dspark_q8_matrix_uses_the_shared_codec_and_retains_float_norms(paired, provider):
+def test_dspark_q8_matrix_uses_the_shared_codec_and_retains_float_norms(
+    paired, provider
+):
     target, gguf = paired
     name = "blk.0.ffn_gate.weight"
     gguf.tensors[name].type = 8
@@ -142,6 +167,30 @@ def test_dspark_rejects_q8_rows_without_complete_blocks(paired):
     gguf.tensors["markov_w1.weight"].type = 8  # This small fixture has a rank of four.
     with pytest.raises(GGUFError, match="row encoding"):
         DSparkDraftCheckpoint("sidecar.gguf", target=target)
+
+
+# DSPARK-EXPERIMENTAL
+def test_dspark_q4_k_m_matrix_types_use_shared_codec(paired, monkeypatch):
+    import akas.models.dspark.weights as weights
+
+    target, gguf = paired
+    gguf.tensors["blk.0.ffn_gate.weight"].type = 12
+    gguf.tensors["blk.0.ffn_down.weight"].type = 14
+    monkeypatch.setattr(
+        weights, "weight_storage", lambda kind, width, **kwargs: (1, "uint32")
+    )
+    checkpoint = DSparkDraftCheckpoint("sidecar.gguf", target=target)
+    assert checkpoint.graph_weights(
+        Graph(contract="reference"), provider="webgpu"
+    ).parameters("blk.0.ffn_gate.weight") == dict(ggml=True, type=12)
+
+
+# DSPARK-EXPERIMENTAL
+def test_dspark_anchor_first_defaults_when_metadata_is_absent(paired):
+    target, gguf = paired
+    del gguf.metadata["dflash.sample_from_anchor"]
+    checkpoint = DSparkDraftCheckpoint("sidecar.gguf", target=target)
+    assert checkpoint.config.block_size == 3
 
 
 class Buffer:

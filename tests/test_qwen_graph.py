@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Native dense composition binds through the common artifact/workspace executor."""
 
 import os
@@ -419,6 +421,7 @@ def _assert_persistent_state_matches(target, baseline, slots):
             )
 
 
+# DSPARK-EXPERIMENTAL
 @pytest.mark.skipif(os.environ.get("TENSOR_QWEN_CUDA") != "1", reason="shared executor MTP qualification")
 @pytest.mark.parametrize("capture,deferred", [(False,False),(True,False),(True,True)])
 def test_mtp_head_uses_common_verification_and_repair_without_native_runtime(mtp_program, capture, deferred):
@@ -431,7 +434,7 @@ def test_mtp_head_uses_common_verification_and_repair_without_native_runtime(mtp
     with tensor.Device() as device:
         with Executor.from_program(loaded, program_path, device) as target, Executor.from_program(loaded, program_path, device) as baseline:
             head = MTPHead(target)
-            decoder = SpeculativeDecoder(target, head, window=4, capture=capture, deferred=deferred)
+            decoder = SpeculativeDecoder(target, head, window=4, capture=capture, deferred=deferred, allow_greedy=True)
             requests = []
             for prompt in ([1,2,3,4],[5,6]):
                 slot = decoder.admit()
@@ -454,6 +457,7 @@ def test_mtp_head_uses_common_verification_and_repair_without_native_runtime(mtp
         assert not device._buffers
 
 
+# DSPARK-EXPERIMENTAL
 @pytest.mark.skipif(os.environ.get("TENSOR_QWEN_CUDA") != "1", reason="deferred cross-window MTP qualification")
 def test_deferred_speculative_replay_transitions_windows_and_preserves_state(mtp_program):
     import tensor
@@ -465,7 +469,7 @@ def test_deferred_speculative_replay_transitions_windows_and_preserves_state(mtp
     with tensor.Device() as device:
         with Executor.from_program(loaded, program_path, device) as target, Executor.from_program(loaded, program_path, device) as baseline:
             head = MTPHead(target)
-            decoder = SpeculativeDecoder(target, head, window=4, capture=True, deferred=True)
+            decoder = SpeculativeDecoder(target, head, window=4, capture=True, deferred=True, allow_greedy=True)
             requests = []
             for slot, prompt in ((1, [1, 2, 3, 4]), (0, [5, 6])):
                 target.admit_at(slot)

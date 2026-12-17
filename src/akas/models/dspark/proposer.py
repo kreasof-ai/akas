@@ -1,9 +1,59 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """A block draft consumes target features through ordinary compiled token phases."""
 
 import math
 import numpy as np
 
+from akas.generation.sampling import probabilities
 
+
+# DSPARK-EXPERIMENTAL
+class _DraftDistribution:
+    """A sampled draft probability with lazy access to its full distribution."""
+
+    # DSPARK-EXPERIMENTAL
+    def __init__(self, frame, index, row, token, probability, top_k, temperature):
+        self.frame, self.index, self.row = frame, index, row
+        self.token, self.sampled_probability = token, probability
+        self.top_k, self.temperature = top_k, temperature
+        self._distribution = None
+
+    # DSPARK-EXPERIMENTAL
+    def probability(self, token):
+        if self._distribution is not None:
+            return float(self._distribution[token])
+        if token != self.token:
+            return float(self.distribution()[token])
+        return self.sampled_probability
+
+    # DSPARK-EXPERIMENTAL
+    def distribution(self):
+        if self._distribution is None:
+            logits = (
+                self.frame.feature(f"draft_logits.{self.index}")
+                .to_numpy()
+                .reshape(self.frame.rows, -1)[self.row]
+            )
+            self._distribution = probabilities(
+                logits, self.temperature, top_k=self.top_k
+            )
+        return self._distribution
+
+
+# DSPARK-EXPERIMENTAL
+def _read_features(frame, names):
+    """Read related feature buffers with one device synchronization when possible."""
+    buffers = [frame.feature(name) for name in names]
+    if not buffers:
+        return []
+    download = getattr(getattr(buffers[0], "device", None), "download_many", None)
+    if download is not None:
+        return download(buffers)
+    return [buffer.to_numpy() for buffer in buffers]
+
+
+# DSPARK-EXPERIMENTAL
 def load(
     target,
     *,
@@ -11,6 +61,8 @@ def load(
     bundle,
     graphs=True,
     confidence_threshold=0.0,
+    temperature=0.0,
+    seed=None,
     checkpoint_sha256=None,
     program_sha256=None,
 ):
@@ -43,12 +95,19 @@ def load(
         checkpoint_options=dict(target=target),
     )
     try:
-        return DSparkProposer(target, draft, confidence_threshold=confidence_threshold)
+        return DSparkProposer(
+            target,
+            draft,
+            confidence_threshold=confidence_threshold,
+            temperature=temperature,
+            seed=seed,
+        )
     except BaseException:
         draft.close()
         raise
 
 
+# DSPARK-EXPERIMENTAL
 class DSparkProposer:
     """Own the draft executor; the common decoder owns verification and acceptance.
 
@@ -59,7 +118,10 @@ class DSparkProposer:
 
     stream_prefill = True
 
-    def __init__(self, target, draft, *, confidence_threshold=0.0):
+    # DSPARK-EXPERIMENTAL
+    def __init__(
+        self, target, draft, *, confidence_threshold=0.0, temperature=0.0, seed=None
+    ):
         if (
             target.device is not draft.device
             or target.capacity != draft.capacity
@@ -72,9 +134,22 @@ class DSparkProposer:
             or not 0 <= confidence_threshold <= 1
         ):
             raise ValueError("draft confidence threshold must be between zero and one")
+        if not math.isfinite(temperature) or temperature < 0:
+            raise ValueError("draft temperature must be finite and nonnegative")
         self.target, self.draft = target, draft
         self.config = draft.config
         self.confidence_threshold = confidence_threshold
+        self.temperature = float(temperature)
+        self._rng = np.random.default_rng(seed)
+        self.last_distributions = None
+        options = getattr(draft, "program", {}).get("model_options", {})
+        self.sampling_top_k = int(options.get("sampling_top_k", 0))
+        self.greedy_proposal = bool(options.get("greedy_proposal", False))
+        self.emit_confidence = bool(options.get("emit_confidence", True))
+        if self.greedy_proposal and temperature > 0:
+            raise ValueError("greedy DSpark program cannot sample at temperature > 0")
+        if confidence_threshold > 0 and not self.emit_confidence:
+            raise ValueError("DSpark program was compiled without confidence outputs")
         self.layers = tuple(f"layer.{i}" for i in self.config.target_layers)
         required = set(self.layers)
         if any(
@@ -102,6 +177,15 @@ class DSparkProposer:
         self._anchor_indices = {}
         self.closed = False
 
+    # DSPARK-EXPERIMENTAL
+    def set_sampling(self, temperature, seed=None):
+        if not math.isfinite(temperature) or temperature < 0:
+            raise ValueError("draft temperature must be finite and nonnegative")
+        if temperature > 0 and getattr(self, "greedy_proposal", False):
+            raise ValueError("greedy DSpark program cannot sample at temperature > 0")
+        self.temperature = float(temperature)
+        self._rng = np.random.default_rng(seed)
+
     def admit(self, slot):
         self.draft.admit_at(slot)
 
@@ -114,11 +198,19 @@ class DSparkProposer:
             self._views[key] = buffer.view(shape)
         return self._views[key]
 
+    # DSPARK-EXPERIMENTAL
+    def _prefix(self, buffer, shape):
+        key = ("prefix", id(buffer), shape)
+        if key not in self._views:
+            self._views[key] = buffer.prefix(shape)
+        return self._views[key]
+
     def _check_target(self, target):
         if self.closed or target is not self.target:
             raise ValueError("DSpark proposer is closed or belongs to another target")
 
-    def _context(self, requests, sequences, teacher, starts):
+    # DSPARK-EXPERIMENTAL
+    def _context(self, requests, sequences, teacher, starts, *, full_context=False):
         slots = [request.slot for request in requests]
         if tuple(slots) != teacher.slots:
             raise ValueError(
@@ -128,7 +220,7 @@ class DSparkProposer:
             raise ValueError("draft context is not aligned with the target prefix")
         needed = max(map(len, sequences))
         geometry = teacher.chunk
-        if teacher.rows == 1:
+        if not full_context and teacher.rows == 1:
             choices = sorted(
                 record["chunk"]
                 for record in self.draft.batches.records
@@ -147,19 +239,34 @@ class DSparkProposer:
         destination = self._matrix(
             frame.feature("hidden_input"), (count, self.config.feature_width)
         )
-        sources = []
-        for name in self.layers:
-            source = self._matrix(
-                teacher.feature(name), (teacher.rows * teacher.chunk, width)
-            )
-            if geometry != teacher.chunk:
-                # Batch-one repair accepts a prefix of the verification window.
-                # Prefix views avoid a host round-trip for the common short accept.
-                source = source.prefix((count, width))
-            sources.append(source)
-        # Copies are ordered on the same device queue as both model forwards.
-        for index, source in enumerate(sources):
-            destination.copy_columns_from(source, offset=index * width)
+        sources = [
+            self._matrix(teacher.feature(name), (teacher.rows * teacher.chunk, width))
+            for name in self.layers
+        ]
+        staged = None
+        if geometry != teacher.chunk:
+            # Batch-one repair accepts a prefix of the verification window.
+            # Prefix views avoid a host round-trip when the provider has them.
+            try:
+                sources = [self._prefix(source, (count, width)) for source in sources]
+            except (BufferError, NotImplementedError):
+                staged = np.concatenate(
+                    [
+                        source.to_numpy().reshape(teacher.rows * teacher.chunk, width)[
+                            :count
+                        ]
+                        for source in sources
+                    ],
+                    axis=1,
+                )
+        if staged is not None:
+            from akas.memory.transfer import write
+
+            write(frame.forward.device, destination, staged)
+        else:
+            # Copies are ordered on the same device queue as both model forwards.
+            for index, source in enumerate(sources):
+                destination.copy_columns_from(source, offset=index * width)
         self.draft.run_batch(
             slots, sequences, chunk=geometry, phase="context", read=False
         )
@@ -205,6 +312,7 @@ class DSparkProposer:
             )
         return np.stack(values).reshape(-1)
 
+    # DSPARK-EXPERIMENTAL
     def propose(self, requests, limits, *, target):
         self._check_target(target)
         if len(requests) != len(limits) or any(
@@ -213,6 +321,9 @@ class DSparkProposer:
         ):
             raise ValueError("DSpark proposal exceeds its trained block geometry")
         if not requests or not max(limits):
+            self.last_distributions = (
+                [[] for _ in requests] if self.temperature > 0 else None
+            )
             return [[] for _ in requests]
         slots = [request.slot for request in requests]
         if not np.array_equal(self.draft.positions[slots], target.positions[slots]):
@@ -242,48 +353,139 @@ class DSparkProposer:
             )
         else:
             frame.write(frame.features["anchor_input"], values)
+        for index in range(frame.chunk):
+            if f"uniform.{index}" not in frame.features:
+                continue
+            frame.write(
+                frame.features[f"uniform.{index}"],
+                self._rng.random(frame.rows, dtype=np.float32),
+            )
+            frame.write(
+                frame.features[f"temperature.{index}"],
+                np.full(frame.rows, self.temperature, dtype=np.float32),
+            )
         frame.forward.run()
         self.draft.last_frame = frame
-        tokens = frame.feature("tokens").to_numpy().reshape(frame.rows, frame.chunk)
-        if (
+        read_names = ["tokens"]
+        confidence_is_tokens = (
             "tokens" in frame.features
             and frame.features.get("confidence") == frame.features["tokens"]
-        ):
-            confidence = tokens
-        else:
+        )
+        if self.confidence_threshold > 0 and not confidence_is_tokens:
+            read_names.append("confidence")
+        packed_probabilities = (
+            "draft_probabilities_all"
+            if "draft_probabilities_all" in frame.features
+            else None
+        )
+        packed_logits = (
+            "draft_logits_all" if "draft_logits_all" in frame.features else None
+        )
+        if self.temperature > 0:
+            if packed_probabilities is not None:
+                read_names.append(packed_probabilities)
+            elif packed_logits is not None:
+                read_names.append(packed_logits)
+        arrays = dict(zip(read_names, _read_features(frame, read_names)))
+        tokens = arrays["tokens"].reshape(frame.rows, frame.chunk)
+        if self.confidence_threshold > 0:
             confidence = (
-                frame.feature("confidence").to_numpy().reshape(frame.rows, frame.chunk)
+                tokens
+                if confidence_is_tokens
+                else arrays["confidence"].reshape(frame.rows, frame.chunk)
             )
-        if not np.all(np.isfinite(confidence[: len(slots)])):
-            raise ValueError("draft produced nonfinite confidence")
+            if not np.all(np.isfinite(confidence[: len(slots)])):
+                raise ValueError("draft produced nonfinite confidence")
+        else:
+            confidence = None
         proposals = []
         inkling = getattr(self.config, "variant", None) == "inkling"
+        positions = []
         for row, limit in enumerate(limits):
             count = 0
             if inkling:
                 # Inkling DSpark is bonus-anchor: slot 0 is the target's next
                 # logit, while slots 1..block-1 are the actual draft tokens.
-                while (
-                    count < limit
-                    and count + 1 < frame.chunk
-                    and confidence[row, count + 1] >= self.confidence_threshold
-                ):
-                    count += 1
-                proposals.append(tokens[row, 1 : 1 + count].astype(int).tolist())
+                if confidence is None:
+                    count = min(limit, frame.chunk - 1)
+                else:
+                    while (
+                        count < limit
+                        and count + 1 < frame.chunk
+                        and confidence[row, count + 1] >= self.confidence_threshold
+                    ):
+                        count += 1
+                positions.append(tuple(range(1, 1 + count)))
             else:
-                while (
-                    count < limit
-                    and confidence[row, count] >= self.confidence_threshold
-                ):
-                    count += 1
-                proposals.append(tokens[row, :count].astype(int).tolist())
+                if confidence is None:
+                    count = min(limit, frame.chunk)
+                else:
+                    while (
+                        count < limit
+                        and confidence[row, count] >= self.confidence_threshold
+                    ):
+                        count += 1
+                positions.append(tuple(range(count)))
+        self.last_distributions = None if self.temperature == 0 else []
+        if self.temperature > 0:
+            if packed_probabilities is not None:
+                probability_values = arrays[packed_probabilities].reshape(
+                    frame.rows, frame.chunk
+                )
+                logits = None
+            else:
+                probability_values = None
+                needed = sorted({index for indexes in positions for index in indexes})
+                if packed_logits is not None:
+                    values = arrays[packed_logits].reshape(frame.rows, frame.chunk, -1)
+                    logits = {index: values[:, index, :] for index in needed}
+                else:
+                    names = [f"draft_logits.{index}" for index in needed]
+                    values = _read_features(frame, names)
+                    logits = {
+                        index: value.reshape(frame.rows, -1)
+                        for index, value in zip(needed, values)
+                    }
+        for row, indexes in enumerate(positions):
+            row_tokens = tokens[row, list(indexes)].astype(int).tolist()
+            proposals.append(row_tokens)
+            if self.temperature > 0:
+                if probability_values is not None:
+                    self.last_distributions.append(
+                        [
+                            _DraftDistribution(
+                                frame,
+                                index,
+                                row,
+                                row_tokens[offset],
+                                float(probability_values[row, index]),
+                                self.sampling_top_k,
+                                self.temperature,
+                            )
+                            for offset, index in enumerate(indexes)
+                        ]
+                    )
+                else:
+                    self.last_distributions.append(
+                        [
+                            probabilities(logits[index][row], self.temperature)
+                            for index in indexes
+                        ]
+                    )
         # Proposal writes speculative KV but does not advance logical positions.
         return proposals
 
+    # DSPARK-EXPERIMENTAL
     def repair(self, requests, outputs, positions, *, target, chunk):
         self._check_target(target)
         teacher = target.batches.select(len(requests), chunk, phase="verify")
-        self._context(requests, outputs, teacher, positions)
+        self._context(
+            requests,
+            outputs,
+            teacher,
+            positions,
+            full_context=len(requests) > 1,
+        )
         for request, output in zip(requests, outputs):
             if not output:
                 raise ValueError("Inkling DSpark repair needs an accepted token")

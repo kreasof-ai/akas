@@ -1,6 +1,9 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """LFM2 layer graph construction; public entry is model.compose."""
 
 
+# DSPARK-EXPERIMENTAL
 def compose(
     config,
     *,
@@ -294,7 +297,11 @@ def compose(
                     512: 1,
                     1024: 1,
                 }.get(b, 1)
-                if kv_dtype in ("float16", "float32"):
+                if provider == "cuda" and kv_dtype in ("float16", "float32"):
+                    # CUDA tensor-core decode rounds queries and probabilities
+                    # to FP16. WebGPU's floating kernels accumulate both in
+                    # FP32; applying the CUDA contract here makes validation
+                    # reject their established numerical behavior.
                     params["decode_precision"] = "float16"
             storage = cache_storage(params)
             kc, vc = [
@@ -517,6 +524,7 @@ def compose(
     return plan
 
 
+# DSPARK-EXPERIMENTAL
 def program(
     checkpoint,
     *,
@@ -560,20 +568,27 @@ def program(
     if activation_quantization is not None:
         if dense_weight_layout != "raw":
             raise ValueError(
-                "q16 activation storage currently requires raw dense weights"
+                "quantized activation storage currently requires raw dense weights"
             )
         if (
-            activation_quantization not in ("q16", "mixed", "half")
+            activation_quantization not in ("q16", "mixed", "half", "q4_q8")
             or provider != "webgpu"
         ):
-            raise ValueError("q16/mixed/half activation arithmetic requires WebGPU")
-        from akas.compilation.quantization import q16_activations
+            raise ValueError(
+                "q16/mixed/half/q4_q8 activation arithmetic requires WebGPU"
+            )
+        if activation_quantization == "q4_q8":
+            from akas.compilation.quantization import q8_activations
 
-        graph = q16_activations(
-            graph,
-            mixed=activation_quantization == "mixed",
-            half_only=activation_quantization == "half",
-        )
+            graph = q8_activations(graph)
+        else:
+            from akas.compilation.quantization import q16_activations
+
+            graph = q16_activations(
+                graph,
+                mixed=activation_quantization == "mixed",
+                half_only=activation_quantization == "half",
+            )
     for name, spec in tuple(graph.buffers.items()):
         if spec.role == "state":
             if spec.shape[0] != rows:

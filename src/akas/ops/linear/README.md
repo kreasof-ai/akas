@@ -1,3 +1,5 @@
+<!-- DSPARK-EXPERIMENTAL: unqualified speculative work; see DSPARK_EXPERIMENTAL.md. -->
+
 # Linear projection
 
 ## Purpose
@@ -148,6 +150,16 @@ projections with SwiGLU. `q4_q8_ffn` additionally rounds that activation to FP16
 and packs its block-32 Q8 values and scales before leaving the kernel. Neither
 operation creates a floating weight copy. The independent reference includes
 original GGML scales and the explicit activation rounding boundary.
+
+WebGPU also has an explicit `q8_input` path for Q4_0 and Q4_K projections. It
+consumes block-32 signed-byte activations, scales, and correction sums, uses
+packed integer dot products, and accumulates scaled partials in FP32. Rows up
+to 16 use a 16-lane GEMV mapping; larger geometries use the same arithmetic in
+16-row tiles so prefill and decode agree per row. The path supports linear,
+residual-add, and paired SwiGLU FFN projections. It is an approximate activation
+arithmetic policy, enabled with `activation_quantization="q4_q8"`; it is not
+silently selected for floating programs. Independent references reconstruct the
+Q8 activation values and original GGML weights.
 
 WebGPU Q8_0 projections can read aligned signed-byte words and the original
 block scales. The single-row floating path groups four coefficients per lane.

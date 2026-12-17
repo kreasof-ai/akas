@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Measure token phases and the production scheduler, preserving model outputs."""
 
 import asyncio
@@ -110,6 +112,7 @@ def measured_requests(engine, batch, prefix, output, *, timeout=0.0):
     )
 
 
+# DSPARK-EXPERIMENTAL
 def evaluate(executor, recipe, workload, *, reference=None, evidence=None):
     """Reject model differences before a serving result can enter selection."""
     from dataclasses import asdict
@@ -193,6 +196,7 @@ def evaluate(executor, recipe, workload, *, reference=None, evidence=None):
             window=recipe["window"],
             capture=recipe.get("round_capture", recipe["graphs"]),
             deferred=recipe["deferred"],
+            allow_greedy=True,
         )
     engine = Engine(
         backend,

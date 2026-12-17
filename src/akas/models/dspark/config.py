@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Geometry and target-feature contract for a GGUF DSpark draft sidecar."""
 
 from dataclasses import dataclass
@@ -5,6 +7,7 @@ import math
 from akas.checkpoints.gguf import GGUFError
 
 
+# DSPARK-EXPERIMENTAL
 @dataclass(frozen=True)
 class DSparkDraftConfig:
     width: int
@@ -29,6 +32,7 @@ class DSparkDraftConfig:
     def feature_width(self):
         return self.width * len(self.target_layers)
 
+    # DSPARK-EXPERIMENTAL
     @classmethod
     def from_gguf(cls, checkpoint, target):
         m, tensors = checkpoint.metadata, checkpoint.tensors
@@ -37,7 +41,7 @@ class DSparkDraftConfig:
             or "markov_w1.weight" not in tensors
         ):
             raise GGUFError("DSpark requires a DFlash GGUF sidecar with a Markov head")
-        if m.get("dflash.sample_from_anchor") is not True:
+        if m.get("dflash.sample_from_anchor", True) is not True:
             raise GGUFError("DSpark requires the anchor-first draft block convention")
         layers = m.get("dflash.target_layers")
         if (

@@ -1,3 +1,5 @@
+<!-- DSPARK-EXPERIMENTAL: unqualified speculative work; see DSPARK_EXPERIMENTAL.md. -->
+
 # AGENTS.md — AKAS
 
 Read this file completely before making changes, running benchmarks, or launching GPU jobs. AKAS is organized with strict structural invariants and forensic benchmark provenance. Most mistakes come from writing redundant scripts or bypassing existing workflows.
@@ -150,7 +152,106 @@ merely because it is the only candidate that was measured.
 
 ---
 
-## 5. Required Verification Before Completing Work
+## 5. Required Speculative Decoding Strategy Pipeline (All Models)
+
+Every speculative decoding deployment must produce a qualified speculation plan.
+This pipeline applies to every future target/draft pair and every deployment
+hardware. A stage may not be skipped or replaced with a number from another
+model, checkpoint precision, prompt distribution, context length, batch size,
+or sampling mode. If any stage is incomplete, the plan is **incomplete** and the
+incumbent remains unchanged.
+
+### A. Tune Prefill and Decode First
+
+- Tune the exact target and draft checkpoints with compiler search enabled.
+  Retain Pareto-optimal schedules for every deployed batch and context geometry.
+- Prefill optimization must report MFU and latency. Decode optimization must
+  report MBU using weight, KV-cache, and activation traffic; weight bytes alone
+  are insufficient.
+- Retain memory-feasible alternatives. A single fastest isolated operation is
+  not a deployment plan.
+
+### B. Measure Verification-Latency Surfaces
+
+- For every deployed batch size, measure every operation as verification token
+  count varies through the candidate set (at minimum 2/4/8/10/12/14/16 and the
+  maximum proposal geometry, extended when the model requires more).
+- Use verification-shaped calls. Do not infer verification latency by scaling a
+  decode-only kernel, and do not assume a logical proposal length matches the
+  executed graph shape.
+- Stratify measurements by context length because attention and KV traffic
+  change the scaling curve.
+- These measurements prune the search space. They are diagnostics, not
+  full-model performance evidence.
+
+### C. Measure the Complete Speculative Round
+
+- Tune the draft/proposal path and measure proposal latency for each actual
+  executed proposal geometry.
+- Decompose every round into proposal, target verification, accepted-prefix
+  repair, commit, readback, and scheduler/host overhead.
+- The model must include exactly one target verification pass, reused target KV,
+  and no standalone AR replacement pass, duplicate target KV, second target
+  pass, or weight-rereading fallback.
+- Preserve exact target sampling and acceptance. Greedy temperature-zero and
+  sampled temperature-one paths require separate measurements.
+
+### D. Measure Distribution Overlap and Token-per-Round Variance
+
+- Compare the exact target and draft distributions, including quantization.
+  For sampled decoding, estimate overlap from full target/draft distributions
+  or logits; a sampled token probability alone is insufficient. Apply any
+  top-k/top-p/temperature transform before estimating overlap.
+- For every candidate proposal size, record accepted-draft survival, the
+  emitted-token histogram, mean, variance/standard deviation, range, and
+  full-window saturation rate. Emitted tokens include the correction/bonus
+  token.
+- If `S(m, k)` is the probability that at least `k` draft tokens are accepted
+  with proposal size `m`, then `E[tokens] = 1 + sum(S(m, k) for k in 1..m)`.
+  Do not assume independent Bernoulli acceptance or infer round variance from
+  mean acceptance alone.
+- Greedy agreement and sampled overlap are different statistics. Never
+  substitute one for the other.
+
+### E. Qualify Real-Prompt Robustness, Especially Long Context
+
+- Evaluate held-out real prompts across languages, topics, prompt lengths, and
+  generation positions. At minimum cover 512, 2K, 8K, 32K, and 128K where the
+  deployment context supports them, extending further when required.
+- Use multiple sampling seeds and retain raw samples. Report confidence
+  intervals and per-stratum results; a pooled average must not hide a failing
+  language, topic, generation phase, or long-context regime.
+- Long-context qualification must include both acceptance behavior and the
+  bandwidth/KV cost of the draft and verifier. Short-context acceptance is not
+  evidence for long-context acceptance.
+- Optimize a robust objective such as lower-confidence-bound or worst-stratum
+  goodput. Deployment must have an AR fallback when measured acceptance falls
+  below the analytical break-even point.
+
+### F. Fit the Analytical Model and Select a Candidate
+
+- Model each round as proposal plus verification plus expected
+  acceptance-dependent repair plus commit/readback/scheduler overhead.
+- For batch one, rank fixed proposal sizes by expected emitted tokens divided
+  by expected round latency. Compare against AR decode on the same protocol.
+- For batch greater than one, use discrete-event simulation over measured
+  per-request distributions. Synchronized rounds and ragged completion make the
+  ratio of independent means insufficient.
+- Emit a versioned plan containing checkpoint/source identities, hardware,
+  compiler/search coverage, batch/context/domain strata, selected policies,
+  latency components, acceptance survival curves, confidence intervals,
+  comparator run IDs, qualification status, and fallback policy.
+- The analytical model selects candidates only. Promotion still requires the
+  canonical full-model harness on every requested shape, all raw samples, exact
+  sampling/acceptance checks, and every performance gate in Section 4.
+
+This pipeline must use the existing optimization, campaign, profiling,
+recording, reporting, and archive workflows. Do not create ad-hoc speculative
+benchmark scripts or custom reports to bypass it.
+
+---
+
+## 6. Required Verification Before Completing Work
 
 Run these checks locally before declaring any code or report change complete:
 

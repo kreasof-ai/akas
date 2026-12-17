@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Independent numerical and state qualification for linear."""
 
 
@@ -120,7 +122,10 @@ def pipeline_validation(kind, p, signature):
     return ValidationCase(values, expected)
 
 
+# DSPARK-EXPERIMENTAL
 def validation(kind, p, signature):
+    if p.get("q8_input"):
+        return q4_q8_activation_validation(kind, p, signature)
     if p.get("signed_q8_input"):
         return q8_signed_projection_validation(kind, p, signature)
     if p.get("q16") or kind in ("linear_q16", "ffn_q16"):
@@ -414,6 +419,42 @@ def q8_signed_projection_validation(kind, parameters, signature):
     return ValidationCase(values, {**values, "out": expected.astype("float32")})
 
 
+# DSPARK-EXPERIMENTAL
+def q4_q8_activation_validation(kind, parameters, signature):
+    """Independent Q4 x Q8 reference with explicit activation rounding."""
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    rows, depth, width = (parameters[n] for n in ("r", "k", "o"))
+    values = sample_arguments(signature)
+    rng = np.random.default_rng(59)
+    coefficients = rng.integers(-127, 128, size=(rows * depth // 32, 32), dtype="int8")
+    scales = rng.uniform(1e-4, 2e-3, size=(rows * depth // 32,)).astype("float32")
+    sums = coefficients.astype("int32").sum(axis=1, dtype="int32")
+    values["x"][:] = coefficients.view("uint32").reshape(values["x"].shape)
+    values["scales"][:] = scales
+    values["sums"][:] = sums
+    activation = (coefficients.astype("float32") * scales[:, None]).reshape(rows, depth)
+    weights = _sample_projection_weight(
+        values["w"], parameters["type"], width, depth, aligned=False
+    )
+    expected = activation.astype("float64") @ weights.astype("float64").T
+    if kind == "ffn":
+        other = _sample_projection_weight(
+            values["w2"], parameters["type"], width, depth, aligned=False, seed=44
+        )
+        up = activation.astype("float64") @ other.astype("float64").T
+        expected = expected / (1 + np.exp(-expected)) * up
+    elif kind == "linear_add":
+        expected = expected + values["addend"].reshape(rows, width)
+    return ValidationCase(
+        values,
+        {**values, "out": expected.astype("float32").reshape(values["out"].shape)},
+        rtol=0.002,
+        atol=0.002,
+    )
+
+
 def q16_projection_validation(kind, parameters, signature):
     import numpy as np
     from akas.validation import ValidationCase, sample_arguments
@@ -514,6 +555,7 @@ def geglu_projection_validation(kind, p, signature):
     return ValidationCase(values, expected, rtol=0.002, atol=0.002)
 
 
+# DSPARK-EXPERIMENTAL
 def q4_q8_validation(kind, p, signature):
     import numpy as np
     from akas.validation import ValidationCase, sample_arguments
@@ -539,8 +581,13 @@ def q4_q8_validation(kind, p, signature):
 
         for name in ("w", "w2") if p.get("paired", False) else ("w",):
             v[name][:] = repack_host(v[name], target="planar")
+    # Q4_0 x Q8_0 is an approximate activation path. llama.cpp uses
+    # MAX_DOT_PRODUCT_ERROR = 0.02 for Q4_0 dot products. GGML-vs-FP32
+    # measurements on LFM2.5 verifier tensors showed 0.006-0.008 relative
+    # RMS and up to 0.064 absolute error, so keep a measured absolute floor
+    # instead of the previous arbitrary 0.0002.
     return ValidationCase(
-        v, {**v, "out": result.reshape(-1).astype("float32")}, rtol=0.002, atol=0.0002
+        v, {**v, "out": result.reshape(-1).astype("float32")}, rtol=0.02, atol=0.01
     )
 
 
@@ -591,3 +638,64 @@ VALIDATIONS["q4_q8_linear"] = q4_q8_validation
 VALIDATIONS["q4_q8_ffn"] = q4_q8_ffn_validation
 VALIDATIONS["linear_bias_activation"] = staged_projection_validation
 VALIDATIONS["linear_w16a16"] = staged_projection_validation
+
+
+# DSPARK-EXPERIMENTAL
+def markov_bias_max_validation(kind, p, signature):
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    rows, chunk, index, vocab, tiles = (
+        p[name] for name in ("r", "chunk", "index", "vocab", "tiles")
+    )
+    value_name = "values" if "values" in values else "partial_values"
+    index_name = "indices" if "indices" in values else "partial_indices"
+    base = values["base"].reshape(rows, chunk, vocab)
+    bias = values["bias"].reshape(rows, vocab)
+    expected_values = np.zeros((rows, tiles), dtype="float32")
+    expected_indices = np.zeros((rows, tiles), dtype="int32")
+    for row in range(rows):
+        for tile in range(tiles):
+            start = tile * 256
+            stop = min(start + 256, vocab)
+            segment = base[row, index, start:stop].astype("float64") + bias[
+                row, start:stop
+            ].astype("float64")
+            local = int(np.argmax(segment))
+            expected_values[row, tile] = segment[local]
+            expected_indices[row, tile] = start + local
+    expected = {name: value.copy() for name, value in values.items()}
+    expected[value_name] = expected_values.reshape(-1)
+    expected[index_name] = expected_indices.reshape(-1)
+    return ValidationCase(values, expected, rtol=0, atol=0)
+
+
+# DSPARK-EXPERIMENTAL
+def markov_argmax_validation(kind, p, signature):
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    rows, tiles, vocab = (p[name] for name in ("r", "tiles", "vocab"))
+    value_name = "values" if "values" in values else "partial_values"
+    index_name = "indices" if "indices" in values else "partial_indices"
+    partial_values = values[value_name].reshape(rows, tiles)
+    partial_indices = values[index_name].reshape(rows, tiles)
+    expected = {name: value.copy() for name, value in values.items()}
+    result = np.zeros(rows, dtype="int32")
+    for row in range(rows):
+        best = -np.inf
+        best_index = vocab
+        for tile in range(tiles):
+            value = float(partial_values[row, tile])
+            candidate = int(partial_indices[row, tile])
+            if value > best or (value == best and candidate < best_index):
+                best, best_index = value, candidate
+        result[row] = best_index
+    expected["out"] = result
+    return ValidationCase(values, expected, rtol=0, atol=0)
+
+
+VALIDATIONS["markov_bias_max"] = markov_bias_max_validation
+VALIDATIONS["markov_argmax"] = markov_argmax_validation

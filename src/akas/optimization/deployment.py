@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Load a selected deployment without invoking compilation or search."""
 
 from contextlib import contextmanager
@@ -34,6 +36,7 @@ def load(path, *, candidate=False):
     return manifest
 
 
+# DSPARK-EXPERIMENTAL
 @contextmanager
 def service(path, *, candidate=False, cache=None):
     import tensor
@@ -76,6 +79,7 @@ def service(path, *, candidate=False, cache=None):
                     window=recipe["window"],
                     capture=recipe.get("round_capture", recipe["graphs"]),
                     deferred=recipe["deferred"],
+                    allow_greedy=True,
                 )
             with Engine(
                 backend,

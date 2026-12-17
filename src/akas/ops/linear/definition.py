@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Contracts and implementation choices for linear."""
 
 from akas.kernels.spec import OutputABI
@@ -156,6 +158,7 @@ def search_policies(graph, commit, *, provider, target):
     return choices
 
 
+# DSPARK-EXPERIMENTAL
 def lower(graph, commit, settings, *, provider, target):
     from akas.quantization import get
 
@@ -244,6 +247,7 @@ def lower(graph, commit, settings, *, provider, target):
                     or p["r"] < 128
                     or not p.get("ggml")
                     or p.get("q16")
+                    or p.get("q8_input")
                     or p.get("type") not in (2, 14)
                 ):
                     calls.append(call)
@@ -307,6 +311,7 @@ def lower(graph, commit, settings, *, provider, target):
                         native_mma or (provider == "webgpu" and p.get("half_accum"))
                     )
                     or p["r"] == 1
+                    or p.get("q8_input")
                 ):
                     calls.append(call)
                     continue
@@ -582,6 +587,7 @@ def split_linear(emit, device, x, weight, out, *, rows, parameters, scratch, vie
         emit("split_merge", parameters, scratch, out)
 
 
+# DSPARK-EXPERIMENTAL
 def fuse_residual_projection(graph):
     """Join packed decode projection and its private residual addition."""
     uses = Counter(
@@ -602,9 +608,9 @@ def fuse_residual_projection(graph):
                 projection.kind == "linear"
                 and addition.kind == "add"
                 and p.get("ggml")
-                and (p["r"] == 1)
+                and (p["r"] == 1 or (p.get("type") in (12, 13, 14) and p["r"] <= 10))
                 and (len(projection.arguments) == len(addition.arguments) == 3)
-                and (addition.parameters == dict(r=1, c=p["o"]))
+                and (addition.parameters == dict(r=p["r"], c=p["o"]))
             ):
                 temporary = projection.arguments[-1]
                 if (
@@ -734,6 +740,10 @@ def schedule(rows, k, o, width):
 REWRITES = (fuse_projections, fuse_residual_projection)
 ROW_INDEPENDENT = ("linear",)
 OUTPUT_ARGUMENTS = {"reference": {"linear": (-1,), "ffn": (-1,), "linear_add": (-1,)}}
+OUTPUT_ARGUMENTS["reference"]["markov_bias_max"] = OutputABI(
+    (-2, -1), ("values", "indices")
+)
+OUTPUT_ARGUMENTS["reference"]["markov_argmax"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS["reference"]["matmul"] = OutputABI((-1,), ("out",))
 
 OUTPUT_ARGUMENTS["reference"]["linear_half_input"] = OutputABI((-1,), ("out",))
@@ -1818,7 +1828,7 @@ IMPLEMENTATIONS += tuple(
         priority=39,
         factory="vector_decode",
         defaults=(("decode_layout", 0),),
-        space=(("decode_layout", tuple(range(8))),),
+        space=(("decode_layout", tuple(range(19))),),
         semantic_keys=("r", "k", "o", "type", "ggml"),
         accepts=lambda p: (
             p.get("ggml", False) and p["r"] == 1 and p["type"] in (2, 12, 14)
@@ -2084,6 +2094,32 @@ IMPLEMENTATIONS += (
     ),
 )
 
+# WebGPU keeps the public linear/FFN/linear_add kinds and switches their
+# activation ABI explicitly. This avoids presenting Q4xQ8 as a distinct model
+# operation while still making the arithmetic change visible to validation and
+# program provenance.
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.linear.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=48,
+        factory="q4_q8_matrix",
+        semantic_keys=("r", "k", "o", "type", "ggml", "q8_input"),
+        accepts=lambda p: (
+            p.get("q8_input", False)
+            and p.get("ggml", False)
+            and p["type"] in (2, 12)
+            and p["k"] % 32 == 0
+            and (p["type"] == 2 or p["k"] % 256 == 0)
+        ),
+        variant="q4-q8-matrix",
+        name=f"linear.webgpu.packed:q4-q8-{kind}",
+    )
+    for kind in ("linear", "ffn", "linear_add")
+)
+
 # The same block-scaled projection is usable by floating inference graphs.
 IMPLEMENTATIONS += (
     Implementation(
@@ -2344,5 +2380,141 @@ IMPLEMENTATIONS += (
             and p["k"] % 32 == 0
             and p.get("output_dtype", "float32") == "float32"
         ),
+    ),
+)
+
+
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.linear.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=46,
+        factory="batched_gemv",
+        defaults=(
+            ("gemv_threads", 128),
+            ("gemv_lanes", 16),
+            ("gemv_row_group", 10),
+        ),
+        space=(
+            ("gemv_threads", (64, 128, 256)),
+            ("gemv_lanes", (16, 32)),
+            ("gemv_unroll", (1, 2, 3, 4, 6, 8)),
+            ("gemv_k_splits", (1, 2, 4, 8)),
+            ("gemv_columns", (1, 2, 4, 8, 16)),
+            ("gemv_array_storage", (False, True)),
+        ),
+        semantic_keys=("r", "k", "o", "type", "ggml", "half_accum", "input_dtype"),
+        accepts=lambda p: (
+            p.get("ggml", False)
+            and p.get("half_accum", False)
+            and 1 < p["r"] <= 10
+            and not p.get("q16", False)
+            and p["type"] in (2, 14)
+            and (
+                (p["type"] == 2 and p["k"] % 128 == 0)
+                or (p["type"] == 14 and p["k"] % 256 == 0)
+            )
+        ),
+        variant="batched-gemv",
+        name="linear.webgpu.packed:batched-gemv",
+    )
+    for kind in ("linear", "ffn", "linear_add")
+)
+
+
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.linear.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=45,
+        factory="tiled_batched_gemv",
+        defaults=(
+            ("gemv_threads", 128),
+            ("gemv_lanes", 16),
+            ("gemv_column_groups", 2),
+            ("gemv_unroll", 1),
+        ),
+        space=(
+            ("gemv_threads", (64, 128, 256)),
+            ("gemv_lanes", (8, 16, 32)),
+            ("gemv_column_groups", (1, 2, 3, 4, 5, 6, 8)),
+            ("gemv_unroll", (1, 2, 4)),
+        ),
+        semantic_keys=("r", "k", "o", "type", "ggml", "half_accum", "input_dtype"),
+        accepts=lambda p: (
+            p.get("ggml", False)
+            and p.get("half_accum", False)
+            and 1 < p["r"] <= 10
+            and not p.get("q16", False)
+            and p["type"] == 2
+            and p["k"] % 256 == 0
+        ),
+        variant="tiled-gemv",
+        name="linear.webgpu.packed:tiled-gemv",
+    )
+    for kind in ("linear", "ffn", "linear_add")
+)
+
+
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.linear.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=47,
+        factory="batched_gemv",
+        defaults=(
+            ("gemv_threads", 64),
+            ("gemv_lanes", 8),
+            ("gemv_row_group", 9),
+            ("gemv_unroll", 2),
+        ),
+        space=(
+            ("gemv_threads", (64, 128, 256)),
+            ("gemv_lanes", (8,)),
+            ("gemv_unroll", (1, 2, 3, 4, 6, 8)),
+            ("gemv_k_splits", (1, 2, 4, 8)),
+            ("gemv_columns", (1, 2, 4, 8, 16)),
+            ("gemv_array_storage", (False, True)),
+        ),
+        semantic_keys=("r", "k", "o", "type", "ggml", "half_accum", "input_dtype"),
+        accepts=lambda p: (
+            p.get("ggml", False)
+            and p.get("half_accum", False)
+            and 1 < p["r"] <= 10
+            and not p.get("q16", False)
+            and p["type"] == 12
+            and p["k"] % 128 == 0
+        ),
+        variant="batched-gemv-q4k",
+        name="linear.webgpu.packed:batched-gemv-q4k",
+    )
+    for kind in ("linear", "ffn", "linear_add")
+)
+
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "markov_bias_max",
+        "akas.ops.linear.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=50,
+        factory="markov_bias_max",
+        name="linear.webgpu.markov_bias_max",
+    ),
+    Implementation(
+        "markov_argmax",
+        "akas.ops.linear.webgpu",
+        "reference",
+        provider="webgpu",
+        priority=50,
+        factory="markov_argmax",
+        name="linear.webgpu.markov_argmax",
     ),
 )

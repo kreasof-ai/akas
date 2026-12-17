@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Shared TileLang computations for attention."""
 
 
@@ -10,6 +12,7 @@ def cache_pad(spec, schedule):
     slots, heads, capacity, depth = (p[n] for n in ("slots", "heads", "capacity", "d"))
     shape = (slots, heads, capacity, depth)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         kc: Tensor(shape, "float16"),
@@ -39,6 +42,7 @@ def cache_extent(spec, schedule):
     rows = slots * chunk
     maximum = tree_reduce(128, "max")
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         positions: Tensor((rows,), "int32"),
@@ -130,6 +134,7 @@ def merge_floating(spec: KernelSpec, schedule: Mapping[str, object]):
     storage, read = cache_reader(p)
     controls = [("positions", r, "int32"), ("enabled", r, "int32")]
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         parts: Tensor(r * h * splits * 66, "float32"), enabled: Tensor(r, "int32")
@@ -175,6 +180,7 @@ def merge_floating_wide(spec: KernelSpec, schedule: Mapping[str, object]):
     splits = p.get("splits", 16)
     storage, read = cache_reader(p)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         parts: Tensor(r * h * splits * (d + 2), "float32"),
@@ -247,6 +253,7 @@ def tiled_partial_floating(spec: KernelSpec, schedule: Mapping[str, object]):
         else:
             return T.shfl_xor(value, offset)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((rows, heads * d), "float32"),
@@ -378,6 +385,7 @@ def partial_floating_wide(spec: KernelSpec, schedule: Mapping[str, object]):
         def broadcast(value):
             return T.shfl_sync(value, 0)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((r, h * d), "float32"),
@@ -526,6 +534,7 @@ def partial_floating(spec: KernelSpec, schedule: Mapping[str, object]):
         def broadcast(value):
             return T.shfl_sync(value, 0)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((r, h * d), "float32"),
@@ -873,6 +882,7 @@ def attention(spec: KernelSpec, schedule: Mapping[str, object]):
 
         attend = attention(p, read)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((r, h * d), "float32"),
@@ -921,6 +931,7 @@ def cache_write_single(spec: KernelSpec, schedule: Mapping[str, object]):
 
         rounded = round_values("float16")
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         values: Tensor((r, kh * d), "float32"),
@@ -1009,6 +1020,7 @@ def cache_write_pair(spec: KernelSpec, schedule: Mapping[str, object]):
     maximum = tree_reduce(128, "max")
     blocks = (d + 127) // 128
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         keys: Tensor((r, kh * d), "float32"),
@@ -1158,6 +1170,7 @@ def rotary_cache_q8(spec: KernelSpec, schedule: Mapping[str, object]):
             source[row * width + base + dim],
         )
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         qkv: Tensor((r * width,), "float32"),
@@ -1301,6 +1314,7 @@ def cache_write(spec: KernelSpec, schedule: Mapping[str, object]):
 
         rounded = round_values("float16")
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         keys: Tensor((r, kh * d), "float32"),
@@ -1390,6 +1404,7 @@ def rotary_pair(spec: KernelSpec, schedule: Mapping[str, object]):
             source[row * head_width + column],
         )
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((r * hq * d,), "float32"),
@@ -1443,6 +1458,7 @@ def precise_rope(spec: KernelSpec, schedule: Mapping[str, object], *, force=Fals
     )
     fma = "fma" if p.get("provider") == "webgpu" else "fmaf"
 
+    # DSPARK-EXPERIMENTAL
     def single(value):
         return struct.unpack("<f", struct.pack("<f", value))[0]
 
@@ -1460,6 +1476,7 @@ def precise_rope(spec: KernelSpec, schedule: Mapping[str, object], *, force=Fals
         for frequency in frequencies
     )
 
+    # DSPARK-EXPERIMENTAL
     def exact(value):
         if p.get("provider") == "webgpu":
             bits = struct.unpack("<I", struct.pack("<f", value))[0]
@@ -1467,7 +1484,9 @@ def precise_rope(spec: KernelSpec, schedule: Mapping[str, object], *, force=Fals
             return T.call_extern("float32", "bitcast<f32>", T.uint32(bits))
         return T.float32(value)
 
+    # DSPARK-EXPERIMENTAL
     def constant(index, values):
+        # DSPARK-EXPERIMENTAL
         def select(begin, end):
             if end - begin == 1:
                 return exact(values[begin])
@@ -1493,6 +1512,7 @@ def precise_rope(spec: KernelSpec, schedule: Mapping[str, object], *, force=Fals
 
     if p.get("rope_heads_per_block", False):
 
+        # DSPARK-EXPERIMENTAL
         @kernel
         def compute(
             x: Tensor((r * h * d,), "float32"), positions: Tensor((r,), "int32")
@@ -1533,6 +1553,7 @@ def precise_rope(spec: KernelSpec, schedule: Mapping[str, object], *, force=Fals
 
         return compute
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((r * h * d,), "float32"), positions: Tensor((r,), "int32")
@@ -1636,6 +1657,157 @@ def precise_rope(spec: KernelSpec, schedule: Mapping[str, object], *, force=Fals
     return compute
 
 
+# DSPARK-EXPERIMENTAL
+def rope_interleaved(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Apply non-NeoX rotary to adjacent channel pairs."""
+    import math
+    import struct
+
+    p = {**spec.parameters, **schedule}
+    import tilelang.language as T
+
+    r, d = (p["r"], p["d"])
+    if d % 2:
+        raise ValueError("interleaved rotary requires even head channels")
+    h, theta = (p["h"], p["theta"])
+    precise = p.get("position_limit", 0) > 8192 or p.get("provider") == "webgpu"
+    fma = "fma" if p.get("provider") == "webgpu" else "fmaf"
+
+    # DSPARK-EXPERIMENTAL
+    def single(value):
+        return struct.unpack("<f", struct.pack("<f", value))[0]
+
+    frequencies = tuple(theta ** (-2 * i / d) for i in range(d // 2))
+    high = tuple(single(value) for value in frequencies)
+    low = tuple(single(value - rounded) for value, rounded in zip(frequencies, high))
+    tau_high = single(2 * math.pi)
+    tau_low = single(2 * math.pi - tau_high)
+    digits = max(
+        1, ((max(1, p.get("position_limit", 131072)) - 1).bit_length() + 3) // 4
+    )
+    phases = tuple(
+        single(math.remainder(frequency * (16**digit), 2 * math.pi))
+        for digit in range(digits)
+        for frequency in frequencies
+    )
+
+    # DSPARK-EXPERIMENTAL
+    def exact(value):
+        if p.get("provider") == "webgpu":
+            bits = struct.unpack("<I", struct.pack("<f", value))[0]
+            return T.call_extern("float32", "bitcast<f32>", T.uint32(bits))
+        return T.float32(value)
+
+    # DSPARK-EXPERIMENTAL
+    def constant(index, values):
+        # DSPARK-EXPERIMENTAL
+        def select(begin, end):
+            if end - begin == 1:
+                return exact(values[begin])
+            middle = (begin + end) // 2
+            return T.if_then_else(
+                index < middle, select(begin, middle), select(middle, end)
+            )
+
+        return select(0, len(values))
+
+    # DSPARK-EXPERIMENTAL
+    @kernel
+    def compute(
+        x: Tensor((r * h * d,), "float32"), positions: Tensor((r,), "int32")
+    ) -> Tensor((r, h * d), "float32"):
+        out = output((r, h * d), "float32", position=1)
+        with T.Kernel(h * r, threads=max(64, d)) as flat_block:
+            head = flat_block % h
+            row = flat_block // h
+            tx = T.get_thread_binding()
+            pair = tx // 2
+            angle = T.alloc_var("float32")
+            if precise:
+                position = T.cast(positions[row], "float32")
+                leading = T.alloc_var("float32")
+                trailing = T.alloc_var("float32")
+                turns = T.alloc_var("int32")
+                if p.get("provider") == "webgpu":
+                    angle = 0
+                    for digit in T.unroll(digits):
+                        coefficient = constant(pair + digit * (d // 2), phases)
+                        angle = (
+                            angle
+                            + T.cast((positions[row] >> (digit * 4)) & 15, "float32")
+                            * coefficient
+                        )
+                        angle = angle - T.floor(angle / (2 * math.pi) + 0.5) * exact(
+                            tau_high
+                        )
+                else:
+                    frequency = constant(pair, high)
+                    leading = position * frequency
+                    trailing = T.call_extern(
+                        "float32", fma, position, frequency, -leading
+                    ) + position * constant(pair, low)
+                    turns = T.cast(T.floor(leading / (2 * math.pi) + 0.5), "int32")
+                    angle = T.call_extern(
+                        "float32",
+                        fma,
+                        -T.cast(turns, "float32"),
+                        T.float32(tau_high),
+                        leading,
+                    ) + (trailing - T.cast(turns, "float32") * tau_low)
+            else:
+                angle = T.cast(positions[row], "float32") * T.exp(
+                    -(math.log(theta) * 2 / d) * pair
+                )
+            cosine = T.alloc_var("float32")
+            sine = T.alloc_var("float32")
+            if p.get("provider") == "webgpu":
+                reduced = T.alloc_var("float32")
+                square = T.alloc_var("float32")
+                reduced = T.min(T.abs(angle), T.float32(math.pi) - T.abs(angle))
+                square = reduced * reduced
+                sine = reduced * (
+                    1
+                    + square
+                    * (
+                        -1 / 6
+                        + square
+                        * (
+                            1 / 120
+                            + square
+                            * (-1 / 5040 + square * (1 / 362880 - square / 39916800))
+                        )
+                    )
+                )
+                cosine = 1 + square * (
+                    -1 / 2
+                    + square
+                    * (
+                        1 / 24
+                        + square
+                        * (
+                            -1 / 720
+                            + square
+                            * (1 / 40320 + square * (-1 / 3628800 + square / 479001600))
+                        )
+                    )
+                )
+                sine = T.if_then_else(angle < 0, -sine, sine)
+                cosine = T.if_then_else(T.abs(angle) > math.pi / 2, -cosine, cosine)
+            else:
+                cosine = T.cos(angle)
+                sine = T.sin(angle)
+            left = x[(row * h + head) * d + pair * 2]
+            right = x[(row * h + head) * d + pair * 2 + 1]
+            out[row, head * d + tx] = T.if_then_else(
+                tx % 2 == 0,
+                left * cosine - right * sine,
+                left * sine + right * cosine,
+            )
+        return out
+
+    return compute
+
+
 def attention_flat(spec: KernelSpec, schedule: Mapping[str, object]):
     p = {**spec.parameters, **schedule}
     import tilelang.language as T
@@ -1644,6 +1816,7 @@ def attention_flat(spec: KernelSpec, schedule: Mapping[str, object]):
     h, kh, d, cap = (p["h"], p["kh"], p["d"], p["cap"])
     if r == 1:
 
+        # DSPARK-EXPERIMENTAL
         @kernel
         def compute(
             q: Tensor((r * h * d,), "float32"),
@@ -1702,6 +1875,7 @@ def attention_flat(spec: KernelSpec, schedule: Mapping[str, object]):
 
         return compute
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((r * h * d,), "float32"),
@@ -1773,6 +1947,7 @@ def prepare_flat(spec: KernelSpec, schedule: Mapping[str, object]):
     h, kh, d, cap = (p["h"], p["kh"], p["d"], p["cap"])
     eps, theta = (p["eps"], p["theta"])
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((r * h * d,), "float32"),
@@ -1850,6 +2025,7 @@ def chunk_active(spec: KernelSpec, schedule: Mapping[str, object]):
 
     slots, chunk = (p["slots"], p["chunk"])
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(lengths: Tensor((slots,), "int32")) -> Tensor(
         (slots * chunk,), "int32"
@@ -1913,6 +2089,7 @@ def cache_normalization(p, query):
 
     if query:
 
+        # DSPARK-EXPERIMENTAL
         @kernel
         def compute(
             q: Tensor(r * h * d, "float32"),
@@ -1925,6 +2102,7 @@ def cache_normalization(p, query):
 
         return compute
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         k: Tensor(r * kh * d, "float32"),
@@ -1949,6 +2127,7 @@ def rotary_partial(spec, schedule):
     import math
 
     # CUDA double argument reduction preserves the phase at million-token positions.
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((r * h * d,), "float32"), positions: Tensor((r,), "int32")
@@ -1992,6 +2171,7 @@ def window_cache(spec, schedule):
 
         rounded = round_values("float16")
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         keys: Tensor((r, kh * d), "float32"),
@@ -2032,6 +2212,7 @@ def qkv_split(spec, schedule):
     r, h, kh, d = (p[k] for k in ("r", "h", "kh", "d"))
     width = (h + 2 * kh) * d
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((r * width,), "float32"),
@@ -2063,6 +2244,7 @@ def window_merge(spec, schedule):
     p = {**spec.parameters, **schedule}
     r, h, d, splits = (p[k] for k in ("r", "h", "d", "splits"))
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         parts: Tensor((r * h * splits * (d + 2),), "float32"),
@@ -2105,6 +2287,7 @@ def rotary_table(spec, schedule):
     p = {**spec.parameters, **schedule}
     r, h, d, rot, cap = (p[n] for n in ("r", "h", "d", "rotary", "capacity"))
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((r * h * d,), "float32"),
@@ -2144,6 +2327,7 @@ def rotary_compact(spec, schedule):
     half = rot // 2
     pair = d // 2 if p.get("full_head_pairs", False) else half
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((r * h * d,), "float32"),
@@ -2207,6 +2391,7 @@ def qkv_rotary_cache(spec, schedule):
     width = (h + 2 * kh) * d
     shape = (r // chunk, kh, cap, d)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((r * width,), "float32"),
@@ -2290,6 +2475,7 @@ def window_cache_tail(spec, schedule):
     shape = (r // chunk, kh, cap, d)
     current_shape = (r // chunk, kh, chunk, d)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         current_k: Tensor(current_shape, "float16"),
@@ -2329,6 +2515,7 @@ def head_rms_rotary(spec, schedule):
     )
     normalize, eps = p.get("normalize", True), p.get("eps", 1e-6)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((r, h * d), "float32"),
@@ -2376,6 +2563,7 @@ def causal_grouped(spec, schedule):
     )
     cache = (r // chunk, kh, cap, d)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((r, h * d), "float32"),
@@ -2441,6 +2629,7 @@ def relative_attention_partials(spec, schedule):
     cache = (r // chunk, kh, cap, d)
     partials = (r * h * splits * (d + 2),)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((r, h * d), "float32"),
@@ -2536,6 +2725,7 @@ def commit_relative_cache(spec, schedule):
     r, chunk, kh, d, cap = (p[name] for name in ("r", "chunk", "kh", "d", "capacity"))
     cache = (r // chunk, kh, cap, d)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         k: Tensor((r, kh * d), "float32"),
@@ -2571,6 +2761,7 @@ def merge_floating_wide_fp8(spec: KernelSpec, schedule: Mapping[str, object]):
     splits = p.get("splits", 16)
     storage, read = cache_reader(p)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         parts: Tensor(r * h * splits * (d + 2), "float32"),
@@ -2650,6 +2841,7 @@ def partial_floating_wide_fp8(spec: KernelSpec, schedule: Mapping[str, object]):
         def broadcast(value):
             return T.shfl_sync(value, 0)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         q: Tensor((r, h * d), "float32"),
@@ -2764,6 +2956,7 @@ def merge_floating_tiled_fp8(spec: KernelSpec, schedule: Mapping[str, object]):
     r, h, d, splits = (p["r"], p["h"], p["d"], p.get("splits", 16))
     bk = p.get("block_k", 32)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         parts: Tensor(r * h * splits * (d + 2), "float32"),

@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Reusable research cases over the common compiler, executor and benchmark harness.
 
 A case names a model declaration, geometry and operation policy. It does not own
@@ -91,6 +93,7 @@ def run_case(prepared, *, batch=1, prompt=32, generated=128, depth=0, mixed=Fals
     return report
 
 
+# DSPARK-EXPERIMENTAL
 def run_workload(prepared, workload, *, window=None, capture=False, deferred=False, out=None):
     """Measure actual ragged token-ID requests, optionally with a compiled head."""
     import tensor
@@ -114,7 +117,7 @@ def run_workload(prepared, workload, *, window=None, capture=False, deferred=Fal
                 if window not in prepared["windows"]:
                     raise ValueError("requested speculative window was not compiled")
                 backend = SpeculativeDecoder(executor, MTPHead(executor), window=window,
-                                             capture=capture, deferred=deferred)
+                                             capture=capture, deferred=deferred, allow_greedy=True)
             engine = Engine(backend, config=EngineConfig(prefill_chunk=prepared["chunk"], prefill_requests=executor.capacity))
             try:
                 handles = [engine.submit(row["prompt_token_ids"], max_tokens=row["output_tokens"]) for row in requests]

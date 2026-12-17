@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Opt-in real Radeon execution and exact packed-weight gathers."""
 
 from akas.compilation.selection import source as kernel_source
@@ -137,6 +139,7 @@ def test_q6_embedding_gather_matches_cpu_blocks_exactly():
             )
 
 
+# DSPARK-EXPERIMENTAL
 def test_q4_embedding_word_boundaries_and_half_subnormal_scales(tmp_path):
     from akas.checkpoints.gguf import dequantize
     from support.migration import source as source
@@ -156,8 +159,8 @@ def test_q4_embedding_word_boundaries_and_half_subnormal_scales(tmp_path):
         kernel_source(
             "embedding",
             dict(r=1, c=64, v=4, type=2),
-            contract='packed',
-            provider='webgpu',
+            contract="packed",
+            provider="webgpu",
         ).render()
     )
     tensor.build(path, artifact, provider="webgpu")
@@ -172,6 +175,7 @@ def test_q4_embedding_word_boundaries_and_half_subnormal_scales(tmp_path):
             np.testing.assert_array_equal(out.to_numpy(), expected[i])
 
 
+# DSPARK-EXPERIMENTAL
 def test_gpu_argmax_ties_tail_and_control(tmp_path):
     from support.migration import source as source
 
@@ -182,8 +186,8 @@ def test_gpu_argmax_ties_tail_and_control(tmp_path):
         kernel_source(
             "argmax",
             dict(n=n),
-            contract='packed',
-            provider='webgpu',
+            contract="packed",
+            provider="webgpu",
         ).render()
     )
     tensor.build(path, artifact, provider="webgpu")
@@ -211,6 +215,7 @@ def test_gpu_argmax_ties_tail_and_control(tmp_path):
             np.testing.assert_array_equal(pos.to_numpy(), np.array([11, 1], np.int32))
 
 
+# DSPARK-EXPERIMENTAL
 @pytest.mark.parametrize(
     "kind,unroll,dot",
     [
@@ -245,7 +250,9 @@ def test_packed_decode_projection_block_fields(tmp_path, kind, subgroup, unroll,
     tolerance = np.sum(np.abs(decoded * x), axis=1) * 3e-6 + 1e-10
     path = tmp_path / "projection.py"
     artifact = tmp_path / "projection.tbin"
-    text = kernel_source("linear", dict(
+    text = kernel_source(
+        "linear",
+        dict(
             r=1,
             k=k,
             o=o,
@@ -254,7 +261,10 @@ def test_packed_decode_projection_block_fields(tmp_path, kind, subgroup, unroll,
             gemv_unroll=unroll,
             gemv_chains=unroll,
             gemv_q6_dot=dot,
-        ), contract='packed', provider='webgpu').render()
+        ),
+        contract="packed",
+        provider="webgpu",
+    ).render()
     if subgroup == "fallback":
         from support.dsl_probes import subgroup_source
 
@@ -281,6 +291,132 @@ def test_packed_decode_projection_block_fields(tmp_path, kind, subgroup, unroll,
         assert np.all(np.abs(out.to_numpy() - expected) <= tolerance)
 
 
+# DSPARK-EXPERIMENTAL
+@pytest.mark.parametrize(
+    "kind,params",
+    [
+        ("categorical_sample", dict(r=4, c=128000)),
+        ("categorical_sample_stats", dict(r=4, c=128000, top_k=10)),
+        ("categorical_sample_stats", dict(r=4, c=128000, top_k=0)),
+    ],
+)
+def test_categorical_sampling_uses_contiguous_vocabulary_ranges(tmp_path, kind, params):
+    from akas.ops.planning import validation
+
+    path = tmp_path / f"{kind}.py"
+    artifact = tmp_path / f"{kind}.tbin"
+    path.write_text(
+        kernel_source(kind, params, contract="reference", provider="webgpu").render()
+    )
+    tensor.build(path, artifact, provider="webgpu")
+    with tensor.Device(provider="webgpu") as device:
+        kernel = device.load(artifact)
+        case = validation(kind, params, kernel.manifest["arguments"])
+        buffers = {
+            name: device.from_numpy(host) for name, host in case.arguments.items()
+        }
+        kernel.launch(*(buffers[row["name"]] for row in kernel.manifest["arguments"]))
+        for name, expected in case.expected.items():
+            np.testing.assert_allclose(
+                buffers[name].to_numpy(), expected, rtol=1e-5, atol=1e-6
+            )
+
+
+# DSPARK-EXPERIMENTAL
+@pytest.mark.parametrize(
+    "kind,params",
+    [
+        (
+            "linear",
+            dict(
+                r=4, k=10752, o=2048, type=2, ggml=True, optimized=True, half_accum=True
+            ),
+        ),
+        (
+            "ffn",
+            dict(
+                r=4, k=2048, o=10752, type=2, ggml=True, optimized=True, half_accum=True
+            ),
+        ),
+        (
+            "linear",
+            dict(
+                r=4,
+                k=2048,
+                o=128000,
+                type=14,
+                ggml=True,
+                optimized=True,
+                half_accum=True,
+            ),
+        ),
+    ],
+)
+def test_batched_verification_projection_matches_independent_reference(
+    tmp_path, kind, params
+):
+    from akas.ops.planning import validation
+    from akas.tensor.device import vulkan_device
+
+    path = tmp_path / "batched-projection.py"
+    artifact = tmp_path / "batched-projection.tbin"
+    path.write_text(
+        kernel_source(kind, params, contract="reference", provider="webgpu").render()
+    )
+    tensor.build(path, artifact, provider="webgpu")
+    with vulkan_device() as device:
+        kernel = device.load(artifact)
+        case = validation(kind, params, kernel.manifest["arguments"])
+        buffers = {
+            name: device.from_numpy(host) for name, host in case.arguments.items()
+        }
+        kernel.launch(*(buffers[row["name"]] for row in kernel.manifest["arguments"]))
+        for name, expected in case.expected.items():
+            actual = buffers[name].to_numpy()
+            if name in case.comparators:
+                case.comparators[name](actual, expected)
+            else:
+                np.testing.assert_allclose(actual, expected, rtol=0.02, atol=0.002)
+
+
+# DSPARK-EXPERIMENTAL
+@pytest.mark.parametrize("kind", [12, 13])
+def test_q4_k_decode_ignores_invalid_wide_lane_schedules(tmp_path, kind):
+    from akas.checkpoints.gguf import dequantize, TYPES
+
+    k, o = 512, 8
+    _, block, size = TYPES[kind]
+    rng = np.random.default_rng(700 + kind)
+    blocks = rng.integers(0, 256, (o * k // block, size), dtype=np.uint8)
+    scales = rng.uniform(0.001, 0.004, (len(blocks), 1)).astype(np.float16)
+    blocks[:, :2] = scales.view(np.uint8)
+    if kind in (3, 12, 13):
+        minimum = rng.uniform(0.001, 0.003, (len(blocks), 1)).astype(np.float16)
+        blocks[:, 2:4] = minimum.view(np.uint8)
+    raw = blocks.reshape(-1)
+    x = rng.normal(size=k).astype(np.float32)
+    decoded = dequantize(raw, kind).reshape(o, k).astype(np.float64)
+    expected = decoded @ x.astype(np.float64)
+    tolerance = np.sum(np.abs(decoded * x), axis=1) * 3e-6 + 1e-10
+    path = tmp_path / f"q{kind}-wide.py"
+    artifact = tmp_path / f"q{kind}-wide.tbin"
+    path.write_text(
+        kernel_source(
+            "linear",
+            dict(r=1, k=k, o=o, type=kind, gemv_lanes=32, gemv_threads=128),
+            contract="packed",
+            provider="webgpu",
+        ).render()
+    )
+    tensor.build(path, artifact, provider="webgpu")
+    with tensor.Device(provider="webgpu") as device:
+        kernel = device.load(artifact)
+        out = device.zeros(o)
+        kernel.launch(device.from_numpy(x), device.from_numpy(raw.view(np.uint32)), out)
+        assert np.all(np.abs(out.to_numpy() - expected) <= tolerance)
+
+
+# DSPARK-EXPERIMENTAL
 @pytest.mark.parametrize(
     "schedule",
     [
@@ -337,11 +473,11 @@ def test_q4_decode_schedules_tail_and_paired_accumulators(
         )
         expected = activated * references[1]
     text = kernel_source(
-               kind,
-               dict(r=1, k=k, o=o, type=2, sg=bool(subgroup), **schedule),
-               contract='packed',
-               provider='webgpu',
-           ).render()
+        kind,
+        dict(r=1, k=k, o=o, type=2, sg=bool(subgroup), **schedule),
+        contract="packed",
+        provider="webgpu",
+    ).render()
     if subgroup == "fallback":
         from support.dsl_probes import subgroup_source
 
@@ -364,6 +500,7 @@ def test_q4_decode_schedules_tail_and_paired_accumulators(
         assert np.all(np.abs(actual - expected) <= tolerance)
 
 
+# DSPARK-EXPERIMENTAL
 @pytest.mark.parametrize("encoding", [0, 1, 2, 14])
 @pytest.mark.parametrize("subgroup", [False, True])
 def test_decode_residual_projection_matches_separate_add(tmp_path, encoding, subgroup):
@@ -394,8 +531,8 @@ def test_decode_residual_projection_matches_separate_add(tmp_path, encoding, sub
             kernel_source(
                 kind,
                 dict(r=1, k=k, o=o, type=encoding, sg=subgroup),
-                contract='packed',
-                provider='webgpu',
+                contract="packed",
+                provider="webgpu",
             ).render()
         )
         tensor.build(path, artifact, provider="webgpu")
@@ -441,6 +578,7 @@ def test_native_half_unpack_all_bit_patterns(tmp_path):
         assert np.isnan(actual[~finite]).all()
 
 
+# DSPARK-EXPERIMENTAL
 def test_q8_activation_packing_and_integer_dot_reference(tmp_path):
     from akas.checkpoints.gguf import dequantize
     from support.migration import source as source
@@ -460,8 +598,8 @@ def test_q8_activation_packing_and_integer_dot_reference(tmp_path):
             kernel_source(
                 kind,
                 p,
-                contract='packed',
-                provider='webgpu',
+                contract="packed",
+                provider="webgpu",
             ).render()
         )
         tensor.build(path, artifact, provider="webgpu")

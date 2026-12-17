@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Caller-side model setup for the shared HTTP server.
 
 Run from the checkout: python -m akas serve --factory support.serving:lfm2
@@ -52,6 +54,7 @@ def lfm2(
             )
 
 
+# DSPARK-EXPERIMENTAL
 @contextmanager
 def qwen35_dense(
     *,
@@ -91,6 +94,7 @@ def qwen35_dense(
                     window=verification_window,
                     capture=single_graph,
                     deferred=deferred,
+                    allow_greedy=True,
                 )
             engine = Engine(model, config=EngineConfig())
             with engine:

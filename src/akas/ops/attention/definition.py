@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Contracts and implementation choices for attention."""
 
 from akas.kernels.spec import OutputABI
@@ -777,6 +779,7 @@ def attend(
 OUTPUT_ARGUMENTS = {
     "reference": {
         "rope": (1,),
+        "rope_interleaved": (1,),
         "cache_write": (2, 3, 4, 5),
         "cache_write_pair": (2, 3, 4, 5),
         "cache_write_single": (1, 2),
@@ -1120,6 +1123,14 @@ IMPLEMENTATIONS = (
         space=(("rope_heads_per_block", (False, True)),),
     ),
     Implementation(
+        "rope_interleaved",
+        "akas.ops.attention.kernel",
+        "reference",
+        factory="rope_interleaved",
+        name="attention.rope_interleaved",
+        semantic_keys=("r", "h", "d", "theta", "position_limit"),
+    ),
+    Implementation(
         "cache_write",
         "akas.ops.attention.kernel",
         "reference",
@@ -1148,6 +1159,14 @@ IMPLEMENTATIONS = (
         provider="webgpu",
         factory="rope",
         name="attention.reference",
+    ),
+    Implementation(
+        "rope_interleaved",
+        "akas.ops.attention.kernel",
+        "reference",
+        provider="webgpu",
+        factory="rope_interleaved",
+        name="attention.webgpu.rope_interleaved",
     ),
     Implementation(
         "cache_write",

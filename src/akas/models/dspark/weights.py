@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Bounded draft upload with borrowed target embeddings and vocabulary weights."""
 
 from math import prod
@@ -42,7 +44,9 @@ def tensor_shapes(config):
     return result
 
 
+# DSPARK-EXPERIMENTAL
 class DSparkDraftCheckpoint:
+    # DSPARK-EXPERIMENTAL
     def __init__(self, path, *, target):
         self.target = target
         self.target_checkpoint = getattr(target, "checkpoint", target)
@@ -57,15 +61,18 @@ class DSparkDraftCheckpoint:
             raise GGUFError("DSpark sidecar has missing or unsupported tensors")
         for name, shape in expected.items():
             info = self.gguf.tensors[name]
-            if info.shape != shape:
+            compatible = info.shape == shape or (
+                name == "conf_proj.weight"
+                and shape[0] == 1
+                and info.shape == (shape[1],)
+            )
+            if not compatible:
                 raise GGUFError(f"{name}: DSpark tensor dimensions differ")
             if len(shape) == 1 and info.type != 0:
                 raise GGUFError(
                     f"{name}: DSpark requires native floating norm and bias weights"
                 )
             if len(shape) > 1:
-                if info.type not in (0, 1, 8):
-                    raise GGUFError(f"{name}: DSpark matrices require F32, F16 or Q8_0")
                 try:
                     weight_storage(info.type, shape[-1])
                 except ValueError as error:
@@ -109,6 +116,7 @@ class DSparkDraftCheckpoint:
 
 
 class DraftWeights:
+    # DSPARK-EXPERIMENTAL
     def __init__(self, graph, checkpoint, *, provider):
         self.checkpoint = checkpoint
         sources = getattr(checkpoint, "shared_sources", {})

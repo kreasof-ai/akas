@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Independent numerical and state qualification for attention."""
 
 
@@ -182,6 +184,7 @@ def reference_dtype(rows, heads, capacity, chunk):
     return "float32" if chunk > 1 and rows * heads * capacity > 4194304 else "float64"
 
 
+# DSPARK-EXPERIMENTAL
 def canonical_validation(kind, p, signature):
     import numpy as np
     from akas.validation import ValidationCase, sample_arguments
@@ -197,7 +200,7 @@ def canonical_validation(kind, p, signature):
         return canonical_validation(kind, p, signature)
     values = sample_arguments(signature)
     r, d = (p["r"], p["d"])
-    if kind == "rope":
+    if kind in ("rope", "rope_interleaved"):
         h = p["h"]
         limit = p.get("position_limit", 256)
         values["positions"][:] = (np.arange(r) * 17 + 1) % limit
@@ -211,14 +214,20 @@ def canonical_validation(kind, p, signature):
         angle = values["positions"][:, None, None] * p["theta"] ** (
             -2 * np.arange(d // 2)[None, None, :] / d
         )
-        left, right = (x[:, :, : d // 2], x[:, :, d // 2 :])
-        out = np.concatenate(
-            (
-                left * np.cos(angle) - right * np.sin(angle),
-                left * np.sin(angle) + right * np.cos(angle),
-            ),
-            axis=-1,
-        )
+        if kind == "rope_interleaved":
+            left, right = x[:, :, 0::2], x[:, :, 1::2]
+            out = np.empty_like(x)
+            out[:, :, 0::2] = left * np.cos(angle) - right * np.sin(angle)
+            out[:, :, 1::2] = left * np.sin(angle) + right * np.cos(angle)
+        else:
+            left, right = (x[:, :, : d // 2], x[:, :, d // 2 :])
+            out = np.concatenate(
+                (
+                    left * np.cos(angle) - right * np.sin(angle),
+                    left * np.sin(angle) + right * np.cos(angle),
+                ),
+                axis=-1,
+            )
         expected["out"][:] = out.reshape(expected["out"].shape)
         return ValidationCase(values, expected, rtol=0.0002, atol=2e-05)
     h, kh, cap = (p["h"], p["kh"], p["capacity"])
@@ -1776,6 +1785,7 @@ VALIDATIONS = {
     name: validation
     for name in (
         "rope",
+        "rope_interleaved",
         "cache_write",
         "attention",
         "attention_partial",

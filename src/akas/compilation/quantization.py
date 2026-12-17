@@ -1,6 +1,9 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Explicit activation-storage lowering before operation schedule search."""
 
 
+# DSPARK-EXPERIMENTAL
 def q16_activations(
     graph,
     *,
@@ -28,7 +31,8 @@ def q16_activations(
         if (
             call.kind not in ("linear", "ffn")
             or not p.get("ggml")
-            or p.get("type") != 2
+            or (p.get("type") != 2 and not half_only)
+            or (half_only and p.get("type") not in (1, 2, 8, 12, 13, 14))
             or p["r"] == 1
         ):
             result.append(call)
@@ -65,6 +69,77 @@ def q16_activations(
             replace(
                 call,
                 parameters={**p, "q16": True, "integer": integer},
+                arguments=(*inputs[key], *call.arguments[1:]),
+            )
+        )
+    graph.calls = result
+    return graph
+
+
+# DSPARK-EXPERIMENTAL
+def q8_activations(graph, *, types=(2, 12)):
+    """Replace Q4 projections with packed Q8 activation operands.
+
+    This is an explicit arithmetic policy change: activations are rounded to
+    signed bytes before the integer Q4xQ8 dot product. The transform is shared
+    by target and draft composition so both sides use identical activation
+    quantization and correction-sum semantics.
+    """
+    from dataclasses import replace
+
+    from akas.graph import Call
+    from akas.quantization import get
+
+    result, inputs = [], {}
+    for call in graph.calls:
+        p = call.parameters
+        if (
+            call.kind not in ("linear", "ffn", "linear_add")
+            or not p.get("ggml")
+            or p.get("type") not in types
+            or p.get("q8_input")
+            or p.get("q16")
+            or p.get("matrix_output")
+            or p["k"] % 32
+            or p["o"] % 8
+            or call.bindings
+        ):
+            if (
+                call.kind in ("linear", "ffn", "linear_add")
+                and p.get("ggml")
+                and p.get("r", 1) > 1
+                and p.get("type") in (1, 8, 12, 13, 14)
+                and not p.get("half_accum")
+            ):
+                call = replace(call, parameters={**p, "half_accum": True})
+            result.append(call)
+            continue
+        source = call.arguments[0]
+        rows, depth = p["r"], p["k"]
+        key = source, rows, depth
+        if key not in inputs:
+            prefix = source + ".q8"
+            storage = get("activations", "q8").storage((rows, depth), provider="webgpu")
+            buffers = [
+                graph.buffer(prefix + "." + name, spec.shape, spec.dtype)
+                for name, spec in zip(
+                    ("packed", "scales", "sums"),
+                    (storage.values, *storage.metadata),
+                )
+            ]
+            names = tuple(value.name for value in buffers)
+            inputs[key] = names
+            result.append(
+                Call(
+                    "quantize_q8",
+                    dict(r=rows, k=depth),
+                    (source, *names),
+                )
+            )
+        result.append(
+            replace(
+                call,
+                parameters={**p, "q8_input": True},
                 arguments=(*inputs[key], *call.arguments[1:]),
             )
         )

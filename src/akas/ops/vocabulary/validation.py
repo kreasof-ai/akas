@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Independent numerical and state qualification for vocabulary."""
 
 
@@ -40,6 +42,51 @@ def quantized_embedding_validation(kind, p, signature):
         if p.get("output_dtype", "bfloat16") == "bfloat16"
         else selected
     )
+    return ValidationCase(values, expected, rtol=0, atol=0)
+
+
+# DSPARK-EXPERIMENTAL
+def categorical_sample_validation(kind, p, signature):
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    rows, columns = p["r"], p["c"]
+    rng = np.random.default_rng(73)
+    for row in range(rows):
+        values["logits"][row * columns : (row + 1) * columns] = np.linspace(
+            -2.0, 2.0, columns
+        )
+        values["uniforms"][row] = 0.37
+        values["temperatures"][row] = 0.0 if row % 2 == 0 else 1.0
+    expected = {
+        name: value.copy() if name == "out" else value for name, value in values.items()
+    }
+    for row in range(rows):
+        logits = values["logits"][row * columns : (row + 1) * columns].astype(
+            np.float64
+        )
+        temperature = values["temperatures"][row]
+        if temperature <= 0:
+            expected["out"][row] = int(np.argmax(logits))
+            if kind == "categorical_sample_stats":
+                expected["probability"][row] = 1.0
+            continue
+        scaled = logits / temperature
+        scaled -= np.max(scaled)
+        weights = np.exp(scaled)
+        if kind == "categorical_sample_stats" and p.get("top_k", 0):
+            top_k = p["top_k"]
+            keep = np.argsort(-scaled, kind="stable")[:top_k]
+            mask = np.zeros(len(weights), dtype=bool)
+            mask[keep] = True
+            weights = np.where(mask, weights, 0)
+        cumulative = np.cumsum(weights)
+        target = values["uniforms"][row] * cumulative[-1]
+        chosen = int(np.searchsorted(cumulative, target, side="right"))
+        expected["out"][row] = chosen
+        if kind == "categorical_sample_stats":
+            expected["probability"][row] = weights[chosen] / cumulative[-1]
     return ValidationCase(values, expected, rtol=0, atol=0)
 
 
@@ -330,3 +377,7 @@ def codebook_sample_validation(kind, p, signature):
             expected["history"][s, step % window, cb] = tok
     expected["out"] = out
     return ValidationCase(values, expected, rtol=0, atol=0)
+
+
+VALIDATIONS["categorical_sample"] = categorical_sample_validation
+VALIDATIONS["categorical_sample_stats"] = categorical_sample_validation

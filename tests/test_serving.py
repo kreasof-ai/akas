@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Exercise shared HTTP transport against independent and native-batch adapters."""
 
 import asyncio
@@ -242,6 +244,7 @@ def test_startup_failure_closes_factory_resources():
     asyncio.run(check())
 
 
+# DSPARK-EXPERIMENTAL
 def test_speculative_adapter_exposes_target_limits_for_engine_submission(monkeypatch):
     from akas.generation.speculative.decoding import SpeculativeDecoder
 
@@ -253,7 +256,7 @@ def test_speculative_adapter_exposes_target_limits_for_engine_submission(monkeyp
         close=lambda: closed.append("target"),
     )
     proposer = SimpleNamespace(close=lambda: closed.append("draft"))
-    with Engine(SpeculativeDecoder(target, proposer)) as engine:
+    with Engine(SpeculativeDecoder(target, proposer, allow_greedy=True)) as engine:
         assert engine.submit([72], max_tokens=1).prompt == [72]
         with pytest.raises(ValueError, match="token IDs"):
             engine.submit([73], max_tokens=1)

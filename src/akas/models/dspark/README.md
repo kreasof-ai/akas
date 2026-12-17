@@ -1,3 +1,5 @@
+<!-- DSPARK-EXPERIMENTAL: unqualified speculative work; see DSPARK_EXPERIMENTAL.md. -->
+
 # DSpark draft model
 
 DSpark is a sidecar paired with a target model. It has its own weights and KV cache,
@@ -22,11 +24,19 @@ position adds a low-rank Markov bias conditioned on the preceding sampled token.
 The confidence head scores those choices. Proposal execution leaves logical draft
 positions unchanged.
 
-Draft matrices may use F32, F16 or GGUF Q8_0 storage. Norms and biases remain F32.
+Draft matrices may use F32, F16 or any GGUF matrix codec supported by the
+shared GGML weight loader. Norms and biases remain F32.
 Encoded matrices bind the ordinary GGML codec at their operation loads; adding a
 draft format does not require a second set of DSpark kernels. Keep draft weight
 precision separate from target weights and both KV-cache precisions in reports,
 and remeasure acceptance after quantization.
+
+On WebGPU, target LFM2 and DSpark draft compilation accept
+`activation_quantization="q4_q8"`. This converts Q4_0/Q4_K projection inputs to
+block-32 signed-byte activations and uses packed integer dot products. The
+activation policy is approximate and is not bitwise-equivalent to the floating
+or half-activation paths; qualify output tokens, greedy agreement, and sampled
+acceptance before using it for a deployment claim.
 
 The common `SpeculativeDecoder` verifies `[anchor, *draft_tokens]` with the target.
 Target convolution histories are journaled and commit only the accepted prefix.
@@ -34,6 +44,18 @@ Target convolution histories are journaled and commit only the accepted prefix.
 features and advances draft context by that same count. Future rejected KV remains
 outside the live prefix. Close the proposer before the target so borrowed weights
 remain valid throughout execution.
+
+At temperature zero, proposal and acceptance reduce to the greedy path. At
+positive temperature, the draft samples its per-position logits and exposes the
+sampled-token probability. `SpeculativeDecoder` uses the target logits for
+distribution-preserving speculative acceptance and correction. The proposal
+program can optionally apply top-k filtering (`sampling_top_k`); target-side
+filtering is configured separately on `SpeculativeDecoder` and defines the
+distribution whose samples are preserved.
+
+LFM2 DSpark GGUF tensors use the NeoX half-split rotary layout, matching the
+GGUF target. SGLang's interleaved-RoPE path applies to the original HF weights,
+not to this GGUF path.
 
 Target composition must expose the sidecar's named layer features in decode,
 prefill and verify phases. Intermediate prefill declares those features explicitly;

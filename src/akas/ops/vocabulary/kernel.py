@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Shared TileLang computations for vocabulary."""
 
 
@@ -12,6 +14,7 @@ def quantized_embedding(spec, schedule, *, provider):
     binding = bind_parts(p["weight_parts"], width, provider=provider)
     storage, read = binding.storage.values, binding.read
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         ids: Tensor((rows,), "int32"), w: Tensor(storage.shape, storage.dtype)
@@ -42,6 +45,7 @@ def native_argmax(spec: KernelSpec, schedule: Mapping[str, object]):
 
     r, vocab = (p["r"], p["vocab"])
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         logits: Tensor((r, vocab), "float32"),
@@ -92,6 +96,7 @@ def native_embedding(spec: KernelSpec, schedule: Mapping[str, object]):
 
     r, c, vocab = (p["r"], p["c"], p["vocab"])
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         ids: Tensor((r,), "int32"), w: Tensor((vocab, c), "bfloat16")
@@ -109,6 +114,112 @@ def native_embedding(spec: KernelSpec, schedule: Mapping[str, object]):
     return compute
 
 
+# DSPARK-EXPERIMENTAL
+def categorical_sample(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Sample one categorical token per row, or take the exact argmax at zero."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, columns = p["r"], p["c"]
+
+    # DSPARK-EXPERIMENTAL
+    @kernel
+    def compute(
+        logits: Tensor((rows * columns,), "float32"),
+        uniforms: Tensor((rows,), "float32"),
+        temperatures: Tensor((rows,), "float32"),
+    ) -> Tensor((rows,), "int32"):
+        out = output((rows,), "int32")
+        with T.Kernel(rows, threads=256) as row:
+            tx = T.get_thread_binding()
+            values = T.alloc_shared((256,), "float32")
+            indices = T.alloc_shared((256,), "int32")
+            peak = T.alloc_shared((1,), "float32")
+            best = T.alloc_var("float32")
+            best_index = T.alloc_var("int32")
+            temperature = T.alloc_var("float32")
+            partial = T.alloc_var("float32")
+            total = T.alloc_var("float32")
+            target_value = T.alloc_var("float32")
+            cumulative = T.alloc_var("float32")
+            base = T.alloc_var("float32")
+            segment = T.alloc_var("int32")
+            chosen = T.alloc_var("int32")
+            found = T.alloc_var("int32")
+            following = T.alloc_var("float32")
+            best = -T.infinity("float32")
+            best_index = columns
+            span = (columns + 255) // 256
+            for step in T.serial(span):
+                column = tx * span + step
+                if column < columns:
+                    value = logits[row * columns + column]
+                    if (value > best) | ((value == best) & (column < best_index)):
+                        best = value
+                        best_index = column
+            values[tx] = best
+            indices[tx] = best_index
+            T.sync_threads()
+            if tx == 0:
+                best = values[0]
+                best_index = indices[0]
+                for other in T.serial(256):
+                    if (values[other] > best) | (
+                        (values[other] == best) & (indices[other] < best_index)
+                    ):
+                        best = values[other]
+                        best_index = indices[other]
+                peak[0] = best
+                if temperatures[row] <= 0:
+                    out[row] = best_index
+            T.sync_threads()
+            if temperatures[row] > 0:
+                temperature = temperatures[row]
+                partial = 0.0
+                for step in T.serial(span):
+                    column = tx * span + step
+                    if column < columns:
+                        partial += T.exp(
+                            logits[row * columns + column] / temperature
+                            - peak[0] / temperature
+                        )
+                values[tx] = partial
+                T.sync_threads()
+                if tx == 0:
+                    total = 0.0
+                    for other in T.serial(256):
+                        total += values[other]
+                    target_value = uniforms[row] * total
+                    cumulative = 0.0
+                    base = 0.0
+                    segment = 0
+                    chosen = columns - 1
+                    found = 0
+                    for other in T.serial(256):
+                        if found == 0:
+                            following = cumulative + values[other]
+                            if target_value < following:
+                                segment = other
+                                base = cumulative
+                                found = 1
+                            else:
+                                cumulative = following
+                    cumulative = base
+                    for step in T.serial(span):
+                        column = segment * span + step
+                        if (chosen == columns - 1) & (column < columns):
+                            cumulative += T.exp(
+                                logits[row * columns + column] / temperature
+                                - peak[0] / temperature
+                            )
+                            if cumulative > target_value:
+                                chosen = column
+                    out[row] = chosen
+        return out
+
+    return compute
+
+
 def argmax(spec: KernelSpec, schedule: Mapping[str, object]):
     p = {**spec.parameters, **schedule}
     import tilelang.language as T
@@ -120,6 +231,7 @@ def argmax(spec: KernelSpec, schedule: Mapping[str, object]):
         raise ValueError("invalid argmax thread count")
     maximum = tree_reduce(threads, "max")
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((r * c,), "float32"), enabled: Tensor((r,), "int32")
@@ -160,6 +272,7 @@ def dspark_block_embedding(spec, schedule):
     p = {**spec.parameters, **schedule}
     rows, chunk, width, block = (p[n] for n in ("r", "chunk", "c", "block"))
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         anchor: Tensor((rows, width), "float32"),
@@ -192,6 +305,7 @@ def embedding(spec: KernelSpec, schedule: Mapping[str, object]):
     v = p["v"]
     start = p.get("start", 0)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         tokens: Tensor((r,), "int32"),
@@ -225,6 +339,7 @@ def embedding_packed(spec: KernelSpec, schedule: Mapping[str, object]):
     count, dtype = (weights.storage.values.shape[0], weights.storage.values.dtype)
     read_weight = weights.read
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(tokens: Tensor((r,), "int32"), w: Tensor((count,), dtype)) -> Tensor(
         (r * c,), "float32"
@@ -252,6 +367,7 @@ def _argmax(p, explicit_unroll=False):
 
     n, threads = (p["n"], 256)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         logits: Tensor((n,), "float32"), pos: Tensor((2,), "int32")
@@ -315,6 +431,7 @@ def packed_word_embedding(spec: KernelSpec, schedule: Mapping[str, object]):
     count, dtype = (weights.storage.values.shape[0], weights.storage.values.dtype)
     decoder = weights.read
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(tokens: Tensor((r,), "int32"), w: Tensor((count,), dtype)) -> Tensor(
         (r * c,), "float32"
@@ -339,6 +456,7 @@ def argmax_partial(spec, schedule):
     parts = (columns + block - 1) // block
     maximum = tree_reduce(128, "max")
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((rows * columns,), "float32"),
@@ -384,6 +502,7 @@ def argmax_merge(spec, schedule):
     parts = (columns + block - 1) // block
     maximum = tree_reduce(128, "max")
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         values: Tensor((rows, parts), "float32"),
@@ -429,6 +548,7 @@ def codebook_residual(spec, schedule):
     p = {**spec.parameters, **schedule}
     rows, width, groups, vocab = (p[key] for key in ("r", "c", "groups", "vocab"))
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((rows, width), "float32"),
@@ -461,6 +581,7 @@ def codebook_residual_masked(spec, schedule):
     p = {**spec.parameters, **schedule}
     rows, width, groups, vocab = (p[key] for key in ("r", "c", "groups", "vocab"))
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((rows, width), "float32"),
@@ -507,6 +628,7 @@ def zonos3_frame_embed(spec, schedule):
         hi = T.cast(buf[elem_idx * 2 + 1], "uint32")
         return T.reinterpret("float32", (lo | (hi << 8)) << 16)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         frames: Tensor((rows, cols), "int32"),
@@ -564,6 +686,7 @@ def codebook_sample(spec, schedule):
     threads = 128
     per_thread = (eoa + 1 + threads - 1) // threads
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         projection: Tensor((slots, codebooks * vocab), "float32"),
@@ -712,6 +835,7 @@ def argmax_biased_partial(spec, schedule):
     parts = (columns + block - 1) // block
     maximum = tree_reduce(128, "max")
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x: Tensor((rows * columns,), "float32"),
@@ -766,6 +890,7 @@ def concat_parts(spec, schedule):
         raise ValueError("concat_parts requires five ordered partitions")
     total = sum(sizes)
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(
         x0: Tensor((rows * sizes[0],), "float32"),
@@ -834,6 +959,7 @@ def embedding_offset(spec, schedule):
     count, dtype = (weights.storage.values.shape[0], weights.storage.values.dtype)
     decoder = weights.read
 
+    # DSPARK-EXPERIMENTAL
     @kernel
     def compute(tokens: Tensor((r,), "int32"), w: Tensor((count,), dtype)) -> Tensor(
         (r * c,), "float32"
@@ -851,5 +977,191 @@ def embedding_offset(spec, schedule):
                         0,
                     )
         return out
+
+    return compute
+
+
+# DSPARK-EXPERIMENTAL
+def categorical_sample_stats(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Sample categorical tokens and retain their normalized probabilities."""
+    import tilelang.language as T
+
+    p = {**spec.parameters, **schedule}
+    rows, columns = p["r"], p["c"]
+    top_k = p.get("top_k", 0)
+    if not 0 <= top_k < columns:
+        raise ValueError("categorical top-k must be between zero and the vocabulary")
+
+    # DSPARK-EXPERIMENTAL
+    @kernel
+    def compute(
+        logits: Tensor((rows * columns,), "float32"),
+        uniforms: Tensor((rows,), "float32"),
+        temperatures: Tensor((rows,), "float32"),
+    ) -> tuple[Tensor((rows,), "int32"), Tensor((rows,), "float32")]:
+        out = output((rows,), "int32")
+        probability = output((rows,), "float32")
+        with T.Kernel(rows, threads=256) as row:
+            tx = T.get_thread_binding()
+            values = T.alloc_shared((256,), "float32")
+            indices = T.alloc_shared((256,), "int32")
+            peak = T.alloc_shared((1,), "float32")
+            cutoff = T.alloc_shared((1,), "float32")
+            cutoff_index = T.alloc_shared((1,), "int32")
+            best = T.alloc_var("float32")
+            best_index = T.alloc_var("int32")
+            temperature = T.alloc_var("float32")
+            partial = T.alloc_var("float32")
+            total = T.alloc_var("float32")
+            target_value = T.alloc_var("float32")
+            cumulative = T.alloc_var("float32")
+            base = T.alloc_var("float32")
+            segment = T.alloc_var("int32")
+            chosen = T.alloc_var("int32")
+            found = T.alloc_var("int32")
+            following = T.alloc_var("float32")
+            best = -T.infinity("float32")
+            best_index = columns
+            span = (columns + 255) // 256
+            for step in T.serial(span):
+                column = tx * span + step
+                if column < columns:
+                    value = logits[row * columns + column]
+                    if (value > best) | ((value == best) & (column < best_index)):
+                        best = value
+                        best_index = column
+            values[tx] = best
+            indices[tx] = best_index
+            T.sync_threads()
+            if tx == 0:
+                best = values[0]
+                best_index = indices[0]
+                for other in T.serial(256):
+                    if (values[other] > best) | (
+                        (values[other] == best) & (indices[other] < best_index)
+                    ):
+                        best = values[other]
+                        best_index = indices[other]
+                peak[0] = best
+                if temperatures[row] <= 0:
+                    out[row] = best_index
+                    probability[row] = 1
+            T.sync_threads()
+            if temperatures[row] > 0:
+                temperature = temperatures[row]
+                if top_k > 0:
+                    if tx == 0:
+                        cutoff[0] = peak[0]
+                        cutoff_index[0] = best_index
+                    T.sync_threads()
+                    for _step in T.serial(top_k - 1):
+                        best = -T.infinity("float32")
+                        best_index = columns
+                        for step in T.serial(T.ceildiv(columns, 256)):
+                            column = step * 256 + tx
+                            if column < columns:
+                                value = logits[row * columns + column]
+                                eligible = (value < cutoff[0]) | (
+                                    (value == cutoff[0]) & (column > cutoff_index[0])
+                                )
+                                better = (value > best) | (
+                                    (value == best) & (column < best_index)
+                                )
+                                if eligible & better:
+                                    best = value
+                                    best_index = column
+                        values[tx] = best
+                        indices[tx] = best_index
+                        T.sync_threads()
+                        if tx == 0:
+                            best = values[0]
+                            best_index = indices[0]
+                            for other in T.serial(256):
+                                if (values[other] > best) | (
+                                    (values[other] == best)
+                                    & (indices[other] < best_index)
+                                ):
+                                    best = values[other]
+                                    best_index = indices[other]
+                            cutoff[0] = best
+                            cutoff_index[0] = best_index
+                        T.sync_threads()
+                partial = 0.0
+                for step in T.serial(span):
+                    column = tx * span + step
+                    if column < columns:
+                        value = logits[row * columns + column]
+                        selected = (
+                            (
+                                (value > cutoff[0])
+                                | ((value == cutoff[0]) & (column <= cutoff_index[0]))
+                            )
+                            if top_k > 0
+                            else True
+                        )
+                        partial += T.if_then_else(
+                            selected,
+                            T.exp(
+                                logits[row * columns + column] / temperature
+                                - peak[0] / temperature
+                            ),
+                            0.0,
+                        )
+                values[tx] = partial
+                T.sync_threads()
+                if tx == 0:
+                    total = 0.0
+                    for other in T.serial(256):
+                        total += values[other]
+                    target_value = uniforms[row] * total
+                    cumulative = 0.0
+                    base = 0.0
+                    segment = 0
+                    chosen = columns - 1
+                    found = 0
+                    for other in T.serial(256):
+                        if found == 0:
+                            following = cumulative + values[other]
+                            if target_value < following:
+                                segment = other
+                                base = cumulative
+                                found = 1
+                            else:
+                                cumulative = following
+                    cumulative = base
+                    for step in T.serial(span):
+                        column = segment * span + step
+                        if (chosen == columns - 1) & (column < columns):
+                            value = logits[row * columns + column]
+                            selected = (
+                                (
+                                    (value > cutoff[0])
+                                    | (
+                                        (value == cutoff[0])
+                                        & (column <= cutoff_index[0])
+                                    )
+                                )
+                                if top_k > 0
+                                else True
+                            )
+                            cumulative += T.if_then_else(
+                                selected,
+                                T.exp(
+                                    logits[row * columns + column] / temperature
+                                    - peak[0] / temperature
+                                ),
+                                0.0,
+                            )
+                            if cumulative > target_value:
+                                chosen = column
+                    out[row] = chosen
+                    probability[row] = (
+                        T.exp(
+                            logits[row * columns + chosen] / temperature
+                            - peak[0] / temperature
+                        )
+                        / total
+                    )
+        return out, probability
 
     return compute

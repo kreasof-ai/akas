@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """Named kernel factories and shared implementation helpers."""
 
 
@@ -21,6 +23,7 @@ def projection_algorithm(p, *, minimum_groups=0, default_tile=(16, 32, 64)):
     return "gemv" if p["r"] <= 8 or underfilled else "mma"
 
 
+# DSPARK-EXPERIMENTAL
 def batch_rows(kernel, rows, k, o):
     """Lift GEMV over rows, interleaving CTAs to reuse each weight tile."""
     import tvm
@@ -30,7 +33,30 @@ def batch_rows(kernel, rows, k, o):
     old_out = kernel.buffer_map[kernel.params[-1]]
     x = ir.decl_buffer((rows * k,), old_x.dtype, old_x.name, data=old_x.data)
     out = ir.decl_buffer((rows * o,), old_out.dtype, old_out.name, data=old_out.data)
+    residual_parameter = next(
+        (
+            parameter
+            for parameter in kernel.params[1:-1]
+            if kernel.buffer_map[parameter].name == "residual"
+            and tuple(kernel.buffer_map[parameter].shape) == (o,)
+        ),
+        None,
+    )
+    old_residual = (
+        None if residual_parameter is None else kernel.buffer_map[residual_parameter]
+    )
+    residual = (
+        None
+        if old_residual is None
+        else ir.decl_buffer(
+            (rows * o,),
+            old_residual.dtype,
+            old_residual.name,
+            data=old_residual.data,
+        )
+    )
 
+    # DSPARK-EXPERIMENTAL
     def lift(node):
         if (
             not isinstance(node, ir.For)
@@ -42,9 +68,16 @@ def batch_rows(kernel, rows, k, o):
         row = block % rows
         body = ir.stmt_functor.substitute(node.body, {block: block // rows})
 
+        # DSPARK-EXPERIMENTAL
         def rewrite(value):
             if isinstance(value, ir.BufferLoad) and value.buffer.same_as(old_x):
                 return ir.BufferLoad(x, [row * k + value.indices[0]])
+            if (
+                residual is not None
+                and isinstance(value, ir.BufferLoad)
+                and value.buffer.same_as(old_residual)
+            ):
+                return ir.BufferLoad(residual, [row * o + value.indices[0]])
             if isinstance(value, ir.BufferStore) and value.buffer.same_as(old_out):
                 return ir.BufferStore(out, value.value, [row * o + value.indices[0]])
             return None
@@ -65,6 +98,8 @@ def batch_rows(kernel, rows, k, o):
     body = ir.stmt_functor.ir_transform(kernel.body, None, lift, ["tirx.For"])
     buffers = dict(kernel.buffer_map)
     buffers[kernel.params[0]], buffers[kernel.params[-1]] = (x, out)
+    if residual is not None:
+        buffers[residual_parameter] = residual
     return ir.PrimFunc(kernel.params, body, kernel.ret_type, buffers, kernel.attrs)
 
 
@@ -72,6 +107,7 @@ def column_tiles(kernel):
     """Visit output columns first so large row batches reuse activation tiles."""
     from tvm import tirx as ir
 
+    # DSPARK-EXPERIMENTAL
     def rewrite(node):
         if not isinstance(node, ir.For) or node.thread_binding is None:
             return None
@@ -115,6 +151,7 @@ def output_view(kernel, p):
         row, col = (index // o, index % o + offset)
         return [row, col] if matrix else [row * stride + col]
 
+    # DSPARK-EXPERIMENTAL
     def rewrite(node):
         if isinstance(node, ir.BufferStore) and node.buffer.same_as(old):
             return ir.BufferStore(new, node.value, indices(node.indices[0]))

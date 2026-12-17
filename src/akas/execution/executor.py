@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """One request lifecycle and batch interface over numerical forward bindings."""
 
 from akas.execution.workspace import DeviceOwner
@@ -8,6 +10,7 @@ import numpy as np
 from akas.models.contracts import Capabilities
 
 
+# DSPARK-EXPERIMENTAL
 class Executor(DeviceOwner):
     """Own request slots; bindings supply state resets and forward execution.
 
@@ -20,9 +23,17 @@ class Executor(DeviceOwner):
     prefill_group_size = 32
     supports_layer_streaming = True
 
+    # DSPARK-EXPERIMENTAL
     def __init__(
-        self, *, capacity, context, device=None, batches=None, reset=None,
-        communicator=None, parallelism=None,
+        self,
+        *,
+        capacity,
+        context,
+        device=None,
+        batches=None,
+        reset=None,
+        communicator=None,
+        parallelism=None,
     ):
         if type(capacity) is not int or capacity < 1:
             raise ValueError("capacity must be a positive integer")
@@ -41,10 +52,17 @@ class Executor(DeviceOwner):
         self.pending = self.state.pending
         self.journals = {}
 
+    # DSPARK-EXPERIMENTAL
     @classmethod
     def from_program(
-        cls, checkpoint, directory, device, *, graphs=True,
-        communicator=None, parallelism=None,
+        cls,
+        checkpoint,
+        directory,
+        device,
+        *,
+        graphs=True,
+        communicator=None,
+        parallelism=None,
     ):
         from dataclasses import asdict
         from akas.artifacts.read import read_program
@@ -71,12 +89,8 @@ class Executor(DeviceOwner):
             import inspect
 
             parameters = inspect.signature(checkpoint.upload).parameters.values()
-            if not any(
-                parameter.name == "weight_shards" for parameter in parameters
-            ):
-                raise ValueError(
-                    "checkpoint does not support sharded weight upload"
-                )
+            if not any(parameter.name == "weight_shards" for parameter in parameters):
+                raise ValueError("checkpoint does not support sharded weight upload")
             upload_options["weight_shards"] = shard_options
         weights = checkpoint.upload(device, **upload_options)
         bank = None
@@ -525,7 +539,8 @@ class Executor(DeviceOwner):
             check()
         return predicted
 
-    def verify(self, slots, sequences, *, chunk):
+    # DSPARK-EXPERIMENTAL
+    def verify(self, slots, sequences, *, chunk, read=True):
         self._check()
         slots, sequences = self._validate_batch(slots, sequences, chunk)
         self._materialize(slots)
@@ -540,10 +555,14 @@ class Executor(DeviceOwner):
             frame.forward.buffers[frame.prediction]
             .to_numpy()
             .reshape(frame.rows, chunk)
+            if read
+            else None
         )
         frame.verification = (tuple(slots), tuple(map(len, sequences)))
         for slot in slots:
             self.pending[slot] = frame
+        if result is None:
+            return None
         return [
             result[row, : len(sequence)].tolist()
             for row, sequence in enumerate(sequences)
@@ -588,8 +607,17 @@ class Executor(DeviceOwner):
             del self.pending[slot]
         frame.verification = None
 
+    # DSPARK-EXPERIMENTAL
     def generate(
-        self, prompt, *, max_tokens=128, chat=True, tokenizer=None, sampling="device"
+        self,
+        prompt,
+        *,
+        max_tokens=128,
+        chat=True,
+        tokenizer=None,
+        sampling="device",
+        temperature=0.0,
+        seed=None,
     ):
         from akas.generation.greedy import generate_scheduled
 
@@ -601,6 +629,8 @@ class Executor(DeviceOwner):
             max_tokens=max_tokens,
             chat=chat,
             sampling=sampling,
+            temperature=temperature,
+            seed=seed,
         )
 
     def _admit_slot(self, slot):

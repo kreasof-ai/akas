@@ -1,3 +1,5 @@
+# DSPARK-EXPERIMENTAL: unqualified DSpark/speculative work.
+# See DSPARK_EXPERIMENTAL.md. Do not promote without qualification.
 """DSpark sidecar phases follow the same graph composition contract as targets."""
 
 from akas.graph import Graph
@@ -5,6 +7,7 @@ from akas.models.definition import Composition, Definition
 from akas.models.dspark.weights import DSparkDraftCheckpoint
 
 
+# DSPARK-EXPERIMENTAL
 def compose(
     checkpoint,
     *,
@@ -16,6 +19,11 @@ def compose(
     phase=None,
     kv_dtype="float16",
     optimized=True,
+    pack_draft_logits=False,
+    sampling_top_k=0,
+    greedy_proposal=False,
+    emit_confidence=True,
+    activation_quantization=None,
 ):
     """Inject target context features or propose one Markov-corrected draft block."""
     from akas.ops.attention.definition import cache_storage, floating_attention
@@ -26,8 +34,14 @@ def compose(
         raise ValueError(
             "DSpark requires a context or proposal phase and a GPU provider"
         )
+    if type(sampling_top_k) is not int or not 0 <= sampling_top_k < config.vocab:
+        raise ValueError("DSpark sampling top-k must fit the vocabulary")
     if kv_dtype != "float16":
         raise ValueError("DSpark currently requires native F16 KV")
+    if activation_quantization is not None and (
+        activation_quantization != "q4_q8" or provider != "webgpu"
+    ):
+        raise ValueError("DSpark Q4xQ8 activation arithmetic requires WebGPU")
     if (
         type(rows) is not int
         or type(chunk) is not int
@@ -67,7 +81,11 @@ def compose(
     def scratch(name, channels, *, n=count, role="scratch", dtype="float32"):
         return graph.buffer(name, (n * channels,), dtype, role=role)
 
+    # DSPARK-EXPERIMENTAL
     def project(name, x, weight, depth, channels, *, n=count):
+        # Small-row GGUF projections use the existing F16-rounded multi-row
+        # contract so the one-read batched GEMV schedule can reuse each weight
+        # tile across the whole verification payload.
         out = scratch(name, channels, n=n)
         graph(
             "linear",
@@ -76,6 +94,7 @@ def compose(
                 k=depth,
                 o=channels,
                 optimized=optimized,
+                **({"half_accum": True} if 1 < n <= 10 else {}),
                 **weights.parameters(weight),
             ),
             x,
@@ -94,8 +113,12 @@ def compose(
         graph("add", dict(r=n, c=channels), left, right, out)
         return out
 
+    # DSPARK-EXPERIMENTAL
     def rotate(name, x, heads):
         out = graph.buffer(name, (count, heads * config.head_dim), "float32")
+        # GGUF LFM2 DSpark tensors use the NeoX half-split rotary layout,
+        # matching the GGUF target. SGLang's interleaved path applies to the
+        # original HF weights, not this GGUF export.
         graph(
             "rope",
             dict(
@@ -259,6 +282,11 @@ def compose(
         features["anchor_input"] = previous.name
         predicted = source
         confidence = None
+        draft_logits = {}
+        sampling_inputs = {}
+        logits_all = None
+        probability_all = None
+        draft_probabilities = {}
         for index in range(chunk):
             prefix = f"sample.{index}."
             latent = scratch(prefix + "markov", config.markov_rank, n=rows)
@@ -275,26 +303,113 @@ def compose(
                 weights["markov_w1.weight"],
                 latent,
             )
-            bias = project(
-                prefix + "bias",
-                latent,
-                "markov_w2.weight",
-                config.markov_rank,
-                config.vocab,
-                n=rows,
-            )
-            step_base = scratch(prefix + "base", config.vocab, n=rows)
-            graph(
-                "select_token",
-                dict(r=rows, chunk=chunk, c=config.vocab, index=index),
-                base,
-                step_base,
-            )
-            logits = add(
-                prefix + "logits", step_base, bias, channels=config.vocab, n=rows
-            )
-            sampled = scratch(prefix + "token", 1, n=rows, dtype="int32")
-            graph("argmax", dict(r=rows, c=config.vocab), logits, sampled, active)
+            if greedy_proposal:
+                sampled = scratch(prefix + "token", 1, n=rows, dtype="int32")
+                bias = project(
+                    prefix + "bias",
+                    latent,
+                    "markov_w2.weight",
+                    config.markov_rank,
+                    config.vocab,
+                    n=rows,
+                )
+                tiles = (config.vocab + 255) // 256
+                partial_values = scratch(prefix + "partial_values", tiles, n=rows)
+                partial_indices = scratch(
+                    prefix + "partial_indices", tiles, n=rows, dtype="int32"
+                )
+                graph(
+                    "markov_bias_max",
+                    dict(
+                        r=rows,
+                        chunk=chunk,
+                        index=index,
+                        vocab=config.vocab,
+                        tiles=tiles,
+                    ),
+                    base,
+                    bias,
+                    partial_values,
+                    partial_indices,
+                )
+                graph(
+                    "markov_argmax",
+                    dict(r=rows, tiles=tiles, vocab=config.vocab),
+                    partial_values,
+                    partial_indices,
+                    sampled,
+                )
+            else:
+                bias = project(
+                    prefix + "bias",
+                    latent,
+                    "markov_w2.weight",
+                    config.markov_rank,
+                    config.vocab,
+                    n=rows,
+                )
+                step_base = scratch(prefix + "base", config.vocab, n=rows)
+                graph(
+                    "select_token",
+                    dict(r=rows, chunk=chunk, c=config.vocab, index=index),
+                    base,
+                    step_base,
+                )
+                logits = add(
+                    prefix + "logits", step_base, bias, channels=config.vocab, n=rows
+                )
+                draft_logits[index] = logits.name
+                if pack_draft_logits:
+                    if logits_all is None:
+                        logits_all = logits
+                    else:
+                        packed_logits = scratch(
+                            prefix + "packed_logits",
+                            (index + 1) * config.vocab,
+                            n=rows,
+                        )
+                        graph(
+                            "concatenate",
+                            dict(
+                                r=rows,
+                                left=index * config.vocab,
+                                right=config.vocab,
+                            ),
+                            logits_all,
+                            logits,
+                            packed_logits,
+                        )
+                        logits_all = packed_logits
+                sampled = scratch(prefix + "token", 1, n=rows, dtype="int32")
+                uniform = scratch(prefix + "uniform", 1, n=rows, role="input")
+                temperature = scratch(prefix + "temperature", 1, n=rows, role="input")
+                probability = scratch(prefix + "probability", 1, n=rows)
+                draft_probabilities[index] = probability.name
+                sampling_inputs[index] = (uniform.name, temperature.name)
+                graph(
+                    "categorical_sample_stats",
+                    dict(r=rows, c=config.vocab, top_k=sampling_top_k),
+                    logits,
+                    uniform,
+                    temperature,
+                    sampled,
+                    probability,
+                )
+                if not greedy_proposal:
+                    if probability_all is None:
+                        probability_all = probability
+                    else:
+                        packed_probability = scratch(
+                            prefix + "packed_probability", index + 1, n=rows
+                        )
+                        graph(
+                            "concatenate",
+                            dict(r=rows, left=index, right=1),
+                            probability_all,
+                            probability,
+                            packed_probability,
+                        )
+                        probability_all = packed_probability
             out = scratch(
                 prefix + "predictions",
                 chunk,
@@ -310,57 +425,84 @@ def compose(
                 out,
             )
             predicted = out
-            step_hidden = scratch(prefix + "hidden", width, n=rows)
-            graph(
-                "select_token",
-                dict(r=rows, chunk=chunk, c=width, index=index),
-                hidden,
-                step_hidden,
-            )
-            joined = scratch(
-                prefix + "confidence_input", width + config.markov_rank, n=rows
-            )
-            graph(
-                "concatenate",
-                dict(r=rows, left=width, right=config.markov_rank),
-                step_hidden,
-                latent,
-                joined,
-            )
-            score = project(
-                prefix + "confidence_projection",
-                joined,
-                "conf_proj.weight",
-                width + config.markov_rank,
-                1,
-                n=rows,
-            )
-            probability = scratch(prefix + "confidence", 1, n=rows)
-            graph(
-                "sigmoid_bias",
-                dict(r=rows),
-                score,
-                weights["conf_proj.bias"],
-                probability,
-            )
-            if confidence is None:
-                confidence = probability
-            else:
-                packed = scratch(prefix + "confidences", index + 1, n=rows)
+            if emit_confidence:
+                step_hidden = scratch(prefix + "hidden", width, n=rows)
+                graph(
+                    "select_token",
+                    dict(r=rows, chunk=chunk, c=width, index=index),
+                    hidden,
+                    step_hidden,
+                )
+                joined = scratch(
+                    prefix + "confidence_input", width + config.markov_rank, n=rows
+                )
                 graph(
                     "concatenate",
-                    dict(r=rows, left=index, right=1),
-                    confidence,
-                    probability,
-                    packed,
+                    dict(r=rows, left=width, right=config.markov_rank),
+                    step_hidden,
+                    latent,
+                    joined,
                 )
-                confidence = packed
+                score = project(
+                    prefix + "confidence_projection",
+                    joined,
+                    "conf_proj.weight",
+                    width + config.markov_rank,
+                    1,
+                    n=rows,
+                )
+                probability = scratch(prefix + "confidence", 1, n=rows)
+                graph(
+                    "sigmoid_bias",
+                    dict(r=rows),
+                    score,
+                    weights["conf_proj.bias"],
+                    probability,
+                )
+                if confidence is None:
+                    confidence = probability
+                else:
+                    packed = scratch(prefix + "confidences", index + 1, n=rows)
+                    graph(
+                        "concatenate",
+                        dict(r=rows, left=index, right=1),
+                        confidence,
+                        probability,
+                        packed,
+                    )
+                    confidence = packed
             previous = sampled
         prediction = predicted.name
         features.update(
-            tokens=predicted.name, confidence=confidence.name, logits=base.name
+            tokens=predicted.name,
+            **({"confidence": confidence.name} if confidence is not None else {}),
+            logits=base.name,
+            **{f"draft_logits.{index}": name for index, name in draft_logits.items()},
+            **({"draft_logits_all": logits_all.name} if logits_all is not None else {}),
+            **{
+                f"draft_probability.{index}": name
+                for index, name in draft_probabilities.items()
+            },
+            **(
+                {"draft_probabilities_all": probability_all.name}
+                if probability_all is not None
+                else {}
+            ),
+            **{
+                f"{kind}.{index}": name
+                for index, names in sampling_inputs.items()
+                for kind, name in zip(("uniform", "temperature"), names)
+            },
         )
     graph.resize_state_rows(max_requests)
+    if optimized:
+        from akas.compilation.rewrites import optimize
+
+        graph = optimize(graph)
+    if activation_quantization == "q4_q8":
+        from akas.compilation.quantization import q8_activations
+
+        graph = q8_activations(graph)
     graph.bind_requests(
         inputs=dict(tokens=source.name, mapping=mapping.name, lengths=active.name),
         prediction=prediction,
