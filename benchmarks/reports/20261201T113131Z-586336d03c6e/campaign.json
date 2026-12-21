@@ -1,9 +1,20 @@
 {
   "schema": "akas.matrix-campaign.v1",
-  "identity": "ce45b1107c0acc6bd80390f440c655c072d572b5c49d5782d271bac472d9f450",
+  "identity": "586336d03c6e601f85eef968db6e5c46dbd70e4578218b955feff449edf5e16e",
   "specification": {
     "models": [
-      "loopdet-s"
+      "loopdet-s",
+      "loopseg-s",
+      "looppose-s",
+      "loopdet-m",
+      "loopseg-m",
+      "looppose-m",
+      "loopdet-l",
+      "loopseg-l",
+      "looppose-l",
+      "loopdet-x",
+      "loopseg-x",
+      "looppose-x"
     ],
     "formats": [
       "f32"
@@ -19,11 +30,14 @@
     "reference_source": "build/loopdvr-reference",
     "cache_sources": [
       "build/ldvr-mat",
-      "build/loopdvr-campaign-v2"
+      "build/ldvr-fl",
+      "build/loopdvr-campaign-v2",
+      "build/ldvr-mix"
     ],
     "operation_search_budget": 2,
     "forward_options": {
-      "attention_algorithm": "flash"
+      "attention_algorithm": "matrix",
+      "projection_mode": "f32-fused"
     }
   },
   "models": {
@@ -58,6 +72,358 @@
           "reference_factory": "akas.models.loopdvr.reference:service"
         }
       }
+    },
+    "loopseg-s": {
+      "id": "loopseg-s",
+      "model": "LoopSeg-S",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopseg-s.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopseg-s.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopseg-s.pth"
+          },
+          "sha256": "ac0a418dd78d055ad7b9c1b4fc7c08d49b514380058675de3b9f733042714f3d"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "segmentation",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "looppose-s": {
+      "id": "looppose-s",
+      "model": "LoopPose-S",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/looppose-s.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "looppose-s.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/looppose-s.pth"
+          },
+          "sha256": "a045678a5a2d10e32673270dad520c32ae4c5ca08503a71de3775157b7b71eaa"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "pose",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "loopdet-m": {
+      "id": "loopdet-m",
+      "model": "LoopDet-M",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopdet-m.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopdet-m.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopdet-m.pth"
+          },
+          "sha256": "d07cc40aa60d3235d72f8df1470c9715bb76403603daaffe20edac08a4866829"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "detection",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "loopseg-m": {
+      "id": "loopseg-m",
+      "model": "LoopSeg-M",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopseg-m.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopseg-m.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopseg-m.pth"
+          },
+          "sha256": "7bea9815e0e911691a6d4e33bff440d9d94f63ff4eb87018613c82814e83c6ed"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "segmentation",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "looppose-m": {
+      "id": "looppose-m",
+      "model": "LoopPose-M",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/looppose-m.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "looppose-m.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/looppose-m.pth"
+          },
+          "sha256": "b83f4188df479756eb56aad9d6a5b3a099cd13c4734a98ac19c3c85600ad5347"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "pose",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "loopdet-l": {
+      "id": "loopdet-l",
+      "model": "LoopDet-L",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopdet-l.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopdet-l.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopdet-l.pth"
+          },
+          "sha256": "9a8883a4b723a28c5bf8aab7fd03fed7750f905dd6e4cbcd1ce2f35eb779b83a"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "detection",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "loopseg-l": {
+      "id": "loopseg-l",
+      "model": "LoopSeg-L",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopseg-l.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopseg-l.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopseg-l.pth"
+          },
+          "sha256": "97f59c0d6cb6c76e76fa7796e4faaa8f94d41427c18bd7cfff05f8aa9272b680"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "segmentation",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "looppose-l": {
+      "id": "looppose-l",
+      "model": "LoopPose-L",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/looppose-l.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "looppose-l.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/looppose-l.pth"
+          },
+          "sha256": "ae83b6f37134288d5d71fa4e09a543f70849faca29ec03dc62f02c8991f6d66d"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "pose",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "loopdet-x": {
+      "id": "loopdet-x",
+      "model": "LoopDet-X",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopdet-x.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopdet-x.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopdet-x.pth"
+          },
+          "sha256": "b1064a4ad5c409a8f2de81691a006c771faa673d76d5bc7d9685c19a5c97ad3d"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "detection",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "loopseg-x": {
+      "id": "loopseg-x",
+      "model": "LoopSeg-X",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopseg-x.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopseg-x.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopseg-x.pth"
+          },
+          "sha256": "7e6c4bef9805e896e386cf9c862aee1ca81962eb7a9e9bbac10882fe2b5a8c4f"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "segmentation",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "looppose-x": {
+      "id": "looppose-x",
+      "model": "LoopPose-X",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/looppose-x.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "looppose-x.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/looppose-x.pth"
+          },
+          "sha256": "8fb3c86361f108e8cce3dbb96f4094a300a2d6513cd1bc0284a5150e0796d460"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "pose",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
     }
   },
   "measurement_limits": {
@@ -67,7 +433,7 @@
   "source": {
     "revision": "a45502f9d0ae8a204833feb1dec2a336a983f075",
     "dirty": true,
-    "tree_sha256": "d46131abb36400847ee4aa3c48c3a1e8a393fdf6b20cb6c80d3344c9d58ea58f",
+    "tree_sha256": "953f2a1590659d800707b71229bdc97e841f184af92d8623fb1029b8c8e35800",
     "files": {
       "MANIFEST.in": "ab4a5b03a6dd13352c3501c7d01918a693b53c8a12083a2596da688866da30f2",
       "examples/graphs/residual/config.py": "ba3b44d29bba6a673dd7a39987e7da80f509f6b4ed79cf13a8461f85e56e1146",
@@ -129,7 +495,7 @@
       "src/akas/compilation/README.md": "733aaf149dc0e26aa96e46f534afac2990a2cb9f16925b027d9b26496e2c3a36",
       "src/akas/compilation/__init__.py": "2e57886ddd75c846c5c5078d0750b3e9586529f8d8e98383b0d9ca6583b26e81",
       "src/akas/compilation/buffers.py": "20110badbb37faef8ca4cd27765927556c619191f1b410d592f66aac1fc20360",
-      "src/akas/compilation/cache.py": "12c10d9c30c1eaf608c3e3edd2c20996dd864df1f4a0a2d7e0c17bb574abc622",
+      "src/akas/compilation/cache.py": "01738920179b49b1a754698e65286f8b9231af687fca3b73ee22d5aacf99a760",
       "src/akas/compilation/compile.py": "2b5527bafc60e7d4d0edf322964924769a2232ebf12f397c885dbb03ad02e59a",
       "src/akas/compilation/emit.py": "222bca5994c1216ef525bdd0c6e993ce243231926a025b60b3a41e5785a5bff8",
       "src/akas/compilation/liveness.py": "4bc15455525d2f7b110735b8821dc9b744e8d0382ad5f96ed1943ddbb3162228",
@@ -207,18 +573,18 @@
       "src/akas/models/lfm3/config.py": "04d3878ab42c9b2b2944582c9bf29a2db6898ce3103a3e7a1668678d3d45f2a0",
       "src/akas/models/lfm3/model.py": "79d0bdbdb4fc0f2533c824c5061127e9361b9830d97420ecb61d5c7a40f09427",
       "src/akas/models/lfm3/weights.py": "a2594ca0fae5583ccd49ea1b8dc607bc863d62889c095c4e74d116efea17259d",
-      "src/akas/models/loopdvr/README.md": "6b6f84cb04c63131d1587ce2ed36e70550e9f68b2d7103c9b5ea7e82f9588512",
+      "src/akas/models/loopdvr/README.md": "c3464e20ccacdc39a0c628663b4c04677b372d402f629e867cc27f4f288e9ef6",
       "src/akas/models/loopdvr/__init__.py": "934b2695af8cf5f5febfef8e5a8eff9ab3c1e223038243fb45ca70646d651ec7",
       "src/akas/models/loopdvr/_decoder.py": "3470d3297e7356307924c085c7985a013b164ef62ba3e8169b43ea2036d79852",
       "src/akas/models/loopdvr/_detection.py": "bc32f9927f9348c396168608eebdbc80712c3a45598b93fa27036a4a4535381e",
-      "src/akas/models/loopdvr/_encoder.py": "f2b5f10c4132d820c95a4f6aea0bc49ac4433e064a4b50c019534d6e24a2a6dc",
-      "src/akas/models/loopdvr/_graph.py": "af563882a58d22ef7b1fef66613edaaf323bcc347364c6c09cd45ef3822bf7c3",
+      "src/akas/models/loopdvr/_encoder.py": "439e1571eff4f1429a3a9e2504f82e37614a634ce263fac17056c94cadae25e8",
+      "src/akas/models/loopdvr/_graph.py": "4da67c2a1b06e60568b7e334af1d593c07f0a58f854b68ce15a6b315c673e25a",
       "src/akas/models/loopdvr/_pose.py": "f814466f9386f444a44aa92cbeb4829dfa867743bc6c60b0f5541b3bac225fe1",
       "src/akas/models/loopdvr/config.py": "dede5d2cc78f3c71c9dd1b0f9b03ddd4585cb9e030118c7c4d39eeb78f0495f8",
       "src/akas/models/loopdvr/interface.py": "d4cf60cea1d6444ba9bd565e335519992b6d547b1826467056525868a1dc6f78",
-      "src/akas/models/loopdvr/model.py": "2698014582584a65e8642d34fa87da63a29cc75a818c61e0fce7a900bfd60349",
+      "src/akas/models/loopdvr/model.py": "92ef4cf26b29c0c659bcc5e69750eb7c718ced9fc269d1c91d6be564d29b6235",
       "src/akas/models/loopdvr/reference.py": "5c468249b3ffe823393ded5c55450aa7ae8f71c39cf1b0e9be4e67ede2c4b88e",
-      "src/akas/models/loopdvr/weights.py": "bfdc8eab7bc6466d1e5c30e13a69c6cb67b6ba6afcbcce3306c9ac3026116929",
+      "src/akas/models/loopdvr/weights.py": "6809376b2d3138d3834301c95c02d50e6d56e51d4a69ee83f04a381a43668565",
       "src/akas/models/qwen35/__init__.py": "150a4be104207f9d92ca40a81fdf66fb9802390f09504d0621c28b04e98e2fa6",
       "src/akas/models/qwen35/_composition.py": "60958da7804db1b6254e9762084de98ba04c45fd9c1ae5bc2b4b169cab31f016",
       "src/akas/models/qwen35/_gguf.py": "6ec139d4dd4ace153d88c7858fd075287d431cb4e58c1bb6e29498f7ec427b52",
@@ -266,7 +632,7 @@
       "src/akas/ops/attention/README.md": "137c6b58e742ecb16568a37990d984604fbfe89cbc177a44139130434e38524d",
       "src/akas/ops/attention/__init__.py": "a4dc1547e74215e69d3ff8aff20cfd27c70b555efccdc0efbfcb00a4c504faca",
       "src/akas/ops/attention/cuda.py": "cc0ee0721edeab1b2744fdcd8fb4033ba8b95289f718407e0393896d610a2cde",
-      "src/akas/ops/attention/definition.py": "58133ab265e6d65f03b23dba9dd96afab57ae15a9fca9c2ce686988efc28d71e",
+      "src/akas/ops/attention/definition.py": "a016918212bbcc0bc21188b6ac8e81d2adc219d0694339f0cd538e72e887d6d6",
       "src/akas/ops/attention/kernel.py": "9ba1aa78247de826a565fc283442592cfe2ca11bb1eea67877d5567bdee633e7",
       "src/akas/ops/attention/validation.py": "596e8aab97d4db8af61d410f7380a6826fe5ac1fb1dd732ee03e842add0db4e4",
       "src/akas/ops/attention/webgpu.py": "156dd4e5b66552289cb5d781b84b8a8e824e93c0284483994f9cfe25cd72ac9b",
@@ -301,10 +667,10 @@
       "src/akas/ops/linear/README.md": "3f47eb2a0c9300d06c2c5a8f2530108f7b4ad0516a7d8c0ad3a8d76cbc38b64c",
       "src/akas/ops/linear/__init__.py": "c392795621a2c65190fd1faf495a2217ce496c30cdef3922043d5066cad64a34",
       "src/akas/ops/linear/cuda.py": "b6e2d66f90b454e7ed6eac8e24ed8acfbd0fd1acb700c661c691b0e1a72dd583",
-      "src/akas/ops/linear/definition.py": "b377ccf2c58aa74ce5321f2c9818d16301120fc20d6b248f6c14ea049bfb710c",
+      "src/akas/ops/linear/definition.py": "b1dd2bef8f4c9c554ef99d85727b6a876e95f24ff21331a69bb0e32330a57b7d",
       "src/akas/ops/linear/kernel.py": "ef18d5cc2ed51dde77fbcd3f569a2fe2f33610f5a02e0154bcf9b6791fbd12e9",
-      "src/akas/ops/linear/validation.py": "626f5b19ee45794551cae2590cff20b9ad6e7d1c0d0036384ae66c74105ffbfa",
-      "src/akas/ops/linear/webgpu.py": "d4d3d25b6139afe793b85cc94de7294dca2b215eceab3910b9ffa196bd5e063a",
+      "src/akas/ops/linear/validation.py": "d8d438ddc6111310bb7459baed45481515fcec8774a6965f3efb3cb58576aab1",
+      "src/akas/ops/linear/webgpu.py": "d862880e6f0db68d8d5cc95a30d6a123f156109efcfa666fc733568ff729ae4d",
       "src/akas/ops/mamba/README.md": "f5fde78b92e3af9533d29990011174712fd98b6f3139460d98919fae9690ef3e",
       "src/akas/ops/mamba/__init__.py": "92556b9e8b54ece22112f8edd3e077235cfc92503ca82da042dfb7cc3b24be63",
       "src/akas/ops/mamba/cuda.py": "43635da441bd22dac75a029e9723a4be7babdf0a3b55f0a2964d7c76ae947a11",
@@ -358,9 +724,9 @@
       "src/akas/ops/vision/README.md": "0e7e59f4f71fc711330286a823f631973d474a2202f2380124ffb04c1c5d47c6",
       "src/akas/ops/vision/__init__.py": "788fd0504467339a2716827f5e6c3fec1111f9851b67aea440614500283a0554",
       "src/akas/ops/vision/cuda.py": "dc8730d24a6c6f69c3fc9b1b050460cbe70285b3d31df9ff88693d626b572f83",
-      "src/akas/ops/vision/definition.py": "8c57def5f9158c06f53660da4d716c8649ef2840b30259282aad9f76847eb482",
-      "src/akas/ops/vision/kernel.py": "a9487280007db9052d21930c58f533651c15c65190da550d79489be21f40c040",
-      "src/akas/ops/vision/validation.py": "2726eee13e0774ccbcb5922a14af4634e2820761f72ba9a4e8352cd28cf8a355",
+      "src/akas/ops/vision/definition.py": "44cdc465ccd0cd9d262bf6a6235f3da32e56b59941cdbf85671130d79661a26f",
+      "src/akas/ops/vision/kernel.py": "163409ead1f38fdea3ca7e890f7060b11c1450c3051978da8368db1e7549311d",
+      "src/akas/ops/vision/validation.py": "a276651ac3e046d337efc1953e011c5f15764bb78b9c37178b6e701e7c6d219d",
       "src/akas/ops/vision/webgpu.py": "12b3c5374659e368878b34f7044e3ff73600f592578b48bcb13344b649649ca2",
       "src/akas/ops/vocabulary/README.md": "794d8a2d652c83c2c14b84123bd897f675c23a9fe96f33238895ac3fe537e4d2",
       "src/akas/ops/vocabulary/__init__.py": "dd9ea8a6fd3e55225a11d5ac331a8ac006cd77f4e5d67999fdd6a4f8c9980f90",
@@ -375,7 +741,7 @@
       "src/akas/optimization/context.py": "b77fb30e4b5554e20d850036568ea059a71ee4d7620cf383318bcbc98b34ffd1",
       "src/akas/optimization/deployment.py": "149ff3680b85cfce7845e0dfb31eb89296b63b80dd2bd82311909d2dd8368f5a",
       "src/akas/optimization/evaluation.py": "191d61235bcebafe552fc3f3d134321dea5a274b00d65f2b33c7e9a57b1ec622",
-      "src/akas/optimization/forward.py": "63740f6117df9e2c870ddba96fef3fd5b64eab223b56614e8b617be16528ddc4",
+      "src/akas/optimization/forward.py": "594d58c4546a111ceb3f927fdd3d08e7fd2d12338f3c18564f429dd58efd79cc",
       "src/akas/optimization/incumbents.py": "ae7c733fa8a8d103253491438bbde07c31f58ab10ec809bbe2a2d70027418b18",
       "src/akas/optimization/planning.py": "2ed6c7cd3f97671703f28b43071bee7c83e00fb6a6e1405554f45077bcd492b4",
       "src/akas/optimization/provenance.py": "44ec71ab56b9851e1256903963e58e5a5da8a67cc65fa5262db6c44e808613d9",
@@ -481,7 +847,7 @@
       "tests/fixtures/engine-arithmetic.json": "8cb118b05585a3248ca1e5dbbe3726bbcab627f96ca627483a03d13d59082dfc",
       "tests/fixtures/import-architecture.json": "5715fb3c131536f51a87f8fb820ab4f55b8da7761b14886604faaeb76f924d58",
       "tests/fixtures/kernel-arithmetic.json": "79618859cddb0909afe762e682681c8fa8af8970da8550cf2a6bb5e7784eef09",
-      "tests/fixtures/kernel-computations.json": "18e7ed55d9ef7c34e266a8f431bcaf31729a52a92f9b98b0bd5a384f36773780",
+      "tests/fixtures/kernel-computations.json": "e8cc338c4a7bc2202e2dc7f81f8ca35fecb80dd07c6bfdbac871e3fa7c81a151",
       "tests/fixtures/kernel-migration.json": "5a2ab7180323d1c8d2a8dc33043684cc6bb4aa4fb9f345f7cab284a72c9fa921",
       "tests/fixtures/moe-program-baseline.json": "b531946f811c62e1bf75eb78b386d33cdc69727f341c4c2497c2cf0eb60f2b22",
       "tests/fixtures/normalization-baseline.json": "8d6fd66434782d8fa90d3656cd6f8e9722705c16740352ba61bd21ba01990358",
@@ -596,10 +962,10 @@
       "tests/test_lfm_program.py": "9debd2166d686e0c2ee63e8e15deecd4f256a0942edc40ba9cb94d2a74dba810",
       "tests/test_lfm_verification.py": "f273f04c3031e254a0b10925b516e7660a161d4d6ecd4892204d254ea0e7d67e",
       "tests/test_linear_floating_warp.py": "2061ca87a2d08361f830370abd6074e21030a6caead37e241f6a65c22d9c6029",
-      "tests/test_loopdvr.py": "b6310c664f352cf6910c14bb863e5c9d3c27dde1272e189e8f0281792ae8f63e",
-      "tests/test_loopdvr_optimization.py": "16b55f3e2602d824a3a1367682ca64e171e4c8713e921c223df2dd0810233709",
+      "tests/test_loopdvr.py": "28853de9bed744b3078ed7eb07ece912e706e364388058e2d0d3737c24a11501",
+      "tests/test_loopdvr_optimization.py": "aba4354c598a11ca07e7e623eb0454a968a26a1f2e1b2f4862be604d15b2cd87",
       "tests/test_loopdvr_reference.py": "18aa3fb2367ee131f42c9b7c5a41f8772f3f1f20440691e0f5921ad1eda1f846",
-      "tests/test_loopdvr_vision.py": "c76d4ba59fa75d66516f70dcc1ecb232bd140db5e628a6b841de78d76af42ea8",
+      "tests/test_loopdvr_vision.py": "0190ffc4a391d28038200ca67e3503b158b5cecec6c0cf32499bac8b6ee37f34",
       "tests/test_mapped_validation.py": "50a36ba03d652e32f22b27e6010f970e224dc512eaafc34f5666de36f078e15c",
       "tests/test_mobile_half_tiles.py": "bd5fec2b86995b29685c27102f10e412738d4eff89dbc9f1dd320e93e81a99a8",
       "tests/test_model_benchmark.py": "5a2021869b202a83c5b68ca2459a9954590398957d9d3f19042c0097e750137f",
@@ -721,10 +1087,10 @@
       "uv.lock": "15355186fdf307b9358424716f03faef061b75ac5d38233ccf8afff768588895"
     }
   },
-  "created_at": "2026-12-01T11:19:21.030991Z",
-  "budget_seconds": 900.0,
+  "created_at": "2026-12-01T11:31:31.349615Z",
+  "budget_seconds": 2700.0,
   "configuration_budget_seconds": 900.0,
-  "spent_seconds": 118.82799999997951,
+  "spent_seconds": 1578.578000000096,
   "entries": [
     {
       "id": "loopdet-s-f32-webgpu-default-vision",
@@ -767,32 +1133,791 @@
         "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
         "cache_sources": [
           "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
-          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2"
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
         ],
         "operation_search_budget": 2,
         "forward_options": {
-          "attention_algorithm": "flash"
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
         }
       },
       "status": "complete",
-      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl\\loopdet-s-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-s-f32-webgpu-default-vision\\candidate\\program\\vision.json",
       "winner": {
         "status": "passed",
-        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl\\loopdet-s-f32-webgpu-default-vision\\candidate\\program\\vision.json",
-        "deployment_sha256": "574d9735b103623f75baadda09b1432a8aff34142404f88a08010e143224004f",
-        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201111926760035-6834fa0a\\run.json",
-        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl\\loopdet-s-f32-webgpu-default-vision\\candidate\\report.json",
-        "report_sha256": "9f1f0cf79ff818903ebfac5e99d9d8f5ffa8a1fb7dfc291c5d57162540ed7f41",
-        "run_id": "20261201111926760035-6834fa0a",
-        "elapsed_seconds": 114.76500000001397,
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-s-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "0547bd51577fdcdb16e4606ff9f43ae710afeab2c81a1c6c15fba0a1870328b5",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201113137556382-be9649cb\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-s-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "bee2b99f9ef679e09de6c04ddf8e1449398f2c8bf130706b8447554f41b6a80a",
+        "run_id": "20261201113137556382-be9649cb",
+        "elapsed_seconds": 295.06299999996554,
         "memory_samples": [],
         "sampled_peak_device_bytes": null,
-        "completed_at": "2026-12-01T11:21:17.510339Z"
+        "completed_at": "2026-12-01T11:36:29.042680Z"
       },
-      "spent_seconds": 115.68800000008196,
-      "updated_at": "2026-12-01T11:21:17.522853Z"
+      "spent_seconds": 295.9070000000065,
+      "updated_at": "2026-12-01T11:36:29.053618Z"
+    },
+    {
+      "id": "loopseg-s-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopseg-s.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "failed",
+      "deployment": null,
+      "winner": {
+        "status": "failed",
+        "error": "full-model reference parity or repeat check failed",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201113634116075-048c98a1\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopseg-s-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "23c81e915ebb93d802ed7513a0114f0ee67f180916f7ac2569d657eeb5ac9aa3",
+        "run_id": "20261201113634116075-048c98a1",
+        "elapsed_seconds": 76.34400000004098,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:37:46.937593Z"
+      },
+      "spent_seconds": 77.14099999994505,
+      "updated_at": "2026-12-01T11:37:46.947111Z"
+    },
+    {
+      "id": "looppose-s-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\looppose-s.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-s-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-s-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "33f5f92166228f46a8069180c8096693b8b75d157adf9af246c8baa7ec46c664",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201113752023532-b5e2a2e1\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-s-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "853670e59d4dbe5f7f384c96413d9294ab2aa850020090db9093bb8cd91f0389",
+        "run_id": "20261201113752023532-b5e2a2e1",
+        "elapsed_seconds": 175.14099999994505,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:40:43.618564Z"
+      },
+      "spent_seconds": 175.93799999996554,
+      "updated_at": "2026-12-01T11:40:43.630603Z"
+    },
+    {
+      "id": "loopdet-m-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopdet-m.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-m-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-m-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "89005b0594025559785326c28e93d62c6c69082d46a808cee8b17064ba01632d",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201114048789887-c0296536\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-m-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "1ceb60b7afe574413604188b56ba5ac1a337799137274dc2d22c8a944223bcd5",
+        "run_id": "20261201114048789887-c0296536",
+        "elapsed_seconds": 210.31299999996554,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:44:17.122623Z"
+      },
+      "spent_seconds": 211.125,
+      "updated_at": "2026-12-01T11:44:17.135662Z"
+    },
+    {
+      "id": "loopseg-m-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopseg-m.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "failed",
+      "deployment": null,
+      "winner": {
+        "status": "failed",
+        "error": "full-model reference parity or repeat check failed",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201114422224487-6b2e89b1\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopseg-m-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "a13fa47b938d9865132e1c3456b4a0376112ea7a09f55ad757cf354f09c6a0b2",
+        "run_id": "20261201114422224487-6b2e89b1",
+        "elapsed_seconds": 75.54700000002049,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:45:34.233165Z"
+      },
+      "spent_seconds": 76.35999999998603,
+      "updated_at": "2026-12-01T11:45:34.243172Z"
+    },
+    {
+      "id": "looppose-m-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\looppose-m.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-m-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-m-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "8b78ee81418823abf2e9ede49118416d89eeae8e335059ff266164105fdee051",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201114539319528-a5a396a7\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-m-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "84d951c922eedf00b792a579e9449f5daa381d86a696b84feead89448105ff7e",
+        "run_id": "20261201114539319528-a5a396a7",
+        "elapsed_seconds": 168.93700000003446,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:48:24.734607Z"
+      },
+      "spent_seconds": 169.75,
+      "updated_at": "2026-12-01T11:48:24.746118Z"
+    },
+    {
+      "id": "loopdet-l-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopdet-l.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-l-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-l-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "a4d7f817068e1ef908c72b5a00723268b37538e63cdb2af0ab6ba9b482245f47",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201114830121283-85cdabb5\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-l-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "062190bd6b90088c55a22e7598941865797d5993d23be79925dd573e085ddaac",
+        "run_id": "20261201114830121283-85cdabb5",
+        "elapsed_seconds": 144.65700000000652,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:50:50.996611Z"
+      },
+      "spent_seconds": 145.5,
+      "updated_at": "2026-12-01T11:50:51.007132Z"
+    },
+    {
+      "id": "loopseg-l-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopseg-l.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopseg-l-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopseg-l-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "ac35302d3ac4e2d9c2c5bde672e43ede4f06c2f49eefcb8aaf2067ec825a3419",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201115056206241-cd8d6afa\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopseg-l-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "b8fd3f78740bd1cfb0826b517fe96f3e36bbd3c8ae12de9387f4c2c88f5a95da",
+        "run_id": "20261201115056206241-cd8d6afa",
+        "elapsed_seconds": 57.063000000081956,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:51:49.652479Z"
+      },
+      "spent_seconds": 57.90600000007544,
+      "updated_at": "2026-12-01T11:51:49.661991Z"
+    },
+    {
+      "id": "looppose-l-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\looppose-l.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-l-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-l-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "75794be955d4a90e5dafcbbac157cee2dfb8275aafad06009969d47bb14903d1",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201115155174158-c616e64c\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-l-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "8592b9795d0e07eac24961decbb3cd396e572b52f860e6aded4db3b02b2722aa",
+        "run_id": "20261201115155174158-c616e64c",
+        "elapsed_seconds": 69.32799999997951,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:53:00.624860Z"
+      },
+      "spent_seconds": 70.21799999999348,
+      "updated_at": "2026-12-01T11:53:00.635885Z"
+    },
+    {
+      "id": "loopdet-x-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopdet-x.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-x-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-x-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "a25ee8b395f53fc4184da64505cac4e92fce30efe8976d74e2de410cc3c8f6a0",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201115306372756-2d7ed738\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopdet-x-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "af71d5cd2699533d8b8b81e871bf9526c00eead49528e21cdee968462240d638",
+        "run_id": "20261201115306372756-2d7ed738",
+        "elapsed_seconds": 144.625,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:55:26.993646Z"
+      },
+      "spent_seconds": 145.56299999996554,
+      "updated_at": "2026-12-01T11:55:27.005671Z"
+    },
+    {
+      "id": "loopseg-x-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopseg-x.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "failed",
+      "deployment": null,
+      "winner": {
+        "status": "failed",
+        "error": "full-model reference parity or repeat check failed",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201115532540161-d8917bfb\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\loopseg-x-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "7d0d96fc4ee7b87c0b6b12504e37d3c8249741f0eac7bc88c7db97bf5a614607",
+        "run_id": "20261201115532540161-d8917bfb",
+        "elapsed_seconds": 62.07799999997951,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:56:30.854548Z"
+      },
+      "spent_seconds": 63.0,
+      "updated_at": "2026-12-01T11:56:30.863060Z"
+    },
+    {
+      "id": "looppose-x-f32-webgpu-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\looppose-x.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "webgpu",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mat",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fl",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-campaign-v2",
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-mix"
+        ],
+        "operation_search_budget": 2,
+        "forward_options": {
+          "attention_algorithm": "matrix",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-x-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-x-f32-webgpu-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "66e2d717cffd9489182b11045ea0b54d43fd5543edf1bf287b51a61b4edd3a6b",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\benchmarks\\runs\\20261201115636506161-91237463\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\ldvr-fast\\looppose-x-f32-webgpu-default-vision\\candidate\\report.json",
+        "report_sha256": "997a7c278bdda1f657cbd5cd60a9fa84687c1cc3d7e937641e9d31e202a8c06c",
+        "run_id": "20261201115636506161-91237463",
+        "elapsed_seconds": 76.73399999993853,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-01T11:57:49.271514Z"
+      },
+      "spent_seconds": 77.67200000002049,
+      "updated_at": "2026-12-01T11:57:49.281685Z"
     }
   ],
   "status": "complete",
-  "updated_at": "2026-12-01T11:21:18.272025Z"
+  "updated_at": "2026-12-01T11:57:50.027074Z"
 }
