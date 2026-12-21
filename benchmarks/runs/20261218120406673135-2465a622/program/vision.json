@@ -1,0 +1,19 @@
+{
+  "model_id": "LoopPose-X",
+  "checkpoint_sha256": "8fb3c86361f108e8cce3dbb96f4094a300a2d6513cd1bc0284a5150e0796d460",
+  "image_size": 640,
+  "precision": "float32",
+  "decoder_arithmetic": "native",
+  "attention_algorithm": "matrix",
+  "projection_mode": "f32-fused",
+  "schema": "akas.loopdvr-forward.v1",
+  "provider": "hip",
+  "phases": {
+    "predict": {
+      "1": {
+        "path": "phases/3c3d264cd44c46859e64e7325b831498/predict-1/forward.json",
+        "sha256": "17cd682d68beac7d679ea03bb5d4df607354f940e43cbd82bd55c42e434134b0"
+      }
+    }
+  }
+}

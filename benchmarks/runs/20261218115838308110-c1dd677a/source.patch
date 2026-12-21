@@ -1,0 +1,3173 @@
+diff --git a/src/akas/artifacts/fingerprint.py b/src/akas/artifacts/fingerprint.py
+index 77842261..c058aedf 100644
+--- a/src/akas/artifacts/fingerprint.py
++++ b/src/akas/artifacts/fingerprint.py
+@@ -83,6 +83,8 @@ def runtime_hashes(provider="cuda"):
+             for name in ("device", "adapter", "buffer", "plan")
+         )
+         names.add("tensor.artifacts.webgpu")
++    elif provider == "hip":
++        names.add("tensor.providers.hip.device")
+     else:
+         raise ValueError("unsupported fingerprint provider")
+     result = backbone_hashes() | source_hashes(names)
+diff --git a/src/akas/checkpoints/partition.py b/src/akas/checkpoints/partition.py
+index 01ca995f..2aea70af 100644
+--- a/src/akas/checkpoints/partition.py
++++ b/src/akas/checkpoints/partition.py
+@@ -85,7 +85,7 @@ class PackedWeights:
+         self.buffers = {}
+         for name, info in gguf.tensors.items():
+             count, dtype = weight_storage(
+-                info.type, prod(info.shape), packed_words=provider == "webgpu"
++                info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
+             )
+             self.buffers[name] = graph.buffer(name, (count,), dtype, role="weight")
+ 
+diff --git a/src/akas/checkpoints/upload.py b/src/akas/checkpoints/upload.py
+index 051eea77..79c6859e 100644
+--- a/src/akas/checkpoints/upload.py
++++ b/src/akas/checkpoints/upload.py
+@@ -167,7 +167,7 @@ def upload_packed(device, checkpoint, *, layouts=None, placements=None, arena=Fa
+                         raw = repack_host(raw, target=layouts[name])
+                 if info.type in (0, 1):
+                     raw = raw.view(np.float32 if info.type == 0 else np.float16)
+-                elif device.info["provider"] == "webgpu":
++                elif device.info["provider"] in ("webgpu", "hip"):
+                     from akas.quantization.host import pack_words
+ 
+                     raw = pack_words(raw)
+diff --git a/src/akas/cli.py b/src/akas/cli.py
+index 2e5ddd20..1052bb7e 100644
+--- a/src/akas/cli.py
++++ b/src/akas/cli.py
+@@ -45,7 +45,7 @@ def main():
+     generate.add_argument(
+         "--out", type=Path, help="save generated token IDs and text as JSON"
+     )
+-    generate.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
++    generate.add_argument("--provider", choices=("cuda", "webgpu", "hip"), default="cuda")
+     generate.add_argument("--device", type=int, default=0)
+     generate.set_defaults(run=_generate)
+     predict = commands.add_parser(
+@@ -130,7 +130,7 @@ def main():
+     cache.add_argument("--midpoint-turns", type=int, help="diagnostic: replay N turns starting halfway through each session")
+     cache.add_argument("--profile-phases", action="store_true", help="diagnostic: time scheduler, cache and CUDA graph spans")
+     cache.add_argument("--cache-options", type=_settings, default={}, help="trace CacheConfig options as JSON")
+-    cache.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
++    cache.add_argument("--provider", choices=("cuda", "webgpu", "hip"), default="cuda")
+     cache.add_argument("--device", type=int, default=0)
+     cache.add_argument("--config", type=_settings, default={})
+     cache.add_argument("--context", type=int)
+@@ -149,7 +149,7 @@ def main():
+     scale.add_argument("--definition", required=True, type=_factory)
+     scale.add_argument("--checkpoint", required=True, type=Path)
+     scale.add_argument("--bundle", required=True, type=Path)
+-    scale.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
++    scale.add_argument("--provider", choices=("cuda", "webgpu", "hip"), default="cuda")
+     scale.add_argument("--device", type=int, default=0)
+     scale.add_argument("--config", type=_settings, default={})
+     scale.add_argument("--length", type=int, action="append", dest="lengths")
+@@ -350,7 +350,7 @@ def _benchmark_arguments(parser):
+         action="store_true",
+         help="build missing/stale bundles before measurement",
+     )
+-    parser.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
++    parser.add_argument("--provider", choices=("cuda", "webgpu", "hip"), default="cuda")
+     parser.add_argument("--target")
+     parser.add_argument(
+         "--schedule-profile",
+diff --git a/src/akas/compilation/compile.py b/src/akas/compilation/compile.py
+index 1d66be52..39f4f632 100644
+--- a/src/akas/compilation/compile.py
++++ b/src/akas/compilation/compile.py
+@@ -103,18 +103,44 @@ def build(
+         else:
+             manifest["tuning"] = {"status": "explicitly disabled"}
+     records = dict(manifest.get("kernels", {}))
+-    for kernel in bundle.kernels:
+-        records[kernel.key] = compile_kernel(
+-            out,
+-            kernel,
+-            target=kernel.target or bundle.target,
+-            provider=bundle.provider,
+-            source_directory=bundle.source_directory,
+-            artifact_directory=bundle.artifact_directory,
+-            path_field=bundle.path_field,
+-        )
+-        if progress:
+-            progress(kernel.kind, kernel.parameters)
++    if bundle.provider == "hip" and len(bundle.kernels) > 1:
++        from concurrent.futures import ThreadPoolExecutor
++        import os
++
++        workers = int(os.environ.get("AKAS_COMPILE_WORKERS", "4"))
++        workers = max(1, min(workers, len(bundle.kernels)))
++
++        def compile_one(kernel):
++            return kernel, compile_kernel(
++                out,
++                kernel,
++                target=kernel.target or bundle.target,
++                provider=bundle.provider,
++                source_directory=bundle.source_directory,
++                artifact_directory=bundle.artifact_directory,
++                path_field=bundle.path_field,
++            )
++
++        with ThreadPoolExecutor(max_workers=workers) as pool:
++            futures = [pool.submit(compile_one, kernel) for kernel in bundle.kernels]
++            for future in futures:
++                kernel, record = future.result()
++                records[kernel.key] = record
++                if progress:
++                    progress(kernel.kind, kernel.parameters)
++    else:
++        for kernel in bundle.kernels:
++            records[kernel.key] = compile_kernel(
++                out,
++                kernel,
++                target=kernel.target or bundle.target,
++                provider=bundle.provider,
++                source_directory=bundle.source_directory,
++                artifact_directory=bundle.artifact_directory,
++                path_field=bundle.path_field,
++            )
++            if progress:
++                progress(kernel.kind, kernel.parameters)
+     manifest["kernels"] = records
+     if "status" in manifest:
+         manifest["status"] = "built"
+@@ -133,7 +159,9 @@ def plan(
+ ):
+     from akas.compilation.buffers import scratch_slots
+ 
+-    target = target or ("sm_89" if provider == "cuda" else "webgpu-portable-v1")
++    from akas.compilation.targets import resolve_target
++
++    target = resolve_target(provider, target)
+     kernels = assemble(
+         kernel_requirements(forward),
+         contract=forward.contract,
+@@ -186,6 +214,7 @@ def compile_forwards(
+     provider="webgpu",
+     device=None,
+     search_settings=None,
++    search=True,
+     parallel=None,
+     parallelism=None,
+     shard=None,
+@@ -197,8 +226,10 @@ def compile_forwards(
+     from akas.artifacts.read import read_forward_set
+ 
+     filename, schema = definition.forward_index
++    from akas.compilation.targets import graph_provider
++
+     metadata, graphs = definition.forward_phases(
+-        checkpoint, provider=provider, **model_options
++        checkpoint, provider=graph_provider(provider), **model_options
+     )
+     from akas.compilation.tuning import SearchSettings
+ 
+@@ -209,6 +240,10 @@ def compile_forwards(
+         from akas.tensor.device import vulkan_device
+ 
+         scope = vulkan_device()
++    elif device is None and provider == "hip":
++        from tensor.providers.hip.device import Device
++
++        scope = Device()
+     folder = Path(out)
+     version = uuid4().hex
+     phases = {}
+@@ -244,7 +279,13 @@ def compile_forwards(
+             bundle = plan(graph, filename=path, provider=provider)
+             bundle.source_directory = f"{phase_directory}/sources"
+             bundle.artifact_directory = f"{phase_directory}/kernels"
+-            build(bundle, folder, device=adapter, search_settings=search_settings)
++            build(
++                bundle,
++                folder,
++                device=adapter,
++                search=search,
++                search_settings=search_settings,
++            )
+             records[str(rows)] = {"path": path, "sha256": checksum(folder / path)}
+     manifest = dict(metadata, schema=schema, provider=provider, phases=phases)
+     if program_parallelism is not None:
+@@ -284,10 +325,12 @@ def compile_model(
+ 
+     from akas.compilation.phases import graphs, token_phases
+ 
++    from akas.compilation.targets import graph_provider
++
+     options = dict(
+         batch=batch,
+         capacity=capacity,
+-        provider=provider,
++        provider=graph_provider(provider),
+         kv_dtype=kv_dtype,
+         max_weight_bytes=max_weight_bytes,
+         **getattr(checkpoint, "definition_options", {}),
+@@ -447,6 +490,9 @@ def compile_program(
+     resets = set(reset_buffers)
+     program_parallelism = None
+     program_shards = None
++    from akas.compilation.targets import graph_provider
++
++    composition_provider = graph_provider(provider)
+     for geometry in geometries:
+         if len(geometry) not in (2, 3):
+             raise ValueError(
+@@ -482,7 +528,7 @@ def compile_program(
+             chunk=chunk,
+             max_requests=max_requests,
+             max_context=max_context,
+-            provider=provider,
++            provider=composition_provider,
+             **definition_options,
+             **({"phase": definition_phase} if purpose is not None else {}),
+         )
+@@ -501,11 +547,15 @@ def compile_program(
+             policy,
+             schedules,
+             dict(phase=policy_phase, rows=rows, chunk=chunk),
+-            provider=provider,
++            provider=composition_provider,
+             target=target,
+         )
+         graph, commit = lower(
+-            graph, commit, policy=phase_policy, provider=provider, target=target
++            graph,
++            commit,
++            policy=phase_policy,
++            provider=composition_provider,
++            target=target,
+         )
+         graph, shard_map, rank_parallelism = _apply_external_shard(
+             graph, shard, parallelism
+diff --git a/src/akas/compilation/emit.py b/src/akas/compilation/emit.py
+index 3d8ae6e1..fd957be6 100644
+--- a/src/akas/compilation/emit.py
++++ b/src/akas/compilation/emit.py
+@@ -2,6 +2,7 @@
+ 
+ import os
+ from pathlib import Path
++from threading import Lock
+ 
+ from akas.artifacts.schema import Kernel, Source
+ from akas.compilation.source import (
+@@ -11,6 +12,15 @@ from akas.compilation.source import (
+ from akas.benchmarking.provenance import digest as checksum
+ 
+ 
++_POOL_LOCKS = {}
++_POOL_LOCKS_GUARD = Lock()
++
++
++def _pool_lock(digest):
++    with _POOL_LOCKS_GUARD:
++        return _POOL_LOCKS.setdefault(digest, Lock())
++
++
+ def needs_build(source, destination, text, target, *, provider="cuda"):
+     """Reuse only matching sources, provider, target and compiler implementation."""
+     import hashlib
+@@ -44,7 +54,11 @@ def build_artifact(source, destination, *, target, provider="cuda", cache_dir=No
+         destination,
+         provider=provider,
+         target=target,
+-        compiler="nvrtc" if provider == "cuda" else "wgsl",
++        compiler="nvrtc"
++        if provider == "cuda"
++        else "hipcc"
++        if provider == "hip"
++        else "wgsl",
+         cache_dir=cache_dir,
+         nvrtc_home=(
+             os.environ.get("TENSOR_NVRTC_HOME", "build/nvrtc-12.9")
+@@ -92,23 +106,24 @@ def compile_kernel(
+         digest = hashlib.sha256(text.encode()).hexdigest()
+         pooled_source = search_pool / (digest + ".py")
+         pooled_artifact = search_pool / (digest + ".tbin")
+-        if not needs_build(
+-            pooled_source, pooled_artifact, text, target, provider=provider
+-        ):
+-            shutil.copyfile(pooled_artifact, artifact)
+-        else:
+-            build_artifact(
+-                source,
+-                artifact,
+-                target=target,
+-                provider=provider,
+-                cache_dir=out / "compiler-cache",
+-            )
+-            if pooled_artifact.resolve() != artifact.resolve():
+-                pooled_source.unlink(missing_ok=True)
+-                pooled_source.write_text(text)
+-                pooled_artifact.unlink(missing_ok=True)
+-                shutil.copyfile(artifact, pooled_artifact)
++        with _pool_lock(digest):
++            if not needs_build(
++                pooled_source, pooled_artifact, text, target, provider=provider
++            ):
++                shutil.copyfile(pooled_artifact, artifact)
++            else:
++                build_artifact(
++                    source,
++                    artifact,
++                    target=target,
++                    provider=provider,
++                    cache_dir=out / "compiler-cache",
++                )
++                if pooled_artifact.resolve() != artifact.resolve():
++                    pooled_source.unlink(missing_ok=True)
++                    pooled_source.write_text(text)
++                    pooled_artifact.unlink(missing_ok=True)
++                    shutil.copyfile(artifact, pooled_artifact)
+     record = dict(
+         kind=kernel.kind, parameters=kernel.parameters, sha256=checksum(artifact)
+     )
+diff --git a/src/akas/compilation/policy.py b/src/akas/compilation/policy.py
+index f1ba9dc2..6437046d 100644
+--- a/src/akas/compilation/policy.py
++++ b/src/akas/compilation/policy.py
+@@ -31,7 +31,9 @@ def resolve(policy, schedules, parameters, *, provider, target):
+     }
+     if set(names) - families:
+         raise ValueError(f"unknown operation policies: {sorted(set(names) - families)}")
+-    target = target or ("sm_89" if provider == "cuda" else "webgpu-portable-v1")
++    from akas.compilation.targets import resolve_target
++
++    target = resolve_target(provider, target)
+     for name in names:
+         selected = schedules.select(
+             "policy." + name, parameters, provider=provider, target=target
+diff --git a/src/akas/compilation/source.py b/src/akas/compilation/source.py
+index 1cb39c65..5e7e5b32 100644
+--- a/src/akas/compilation/source.py
++++ b/src/akas/compilation/source.py
+@@ -88,6 +88,14 @@ def export_kernel(module, factory, *arguments, dependencies=()):
+ 
+ 
+ def compiler_identity(provider):
++    if provider == "hip":
++        from tensor.compiler.hip.identity import lowering_hash
++
++        producer = Path(find_spec("tensor.compiler.hip.build").origin)
++        return {
++            "lowering_sha256": lowering_hash(),
++            "producer_sha256": hashlib.sha256(producer.read_bytes()).hexdigest(),
++        }
+     if provider == "cuda":
+         from tensor.compiler.cuda.prelower import lowering_identity
+ 
+diff --git a/src/akas/compilation/tuning.py b/src/akas/compilation/tuning.py
+index 7fb53480..b91ce404 100644
+--- a/src/akas/compilation/tuning.py
++++ b/src/akas/compilation/tuning.py
+@@ -176,7 +176,14 @@ def tune(
+         raise ValueError("expected a positive finite operation deadline")
+     spaces, seeds, by_family = {}, [], {}
+     for item in variants:
+-        axes = dict(item.space) or {"_default": (True,)}
++        fixed = set(parameters) | {
++            name for workload in workloads for name in workload.parameters
++        }
++        axes = {
++            name: values
++            for name, values in dict(item.space).items()
++            if name not in fixed
++        } or {"_default": (True,)}
+         protected = (
+             set(parameters) if item.semantic_keys is None else set(item.semantic_keys)
+         )
+diff --git a/src/akas/kernels/definition.py b/src/akas/kernels/definition.py
+index 8fb73362..351abc7c 100644
+--- a/src/akas/kernels/definition.py
++++ b/src/akas/kernels/definition.py
+@@ -39,7 +39,7 @@ def definition(spec, schedule=None, capabilities=None, *, preferred=None, catalo
+ 
+ 
+ def define(spec, schedule=None, capabilities=None, implementation=None):
+-    """Construct a kernel through the same API for CUDA and WebGPU.
++    """Construct a kernel through the same API for CUDA, WebGPU and HIP.
+ 
+     The compiler supplies a resolved, serializable implementation declaration.
+     Direct callers may omit it and use the operation registry. Resolved choices
+diff --git a/src/akas/kernels/spec.py b/src/akas/kernels/spec.py
+index 334bf9e8..a9bbcc89 100644
+--- a/src/akas/kernels/spec.py
++++ b/src/akas/kernels/spec.py
+@@ -34,7 +34,7 @@ class Capabilities:
+     target: str | None = None
+ 
+     def __post_init__(self):
+-        if self.provider not in ("cuda", "webgpu"):
++        if self.provider not in ("cuda", "webgpu", "hip"):
+             raise ValueError(f"unsupported kernel provider {self.provider!r}")
+ 
+ 
+diff --git a/src/akas/memory/transfer.py b/src/akas/memory/transfer.py
+index 704b535c..844740d0 100644
+--- a/src/akas/memory/transfer.py
++++ b/src/akas/memory/transfer.py
+@@ -28,6 +28,16 @@ def write_many(device, updates):
+     if device.info["provider"] == "webgpu":
+         for buffer, values in prepared:
+             device.write(buffer, values)
++    elif device.info["provider"] == "hip":
++        device.synchronize()
++        for buffer, values in prepared:
++            device.driver.call(
++                "hipMemcpyHtoD",
++                buffer.pointer,
++                ct.c_void_p(values.ctypes.data),
++                values.nbytes,
++            )
++        device.synchronize()
+     else:
+         # Tensor launches on a nonblocking stream; order mutable controls after
+         # prior launches and complete the default-stream copy before replay.
+diff --git a/src/akas/models/dspark/weights.py b/src/akas/models/dspark/weights.py
+index 2e93e5a0..7dea9d04 100644
+--- a/src/akas/models/dspark/weights.py
++++ b/src/akas/models/dspark/weights.py
+@@ -126,7 +126,7 @@ class DraftWeights:
+         self.buffers = {}
+         for name, info in self.infos.items():
+             count, dtype = weight_storage(
+-                info.type, prod(info.shape), packed_words=provider == "webgpu"
++                info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
+             )
+             self.buffers[name] = graph.buffer(name, (count,), dtype, role="weight")
+ 
+diff --git a/src/akas/models/lfm2/_composition.py b/src/akas/models/lfm2/_composition.py
+index a6f48d31..367ab366 100644
+--- a/src/akas/models/lfm2/_composition.py
++++ b/src/akas/models/lfm2/_composition.py
+@@ -25,6 +25,7 @@ def compose(
+     from akas.models.lfm2.config import LFM2MoEConfig, tensor_shapes
+     from akas.ops.attention.definition import cache_storage
+ 
++    provider = "webgpu" if provider == "hip" else provider
+     capacity = min(4096, config.max_context) if capacity is None else capacity
+     if (
+         type(batch) is not int
+@@ -294,7 +295,9 @@ def compose(
+                     512: 1,
+                     1024: 1,
+                 }.get(b, 1)
+-                if kv_dtype in ("float16", "float32"):
++                if provider == "cuda" and kv_dtype in ("float16", "float32"):
++                    # Decode-precision staging is a CUDA-only attention policy;
++                    # WebGPU/HIP keep the archived FP32 decode arithmetic.
+                     params["decode_precision"] = "float16"
+             storage = cache_storage(params)
+             kc, vc = [
+@@ -539,6 +542,7 @@ def program(
+     """Compose token phases over the shared executor's persistent slot pool."""
+     from dataclasses import replace
+ 
++    provider = "webgpu" if provider == "hip" else provider
+     graph = compose(
+         checkpoint.config,
+         batch=rows,
+diff --git a/src/akas/models/lfm2/model.py b/src/akas/models/lfm2/model.py
+index f7b1e280..16be3c59 100644
+--- a/src/akas/models/lfm2/model.py
++++ b/src/akas/models/lfm2/model.py
+@@ -29,6 +29,7 @@ def compose(
+ ):
+     from akas.models.lfm2._composition import program
+ 
++    provider = "webgpu" if provider == "hip" else provider
+     if phase not in (None, "decode", "prefill", "verify"):
+         raise ValueError("LFM2 supports decode, prefill and verification phases")
+     result = program(
+diff --git a/src/akas/models/lfm2/weights.py b/src/akas/models/lfm2/weights.py
+index bf34e589..f6c4c5f3 100644
+--- a/src/akas/models/lfm2/weights.py
++++ b/src/akas/models/lfm2/weights.py
+@@ -76,7 +76,10 @@ class LFM2Checkpoint:
+             raise ValueError("expert weight layout must be raw or planar")
+         if dense_weight_layout not in ("raw", "planar"):
+             raise ValueError("dense weight layout must be raw or planar")
+-        if dense_weight_layout != "raw" and device.info["provider"] != "webgpu":
++        if dense_weight_layout != "raw" and device.info["provider"] not in (
++            "webgpu",
++            "hip",
++        ):
+             raise ValueError("dense planar weights currently require WebGPU")
+         layouts = {
+             name: "planar"
+@@ -465,7 +468,7 @@ class PackedWeights:
+             raise ValueError("expert weight layout must be raw or planar")
+         if dense_weight_layout not in ("raw", "planar"):
+             raise ValueError("dense weight layout must be raw or planar")
+-        if dense_weight_layout != "raw" and provider != "webgpu":
++        if dense_weight_layout != "raw" and provider not in ("webgpu", "hip"):
+             raise ValueError("dense planar weights currently require WebGPU")
+         self.checkpoint = checkpoint
+         self.expert_weight_layout = expert_weight_layout
+@@ -477,7 +480,7 @@ class PackedWeights:
+ 
+                 validate_layout(info.shape, encoding=2, layout="planar")
+             count, dtype = weight_storage(
+-                info.type, prod(info.shape), packed_words=provider == "webgpu"
++                info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
+             )
+             self.buffers[name] = graph.buffer(name, (count,), dtype, role="weight")
+ 
+diff --git a/src/akas/models/lfm3/model.py b/src/akas/models/lfm3/model.py
+index b17a9167..8cdcfc59 100644
+--- a/src/akas/models/lfm3/model.py
++++ b/src/akas/models/lfm3/model.py
+@@ -36,6 +36,7 @@ def compose(
+     from dataclasses import replace
+     from akas.graph import Graph
+ 
++    provider = "webgpu" if provider == "hip" else provider
+     c = checkpoint.config
+     if q8_ffn and (checkpoint.gguf is None or not half_activations):
+         raise ValueError("Q8 FFN prefill requires GGUF and half_activations")
+diff --git a/src/akas/models/lfm3/weights.py b/src/akas/models/lfm3/weights.py
+index 742ca59f..5914588c 100644
+--- a/src/akas/models/lfm3/weights.py
++++ b/src/akas/models/lfm3/weights.py
+@@ -231,6 +231,7 @@ class LFM3Checkpoint:
+         )
+ 
+     def graph_weights(self, graph, *, provider, q4_layout="raw"):
++        provider = "webgpu" if provider == "hip" else provider
+         if provider not in ("cuda", "webgpu") or (
+             provider == "webgpu" and self.gguf is None
+         ):
+@@ -269,8 +270,8 @@ class LFM3Checkpoint:
+         import numpy as np
+ 
+         provider = device.info["provider"]
+-        if provider not in ("cuda", "webgpu") or (
+-            provider == "webgpu" and self.gguf is None
++        if provider not in ("cuda", "webgpu", "hip") or (
++            provider in ("webgpu", "hip") and self.gguf is None
+         ):
+             raise ValueError("LFM3 requires CUDA, or WebGPU with GGUF weights")
+         from akas.checkpoints.upload import upload_packed
+diff --git a/src/akas/models/loopdvr/interface.py b/src/akas/models/loopdvr/interface.py
+index 72cc394b..2ea1b6f3 100644
+--- a/src/akas/models/loopdvr/interface.py
++++ b/src/akas/models/loopdvr/interface.py
+@@ -1,11 +1,13 @@
+ """Image preprocessing, task-specific postprocessing and model opening."""
+ 
+ from contextlib import contextmanager
++import json
++from pathlib import Path
+ 
+ import numpy as np
+ 
+ from akas.models.loopdvr.model import LoopDVR
+-from akas.tensor.device import vulkan_device
++from akas.tensor.device import provider_device
+ 
+ 
+ class ImagePredictor:
+@@ -72,8 +74,11 @@ def postprocess(outputs, size_wh, task):
+ 
+ @contextmanager
+ def service(checkpoint, bundle, *, device=0):
++    provider = json.loads(
++        (Path(bundle) / LoopDVR.forward_index[0]).read_text(encoding="utf-8")
++    )["provider"]
+     with (
+-        vulkan_device(device) as adapter,
++        provider_device(provider, device) as adapter,
+         LoopDVR(LoopDVR.checkpoint_type(checkpoint), bundle, adapter) as model,
+     ):
+         yield ImagePredictor(model)
+diff --git a/src/akas/models/loopdvr/model.py b/src/akas/models/loopdvr/model.py
+index cc3a7551..0a3b7057 100644
+--- a/src/akas/models/loopdvr/model.py
++++ b/src/akas/models/loopdvr/model.py
+@@ -24,6 +24,7 @@ def compose(
+     attention_algorithm="native",
+     projection_mode="f32",
+ ):
++    provider = "webgpu" if provider == "hip" else provider
+     if provider != "webgpu":
+         raise ValueError(
+             "LoopDVR currently uses the WebGPU FP32 projection and attention implementations"
+diff --git a/src/akas/models/majorana1/weights.py b/src/akas/models/majorana1/weights.py
+index 574f486e..9ea48941 100644
+--- a/src/akas/models/majorana1/weights.py
++++ b/src/akas/models/majorana1/weights.py
+@@ -693,7 +693,9 @@ class _NativeNonexpert:
+ 
+             encoding = self._encoding(info.dtype)
+             count, dtype = weight_storage(
+-                encoding, prod(self.shapes[name]), packed_words=provider == "webgpu"
++                encoding,
++                prod(self.shapes[name]),
++                packed_words=provider in ("webgpu", "hip"),
+             )
+             buffer = (
+                 graph.buffer_at(name)
+diff --git a/src/akas/models/nanbeige/model.py b/src/akas/models/nanbeige/model.py
+index b4d4d6d7..483366b3 100644
+--- a/src/akas/models/nanbeige/model.py
++++ b/src/akas/models/nanbeige/model.py
+@@ -22,6 +22,7 @@ def compose(
+ 
+     from akas.graph import Graph
+ 
++    provider = "webgpu" if provider == "hip" else provider
+     c = checkpoint.config
+     if provider not in ("cuda", "webgpu"):
+         raise ValueError("Nanbeige requires CUDA or WebGPU")
+diff --git a/src/akas/models/nanbeige/weights.py b/src/akas/models/nanbeige/weights.py
+index 4268a5a9..04ade91b 100644
+--- a/src/akas/models/nanbeige/weights.py
++++ b/src/akas/models/nanbeige/weights.py
+@@ -98,7 +98,7 @@ class PartitionedPackedWeights:
+                 count, dtype = weight_storage(
+                     info.type,
+                     rows * prod(info.shape[1:]),
+-                    packed_words=provider == "webgpu",
++                    packed_words=provider in ("webgpu", "hip"),
+                 )
+                 self.buffers[part_name] = graph.buffer(
+                     part_name, (count,), dtype, role="weight"
+@@ -112,7 +112,7 @@ class PartitionedPackedWeights:
+                 count, dtype = weight_storage(
+                     info.type,
+                     rows * prod(info.shape[1:]),
+-                    packed_words=provider == "webgpu",
++                    packed_words=provider in ("webgpu", "hip"),
+                 )
+                 self.buffers[part_name] = graph.buffer(
+                     part_name, (count,), dtype, role="weight"
+@@ -165,6 +165,7 @@ class NanbeigeCheckpoint:
+         return Tokenizer.from_gguf(self.gguf.metadata)
+ 
+     def graph_weights(self, graph, *, provider):
++        provider = "webgpu" if provider == "hip" else provider
+         if provider not in ("cuda", "webgpu"):
+             raise ValueError("Nanbeige requires CUDA or WebGPU")
+         return PartitionedPackedWeights(graph, self.gguf, provider=provider)
+@@ -211,7 +212,7 @@ class NanbeigeCheckpoint:
+                             ].reshape(-1)
+                         if info.type in (0, 1):
+                             raw = raw.view(np.float32 if info.type == 0 else np.float16)
+-                        elif device.info["provider"] == "webgpu":
++                        elif device.info["provider"] in ("webgpu", "hip"):
+                             raw = pack_words(raw)
+                         result[part_name] = device.from_numpy(np.ascontiguousarray(raw))
+                         transfers.add(raw.nbytes)
+@@ -253,7 +254,7 @@ class NanbeigeCheckpoint:
+                             raw = raw.view(
+                                 np.float32 if fused_info.type == 0 else np.float16
+                             )
+-                        elif device.info["provider"] == "webgpu":
++                        elif device.info["provider"] in ("webgpu", "hip"):
+                             raw = pack_words(raw)
+                         result[part_name] = device.from_numpy(np.ascontiguousarray(raw))
+                         transfers.add(raw.nbytes)
+diff --git a/src/akas/models/qwen3_asr/interface.py b/src/akas/models/qwen3_asr/interface.py
+index 7ce7bc26..a1c20662 100644
+--- a/src/akas/models/qwen3_asr/interface.py
++++ b/src/akas/models/qwen3_asr/interface.py
+@@ -1,6 +1,7 @@
+ """Expose the compiled Qwen3 ASR model as a transcription service."""
+ 
+ from contextlib import contextmanager
++import json
+ from pathlib import Path
+ 
+ from akas.models.qwen3_asr.model import Qwen3ASR
+@@ -11,17 +12,25 @@ def service(checkpoint, projector, bundle, *, device=0, cache=None):
+     """Open transcription resources on the calling thread."""
+     from akas.benchmarking.provenance import digest
+     from akas.serving.speech import TranscriptionService
+-    from akas.tensor.device import vulkan_device
++    from akas.tensor.device import provider_device
+ 
++    provider = json.loads(
++        (Path(bundle) / Qwen3ASR.forward_index[0]).read_text(encoding="utf-8")
++    )["provider"]
+     loaded = Qwen3ASR.checkpoint_type(checkpoint, projector)
+     with (
+-        vulkan_device(device) as adapter,
++        provider_device(provider, device) as adapter,
+         Qwen3ASR(loaded, bundle, adapter, cache=cache) as model,
+     ):
+         yield TranscriptionService(
+             model.transcribe,
+             dict(
+-                device=dict(adapter.info, name=adapter.info["adapter"]["device"]),
++                device=dict(
++                    adapter.info,
++                    name=adapter.info.get("adapter", {}).get(
++                        "device", adapter.info["name"]
++                    ),
++                ),
+                 program_sha256=digest(Path(bundle) / model.forward_index[0]),
+                 **model.runtime_metadata(),
+             ),
+diff --git a/src/akas/models/qwen3_asr/model.py b/src/akas/models/qwen3_asr/model.py
+index 09628956..4b87b738 100644
+--- a/src/akas/models/qwen3_asr/model.py
++++ b/src/akas/models/qwen3_asr/model.py
+@@ -106,6 +106,7 @@ def compose(
+     integer="q8",
+     signed_decode=True,
+ ):
++    provider = "webgpu" if provider == "hip" else provider
+     if provider != "webgpu":
+         raise ValueError("Qwen3 ASR requires WebGPU")
+     if phase == "frontend" and rows == CONV_ROWS:
+@@ -156,6 +157,7 @@ class Qwen3ASR:
+         integer="q8",
+         signed_decode=True,
+     ):
++        provider = "webgpu" if provider == "hip" else provider
+         if (
+             type(context) is not int
+             or type(prefill_rows) is not int
+diff --git a/src/akas/models/qwen3_asr/weights.py b/src/akas/models/qwen3_asr/weights.py
+index e825b548..fc23bd10 100644
+--- a/src/akas/models/qwen3_asr/weights.py
++++ b/src/akas/models/qwen3_asr/weights.py
+@@ -74,7 +74,7 @@ class Qwen3ASRCheckpoint:
+             size, dtype = weight_storage(
+                 1 if half else info.type,
+                 prod(info.shape),
+-                packed_words=provider == "webgpu",
++                packed_words=provider in ("webgpu", "hip"),
+             )
+             if aligned:
+                 size = prod(info.shape) // 32 * 9
+diff --git a/src/akas/models/voice_isolator/interface.py b/src/akas/models/voice_isolator/interface.py
+index 118fea3d..a3cc9f5f 100644
+--- a/src/akas/models/voice_isolator/interface.py
++++ b/src/akas/models/voice_isolator/interface.py
+@@ -5,7 +5,7 @@ import json
+ from pathlib import Path
+ 
+ from akas.models.voice_isolator.model import VoiceIsolator
+-from akas.tensor.device import vulkan_device
++from akas.tensor.device import provider_device
+ 
+ 
+ @contextmanager
+@@ -19,7 +19,7 @@ def service(checkpoint, bundle, *, device=0, compact_scratch=True, cache=None):
+         fp32_projections=index.get("fp32_projections", ()),
+     )
+     with (
+-        vulkan_device(device) as adapter,
++        provider_device(index.get("provider", "webgpu"), device) as adapter,
+         VoiceIsolator(
+             loaded, bundle, adapter, compact_scratch=compact_scratch, cache=cache
+         ) as model,
+diff --git a/src/akas/models/voice_isolator/model.py b/src/akas/models/voice_isolator/model.py
+index b09a4bb4..a70e2f94 100644
+--- a/src/akas/models/voice_isolator/model.py
++++ b/src/akas/models/voice_isolator/model.py
+@@ -27,6 +27,7 @@ class Enhancement:
+ 
+ 
+ def compose(checkpoint, *, phase, rows, provider="webgpu"):
++    provider = "webgpu" if provider == "hip" else provider
+     if provider != "webgpu" or phase != "enhance":
+         raise ValueError("offline Voice Isolator requires a WebGPU enhance graph")
+     return _composition.enhance(checkpoint, rows)
+@@ -39,6 +40,7 @@ class VoiceIsolator:
+ 
+     @classmethod
+     def forward_phases(cls, checkpoint, *, provider, chunks=(144000, 384000)):
++        provider = "webgpu" if provider == "hip" else provider
+         if provider != "webgpu":
+             raise ValueError("offline Voice Isolator requires WebGPU")
+         if not chunks or any(
+@@ -135,7 +137,11 @@ class VoiceIsolator:
+     @property
+     def metadata(self):
+         return dict(
+-            device=dict(self.device.info, name=self.device.info["adapter"]["device"]),
++            device=dict(
++                self.device.info,
++                name=self.device.info.get("adapter", {}).get("device")
++                or self.device.info.get("name", ""),
++            ),
+             sample_rate_hz=self.config.sample_rate,
+             weight_dtype=self.checkpoint.weight_dtype,
+             projection_activation_dtype=self.checkpoint.weight_dtype,
+diff --git a/src/akas/models/zonos3/interface.py b/src/akas/models/zonos3/interface.py
+index 100454bd..f4d2ea06 100644
+--- a/src/akas/models/zonos3/interface.py
++++ b/src/akas/models/zonos3/interface.py
+@@ -2,6 +2,7 @@
+ 
+ from contextlib import contextmanager
+ from dataclasses import dataclass
++import json
+ from pathlib import Path
+ from threading import Thread
+ from typing import TYPE_CHECKING
+@@ -9,7 +10,7 @@ from typing import TYPE_CHECKING
+ from akas.benchmarking.provenance import digest
+ from akas.models.zonos3.config import LANGUAGES
+ from akas.models.zonos3.model import Zonos3MiniSynthesis
+-from akas.tensor.device import vulkan_device
++from akas.tensor.device import provider_device
+ 
+ if TYPE_CHECKING:
+     from akas.models.zonos3.streaming import Zonos3StreamingEngine
+@@ -26,12 +27,17 @@ def service(checkpoint, projector, bundle, *, device=0):
+     """Open a compiled model on the speech server's device-owner thread."""
+     from akas.serving.speech import SpeechService
+ 
++    provider = json.loads(
++        (Path(bundle) / Zonos3MiniSynthesis.forward_index[0]).read_text(
++            encoding="utf-8"
++        )
++    )["provider"]
+     loaded = Zonos3MiniSynthesis.checkpoint_type(checkpoint, projector)
+     with (
+-        vulkan_device(device) as adapter,
++        provider_device(provider, device) as adapter,
+         Zonos3MiniSynthesis(loaded, bundle, adapter) as model,
+     ):
+-        name = adapter.info["adapter"]["device"]
++        name = adapter.info.get("adapter", {}).get("device", adapter.info["name"])
+         yield SpeechService(
+             model.synthesize,
+             dict(
+diff --git a/src/akas/models/zonos3/model.py b/src/akas/models/zonos3/model.py
+index e6fe5978..329da504 100644
+--- a/src/akas/models/zonos3/model.py
++++ b/src/akas/models/zonos3/model.py
+@@ -23,6 +23,7 @@ from akas.models.zonos3.weights import (
+ 
+ def compose(checkpoint, *, phase, rows=1, provider="webgpu", context=1024):
+     """Declare a compiled forward stage using the GGUF pair's native storage."""
++    provider = "webgpu" if provider == "hip" else provider
+     if type(rows) is not int or rows < 1 or provider not in ("cuda", "webgpu"):
+         raise ValueError("ZONOS3 requires positive row counts and CUDA or WebGPU")
+     if phase == "backbone":
+@@ -86,6 +87,7 @@ def compose_backbone(
+     from akas.quantization.weights import Weight
+ 
+     c = checkpoint.config
++    provider = "webgpu" if provider == "hip" else provider
+     if slots is None:
+         if type(rows) is not int or rows < 1:
+             raise ValueError("ZONOS3 backbone requires positive row counts")
+@@ -435,6 +437,7 @@ SPECTRUM_ROWS_PER_FRAME = 1 << (len(STAGE_WINDOWS) - 1)
+ 
+ 
+ def compose_codec(checkpoint, *, frames, provider):
++    provider = "webgpu" if provider == "hip" else provider
+     if provider != "webgpu":
+         raise ValueError("ZONOS3 codec requires WebGPU")
+     config = checkpoint.config
+diff --git a/src/akas/models/zonos3/streaming.py b/src/akas/models/zonos3/streaming.py
+index 446d8569..9e2fa473 100644
+--- a/src/akas/models/zonos3/streaming.py
++++ b/src/akas/models/zonos3/streaming.py
+@@ -48,6 +48,7 @@ def compose_codec_stream(checkpoint, *, slots, frames, pool=256, provider="cuda"
+     """Compose stateful multi-slot keep2_plain prefix codec + streaming GPU synthesis."""
+     from akas.ops.linear.definition import floating_matmuls as _floating_matmuls
+ 
++    provider = "webgpu" if provider == "hip" else provider
+     if (
+         provider not in ("cuda", "webgpu")
+         or any(type(v) is not int or v < 1 for v in (slots, frames, pool))
+diff --git a/src/akas/models/zonos3/weights.py b/src/akas/models/zonos3/weights.py
+index c6d53706..584e77e4 100644
+--- a/src/akas/models/zonos3/weights.py
++++ b/src/akas/models/zonos3/weights.py
+@@ -640,7 +640,7 @@ class NativeZonos3MiniCheckpoint:
+ 
+         info = self.source(name).tensors[name]
+         count, dtype = weight_storage(
+-            info.type, prod(info.shape), packed_words=provider == "webgpu"
++            info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
+         )
+         return graph.buffer(name, (count,), dtype, role="weight")
+ 
+@@ -805,7 +805,7 @@ class Zonos3MiniCheckpoint:
+ 
+         info = self.source(name).tensors[name]
+         count, dtype = weight_storage(
+-            info.type, prod(info.shape), packed_words=provider == "webgpu"
++            info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
+         )
+         return graph.buffer(name, (count,), dtype, role="weight")
+ 
+diff --git a/src/akas/ops/README.md b/src/akas/ops/README.md
+index dc3837c0..02e3f7fc 100644
+--- a/src/akas/ops/README.md
++++ b/src/akas/ops/README.md
+@@ -1,6 +1,6 @@
+ # Operations and kernels
+ 
+-Every operation family now has the same six Python files and this README:
++Every operation family now has the same seven Python files and this README:
+ 
+ ```text
+ ops/<family>/
+@@ -9,6 +9,7 @@ ops/<family>/
+     kernel.py
+     cuda.py
+     webgpu.py
++    hip.py
+     validation.py
+     README.md
+ ```
+@@ -20,10 +21,11 @@ ops/<family>/
+ | `kernel.py` | Shared TileLang computations and inline helpers. |
+ | `cuda.py` | CUDA specializations, shared bindings and approved CUDA choices. |
+ | `webgpu.py` | WebGPU specializations, shared bindings and approved WebGPU choices. |
++| `hip.py` | HIP registrations; reuses portable WebGPU computations and packed layouts. |
+ | `validation.py` | Independent numerical/state expectations, including host references. |
+ 
+ Start with the [beginner authoring guide](../../../docs/operations.md).
+-Its complete example uses the actual six-file structure and current discovery API.
++Its complete example uses the actual seven-file structure and current discovery API.
+ 
+ ## Share a computation or specialize it
+ 
+@@ -78,7 +80,7 @@ Request-state mapping lives in
+ [compilation/transforms/state.py](../compilation/transforms/state.py).
+ Inline reductions live in [kernel primitives](../kernels/README.md#inline-primitives).
+ 
+-[Quantization](../quantization/README.md) uses the same six-file format package
++[Quantization](../quantization/README.md) uses the same seven-file format package
+ structure. It owns encoded storage, packing, metadata and codec rounding. Packed
+ lookup and portable packed projection consume a quantization-owned weight reader;
+ GGUF parsing consumes quantization's encoding definitions.
+diff --git a/src/akas/ops/activation/README.md b/src/akas/ops/activation/README.md
+index 4967e246..0b5b4e9f 100644
+--- a/src/akas/ops/activation/README.md
++++ b/src/akas/ops/activation/README.md
+@@ -18,7 +18,7 @@ CUDA/WebGPU body is used by draft confidence heads.
+   justification here. If a measured vectorization improvement needs a specialized
+   schedule, keep the element formula shared and declare the schedule's eligible shapes.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -33,6 +33,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ `swiglu` and `swiglu_experts` share `_swiglu` in `kernel.py`; provider defaults remain in `definition.py`.
+diff --git a/src/akas/ops/activation/definition.py b/src/akas/ops/activation/definition.py
+index fa037761..44a7d985 100644
+--- a/src/akas/ops/activation/definition.py
++++ b/src/akas/ops/activation/definition.py
+@@ -301,3 +301,30 @@ for _kind in ("capped_expert_activation", "logit_softcap"):
+         )
+         for provider in ("cuda", "webgpu")
+     )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/attention/README.md b/src/akas/ops/attention/README.md
+index a741568c..66464727 100644
+--- a/src/akas/ops/attention/README.md
++++ b/src/akas/ops/attention/README.md
+@@ -21,7 +21,7 @@ specialized accelerated algorithms.**
+   where useful instead of replacing them with one serial fallback. Bind the cache codec
+   in quantization rather than branching on encoding throughout attention.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -36,6 +36,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ Shared preparation/cache/online/floating-decode functions are in `kernel.py`. CUDA decode, prefill, partial/merge and Hopper variants are together in `cuda.py`; subgroup score/value algorithms are in `webgpu.py`. The split/decoded-cache policy is `definition.lower`.
+diff --git a/src/akas/ops/attention/definition.py b/src/akas/ops/attention/definition.py
+index 97e6dae9..5a63d746 100644
+--- a/src/akas/ops/attention/definition.py
++++ b/src/akas/ops/attention/definition.py
+@@ -482,8 +482,10 @@ def lower(graph, commit, settings, *, provider, target):
+             and type(settings["adaptive_splits"]) is not bool
+         ):
+             raise ValueError("adaptive attention splits must be a boolean")
+-        if settings.get("adaptive_splits") and provider != "webgpu":
+-            raise ValueError("adaptive floating attention currently requires WebGPU")
++        if settings.get("adaptive_splits") and provider not in ("webgpu", "hip"):
++            raise ValueError(
++                "adaptive floating attention currently requires WebGPU or HIP"
++            )
+         calls, workspaces, tails = [], {}, {}
+         for call in graph.calls:
+             if "decode_precision" in settings and call.kind == "attention_partial":
+@@ -2188,3 +2190,30 @@ IMPLEMENTATIONS += (
+         ),
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/control/README.md b/src/akas/ops/control/README.md
+index 01817aae..518e5c7e 100644
+--- a/src/akas/ops/control/README.md
++++ b/src/akas/ops/control/README.md
+@@ -17,7 +17,7 @@ define a speculative model head.
+   concrete primitive or performance need. Any future device-specific scheduling should
+   retain the same accepted-prefix and control-buffer behavior.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -32,6 +32,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ Copy, feedback and all six speculative-round bodies are together in `kernel.py`. `definition.py` still registers the speculative kinds for CUDA only; a shared binding is not a claim of qualified WebGPU support.
+diff --git a/src/akas/ops/control/definition.py b/src/akas/ops/control/definition.py
+index 73f465bc..4253deff 100644
+--- a/src/akas/ops/control/definition.py
++++ b/src/akas/ops/control/definition.py
+@@ -140,3 +140,30 @@ IMPLEMENTATIONS = (
+         name="control.speculative",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/convolution/README.md b/src/akas/ops/convolution/README.md
+index b71ef752..8d7ee2bc 100644
+--- a/src/akas/ops/convolution/README.md
++++ b/src/akas/ops/convolution/README.md
+@@ -24,7 +24,7 @@ GDN preparation convolution.
+   gate arithmetic. Specialize only if a new measured convolution algorithm warrants it,
+   while retaining the same history order and inactive-token behavior.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -39,6 +39,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ Both reference/chunk and flat-history bodies are in `kernel.py`. The empty legacy CUDA package has been removed.
+diff --git a/src/akas/ops/convolution/definition.py b/src/akas/ops/convolution/definition.py
+index 7368fe70..e91ca5d0 100644
+--- a/src/akas/ops/convolution/definition.py
++++ b/src/akas/ops/convolution/definition.py
+@@ -327,3 +327,30 @@ IMPLEMENTATIONS += (
+         space=(("time_tile", (8, 16)),),
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/diffusion/README.md b/src/akas/ops/diffusion/README.md
+index 27ee335f..914fd7fb 100644
+--- a/src/akas/ops/diffusion/README.md
++++ b/src/akas/ops/diffusion/README.md
+@@ -15,4 +15,7 @@ bodies and their qualification records remain unchanged.
+ - `timestep_embedding`: sinusoidal timestep features and the two-layer SiLU MLP.
+ 
+ All arithmetic accumulates in FP32. Matrix products use FP16 operands with FP32
+-accumulation on CUDA. Independent NumPy references live in `validation.py`.
+\ No newline at end of file
++accumulation on CUDA. Independent NumPy references live in `validation.py`.
++
++HIP currently has no registered implementations in this family; `hip.py` keeps the
++provider inventory explicitly empty until portable kernels are qualified.
+\ No newline at end of file
+diff --git a/src/akas/ops/diffusion/definition.py b/src/akas/ops/diffusion/definition.py
+index 61bf6e06..c0c58b96 100644
+--- a/src/akas/ops/diffusion/definition.py
++++ b/src/akas/ops/diffusion/definition.py
+@@ -42,3 +42,30 @@ IMPLEMENTATIONS = tuple(
+     )
+     for kind in ("diffusion_attention", "diffusion_rope", "gelu_tanh")
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/gdn/README.md b/src/akas/ops/gdn/README.md
+index e559b5da..440d63c1 100644
+--- a/src/akas/ops/gdn/README.md
++++ b/src/akas/ops/gdn/README.md
+@@ -22,7 +22,7 @@ and any justified accelerated schedules explicit.**
+   recomputation and deferred-journal policies have distinct state contracts even when
+   shared across providers.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -37,6 +37,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ Convolution, preparation, scan, normalization, journals and restoration now live together in `kernel.py`. Both backend modules bind these functions; only existing CUDA cases are registered. `definition.lower` owns the snapshot/recompute policy.
+diff --git a/src/akas/ops/gdn/definition.py b/src/akas/ops/gdn/definition.py
+index 22296d00..f8590229 100644
+--- a/src/akas/ops/gdn/definition.py
++++ b/src/akas/ops/gdn/definition.py
+@@ -1057,3 +1057,30 @@ IMPLEMENTATIONS += tuple(
+         ("gdn_scan", "mapped_scan"),
+     )
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/indexing/README.md b/src/akas/ops/indexing/README.md
+index d3b6e9d3..b1974c3f 100644
+--- a/src/akas/ops/indexing/README.md
++++ b/src/akas/ops/indexing/README.md
+@@ -20,7 +20,7 @@ These functions leave their input matrices unchanged.
+   instruction-level reason. A measured vectorized-store improvement can specialize
+   scheduling while sharing the mapping and bounds contract.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -35,6 +35,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ All four bodies are shared in `kernel.py`; backend modules reference them directly.
+diff --git a/src/akas/ops/indexing/definition.py b/src/akas/ops/indexing/definition.py
+index 65bbe5b1..7fa2ac23 100644
+--- a/src/akas/ops/indexing/definition.py
++++ b/src/akas/ops/indexing/definition.py
+@@ -123,3 +123,30 @@ IMPLEMENTATIONS += (
+         factory="zeros",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/linear/README.md b/src/akas/ops/linear/README.md
+index 250432a1..c53a2bb1 100644
+--- a/src/akas/ops/linear/README.md
++++ b/src/akas/ops/linear/README.md
+@@ -20,7 +20,7 @@ variants have additional explicit results or effects.
+   helper is shared between consumers but still contains CUDA-oriented FP8/external
+   operations; its name does not prove cross-backend portability.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -35,6 +35,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ Portable projections and epilogue/ABI helpers are in `kernel.py`. CUDA GEMV/GEMM, shared dense/expert FP8 MMA, split/merge and Hopper variants are in `cuda.py`. WebGPU subgroup/integer implementations are in `webgpu.py`. `definition.py` contains projection composition, scheduling, rewrites and split policy.
+diff --git a/src/akas/ops/linear/definition.py b/src/akas/ops/linear/definition.py
+index c8273540..c43d8137 100644
+--- a/src/akas/ops/linear/definition.py
++++ b/src/akas/ops/linear/definition.py
+@@ -201,8 +201,8 @@ def lower(graph, commit, settings, *, provider, target):
+             raise ValueError("split FFN minimum rows must be an integer >= 2")
+         if type(settings.get("stage_weights", False)) is not bool:
+             raise ValueError("weight staging policy must be a boolean")
+-        if settings.get("stage_weights") and provider != "webgpu":
+-            raise ValueError("floating weight staging currently requires WebGPU")
++        if settings.get("stage_weights") and provider not in ("webgpu", "hip"):
++            raise ValueError("floating weight staging currently requires WebGPU or HIP")
+         if type(settings.get("stage_inputs", False)) is not bool:
+             raise ValueError("input staging policy must be a boolean")
+         if settings.get("split_ffn"):
+@@ -2346,3 +2346,30 @@ IMPLEMENTATIONS += (
+         ),
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/mamba/README.md b/src/akas/ops/mamba/README.md
+index 48cc19f9..097e5471 100644
+--- a/src/akas/ops/mamba/README.md
++++ b/src/akas/ops/mamba/README.md
+@@ -16,3 +16,6 @@ the shared convolution family with the same sequence geometry.
+ CUDA has no registered implementation yet. NumPy validation runs the complete
+ frame recurrence independently and checks final outputs, not a simplified
+ linear-time invariant.
++
++HIP reuses the portable WebGPU scan and exposes it through `hip.py`; it remains
++subject to HIP-specific numerical and performance qualification.
+diff --git a/src/akas/ops/mamba/definition.py b/src/akas/ops/mamba/definition.py
+index 8ad4333b..277e5a02 100644
+--- a/src/akas/ops/mamba/definition.py
++++ b/src/akas/ops/mamba/definition.py
+@@ -30,3 +30,30 @@ IMPLEMENTATIONS = tuple(
+         ("mamba_join", "bidirectional_join", ()),
+     )
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/moe/README.md b/src/akas/ops/moe/README.md
+index 6af2e0e5..a6a9645f 100644
+--- a/src/akas/ops/moe/README.md
++++ b/src/akas/ops/moe/README.md
+@@ -26,7 +26,7 @@ accelerated expert-projection specializations.**
+   different intermediate layouts and resource requirements. Keep those optimized choices
+   behind the same routed-projection feature instead of duplicating the entire MoE block.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -41,6 +41,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ `cuda.py` contains the current router, route grouping, expert algorithms, merges, combination and Hopper variant. Shared portable counterparts still need qualification/implementation; the common `kernel.py` is their designated home. `definition.lower` contains routed execution policies.
+diff --git a/src/akas/ops/moe/definition.py b/src/akas/ops/moe/definition.py
+index f4c9f4de..5e88c94e 100644
+--- a/src/akas/ops/moe/definition.py
++++ b/src/akas/ops/moe/definition.py
+@@ -2659,3 +2659,30 @@ IMPLEMENTATIONS += (
+         space=(("threads", (128, 64, 256)),),
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/mtp/README.md b/src/akas/ops/mtp/README.md
+index eb46d7ca..10f753ac 100644
+--- a/src/akas/ops/mtp/README.md
++++ b/src/akas/ops/mtp/README.md
+@@ -18,7 +18,7 @@ outside generic operation infrastructure.**
+   cast or normalization. Specialize a reduction or schedule only if target qualification
+   or measurements justify it.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -33,6 +33,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ `kernel.py` contains `mtp_cast` and `mtp_join`; both backend files expose the same shared helpers. Existing BF16/block-FP8 registrations remain CUDA-only. The model-specific definition stays in [Qwen MTP](../../models/qwen35/mtp.py).
+diff --git a/src/akas/ops/mtp/definition.py b/src/akas/ops/mtp/definition.py
+index 0e55fa11..c3ee96eb 100644
+--- a/src/akas/ops/mtp/definition.py
++++ b/src/akas/ops/mtp/definition.py
+@@ -62,3 +62,30 @@ IMPLEMENTATIONS += (
+         factory="mtp_cast",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/normalization/README.md b/src/akas/ops/normalization/README.md
+index 76d7c1ec..1c8c09fa 100644
+--- a/src/akas/ops/normalization/README.md
++++ b/src/akas/ops/normalization/README.md
+@@ -25,7 +25,7 @@ primitive/schedule.**
+   Keep those differences local, and preserve the existing precision contract instead of
+   assuming every RMS variant is interchangeable.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -40,6 +40,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ Fragment, parallel-tree and serial-tree algorithms remain in `kernel.py`; target subgroup helpers live in [kernel infrastructure](../../kernels/README.md). Fused graph rewrites are in `definition.py`.
+diff --git a/src/akas/ops/normalization/definition.py b/src/akas/ops/normalization/definition.py
+index ce22f6c2..05742b7c 100644
+--- a/src/akas/ops/normalization/definition.py
++++ b/src/akas/ops/normalization/definition.py
+@@ -564,3 +564,30 @@ IMPLEMENTATIONS += (
+         factory="projected_head_norm",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/qwen4/README.md b/src/akas/ops/qwen4/README.md
+index b41fb76f..c975a9e6 100644
+--- a/src/akas/ops/qwen4/README.md
++++ b/src/akas/ops/qwen4/README.md
+@@ -23,6 +23,7 @@ validated there.
+ | `kernel.py` | Shared TileLang computations for hyper mixing, PLE and QSA. |
+ | `cuda.py` | Hyper-connection projection and residual fusions, CTA-parallel PLE gating, warp-resident GDN scan, and parallel QSA scoring, selection, and split attention. |
+ | `webgpu.py` | Empty WebGPU inventory until support is qualified. |
++| `hip.py` | Empty HIP inventory until support is qualified. |
+ | `validation.py` | Independent host references for every operation. |
+ 
+ ## Validation
+diff --git a/src/akas/ops/qwen4/definition.py b/src/akas/ops/qwen4/definition.py
+index 49adac04..c4aa1cf1 100644
+--- a/src/akas/ops/qwen4/definition.py
++++ b/src/akas/ops/qwen4/definition.py
+@@ -287,3 +287,30 @@ IMPLEMENTATIONS += (
+         name="qwen4.qwen4_gdn_scan:warp-int8",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/residual/README.md b/src/akas/ops/residual/README.md
+index fbf4281f..87c58fca 100644
+--- a/src/akas/ops/residual/README.md
++++ b/src/akas/ops/residual/README.md
+@@ -15,7 +15,7 @@ Add two float32 buffers with `r * c` elements. Conceptually: `add(x, y) -> out`.
+   different dtype, alias contract or useful fusion must be declared explicitly; a
+   filename change is not an optimization.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -30,6 +30,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ `kernel.add` is one shared float32 addition body. Both backend files bind it directly.
+diff --git a/src/akas/ops/residual/definition.py b/src/akas/ops/residual/definition.py
+index b7b72a7e..58cb7f1a 100644
+--- a/src/akas/ops/residual/definition.py
++++ b/src/akas/ops/residual/definition.py
+@@ -239,3 +239,30 @@ def search_policies(graph, commit, *, provider, target):
+     if len(mixed.calls) < len(graph.calls):
+         policies.append({"fused_mix_rms": True})
+     return policies
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/sequence/README.md b/src/akas/ops/sequence/README.md
+index ade68acf..bf4287db 100644
+--- a/src/akas/ops/sequence/README.md
++++ b/src/akas/ops/sequence/README.md
+@@ -21,7 +21,7 @@ next-token input and position, and masks a lane when it encounters a stop ID.
+   position-update rules are contracts, not backend identities; reconcile those before
+   sharing superficially similar bodies.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -36,6 +36,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ Row movement, positions, control masks, native/flat ABI variants and both flat-tail schedules are now together in `kernel.py`. Backend files expose shared bindings; `definition.py` shows which cases are approved for each provider.
+diff --git a/src/akas/ops/sequence/definition.py b/src/akas/ops/sequence/definition.py
+index 896ac646..fd8acca9 100644
+--- a/src/akas/ops/sequence/definition.py
++++ b/src/akas/ops/sequence/definition.py
+@@ -380,3 +380,30 @@ IMPLEMENTATIONS += tuple(
+     )
+     for provider in ("cuda", "webgpu")
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/spectral/README.md b/src/akas/ops/spectral/README.md
+index b58dfd63..00d128e0 100644
+--- a/src/akas/ops/spectral/README.md
++++ b/src/akas/ops/spectral/README.md
+@@ -17,3 +17,5 @@ clip never receives fictitious future audio from an eight-second zero pad.
+ CUDA has no registered implementation yet. Host validation uses NumPy FFT and
+ independent tensor formulas; it does not invoke a Torch model or a device
+ kernel as its reference.
++
++HIP reuses the portable scalar WebGPU kernels through `hip.py`.
+diff --git a/src/akas/ops/spectral/definition.py b/src/akas/ops/spectral/definition.py
+index b62bc6e3..76dc596b 100644
+--- a/src/akas/ops/spectral/definition.py
++++ b/src/akas/ops/spectral/definition.py
+@@ -47,3 +47,30 @@ IMPLEMENTATIONS = tuple(
+         name="spectral.cuda.elementwise_binary",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/vision/README.md b/src/akas/ops/vision/README.md
+index 11e5878b..2d0d28f6 100644
+--- a/src/akas/ops/vision/README.md
++++ b/src/akas/ops/vision/README.md
+@@ -3,7 +3,7 @@
+ These fixed-shape operations cover static layout changes, spatial interpolation,
+ depthwise filtering, coordinate transformations, selection and deformable attention.
+ They use the same portable functional kernels on CUDA and WebGPU, with explicit
+-FP32 arithmetic. The model uses the existing tiled projection/attention operations
++FP32 arithmetic. HIP reuses the portable WebGPU bindings through `hip.py`. The model uses the existing tiled projection/attention operations
+ for dense work, rather than a separate compiler or host-side neural-network path.
+ Sampling uses zero padding and half-pixel coordinates; resize uses border clamping.
+ Box-referenced attention with non-nominal point scales takes the actual stored
+diff --git a/src/akas/ops/vision/definition.py b/src/akas/ops/vision/definition.py
+index be66d2cd..9020a3ee 100644
+--- a/src/akas/ops/vision/definition.py
++++ b/src/akas/ops/vision/definition.py
+@@ -191,3 +191,30 @@ IMPLEMENTATIONS += (
+         name="vision.block_fp8.bias_add",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/ops/vocabulary/README.md b/src/akas/ops/vocabulary/README.md
+index b22098a1..d696b151 100644
+--- a/src/akas/ops/vocabulary/README.md
++++ b/src/akas/ops/vocabulary/README.md
+@@ -21,7 +21,7 @@ retain accelerated fused-head specializations.**
+   matching semantics is required before sharing. Byte versus word-packed storage belongs
+   to quantization, not embedding's mathematical definition.
+ 
+-The six-file structure is implemented. Consolidation preserves the existing
++The seven-file structure is implemented. Consolidation preserves the existing
+ registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
+ guide](../../../../docs/operations.md)
+ for the fixed file roles and the distinction between construction,
+@@ -36,6 +36,7 @@ compilation, execution and performance.
+ | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
+ | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent host expectations for qualification. |
+ 
+ `kernel.py` contains shared/reference, native-masked and packed-word lookup/argmax variants. Packed lookup now consumes a [quantization-owned weight reader](../../quantization/weights/__init__.py). `cuda.py` contains the optimized head projection/reduction stages; the corresponding WebGPU head remains a feature gap.
+diff --git a/src/akas/ops/vocabulary/definition.py b/src/akas/ops/vocabulary/definition.py
+index 1946b46b..66700bd0 100644
+--- a/src/akas/ops/vocabulary/definition.py
++++ b/src/akas/ops/vocabulary/definition.py
+@@ -437,3 +437,30 @@ IMPLEMENTATIONS += tuple(
+         "codebook_sample",
+     )
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/optimization/cli.py b/src/akas/optimization/cli.py
+index 705d9e22..a32ed267 100644
+--- a/src/akas/optimization/cli.py
++++ b/src/akas/optimization/cli.py
+@@ -23,7 +23,7 @@ def arguments(parser):
+         required=True,
+         help="additional wall-clock allowance, e.g. 30m or 4h; includes compilation",
+     )
+-    parser.add_argument("--backend", choices=("auto", "cuda", "webgpu"), default="auto")
++    parser.add_argument("--backend", choices=("auto", "cuda", "webgpu", "hip"), default="auto")
+     parser.add_argument("--device", type=int, default=0)
+     parser.add_argument(
+         "--mode",
+diff --git a/src/akas/optimization/context.py b/src/akas/optimization/context.py
+index a1395ad5..a8fedde1 100644
+--- a/src/akas/optimization/context.py
++++ b/src/akas/optimization/context.py
+@@ -171,7 +171,7 @@ class Context:
+         elif self.workload.get("protocol") == VISION_PROTOCOL:
+             raise ValueError("image workload requires vision mode")
+         if (
+-            self.backend not in ("auto", "cuda", "webgpu")
++            self.backend not in ("auto", "cuda", "webgpu", "hip")
+             or type(self.device) is not int
+             or self.device < 0
+         ):
+diff --git a/src/akas/optimization/forward.py b/src/akas/optimization/forward.py
+index a92d2b3d..96019b49 100644
+--- a/src/akas/optimization/forward.py
++++ b/src/akas/optimization/forward.py
+@@ -26,8 +26,8 @@ def reference_sources(source):
+ def optimize_forward(context, out, *, budget, history, lock, execute):
+     if not math.isfinite(budget) or budget <= 0:
+         raise ValueError("optimization budget must be positive")
+-    if context.backend not in ("auto", "webgpu"):
+-        raise ValueError("this vision profile currently requires WebGPU")
++    if context.backend not in ("auto", "webgpu", "hip"):
++        raise ValueError("this vision profile currently requires WebGPU or HIP")
+     out = Path(out).resolve()
+     out.mkdir(parents=True, exist_ok=True)
+     frozen = dict(
+@@ -159,10 +159,13 @@ def forward_candidate(job, output):
+     from akas.compilation import compile_checkpoint
+     from akas.compilation.cache import seed
+     from akas.compilation.tuning import SearchSettings
+-    from akas.tensor.device import vulkan_device
++    from akas.tensor.device import provider_device
+ 
+     root = Path(output).parent
+     context = job["context"]
++    provider = (
++        "webgpu" if context.get("backend", "webgpu") == "auto" else context["backend"]
++    )
+     checkpoint = context["checkpoint"]
+     workload = vision.validate(context["workload"])
+     definition = symbol(context["definition"])
+@@ -181,7 +184,7 @@ def forward_candidate(job, output):
+         protocol=workload["protocol"],
+         vision_workload=dict(id=workload["id"], definition=workload),
+         runtime="akas",
+-        provider="webgpu",
++        provider=provider,
+         mode="vision",
+         model=model.config.model_id,
+         purpose="forward-optimization",
+@@ -217,7 +220,7 @@ def forward_candidate(job, output):
+         )
+         print("Compiling and qualifying exact model geometry", flush=True)
+         write(root / "progress.json", dict(phase="compile", updated_at=utc()))
+-        with vulkan_device(context["device"]) as device:
++        with provider_device(provider, context["device"]) as device:
+             meta["device"] = dict(device.info)
+             index_name = definition.forward_index[0]
+             index = program / index_name
+@@ -228,7 +231,7 @@ def forward_candidate(job, output):
+                     program,
+                     profile="vision",
+                     device=device,
+-                    provider="webgpu",
++                    provider=provider,
+                     search_settings=settings,
+                     **context.get("forward_options", {}),
+                 )
+diff --git a/src/akas/quantization/README.md b/src/akas/quantization/README.md
+index 16d6f045..7619bcc3 100644
+--- a/src/akas/quantization/README.md
++++ b/src/akas/quantization/README.md
+@@ -4,7 +4,7 @@ A format owns its encoded representation and how to access it. An operation owns
+ its computation, tiling and scheduling. CUDA and WebGPU use the same codec
+ interface even when their physical buffers or hardware instructions differ.
+ 
+-## The same six files as operations
++## The same seven files as operations
+ 
+ ```text
+ <activations|weights|kv>/<format>/
+@@ -13,6 +13,7 @@ interface even when their physical buffers or hardware instructions differ.
+     kernel.py         shared callable computations and inline access
+     cuda.py           CUDA factories, bind, CAPABILITIES and IMPLEMENTATIONS
+     webgpu.py         WebGPU factories, bind, CAPABILITIES and IMPLEMENTATIONS
++    hip.py            HIP registrations reusing WebGPU implementations and layouts
+     validation.py     independent numerical expectations
+     README.md         numerical rules and actual backend capabilities
+ ```
+@@ -22,15 +23,15 @@ small arithmetic/access helpers in [_shared](_shared); this is infrastructure,
+ not another format or backend hierarchy. Shared integer activation arithmetic
+ lives in [activations/_shared](activations/_shared).
+ 
+-| Format | CUDA | WebGPU |
+-| --- | --- | --- |
+-| [Activation FP8](activations/fp8/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; packed words and software conversion |
+-| [Activation Q8](activations/q8/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; existing packed integer consumer retained |
+-| [Activation Q16](activations/q16/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; existing packed integer consumer retained |
+-| [Weight FP8](weights/fp8/README.md) | Dequantize, fused scalar/tile reads; specialized operand widening | Dequantize, fused scalar/tile reads |
+-| [Weight GGML](weights/ggml/README.md) | Dequantize, fused scalar/tile reads; qualified pair/dot specializations | Dequantize, fused scalar/tile reads; retained packed GEMV/integer helpers |
+-| [KV FP8](kv/fp8/README.md) | Pair conversions, inline reads/writes and tile reads; qualified native pair/packed access | Pair conversions, inline reads/writes and tile reads |
+-| [KV SealKV K4V4](kv/sealkv/README.md) | RHT, INT4 block means, CPTC-4 sealing and fused attention reads | Not supported |
++| Format | CUDA | WebGPU | HIP |
++| --- | --- | --- | --- |
++| [Activation FP8](activations/fp8/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; packed words and software conversion | Mirrors WebGPU |
++| [Activation Q8](activations/q8/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; existing packed integer consumer retained | Mirrors WebGPU |
++| [Activation Q16](activations/q16/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; existing packed integer consumer retained | Mirrors WebGPU |
++| [Weight FP8](weights/fp8/README.md) | Dequantize, fused scalar/tile reads; specialized operand widening | Dequantize, fused scalar/tile reads | Mirrors WebGPU |
++| [Weight GGML](weights/ggml/README.md) | Dequantize, fused scalar/tile reads; qualified pair/dot specializations | Dequantize, fused scalar/tile reads; retained packed GEMV/integer helpers | Mirrors WebGPU |
++| [KV FP8](kv/fp8/README.md) | Pair conversions, inline reads/writes and tile reads; qualified native pair/packed access | Pair conversions, inline reads/writes and tile reads | Mirrors WebGPU |
++| [KV SealKV K4V4](kv/sealkv/README.md) | RHT, INT4 block means, CPTC-4 sealing and fused attention reads | Not supported | Not supported |
+ 
+ These are codec capabilities. Model support, attention geometry, native FP8 matrix
+ instructions, and a faster implementation for every shape are separate matters.
+@@ -163,7 +164,7 @@ formats with separate scale buffers use the explicit `quantized_linear` ABI.
+ 
+ ## Adding a format
+ 
+-1. Copy the six-file roles from a format in the same scope. Export only `FORMAT`
++1. Copy the seven-file roles from a format in the same scope. Export only `FORMAT`
+    from `__init__.py`; discovery reads `definition.py` without a compiler.
+ 2. Define exact block sizes, geometry, payload packing, named metadata, rounding,
+    scales and provider layouts. Reject invalid rows rather than truncating blocks.
+diff --git a/src/akas/quantization/activations/fp8/README.md b/src/akas/quantization/activations/fp8/README.md
+index c8b2b2d7..32d5994d 100644
+--- a/src/akas/quantization/activations/fp8/README.md
++++ b/src/akas/quantization/activations/fp8/README.md
+@@ -30,6 +30,7 @@ This representation differs from weight FP8's 128×128 scaling and metadata type
+ | [kernel.py](kernel.py) | Shared callable computation and inline access. |
+ | [cuda.py](cuda.py) | CUDA factories, binding and capability inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU factories, binding and capability inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent numerical expectations. |
+ 
+ ## Extending and validating
+diff --git a/src/akas/quantization/activations/fp8/definition.py b/src/akas/quantization/activations/fp8/definition.py
+index ee553da4..bfde6393 100644
+--- a/src/akas/quantization/activations/fp8/definition.py
++++ b/src/akas/quantization/activations/fp8/definition.py
+@@ -35,8 +35,9 @@ FORMAT = Format(
+     (
+         ("cuda", "akas.quantization.activations.fp8.cuda"),
+         ("webgpu", "akas.quantization.activations.fp8.webgpu"),
++        ("hip", "akas.quantization.activations.fp8.hip"),
+     ),
+-    layouts=(("webgpu", webgpu_layout),),
++    layouts=(("webgpu", webgpu_layout), ("hip", webgpu_layout)),
+ )
+ 
+ 
+@@ -101,3 +102,30 @@ IMPLEMENTATIONS += (
+         space=(("groups_per_block", (2, 4, 8)),),
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/activations/q16/README.md b/src/akas/quantization/activations/q16/README.md
+index 545311ec..a940e86e 100644
+--- a/src/akas/quantization/activations/q16/README.md
++++ b/src/akas/quantization/activations/q16/README.md
+@@ -31,6 +31,7 @@ a CUDA integer-dot specialization can be added behind the same capability model.
+ | [kernel.py](kernel.py) | Shared callable computation and inline access. |
+ | [cuda.py](cuda.py) | CUDA factories, binding and capability inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU factories, binding and capability inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent numerical expectations. |
+ 
+ ## Extending and validating
+diff --git a/src/akas/quantization/activations/q16/definition.py b/src/akas/quantization/activations/q16/definition.py
+index 46258d28..5e6d4237 100644
+--- a/src/akas/quantization/activations/q16/definition.py
++++ b/src/akas/quantization/activations/q16/definition.py
+@@ -29,6 +29,7 @@ FORMAT = Format(
+     (
+         ("cuda", "akas.quantization.activations.q16.cuda"),
+         ("webgpu", "akas.quantization.activations.q16.webgpu"),
++        ("hip", "akas.quantization.activations.q16.hip"),
+     ),
+ )
+ 
+@@ -87,3 +88,30 @@ IMPLEMENTATIONS = (
+         for provider in ("cuda", "webgpu")
+     )
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/activations/q8/README.md b/src/akas/quantization/activations/q8/README.md
+index d4fb1569..2b60dad7 100644
+--- a/src/akas/quantization/activations/q8/README.md
++++ b/src/akas/quantization/activations/q8/README.md
+@@ -33,6 +33,7 @@ This is activation Q8, not GGML Q8_0 checkpoint weights.
+ | [kernel.py](kernel.py) | Shared callable computation and inline access. |
+ | [cuda.py](cuda.py) | CUDA factories, binding and capability inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU factories, binding and capability inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent numerical expectations. |
+ 
+ ## Extending and validating
+diff --git a/src/akas/quantization/activations/q8/definition.py b/src/akas/quantization/activations/q8/definition.py
+index 1adc01d4..eeed98f2 100644
+--- a/src/akas/quantization/activations/q8/definition.py
++++ b/src/akas/quantization/activations/q8/definition.py
+@@ -29,6 +29,7 @@ FORMAT = Format(
+     (
+         ("cuda", "akas.quantization.activations.q8.cuda"),
+         ("webgpu", "akas.quantization.activations.q8.webgpu"),
++        ("hip", "akas.quantization.activations.q8.hip"),
+     ),
+ )
+ 
+@@ -83,3 +84,30 @@ IMPLEMENTATIONS = (
+         for provider in ("cuda", "webgpu")
+     )
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/kv/README.md b/src/akas/quantization/kv/README.md
+index 102d9fad..343d4209 100644
+--- a/src/akas/quantization/kv/README.md
++++ b/src/akas/quantization/kv/README.md
+@@ -1,6 +1,6 @@
+ # KV quantization
+ 
+-Each cache format follows the same six-file pattern as operations:
++Each cache format follows the same seven-file pattern as operations:
+ 
+ ```text
+ fp8/
+@@ -9,6 +9,7 @@ fp8/
+     kernel.py
+     cuda.py
+     webgpu.py
++    hip.py
+     validation.py
+     README.md
+ ```
+diff --git a/src/akas/quantization/kv/fp8/README.md b/src/akas/quantization/kv/fp8/README.md
+index 392b75d4..c4fd99d8 100644
+--- a/src/akas/quantization/kv/fp8/README.md
++++ b/src/akas/quantization/kv/fp8/README.md
+@@ -48,6 +48,7 @@ Codec support alone does not make every attention geometry/model portable.
+ | [kernel.py](kernel.py) | Shared callable computation and inline access. |
+ | [cuda.py](cuda.py) | CUDA factories, binding and capability inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU factories, binding and capability inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent numerical expectations. |
+ 
+ ## Extending and validating
+diff --git a/src/akas/quantization/kv/fp8/definition.py b/src/akas/quantization/kv/fp8/definition.py
+index 77c17798..596561d5 100644
+--- a/src/akas/quantization/kv/fp8/definition.py
++++ b/src/akas/quantization/kv/fp8/definition.py
+@@ -33,8 +33,9 @@ FORMAT = Format(
+     (
+         ("cuda", "akas.quantization.kv.fp8.cuda"),
+         ("webgpu", "akas.quantization.kv.fp8.webgpu"),
++        ("hip", "akas.quantization.kv.fp8.hip"),
+     ),
+-    layouts=(("webgpu", webgpu_layout),),
++    layouts=(("webgpu", webgpu_layout), ("hip", webgpu_layout)),
+ )
+ 
+ 
+@@ -85,3 +86,30 @@ IMPLEMENTATIONS += tuple(
+     )
+     for provider in ("cuda", "webgpu")
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/kv/nvfp4/README.md b/src/akas/quantization/kv/nvfp4/README.md
+index 3e175a9c..3a948f6a 100644
+--- a/src/akas/quantization/kv/nvfp4/README.md
++++ b/src/akas/quantization/kv/nvfp4/README.md
+@@ -17,4 +17,5 @@ WebGPU has no NVFP4 KV provider.
+ | [kernel.py](kernel.py) | Portable E2M1/E4M3 codec and standalone pair conversion. |
+ | [cuda.py](cuda.py) | CUDA binding and pair encode/decode factories. |
+ | [webgpu.py](webgpu.py) | Explicit unsupported backend declaration. |
++| [hip.py](hip.py) | Explicit unsupported backend declaration. |
+ | [validation.py](validation.py) | Independent host encode/decode references. |
+diff --git a/src/akas/quantization/kv/nvfp4/definition.py b/src/akas/quantization/kv/nvfp4/definition.py
+index bb2232ea..9486f486 100644
+--- a/src/akas/quantization/kv/nvfp4/definition.py
++++ b/src/akas/quantization/kv/nvfp4/definition.py
+@@ -55,3 +55,30 @@ IMPLEMENTATIONS = (
+         name="akas.quantization.kv.nvfp4",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/kv/sealkv/README.md b/src/akas/quantization/kv/sealkv/README.md
+index a4a382a5..7d659357 100644
+--- a/src/akas/quantization/kv/sealkv/README.md
++++ b/src/akas/quantization/kv/sealkv/README.md
+@@ -77,6 +77,7 @@ weights do not need to be rewritten.
+ | [kernel.py](kernel.py) | RHT, Viterbi encoder, block sealer, cache reads and attention. |
+ | [cuda.py](cuda.py) | CUDA binding and capability inventory. |
+ | [webgpu.py](webgpu.py) | Explicit unsupported backend declaration. |
++| [hip.py](hip.py) | Explicit unsupported backend declaration. |
+ | [validation.py](validation.py) | Independent host codec, encoder and attention references. |
+ 
+ ## Validation
+diff --git a/src/akas/quantization/kv/sealkv/definition.py b/src/akas/quantization/kv/sealkv/definition.py
+index 1de0341f..78db333c 100644
+--- a/src/akas/quantization/kv/sealkv/definition.py
++++ b/src/akas/quantization/kv/sealkv/definition.py
+@@ -290,3 +290,30 @@ IMPLEMENTATIONS = (
+ )
+ 
+ OUTPUT_ARGUMENTS = {"*": {"rht": OutputABI((-1,), ("out",))}}
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/weights/fp8/README.md b/src/akas/quantization/weights/fp8/README.md
+index 93faac17..a68f70e0 100644
+--- a/src/akas/quantization/weights/fp8/README.md
++++ b/src/akas/quantization/weights/fp8/README.md
+@@ -38,6 +38,7 @@ declared storage dtype. No GPU weight quantizer is advertised.
+ | [kernel.py](kernel.py) | Shared callable computation and inline access. |
+ | [cuda.py](cuda.py) | CUDA factories, binding and capability inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU factories, binding and capability inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent numerical expectations. |
+ 
+ ## Extending and validating
+diff --git a/src/akas/quantization/weights/fp8/definition.py b/src/akas/quantization/weights/fp8/definition.py
+index d79d2fac..5ad51858 100644
+--- a/src/akas/quantization/weights/fp8/definition.py
++++ b/src/akas/quantization/weights/fp8/definition.py
+@@ -42,8 +42,9 @@ FORMAT = Format(
+     (
+         ("cuda", "akas.quantization.weights.fp8.cuda"),
+         ("webgpu", "akas.quantization.weights.fp8.webgpu"),
++        ("hip", "akas.quantization.weights.fp8.hip"),
+     ),
+-    layouts=(("webgpu", webgpu_layout),),
++    layouts=(("webgpu", webgpu_layout), ("hip", webgpu_layout)),
+ )
+ 
+ 
+@@ -72,3 +73,30 @@ IMPLEMENTATIONS = (
+     )
+     for provider in ("cuda", "webgpu")
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/weights/ggml/README.md b/src/akas/quantization/weights/ggml/README.md
+index 85ec530f..33a7b732 100644
+--- a/src/akas/quantization/weights/ggml/README.md
++++ b/src/akas/quantization/weights/ggml/README.md
+@@ -109,6 +109,7 @@ optimization choice.
+ | [kernel.py](kernel.py) | Shared callable computation and inline access. |
+ | [cuda.py](cuda.py) | CUDA factories, binding and capability inventory. |
+ | [webgpu.py](webgpu.py) | WebGPU factories, binding and capability inventory. |
++| [hip.py](hip.py) | HIP registrations reusing portable WebGPU computations and packed layouts. |
+ | [validation.py](validation.py) | Independent numerical expectations. |
+ 
+ ## Extending and validating
+diff --git a/src/akas/quantization/weights/ggml/definition.py b/src/akas/quantization/weights/ggml/definition.py
+index f4d482fc..4c7b456c 100644
+--- a/src/akas/quantization/weights/ggml/definition.py
++++ b/src/akas/quantization/weights/ggml/definition.py
+@@ -64,8 +64,9 @@ FORMAT = Format(
+     (
+         ("cuda", "akas.quantization.weights.ggml.cuda"),
+         ("webgpu", "akas.quantization.weights.ggml.webgpu"),
++        ("hip", "akas.quantization.weights.ggml.hip"),
+     ),
+-    layouts=(("webgpu", webgpu_layout),),
++    layouts=(("webgpu", webgpu_layout), ("hip", webgpu_layout)),
+ )
+ 
+ 
+@@ -101,3 +102,30 @@ def validate_layout(shape, *, encoding, layout="raw"):
+         or (encoding == 8 and shape[-1] % 32 == 0)
+     ):
+         raise ValueError("planar storage requires aligned Q4_0 or Q8_0 rows")
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/weights/majorana/README.md b/src/akas/quantization/weights/majorana/README.md
+index 496f3889..669ddc14 100644
+--- a/src/akas/quantization/weights/majorana/README.md
++++ b/src/akas/quantization/weights/majorana/README.md
+@@ -10,7 +10,8 @@ codec-owned storage consists of:
+ 
+ WebGPU decoding is performed by `majorana_decode_experts` in `ops/moe`, which
+ uses `kernel.decode`. It reconstructs the native radix-12 Hadamard transform
+-into scratch and then uses the common quantized-expert product. Native weights
++into scratch and then uses the common quantized-expert product. HIP exposes the
++same provider surface through `hip.py` when the format is registered for HIP. Native weights
+ deliberately have no scalar `read` binding: a single weight depends on a whole
+ transformed tile, so random-access reads would be both incorrect and
+ prohibitively expensive.
+diff --git a/src/akas/quantization/weights/majorana/definition.py b/src/akas/quantization/weights/majorana/definition.py
+index 6c2fefae..bbd96cf9 100644
+--- a/src/akas/quantization/weights/majorana/definition.py
++++ b/src/akas/quantization/weights/majorana/definition.py
+@@ -40,8 +40,38 @@ def layout(
+ FORMAT = Format(
+     "majorana",
+     layout,
+-    (("webgpu", "akas.quantization.weights.majorana.webgpu"),),
++    (
++        ("webgpu", "akas.quantization.weights.majorana.webgpu"),
++        ("hip", "akas.quantization.weights.majorana.hip"),
++    ),
+ )
+ OUTPUT_ARGUMENTS = {"*": {}}
+ VALIDATIONS = {}
+ IMPLEMENTATIONS = ()
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/weights/mxfp8/README.md b/src/akas/quantization/weights/mxfp8/README.md
+index f86a604c..71479da1 100644
+--- a/src/akas/quantization/weights/mxfp8/README.md
++++ b/src/akas/quantization/weights/mxfp8/README.md
+@@ -12,3 +12,6 @@ accumulating their products in FP32.
+ The lane MMA candidate converts two E4M3 values at a time using Ada's packed
+ conversion instruction. It applies the block scale and rounds both values
+ into the BF16 pair consumed by the MMA instruction.
++
++HIP has no registered MXFP8 implementation yet; `hip.py` keeps the provider
++inventory explicitly empty.
+diff --git a/src/akas/quantization/weights/mxfp8/definition.py b/src/akas/quantization/weights/mxfp8/definition.py
+index 65cf7f60..d0a0cedf 100644
+--- a/src/akas/quantization/weights/mxfp8/definition.py
++++ b/src/akas/quantization/weights/mxfp8/definition.py
+@@ -28,3 +28,30 @@ IMPLEMENTATIONS = (
+         factory="dequantize",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/weights/nf12/README.md b/src/akas/quantization/weights/nf12/README.md
+index d4f16285..4f6107dd 100644
+--- a/src/akas/quantization/weights/nf12/README.md
++++ b/src/akas/quantization/weights/nf12/README.md
+@@ -11,4 +11,5 @@ and an escape table for groups outside the 16-exponent window.
+ | [kernel.py](kernel.py) | TileLang scalar and tile readers. |
+ | [cuda.py](cuda.py) | CUDA binding and dequantization factory. |
+ | [webgpu.py](webgpu.py) | Explicit unsupported backend declaration. |
++| [hip.py](hip.py) | Explicit unsupported backend declaration. |
+ | [validation.py](validation.py) | Independent NumPy encoder/decoder and tests. |
+diff --git a/src/akas/quantization/weights/nf12/definition.py b/src/akas/quantization/weights/nf12/definition.py
+index 3f384978..f7c65434 100644
+--- a/src/akas/quantization/weights/nf12/definition.py
++++ b/src/akas/quantization/weights/nf12/definition.py
+@@ -36,3 +36,30 @@ IMPLEMENTATIONS = (
+         name="akas.quantization.weights.nf12",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/quantization/weights/nvfp4/README.md b/src/akas/quantization/weights/nvfp4/README.md
+index 5d3a5dd9..10e3bb9e 100644
+--- a/src/akas/quantization/weights/nvfp4/README.md
++++ b/src/akas/quantization/weights/nvfp4/README.md
+@@ -16,3 +16,6 @@ The lane MMA candidate builds a 2 KiB table for one expert in shared memory.
+ It tabulates the eight rounded magnitudes for each absolute E4M3 scale. Each
+ lane loads two entries, restores the signed nibbles and scale sign, and packs
+ its BF16 operand register. Both scales are applied before BF16 rounding.
++
++HIP has no registered NVFP4 implementation yet; `hip.py` keeps the provider
++inventory explicitly empty.
+diff --git a/src/akas/quantization/weights/nvfp4/definition.py b/src/akas/quantization/weights/nvfp4/definition.py
+index 29003aaf..499b1271 100644
+--- a/src/akas/quantization/weights/nvfp4/definition.py
++++ b/src/akas/quantization/weights/nvfp4/definition.py
+@@ -35,3 +35,30 @@ IMPLEMENTATIONS = (
+         factory="dequantize",
+     ),
+ )
++
++
++# HIP reuses the portable WebGPU implementation contracts. Registration keeps
++# provider-specific routing and schedule identities while Tensor's shared SIMT
++# lowering owns code generation.
++def _hip_implementations():
++    from dataclasses import replace
++
++    family = __name__.rsplit(".", 1)[0]
++    result = []
++    for item in IMPLEMENTATIONS:
++        if item.provider != "webgpu":
++            continue
++        source = item.module_name.rsplit(".", 1)[-1]
++        result.append(
++            replace(
++                item,
++                module=f"{family}.hip",
++                factory=f"_{source}_{item.factory}",
++                provider="hip",
++                name=item.identifier,
++            )
++        )
++    return tuple(result)
++
++
++IMPLEMENTATIONS += _hip_implementations()
+diff --git a/src/akas/tensor/device.py b/src/akas/tensor/device.py
+index f668ae25..b1b01166 100644
+--- a/src/akas/tensor/device.py
++++ b/src/akas/tensor/device.py
+@@ -18,3 +18,29 @@ def vulkan_device(index=0):
+     with device:
+         device.info["adapter_storage_buffers_reported"] = limit
+         yield device
++
++
++@contextmanager
++def hip_device(index=0):
++    import tensor
++
++    with tensor.Device(index, provider="hip") as device:
++        yield device
++
++
++def provider_device(provider, index=0):
++    """Open the execution provider that produced a compiled bundle."""
++    if provider == "webgpu":
++        return vulkan_device(index)
++    if provider == "hip":
++        return hip_device(index)
++    if provider == "cuda":
++        import tensor
++
++        @contextmanager
++        def cuda_device():
++            with tensor.Device(index, provider="cuda") as device:
++                yield device
++
++        return cuda_device()
++    raise ValueError(f"unsupported provider {provider!r}")
+diff --git a/src/akas/tensor/executor.py b/src/akas/tensor/executor.py
+index 30372435..31d94a92 100644
+--- a/src/akas/tensor/executor.py
++++ b/src/akas/tensor/executor.py
+@@ -25,11 +25,43 @@ def submit(device, calls, *, before_launch=None, after_launch=None):
+             after_launch(entry)
+ 
+ 
++class DirectPlan:
++    """Prepared HIP/default-stream launch when graph capture is unavailable.
++
++    Calls are already ABI-bound by ExecutionPlan, so replay still avoids Python
++    argument resolution. The provider executes each launch on its default stream.
++    """
++
++    def __init__(self, device, calls, resources):
++        self.device = device
++        self.calls = tuple(calls)
++        self.resources = tuple(resources)
++
++    def launch(self, readback=None):
++        if self.calls is None:
++            raise RuntimeError("prepared plan is closed")
++        submit(self.device, self.calls)
++        if readback is None:
++            return None
++        if isinstance(readback, (tuple, list)):
++            return tuple(buffer.to_numpy() for buffer in readback)
++        return readback.to_numpy()
++
++    def close(self):
++        self.calls = None
++        self.resources = ()
++
++
+ def capture(device, calls, *, resources):
+     if any(getattr(entry[1], "capturable", True) is False for entry in calls):
+         raise ValueError("communication plan is not capturable")
+-    if device.info.get("provider", "cuda") == "webgpu":
++    provider = device.info.get("provider", "cuda")
++    if provider == "webgpu":
+         return device.prepare_plan([(entry[0], entry[1]) for entry in calls])
++    if provider == "hip":
++        from tensor.providers.hip.graph import HipGraph
++
++        return HipGraph(device, lambda: submit(device, calls), resources=resources)
+     from tensor.providers.cuda.graph import CudaGraph
+ 
+     return CudaGraph(device, lambda: submit(device, calls), resources=resources)
+diff --git a/tests/test_ops_structure.py b/tests/test_ops_structure.py
+index 0f5155c0..7e8716ed 100644
+--- a/tests/test_ops_structure.py
++++ b/tests/test_ops_structure.py
+@@ -15,6 +15,7 @@ FILES = {
+     "kernel.py",
+     "cuda.py",
+     "webgpu.py",
++    "hip.py",
+     "validation.py",
+ }
+ 
+@@ -45,7 +46,7 @@ def test_discovery_reads_only_family_definitions_and_keeps_backend_inventories()
+     assert choices
+     for name in definition_modules():
+         definition = import_module(name)
+-        for provider in ("cuda", "webgpu"):
++        for provider in ("cuda", "webgpu", "hip"):
+             backend = import_module(name.removesuffix(".definition") + "." + provider)
+             assert backend.IMPLEMENTATIONS == tuple(
+                 c for c in definition.IMPLEMENTATIONS if c.provider == provider
+@@ -55,10 +56,11 @@ def test_discovery_reads_only_family_definitions_and_keeps_backend_inventories()
+ 
+ 
+ def test_specialized_linear_factories_remain_distinct_from_the_shared_kernel():
+-    from akas.ops.linear import cuda, webgpu, kernel
++    from akas.ops.linear import cuda, webgpu, hip, kernel
+ 
+     assert cuda.linear is not kernel.linear
+     assert webgpu.linear is not kernel.linear
++    assert hip.linear is not kernel.linear
+ 
+ 
+ def test_no_duplicate_factories_or_checkpoint_imports_in_operations():
+diff --git a/tests/test_optimization.py b/tests/test_optimization.py
+index a397a964..7606948a 100644
+--- a/tests/test_optimization.py
++++ b/tests/test_optimization.py
+@@ -197,6 +197,33 @@ def test_workload_prefills_fit_every_short_prompt_without_a_large_padded_frame(w
+         assert (2, 512, "proposal") in result
+ 
+ 
++def test_tunable_axes_already_fixed_by_graph_parameters_are_not_searched():
++    variant = Implementation(
++        "add",
++        "baseline",
++        "packed",
++        space=(("threads", (64, 128)),),
++        factory="kernel",
++    )
++    options = dict(contract="packed", target="sm_89", catalog=[variant])
++    seen = []
++
++    def measure(item, parameters, workload):
++        seen.append(parameters["threads"])
++        return Measurement(1.0, True)
++
++    result = tune(
++        "add",
++        dict(c=256, threads=128),
++        [Workload("shape")],
++        measure,
++        budget=2,
++        **options,
++    )
++    assert seen == [128, 128]
++    assert result.schedule == {}
++
++
+ def test_partial_beam_progress_resumes_and_requalifies_winner(tmp_path):
+     variant = Implementation(
+         "add",
+diff --git a/tools/audit_ops_structure.py b/tools/audit_ops_structure.py
+index 3d115c2c..5429abcc 100644
+--- a/tools/audit_ops_structure.py
++++ b/tools/audit_ops_structure.py
+@@ -13,7 +13,7 @@ from pathlib import Path
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ SOURCE = ROOT / "src" / "akas"
+-PROVIDERS = ("cuda", "webgpu")
++PROVIDERS = ("cuda", "webgpu", "hip")
+ 
+ 
+ def python_files(directory):
+@@ -192,6 +192,8 @@ def audit():
+             both_kinds=sorted(kinds["cuda"] & kinds["webgpu"]),
+             cuda_only_kinds=sorted(kinds["cuda"] - kinds["webgpu"]),
+             webgpu_only_kinds=sorted(kinds["webgpu"] - kinds["cuda"]),
++            hip_kinds=sorted(kinds["hip"]),
++            hip_only_kinds=sorted(kinds["hip"] - kinds["cuda"] - kinds["webgpu"]),
+         ),
+         families=families,
+         formats=formats,
+@@ -210,11 +212,11 @@ def main():
+     result = audit()
+     args.output.parent.mkdir(parents=True, exist_ok=True)
+     args.output.write_text(json.dumps(result, indent=2) + "\n")
+-    print("family          files  kernels   CUDA  WebGPU registrations")
++    print("family          files  kernels   CUDA  WebGPU     HIP")
+     for family in result["families"]:
+         counts = family["registrations"]
+         print(
+-            f"{family['family']:16}{len(family['files']):5}{family['kernels']:9}{counts.get('cuda', 0):7}{counts.get('webgpu', 0):8}"
++            f"{family['family']:16}{len(family['files']):5}{family['kernels']:9}{counts.get('cuda', 0):7}{counts.get('webgpu', 0):8}{counts.get('hip', 0):7}"
+         )
+     print(f"Full inventory: {args.output}")
+ 
+diff --git a/tools/baselines/__main__.py b/tools/baselines/__main__.py
+index 56f78c01..20cab1d1 100644
+--- a/tools/baselines/__main__.py
++++ b/tools/baselines/__main__.py
+@@ -90,7 +90,7 @@ def _vulkan_device(binary):
+ 
+ def _device_memory(provider):
+     """Best-effort whole-device memory sample for the active provider."""
+-    if provider not in ("cuda", "vulkan", "webgpu"):
++    if provider not in ("cuda", "vulkan", "webgpu", "hip"):
+         return None
+     if provider == "cuda":
+         try:
+@@ -123,7 +123,7 @@ def _device_memory(provider):
+             return int(max(values)) if values else None
+         except (OSError, subprocess.SubprocessError, ValueError):
+             return None
+-    if provider in ("vulkan", "webgpu"):
++    if provider in ("vulkan", "webgpu", "hip"):
+         values = []
+         for path in Path("/sys/class/drm").glob("card*/device/mem_info_vram_used"):
+             try:
+@@ -165,7 +165,7 @@ def main():
+     parser.add_argument("--models", type=Path, default=Path("benchmarks/models"))
+     parser.add_argument("--mtp", action="store_true")
+     parser.add_argument(
+-        "--provider", choices=("cpu", "cuda", "vulkan", "webgpu"), default="cuda"
++        "--provider", choices=("cpu", "cuda", "vulkan", "webgpu", "hip"), default="cuda"
+     )
+     parser.add_argument(
+         "--format",
+@@ -184,7 +184,9 @@ def main():
+     parser.add_argument(
+         "--prefill-chunk", type=int, help="select a compiled AKAS text prefill chunk"
+     )
+-    parser.add_argument("--tensor-source", type=Path, help="snapshot the local Tensor source for AKAS")
++    parser.add_argument(
++        "--tensor-source", type=Path, help="snapshot the local Tensor source for AKAS"
++    )
+     parser.add_argument(
+         "--runtime-source",
+         type=Path,
+@@ -284,7 +286,10 @@ def main():
+             or (args.runtime == "inworld" and args.provider != "cpu")
+             or (
+                 args.runtime == "akas"
+-                and (args.provider != "vulkan" or args.bundle is None)
++                and (
++                    args.provider not in ("vulkan", "webgpu", "hip")
++                    or args.bundle is None
++                )
+             )
+         ):
+             parser.error("voice enhancement uses upstream CPU or AKAS Vulkan")
+@@ -305,11 +310,15 @@ def main():
+     speech = model.get("runtime_options", {}).get("llama", {}).get("speech")
+     if speech and args.runtime in ("llama", "akas"):
+         if args.mtp or args.optimized or args.streaming or args.provider == "cuda":
+-            parser.error("the speech probe supports CPU or Vulkan and its own workload")
++            parser.error(
++                "the speech probe supports CPU, Vulkan or HIP and its own workload"
++            )
+         if args.runtime == "akas" and (
+-            args.provider != "vulkan" or args.bundle is None or args.binary is not None
++            args.provider not in ("vulkan", "webgpu", "hip")
++            or args.bundle is None
++            or args.binary is not None
+         ):
+-            parser.error("AKAS speech requires Vulkan and --bundle")
++            parser.error("AKAS speech requires Vulkan, WebGPU or HIP and --bundle")
+         if args.runtime == "llama" and (args.bundle is not None or args.reference_run):
+             parser.error("--bundle and --reference-run apply to AKAS speech")
+         from tools.baselines.speech import run
+@@ -332,11 +341,11 @@ def main():
+         args.bundle is None
+         or not args.streaming
+         or not args.optimized
+-        or args.provider not in ("cuda", "webgpu")
++        or args.provider not in ("cuda", "webgpu", "hip")
+         or args.mtp
+     ):
+         parser.error(
+-            "AKAS text requires CUDA/WebGPU, --bundle, --optimized and --streaming"
++            "AKAS text requires CUDA, WebGPU or HIP, --bundle, --optimized and --streaming"
+         )
+     if (
+         args.provider == "cpu"
+@@ -381,15 +390,18 @@ def main():
+         "--out",
+         str(raw),
+     ]
+-    if args.provider == "webgpu":
++    if args.provider in ("webgpu", "hip"):
+         import tensor
+ 
+-        with tensor.Device(provider="webgpu", max_buffer_size=1024**3) as device:
++        with tensor.Device(
++            provider=args.provider,
++            **(dict(max_buffer_size=1024**3) if args.provider == "webgpu" else {}),
++        ) as device:
+             info = dict(device.info)
+         adapter = info.get("adapter", {})
+         gpu_name = info["name"]
+         capability = ""
+-        gpu_uuid = str(adapter.get("device", "webgpu"))
++        gpu_uuid = str(adapter.get("device", info.get("arch", args.provider)))
+         driver = str(adapter.get("description", ""))
+         memory_mib = int(info.get("memory_mib", 0))
+         target = info["arch"]
+@@ -483,7 +495,10 @@ def main():
+ 
+         config["bundle"] = str(args.bundle.resolve())
+         program = read_program(config["bundle"])
+-        if native_text and max(b for b, _ in config["shapes"]) > program["max_requests"]:
++        if (
++            native_text
++            and max(b for b, _ in config["shapes"]) > program["max_requests"]
++        ):
+             parser.error("streaming burst exceeds the program's request capacity")
+         if args.prefill_chunk is not None:
+             if not any(
+@@ -498,8 +513,8 @@ def main():
+             program["target"], "sm_" + capability.replace(".", "")
+         ):
+             parser.error("AKAS bundle must target this CUDA GPU")
+-        if args.provider == "webgpu" and program["target"] != target:
+-            parser.error("AKAS bundle must target this WebGPU adapter")
++        if args.provider in ("webgpu", "hip") and program["target"] != target:
++            parser.error("AKAS bundle must target this GPU")
+         if program["model_options"].get("kv_dtype") not in (
+             "float16",
+             "bfloat16",
+diff --git a/tools/baselines/enhancement.py b/tools/baselines/enhancement.py
+index 78faab8e..f0b4a6c4 100644
+--- a/tools/baselines/enhancement.py
++++ b/tools/baselines/enhancement.py
+@@ -298,6 +298,7 @@ def run(args, definition_path, model, enhancement_options, weight_format):
+     if args.runtime not in ("inworld", "akas"):
+         raise ValueError("unsupported enhancement runtime")
+     native = args.runtime == "akas"
++    native_provider = "webgpu" if args.provider == "vulkan" else args.provider
+     if not native and args.repeats is not None:
+         raise ValueError(
+             "freeze the complete upstream reference before changing repeat counts"
+@@ -306,7 +307,7 @@ def run(args, definition_path, model, enhancement_options, weight_format):
+         protocol=workload["protocol"],
+         speech_workload=dict(id=workload["id"], definition=workload),
+         runtime=args.runtime,
+-        provider="webgpu" if native else "cpu",
++        provider=native_provider if native else "cpu",
+         model=model["model"],
+         mode="enhance",
+         purpose="speech-demo",
+@@ -321,7 +322,9 @@ def run(args, definition_path, model, enhancement_options, weight_format):
+         repeats=args.repeats or workload["repeats"],
+         deadline_seconds=args.seconds,
+         weight_dtype="float32",
+-        environment={"WGPU_BACKEND_TYPE": "Vulkan"} if native else {},
++        environment={"WGPU_BACKEND_TYPE": "Vulkan"}
++        if native and native_provider == "webgpu"
++        else {},
+     )
+     if native:
+         import tensor
+@@ -401,7 +404,10 @@ def run(args, definition_path, model, enhancement_options, weight_format):
+                 from akas.benchmarking.archive import read_file
+ 
+                 raw, reference = enhancement.reference_report(
+-                    args.history, args.reference_run, workload, weight["sha256"],
++                    args.history,
++                    args.reference_run,
++                    workload,
++                    weight["sha256"],
+                     golden_only=True,
+                 )
+                 metadata["reference"] = dict(
+diff --git a/tools/baselines/speech.py b/tools/baselines/speech.py
+index 1d7035fc..1fece5e9 100644
+--- a/tools/baselines/speech.py
++++ b/tools/baselines/speech.py
+@@ -603,7 +603,9 @@ def run(args, definition_path, model, speech, weight_format):
+         protocol=workload["protocol"],
+         speech_workload=dict(id=workload["id"], definition=workload),
+         runtime=args.runtime,
+-        provider="webgpu" if native else args.provider,
++        provider=("webgpu" if args.provider == "vulkan" else args.provider)
++        if native
++        else args.provider,
+         model=model["model"],
+         mode=mode,
+         purpose="speech-demo",
+@@ -655,8 +657,9 @@ def run(args, definition_path, model, speech, weight_format):
+     try:
+         env = dict(os.environ, PYTHONUTF8="1")
+         if native:
+-            env["WGPU_BACKEND_TYPE"] = "Vulkan"
+-            metadata["environment"]["WGPU_BACKEND_TYPE"] = "Vulkan"
++            if args.provider in ("vulkan", "webgpu"):
++                env["WGPU_BACKEND_TYPE"] = "Vulkan"
++                metadata["environment"]["WGPU_BACKEND_TYPE"] = "Vulkan"
+             if asr and env.get("AKAS_ASR_PROFILE") == "1":
+                 metadata["environment"]["AKAS_ASR_PROFILE"] = "1"
+             metadata["runtime_revision"] = recorder.record["source"]["revision"]
+diff --git a/tools/model_benchmark.py b/tools/model_benchmark.py
+index af220d15..2a751aae 100644
+--- a/tools/model_benchmark.py
++++ b/tools/model_benchmark.py
+@@ -46,11 +46,23 @@ class Profile:
+ 
+     @property
+     def baseline_provider(self):
+-        return "vulkan" if self.provider == "webgpu" else "cuda"
++        return (
++            "vulkan"
++            if self.provider == "webgpu"
++            else "cuda"
++            if self.provider == "cuda"
++            else "hip"
++        )
+ 
+     @property
+     def target(self):
+-        return "webgpu-portable-v1" if self.provider == "webgpu" else "sm_89"
++        return (
++            "webgpu-portable-v1"
++            if self.provider == "webgpu"
++            else "sm_89"
++            if self.provider == "cuda"
++            else "gfx1031"
++        )
+ 
+     @property
+     def model_class(self):
+@@ -66,10 +78,10 @@ def prompts(prefix, vocab=131072):
+ 
+ @contextmanager
+ def device_for(profile):
+-    if profile.provider == "webgpu":
+-        from tools.context_sweep import vulkan_device
++    if profile.provider in ("webgpu", "hip"):
++        from akas.tensor.device import provider_device
+ 
+-        with vulkan_device() as device:
++        with provider_device(profile.provider) as device:
+             yield device
+     else:
+         import tensor
+@@ -271,7 +283,8 @@ def akas(args):
+ 
+             meta["native_submission_helper_sha256"] = digest(_webgpu_native.__file__)
+             meta["wgpu_native"] = dict(
+-                path=str(lib_path), version=list(lib_version_info),
++                path=str(lib_path),
++                version=list(lib_version_info),
+                 sha256=digest(Path(lib_path)),
+             )
+         with (

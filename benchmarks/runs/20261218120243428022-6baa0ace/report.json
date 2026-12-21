@@ -1,0 +1,151 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "protocol": "native-image-forward-v1",
+    "vision_workload": {
+      "id": "vision-640-v1",
+      "definition": {
+        "id": "vision-640-v1",
+        "protocol": "native-image-forward-v1",
+        "batch": 1,
+        "resolution": [
+          640,
+          640
+        ],
+        "cases": [
+          {
+            "id": "image-seed-17",
+            "seed": 17
+          },
+          {
+            "id": "image-seed-29",
+            "seed": 29
+          }
+        ],
+        "warmup": 1,
+        "repeats": 3,
+        "rtol": 0.002,
+        "atol": 0.002,
+        "input": "deterministic normalized RGB fixture",
+        "timing": "synchronized full forward including upload and raw output readback"
+      }
+    },
+    "runtime": "akas",
+    "provider": "hip",
+    "mode": "vision",
+    "model": "LoopSeg-X",
+    "purpose": "forward-optimization",
+    "weight_format": "f32",
+    "checkpoint_sha256": "7e6c4bef9805e896e386cf9c862aee1ca81962eb7a9e9bbac10882fe2b5a8c4f",
+    "definition": "akas.models.loopdvr:LoopDVR",
+    "reference_sources": {
+      "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
+      "loopdvr/models/detection.py": "fbb411a7d57bf35c2ce1487b646f5fe7c7a75d9d441055d7ef83c6add7f3dc57",
+      "loopdvr/models/encoder.py": "4efad25870a11e401b4854b894a934fe24bf7d029c7deb34aacfc7c61ecd4079",
+      "loopdvr/models/loop_adapter.py": "e9fb20e1afb34a28f96d82cc7cc0121fe26c37270398812cf961b936302694ab",
+      "loopdvr/models/looped_vit.py": "43c880fc0564c96f902a619e04b219ee14bcbfdc6a8e1ad4501d73bbedf11292",
+      "loopdvr/models/pose.py": "aafc9d80141576ff7a9b0cc632c532ff3544def861d26b68b5aa020da3e6164d",
+      "loopdvr/models/postprocess.py": "fc2e7358b26b36e84d9d62f80de31f615e0cd9f246a471781bc79312a7b1591d",
+      "loopdvr/models/segmentation.py": "c181772083e5b29951882a73e808447dbbe9e767a577f35c4cdbed035aa93673"
+    },
+    "forward_options": {
+      "attention_algorithm": "matrix",
+      "projection_mode": "f32-fused"
+    },
+    "operation_search": {
+      "budget": 2,
+      "samples": 1,
+      "repeats": 3
+    },
+    "device": {
+      "ordinal": 0,
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "compute_precision": "float32",
+    "program_sha256": "5e9f9066a26b14b2dff5ca0adaee917571035890dbad482db6dc7301266df2ca",
+    "qualified": false,
+    "error": "full-model reference parity or repeat check failed"
+  },
+  "results": [
+    {
+      "case": {
+        "id": "image-seed-17",
+        "seed": 17
+      },
+      "status": "failed",
+      "samples": [
+        {
+          "milliseconds": 63.95089998841286
+        },
+        {
+          "milliseconds": 63.91779996920377
+        },
+        {
+          "milliseconds": 64.69829997513443
+        }
+      ],
+      "checks": {
+        "pred_logits": {
+          "max_abs": 0.01141357421875,
+          "rms": 0.00033874567665879816,
+          "deterministic": true,
+          "close": true
+        },
+        "pred_boxes": {
+          "max_abs": 0.002854466438293457,
+          "rms": 0.00011781988647982415,
+          "deterministic": true,
+          "close": true
+        },
+        "pred_masks": {
+          "max_abs": 0.3207550048828125,
+          "rms": 0.002248711896078534,
+          "deterministic": true,
+          "close": false
+        }
+      },
+      "median_ms": 63.95089998841286
+    },
+    {
+      "case": {
+        "id": "image-seed-29",
+        "seed": 29
+      },
+      "status": "failed",
+      "samples": [
+        {
+          "milliseconds": 63.88399994466454
+        },
+        {
+          "milliseconds": 64.50259999837726
+        },
+        {
+          "milliseconds": 64.43989998660982
+        }
+      ],
+      "checks": {
+        "pred_logits": {
+          "max_abs": 0.026697158813476562,
+          "rms": 0.001036934116847708,
+          "deterministic": true,
+          "close": false
+        },
+        "pred_boxes": {
+          "max_abs": 0.0019558072090148926,
+          "rms": 6.446226963904386e-05,
+          "deterministic": true,
+          "close": true
+        },
+        "pred_masks": {
+          "max_abs": 0.16133880615234375,
+          "rms": 0.004035061926818957,
+          "deterministic": true,
+          "close": false
+        }
+      },
+      "median_ms": 64.43989998660982
+    }
+  ]
+}
