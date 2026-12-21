@@ -1179,6 +1179,29 @@ def validation(kind, parameters, signature):
     return canonical_validation(kind, parameters, signature)
 
 
+def full_attention_reference_flash_validation(kind, p, signature):
+    """Independent full-sequence reference for vision flash attention."""
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    arguments = sample_arguments(signature)
+    rows, heads, depth, chunk = (p[name] for name in ("r", "h", "d", "chunk"))
+    query, key, value = (
+        arguments[name].astype("float64").reshape(rows, heads, depth).transpose(1, 0, 2)
+        for name in ("q", "k", "v")
+    )
+    # The kernel evaluates every query against the first ``chunk`` keys.
+    key = key[:, :chunk]
+    value = value[:, :chunk]
+    scores = (query @ key.swapaxes(-1, -2)) * depth**-0.5
+    probabilities = np.exp(scores - scores.max(axis=-1, keepdims=True))
+    probabilities /= probabilities.sum(axis=-1, keepdims=True)
+    out = (probabilities @ value).transpose(1, 0, 2).reshape(rows, heads * depth)
+    return ValidationCase(
+        arguments, {**arguments, "out": out.astype("float32")}, 2e-4, 2e-5
+    )
+
+
 def full_attention_validation(kind, p, signature):
     import numpy as np
     from akas.validation import ValidationCase, sample_arguments
@@ -2240,3 +2263,213 @@ def block_bidirectional_validation(kind, p, signature):
 
 
 VALIDATIONS["attention_block"] = block_bidirectional_validation
+
+
+def _control(control):
+    position = int(control * 0.5)
+    return position, int(control) - 2 * position
+
+
+def _q8_codes(values):
+    import numpy as np
+
+    values = np.asarray(values, dtype=np.float32)
+    peak = np.max(np.abs(values), axis=-1, keepdims=True)
+    scale = np.maximum(peak, np.float32(1e-12)) / np.float32(127.0)
+    codes = np.clip(np.rint(values / scale), -127, 127).astype(np.int32)
+    return codes, scale.astype(np.float32)
+
+
+def _decode_q8(words, scales):
+    import numpy as np
+
+    words = np.asarray(words)
+    flat = words.reshape(-1, 1)
+    bytes_ = ((flat >> (8 * np.arange(4, dtype=np.uint32))) & 255).astype(np.int32)
+    codes = ((bytes_ ^ 128) - 128).reshape(*words.shape, 4)
+    scales = np.asarray(scales, dtype=np.float64)
+    return (codes.astype(np.float64) * scales[..., None]).reshape(*words.shape[:-1], -1)
+
+
+def nanbeige_fp8_validation(kind, p, signature):
+    """Independent quantized-Q/K/V grouped-attention partial oracle."""
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    v = sample_arguments(signature)
+    r, h, kh, d, cap = (p[n] for n in ("r", "h", "kh", "d", "capacity"))
+    splits = p["splits"]
+    bk = p.get("block_k", 32)
+    q_stride = p.get("q_stride", h * d)
+    group = h // kh
+    v["controls"][:] = float(2 * 5 + 1)
+    length = min(5 + 1, cap)
+    rng = np.random.default_rng(113)
+    v["q"][:] = rng.normal(0, 0.15, v["q"].shape).astype("float32")
+    v["kc"][:] = rng.integers(0, 256, v["kc"].shape, dtype=np.uint32)
+    v["vc"][:] = rng.integers(0, 256, v["vc"].shape, dtype=np.uint32)
+    v["ks"][:] = np.float32(0.015625)
+    v["vs"][:] = np.float32(0.0078125)
+    expected = {name: value.copy() for name, value in v.items()}
+    # The FP8 partial kernel leaves inactive split rows untouched. Start from
+    # the same zero-initialized output storage so only active split rows have
+    # semantic content; this also makes the oracle independent of scratch.
+    v["out"][:] = 0.0
+    partial = splits > 1
+    out = np.zeros((r, h, splits, d + 2) if partial else (r, h, d), dtype=np.float32)
+    tiles = (length + bk - 1) // bk
+    per_split = (tiles + splits - 1) // splits
+    active = (tiles + per_split - 1) // per_split
+    chunk = p.get("chunk", 1)
+    for row in range(r):
+        q_row = v["q"][row * q_stride : row * q_stride + h * d]
+        for head in range(h):
+            query = q_row[head * d : (head + 1) * d].reshape(4, 32)
+            q_codes, q_scales = _q8_codes(query)
+            query = (q_codes * q_scales).reshape(-1)
+            kv_head = head // group
+            slot = row // chunk
+            keys = _decode_q8(
+                v["kc"][slot, kv_head, :length],
+                v["ks"][slot, kv_head, :length],
+            )
+            values = _decode_q8(
+                v["vc"][slot, kv_head, :length],
+                v["vs"][slot, kv_head, :length],
+            )
+            for split in range(active):
+                begin_tile = split * per_split
+                end_tile = min((split + 1) * per_split, tiles)
+                if begin_tile >= end_tile:
+                    continue
+                token = np.arange(begin_tile * bk, min(end_tile * bk, length))
+                if token.size == 0:
+                    continue
+                scores = (keys[token] @ query.astype(np.float64)) * d**-0.5
+                maximum = float(np.max(scores))
+                probabilities = np.exp2((scores - maximum) * 1.4426950408889634)
+                total = probabilities.sum()
+                value = (probabilities[:, None] * values[token]).sum(axis=0)
+                if partial:
+                    out[row, head, split, :d] = value
+                    out[row, head, split, d] = maximum
+                    out[row, head, split, d + 1] = total
+                else:
+                    out[row, head] = value / max(total, 1e-20)
+    expected["out"][:] = out.reshape(-1)
+    return ValidationCase(v, expected, rtol=0.01, atol=0.005)
+
+
+def nanbeige_merge_validation(kind, p, signature):
+    """Independent merge oracle matching the active-tile partition contract."""
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    v = sample_arguments(signature)
+    r, h, d, splits = (p[n] for n in ("r", "h", "d", "splits"))
+    bk = p.get("block_k", 32)
+    v["controls"][:] = float(2 * 5 + 1)
+    length = min(5 + 1, p["capacity"])
+    tiles = (length + bk - 1) // bk
+    per_split = (tiles + splits - 1) // splits
+    active = (tiles + per_split - 1) // per_split
+    expected = {name: value.copy() for name, value in v.items()}
+    parts = v["parts"].reshape(r, h, splits, d + 2).astype(np.float64)
+    out = np.zeros((r, h, d), dtype=np.float64)
+    for row in range(r):
+        for head in range(h):
+            selected = parts[row, head, :active]
+            peak = np.max(selected[:, d])
+            factors = np.exp2((selected[:, d] - peak) * 1.4426950408889634)
+            total = np.sum(selected[:, d + 1] * factors)
+            out[row, head] = np.sum(selected[:, :d] * factors[:, None], axis=0) / max(
+                total, 1e-30
+            )
+    expected["out"][:] = out.reshape(-1).astype("float32")
+    return ValidationCase(v, expected, rtol=0.001, atol=2e-5)
+
+
+def cache_write_pair_validation(kind, p, signature):
+    """Exact Q8 pair-cache writes with constant codewords."""
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    v = sample_arguments(signature)
+    r, kh, d, cap, chunk = (p[n] for n in ("r", "kh", "d", "capacity", "chunk"))
+    v["keys"][:] = 127
+    v["values"][:] = 127
+    v["controls"][:] = float(2 * 5 + 1)
+    expected = {name: value.copy() for name, value in v.items()}
+    for row in range(r):
+        position, enabled = _control(v["controls"][row])
+        if not enabled:
+            continue
+        slot = row // chunk
+        for head in range(kh):
+            expected["ks"][slot, head, position, :] = 1
+            expected["vs"][slot, head, position, :] = 1
+            expected["kc"][slot, head, position, :] = np.uint32(0x7F7F7F7F)
+            expected["vc"][slot, head, position, :] = np.uint32(0x7F7F7F7F)
+    return ValidationCase(v, expected, rtol=0, atol=0)
+
+
+def rotary_cache_q8_validation(kind, p, signature):
+    """Identity-rotation Q8 cache/qkv oracle with exact codewords."""
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    v = sample_arguments(signature)
+    r, hq, hk, d = (p[n] for n in ("r", "hq", "hk", "d"))
+    rot, stride = p["rotary"], p["stride"]
+    half = rot // 2
+    v["qkv"][:] = 127
+    v["controls"][:] = float(2 * 5 + 1)
+    rope = np.zeros_like(v["rope"])
+    position = 5
+    for row in (position % stride, stride + position // stride):
+        rope[row, :half] = 1
+    v["rope"][:] = rope
+    expected = {name: value.copy() for name, value in v.items()}
+    expected["qkv"][:] = 127
+    for row in range(r):
+        pos, enabled = _control(v["controls"][row])
+        if not enabled:
+            continue
+        slot = row // p.get("chunk", 1)
+        for head in range(hk):
+            expected["ks"][slot, head, pos, :] = 1
+            expected["vs"][slot, head, pos, :] = 1
+            expected["kc"][slot, head, pos, :] = np.uint32(0x7F7F7F7F)
+            expected["vc"][slot, head, pos, :] = np.uint32(0x7F7F7F7F)
+    return ValidationCase(v, expected, rtol=0, atol=0)
+
+
+def rotary_pair_validation(kind, p, signature):
+    """Identity-rotation oracle for the paired compact-RoPE operation."""
+    from akas.validation import ValidationCase, sample_arguments
+
+    v = sample_arguments(signature)
+    r, d, rot = p["r"], p["d"], p["rotary"]
+    stride = p["stride"]
+    half = rot // 2
+    position = 5
+    v["positions"][:] = position
+    v["fine"][:] = 0
+    v["coarse"][:] = 0
+    v["fine"][position % stride, :half] = 1
+    v["coarse"][position // stride, :half] = 1
+    expected = {name: value.copy() for name, value in v.items()}
+    expected["qr"][:] = v["q"].reshape(r, -1)
+    expected["kr"][:] = v["k"].reshape(r, -1)
+    return ValidationCase(v, expected, rtol=0, atol=0)
+
+
+VALIDATIONS.update(
+    {
+        "attention_fp8": nanbeige_fp8_validation,
+        "attention_merge_fp8": nanbeige_merge_validation,
+        "cache_write_pair": cache_write_pair_validation,
+        "rotary_cache_q8": rotary_cache_q8_validation,
+        "rotary_pair": rotary_pair_validation,
+    }
+)

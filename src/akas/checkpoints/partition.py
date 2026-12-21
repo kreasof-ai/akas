@@ -85,7 +85,7 @@ class PackedWeights:
         self.buffers = {}
         for name, info in gguf.tensors.items():
             count, dtype = weight_storage(
-                info.type, prod(info.shape), packed_words=provider == "webgpu"
+                info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
             )
             self.buffers[name] = graph.buffer(name, (count,), dtype, role="weight")
 

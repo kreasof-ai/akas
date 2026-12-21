@@ -19,12 +19,16 @@ def compose(
     verify=False,
     auxiliary_layers=(),
     prefill_start=False,
+    hip_decode_attention=False,
+    hip_decode_splits=128,
+    hip_prefill_splits=0,
 ):
     """Compose a chunk of tokens per slot with masked, persistent state."""
     from akas.graph import Graph
     from akas.models.lfm2.config import LFM2MoEConfig, tensor_shapes
     from akas.ops.attention.definition import cache_storage
 
+    provider = "webgpu" if provider == "hip" else provider
     capacity = min(4096, config.max_context) if capacity is None else capacity
     if (
         type(batch) is not int
@@ -294,7 +298,9 @@ def compose(
                     512: 1,
                     1024: 1,
                 }.get(b, 1)
-                if kv_dtype in ("float16", "float32"):
+                if provider == "cuda" and kv_dtype in ("float16", "float32"):
+                    # Decode-precision staging is a CUDA-only attention policy;
+                    # WebGPU/HIP keep the archived FP32 decode arithmetic.
                     params["decode_precision"] = "float16"
             storage = cache_storage(params)
             kc, vc = [
@@ -403,18 +409,95 @@ def compose(
                     row_active,
                 )
             else:
-                floating_attention(
-                    plan,
-                    params,
-                    query,
-                    kc,
-                    vc,
-                    ks,
-                    vs,
-                    mixed,
-                    row_positions,
-                    row_active,
-                )
+                if hip_prefill_splits and chunk > 1:
+                    splits = hip_prefill_splits
+                    attention_parameters = {
+                        **params,
+                        "window": 0,
+                        "splits": splits,
+                        "query_rows": 4,
+                        "key_rows": 32,
+                    }
+                    parts = scratch(p + "attention_parts", h * splits * (d + 2))
+                    plan(
+                        "window_attention",
+                        attention_parameters,
+                        query,
+                        kc,
+                        vc,
+                        row_positions,
+                        row_active,
+                        parts,
+                    )
+                    plan(
+                        "window_merge",
+                        attention_parameters,
+                        parts,
+                        mixed,
+                        row_active,
+                    )
+                elif hip_decode_attention and optimized and chunk == 1 and b == 1:
+                    splits = hip_decode_splits
+                    attention_parameters = {**params, "splits": splits}
+                    scores = scratch(p + "cooperative_scores", h * capacity)
+                    parts = scratch(p + "attention_parts", h * splits * (d + 2))
+                    plan(
+                        "cooperative_scores",
+                        attention_parameters,
+                        qr,
+                        kc,
+                        row_positions,
+                        row_active,
+                        scores,
+                    )
+                    plan(
+                        "cooperative_values",
+                        attention_parameters,
+                        scores,
+                        vc,
+                        row_positions,
+                        row_active,
+                        parts,
+                    )
+                    if splits > 64:
+                        merge_splits = splits // 32
+                        reduced = scratch(
+                            p + "attention_reduced", h * merge_splits * (d + 2)
+                        )
+                        plan(
+                            "cooperative_merge",
+                            {
+                                **attention_parameters,
+                                "merge_splits": merge_splits,
+                            },
+                            parts,
+                            reduced,
+                        )
+                        parts = reduced
+                        attention_parameters = {
+                            **attention_parameters,
+                            "splits": merge_splits,
+                        }
+                    plan(
+                        "window_merge",
+                        attention_parameters,
+                        parts,
+                        mixed,
+                        row_active,
+                    )
+                else:
+                    floating_attention(
+                        plan,
+                        params,
+                        query,
+                        kc,
+                        vc,
+                        ks,
+                        vs,
+                        mixed,
+                        row_positions,
+                        row_active,
+                    )
             if kv_dtype == "sealkv" and not dense_start:
                 unrotated = scratch(p + "attended_rht", c)
                 plan(
@@ -535,10 +618,14 @@ def program(
     auxiliary_layers=(),
     phase=None,
     prefill_start=False,
+    hip_decode_attention=False,
+    hip_decode_splits=128,
+    hip_prefill_splits=0,
 ):
     """Compose token phases over the shared executor's persistent slot pool."""
     from dataclasses import replace
 
+    provider = "webgpu" if provider == "hip" else provider
     graph = compose(
         checkpoint.config,
         batch=rows,
@@ -555,6 +642,9 @@ def program(
         auxiliary_layers=auxiliary_layers,
         verify=phase == "verify",
         prefill_start=prefill_start,
+        hip_decode_attention=hip_decode_attention,
+        hip_decode_splits=hip_decode_splits,
+        hip_prefill_splits=hip_prefill_splits,
         **checkpoint.definition_options,
     )
     if activation_quantization is not None:

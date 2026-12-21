@@ -53,7 +53,7 @@ def prepare_host(bits, scales, *, provider):
     scales = decode_bfloat16(encode_bfloat16(scales))
     values = (
         pack_words(bits).reshape(storage.values.shape)
-        if provider == "webgpu"
+        if provider in ("webgpu", "hip")
         else bits.copy()
     )
     return dict(values=values, scales=scales)

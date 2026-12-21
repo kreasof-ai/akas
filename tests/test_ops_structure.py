@@ -15,6 +15,7 @@ FILES = {
     "kernel.py",
     "cuda.py",
     "webgpu.py",
+    "hip.py",
     "validation.py",
 }
 
@@ -45,7 +46,7 @@ def test_discovery_reads_only_family_definitions_and_keeps_backend_inventories()
     assert choices
     for name in definition_modules():
         definition = import_module(name)
-        for provider in ("cuda", "webgpu"):
+        for provider in ("cuda", "webgpu", "hip"):
             backend = import_module(name.removesuffix(".definition") + "." + provider)
             assert backend.IMPLEMENTATIONS == tuple(
                 c for c in definition.IMPLEMENTATIONS if c.provider == provider
@@ -55,10 +56,11 @@ def test_discovery_reads_only_family_definitions_and_keeps_backend_inventories()
 
 
 def test_specialized_linear_factories_remain_distinct_from_the_shared_kernel():
-    from akas.ops.linear import cuda, webgpu, kernel
+    from akas.ops.linear import cuda, webgpu, hip, kernel
 
     assert cuda.linear is not kernel.linear
     assert webgpu.linear is not kernel.linear
+    assert hip.linear is not kernel.linear
 
 
 def test_no_duplicate_factories_or_checkpoint_imports_in_operations():

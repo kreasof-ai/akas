@@ -640,7 +640,7 @@ class NativeZonos3MiniCheckpoint:
 
         info = self.source(name).tensors[name]
         count, dtype = weight_storage(
-            info.type, prod(info.shape), packed_words=provider == "webgpu"
+            info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
         )
         return graph.buffer(name, (count,), dtype, role="weight")
 
@@ -805,7 +805,7 @@ class Zonos3MiniCheckpoint:
 
         info = self.source(name).tensors[name]
         count, dtype = weight_storage(
-            info.type, prod(info.shape), packed_words=provider == "webgpu"
+            info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
         )
         return graph.buffer(name, (count,), dtype, role="weight")
 

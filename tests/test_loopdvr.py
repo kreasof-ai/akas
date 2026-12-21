@@ -14,6 +14,28 @@ from akas.models.loopdvr.weights import LoopDVRCheckpoint
 from akas.models.loopdvr.interface import postprocess
 
 
+@pytest.mark.parametrize("order", ["flat", "thnn", "onednn"])
+@pytest.mark.parametrize("channels", [3, 16])
+def test_patch_reference_matches_checkpoint_projection(order, channels):
+    from akas.models.loopdvr.weights import _projection_order
+    from akas.ops.convolution.validation import image_patches_validation
+
+    case = image_patches_validation(
+        "image_patches",
+        dict(kernel=3, padding=1, stride=2, order=order),
+        [
+            dict(name="image", shape=(5, 7, channels), dtype="float32"),
+            dict(name="out", shape=(12, 9 * channels), dtype="float32"),
+        ],
+    )
+    image = np.pad(case.arguments["image"], ((1, 1), (1, 1), (0, 0)))
+    for row, (i, j) in enumerate(np.ndindex(3, 4)):
+        patch = image[2 * i : 2 * i + 3, 2 * j : 2 * j + 3].transpose(2, 0, 1)[None]
+        expected = _projection_order(patch, patch.shape, order)
+        np.testing.assert_array_equal(case.expected["out"][row], expected[0])
+    assert case.rtol == case.atol == 0
+
+
 class GeometryCheckpoint(LoopDVRCheckpoint):
     """Deterministic parameter-shaped fixtures; not a released checkpoint."""
 

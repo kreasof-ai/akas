@@ -25,11 +25,43 @@ def submit(device, calls, *, before_launch=None, after_launch=None):
             after_launch(entry)
 
 
+class DirectPlan:
+    """Prepared HIP/default-stream launch when graph capture is unavailable.
+
+    Calls are already ABI-bound by ExecutionPlan, so replay still avoids Python
+    argument resolution. The provider executes each launch on its default stream.
+    """
+
+    def __init__(self, device, calls, resources):
+        self.device = device
+        self.calls = tuple(calls)
+        self.resources = tuple(resources)
+
+    def launch(self, readback=None):
+        if self.calls is None:
+            raise RuntimeError("prepared plan is closed")
+        submit(self.device, self.calls)
+        if readback is None:
+            return None
+        if isinstance(readback, (tuple, list)):
+            return tuple(buffer.to_numpy() for buffer in readback)
+        return readback.to_numpy()
+
+    def close(self):
+        self.calls = None
+        self.resources = ()
+
+
 def capture(device, calls, *, resources):
     if any(getattr(entry[1], "capturable", True) is False for entry in calls):
         raise ValueError("communication plan is not capturable")
-    if device.info.get("provider", "cuda") == "webgpu":
+    provider = device.info.get("provider", "cuda")
+    if provider == "webgpu":
         return device.prepare_plan([(entry[0], entry[1]) for entry in calls])
+    if provider == "hip":
+        from tensor.providers.hip.graph import HipGraph
+
+        return HipGraph(device, lambda: submit(device, calls), resources=resources)
     from tensor.providers.cuda.graph import CudaGraph
 
     return CudaGraph(device, lambda: submit(device, calls), resources=resources)

@@ -25,7 +25,7 @@ def quantize(spec, schedule):
 def dequantize(spec, schedule):
     from .kernel import dequantize
 
-    return dequantize(spec, schedule)
+    return dequantize(spec, schedule, provider="webgpu")
 
 
 def stage(spec, schedule):

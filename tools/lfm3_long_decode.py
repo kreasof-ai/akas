@@ -1,4 +1,4 @@
-"""Real-prefill, exact state-restored LFM3 decode on AMD Vulkan.
+"""Real-prefill, exact state-restored LFM3 decode on AMD Vulkan or HIP.
 
 Prefill runs once per prefix. Both runtimes restore their complete recurrent
 and KV state before each warmup/measurement. Decode wall times include greedy
@@ -40,7 +40,7 @@ def progress(runtime, prefix):
 def native(args, meta, recorder, result):
     from akas.models.lfm3 import LFM3
     from akas.benchmarking.state import RecurrentSnapshot
-    from tools.context_sweep import vulkan_device
+    from akas.tensor.device import provider_device
 
     groups = {}
     for prefix in args.prefixes:
@@ -51,15 +51,16 @@ def native(args, meta, recorder, result):
         )
         groups.setdefault(program, []).append(prefix)
     meta["programs"] = []
-    with vulkan_device() as device:
+    with provider_device(args.provider) as device:
         meta["device"] = dict(device.info)
-        from tensor.providers import _webgpu_native
-        from wgpu.backends.wgpu_native import lib_path, lib_version_info
+        if args.provider == "webgpu":
+            from tensor.providers import _webgpu_native
+            from wgpu.backends.wgpu_native import lib_path, lib_version_info
 
-        meta["native_submission_helper_sha256"] = digest(_webgpu_native.__file__)
-        meta["wgpu_native"] = dict(
-            version=list(lib_version_info), sha256=digest(Path(lib_path))
-        )
+            meta["native_submission_helper_sha256"] = digest(_webgpu_native.__file__)
+            meta["wgpu_native"] = dict(
+                version=list(lib_version_info), sha256=digest(Path(lib_path))
+            )
         for program, prefixes in groups.items():
             manifest = json.loads((program / "program.json").read_text())
             if manifest["max_context"] != args.context:
@@ -365,9 +366,13 @@ def measure(args):
         mode="ar",
         weight_format=PROFILE.weight_format,
         kv_dtype="float16",
-        target="webgpu-portable-v1" if args.action == "native" else "vulkan",
+        target=(
+            json.loads((args.program / "program.json").read_text()).get("target")
+            if args.action == "native"
+            else "vulkan"
+        ),
         independent_small_model_reference=bool(args.qualification_run),
-        provider="webgpu" if args.action == "native" else "vulkan",
+        provider=args.provider if args.action == "native" else "vulkan",
         protocol="real-prefill-state-restored-wall-decode-v1",
         checkpoint_sha256=PROFILE.checkpoint_sha256,
         max_context=args.context,
@@ -569,6 +574,9 @@ def compile_long(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("native", "llama", "report", "compile"))
+    parser.add_argument(
+        "--provider", choices=("webgpu", "hip"), default="webgpu"
+    )
     parser.add_argument("--checkpoint", type=Path, default=PROFILE.checkpoint)
     parser.add_argument("--binary-directory", type=Path, default=PROFILE.binary.parent)
     parser.add_argument(
@@ -609,9 +617,11 @@ def main():
     parser.add_argument("--runs", nargs="+")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    if args.action == "compile" and (not args.schedule_profile or not args.policy):
+    if args.action == "compile" and (
+        args.provider != "webgpu" or not args.schedule_profile or not args.policy
+    ):
         parser.error(
-            "compile requires --schedule-profile and --policy from the retained reproduction bundle"
+            "compile requires --provider webgpu, --schedule-profile and --policy"
         )
     if args.input_state_cache and (
         args.action != "native" or not args.state_producer_run or args.state_cache_dir

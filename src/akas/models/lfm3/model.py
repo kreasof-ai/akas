@@ -36,6 +36,7 @@ def compose(
     from dataclasses import replace
     from akas.graph import Graph
 
+    provider = "webgpu" if provider == "hip" else provider
     c = checkpoint.config
     if q8_ffn and (checkpoint.gguf is None or not half_activations):
         raise ValueError("Q8 FFN prefill requires GGUF and half_activations")

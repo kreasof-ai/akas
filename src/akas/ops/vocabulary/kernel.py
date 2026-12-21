@@ -853,3 +853,13 @@ def embedding_offset(spec, schedule):
         return out
 
     return compute
+
+
+# Shared SIMT implementations. Both WebGPU and HIP register these
+# portable kernels from this module.
+
+
+def simt_quantized_embedding(spec, schedule, *, provider="webgpu"):
+    from .kernel import quantized_embedding
+
+    return quantized_embedding(spec, schedule, provider=provider)

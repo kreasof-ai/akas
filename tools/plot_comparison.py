@@ -69,6 +69,38 @@ def _load_run_profile(report):
     )
 
 
+def _speech_run(report, profile_id):
+    """Load one retained speech benchmark run as a showcase profile."""
+    path = Path(report)
+    if path.is_dir():
+        report_path, run_path = path / "report.json", path / "run.json"
+    else:
+        report_path, run_path = path, path.with_name("run.json")
+    data = json.loads(report_path.read_text(encoding="utf-8"))
+    run = json.loads(run_path.read_text(encoding="utf-8")) if run_path.is_file() else {}
+    measurements = []
+    for index, row in enumerate(data.get("results", ())):
+        if row.get("status") != "ok":
+            continue
+        case = dict(row["case"])
+        if "tier" not in case and "duration_band" not in case:
+            case["tier"] = ("short", "medium", "long")[min(index, 2)]
+        measurements.append(
+            dict(
+                case=case,
+                status="ok",
+                summary=row["summary"],
+                samples=row.get("samples", []),
+            )
+        )
+    if not measurements:
+        raise ValueError(f"{report}: no completed speech cases")
+    return (
+        dict(id=profile_id, metadata=data["metadata"], measurements=measurements),
+        run.get("started_at"),
+    )
+
+
 def _style_axis(axis):
     axis.set_ylim(bottom=0)
     axis.grid(axis="y", color="#e2e8f0", linewidth=0.8)
@@ -95,10 +127,11 @@ def _plot_speech(data, plt, output):
     from matplotlib.ticker import StrMethodFormatter
 
     profiles = {profile["id"]: profile for profile in data["profiles"]}
-    series = [
-        ("akas", "AKAS · WebGPU/Vulkan", "#2563eb", "o", "-"),
-        ("llama", "llama.cpp · Vulkan", "#ea580c", "s", "--"),
-    ]
+    series = [("akas", "AKAS · WebGPU/Vulkan", "#2563eb", "o", "-")]
+    if "hip" in profiles:
+        series.append(("hip", "AKAS · HIP", "#7c3aed", "D", "-."))
+    if "llama" in profiles:
+        series.append(("llama", "llama.cpp · Vulkan", "#ea580c", "s", "--"))
     has_cpu = "llama-cpu" in profiles
     if has_cpu:
         series.append(("llama-cpu", "llama.cpp · CPU", "#0d9488", "^", ":"))
@@ -173,7 +206,12 @@ def _plot_speech(data, plt, output):
                 [point(runtime, key, case_id) for case_id in group] for group in grouped
             ]
             centers = [median(group) for group in values]
-            quartiles = [quantiles(group, n=4, method="inclusive") for group in values]
+            quartiles = [
+                quantiles(group, n=4, method="inclusive")
+                if len(group) > 1
+                else (group[0], group[0], group[0])
+                for group in values
+            ]
             axis.errorbar(
                 positions,
                 centers,
@@ -215,21 +253,28 @@ def _plot_speech(data, plt, output):
     model = metadata["model"].rsplit("/", 1)[-1]
     device = metadata["device"]["name"]
     title = f"{model} on {device}"
-    hardware = "Vulkan"
+    hardware = "WebGPU/Vulkan + HIP" if "hip" in profiles else "Vulkan"
     if has_cpu:
         title = f"{model} speech synthesis"
         cpu_name = profiles["llama-cpu"]["metadata"]["device"]["name"]
-        hardware = f"{device} (Vulkan)  ·  {cpu_name} (CPU)"
-    languages = len(
-        {
-            item.get(
-                "language" if transcription else "lang", workload["request"].get("lang")
-            )
-            for item in workload["utterances"]
-        }
-    )
+        hardware = f"{device} (WebGPU/Vulkan + HIP)  ·  {cpu_name} (CPU)"
+    voice = workload.get("schema") == "akas.voice-enhancement-workload.v1"
+    if voice:
+        languages = len(workload.get("clips", ()))
+        language_label = "clip" if languages == 1 else "clips"
+    else:
+        languages = len(
+            {
+                item.get(
+                    "language" if transcription else "lang",
+                    workload["request"].get("lang"),
+                )
+                for item in workload["utterances"]
+            }
+        )
+        language_label = "language" if languages == 1 else "languages"
     started = datetime.fromisoformat(data["campaign"]["created_at"])
-    language_label = "language" if languages == 1 else "languages"
+    date = f"{started:%B} {started.day}, {started.year}"
     date = f"{started:%B} {started.day}, {started.year}"
     fig.suptitle(
         title,
@@ -262,9 +307,15 @@ def _plot_speech(data, plt, output):
         if has_cpu
         else "Lower is better on both panels."
     )
-    units = "clips" if transcription else "prompts"
-    unit = "clip" if transcription else "prompt"
-    completion = "complete transcript" if transcription else "complete PCM16"
+    units = "clips" if transcription or voice else "prompts"
+    unit = "clip" if transcription or voice else "prompt"
+    completion = (
+        "complete transcript"
+        if transcription
+        else "complete audio"
+        if voice
+        else "complete PCM16"
+    )
     fig.text(
         0.07,
         0.045,
@@ -589,6 +640,10 @@ def plot(
     vllm_label=None,
     sglang_label=None,
     sealkv_label=None,
+    webgpu_run=None,
+    hip_run=None,
+    llama_run=None,
+    llama_cpu_run=None,
 ):
     import matplotlib
 
@@ -596,7 +651,29 @@ def plot(
     import matplotlib.pyplot as plt
     from matplotlib.ticker import StrMethodFormatter
 
-    data = _load_report(report)
+    run_profiles = (
+        ("akas", webgpu_run),
+        ("hip", hip_run),
+        ("llama", llama_run),
+        ("llama-cpu", llama_cpu_run),
+    )
+    if any(path is not None for _, path in run_profiles):
+        profiles, started = [], None
+        for profile_id, path in run_profiles:
+            if path is None:
+                continue
+            profile, timestamp = _speech_run(path, profile_id)
+            profiles.append(profile)
+            started = started or timestamp
+        metadata = profiles[0]["metadata"]
+        data = dict(
+            schema="akas.speech-report.v1",
+            profiles=profiles,
+            workload=metadata["speech_workload"]["definition"],
+            campaign={"created_at": started or "1970-01-01T00:00:00+00:00"},
+        )
+    else:
+        data = _load_report(report)
     speech = data.get("schema") == "akas.speech-report.v1"
     decision = any(
         profile.get("mode") == "decision" for profile in data.get("profiles", ())
@@ -767,6 +844,26 @@ def main():
     parser.add_argument("--vllm-label", help="vLLM legend label")
     parser.add_argument("--sglang-label", help="SGLang legend label")
     parser.add_argument("--sealkv-label", help="SealKV legend label")
+    parser.add_argument(
+        "--webgpu-run",
+        type=Path,
+        help="retained WebGPU speech run for a direct run comparison",
+    )
+    parser.add_argument(
+        "--hip-run",
+        type=Path,
+        help="retained HIP speech run for a direct run comparison",
+    )
+    parser.add_argument(
+        "--llama-run",
+        type=Path,
+        help="retained llama.cpp Vulkan speech run for a direct run comparison",
+    )
+    parser.add_argument(
+        "--llama-cpu-run",
+        type=Path,
+        help="retained llama.cpp CPU speech run for a direct run comparison",
+    )
     args = parser.parse_args()
     out = plot(
         args.report_opt or args.report,
@@ -782,6 +879,10 @@ def main():
         vllm_label=args.vllm_label,
         sglang_label=args.sglang_label,
         sealkv_label=args.sealkv_label,
+        webgpu_run=args.webgpu_run,
+        hip_run=args.hip_run,
+        llama_run=args.llama_run,
+        llama_cpu_run=args.llama_cpu_run,
     )
     print(out)
 

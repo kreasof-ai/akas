@@ -714,6 +714,385 @@ def native_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
     return _native_bf16(p)
 
 
+def _mma(p, *, grouped, prequantized):
+    import tilelang.language as T
+
+    r, k, o = (p["r"], p["k"], p["o"])
+    n = p.get("columns", 64)
+    m = p.get("block_m", 16)
+    threads = p.get("threads", 128)
+    top, e = (p.get("top", 8), p.get("experts", 256))
+    routed = p.get("routed_input", False)
+    input_dtype = p.get("input_dtype", "bfloat16")
+    parts = p.get("partitions", 1)
+    stages = p.get("stages", 1)
+    packed_copy = p.get("packed_copy", False)
+    mma_dtype = p.get("mma_dtype", "float8_e4m3fn")
+    if mma_dtype not in ("float8_e4m3fn", "float16"):
+        raise ValueError(
+            "FP8 projection MMA operands must be FP8 or exactly promoted FP16"
+        )
+    if (
+        k % (128 * parts)
+        or o % n
+        or m not in (16, 32, 64, 128)
+        or (grouped and m != 16)
+        or (n not in (32, 64, 128))
+        or (threads not in (128, 256))
+        or (m // 16 * (n // 8) < threads // 32)
+        or (type(stages) is not int)
+        or (stages < 1)
+    ):
+        raise ValueError("invalid FP8 tensor-core projection schedule")
+    output_shape = (
+        ((r, top, parts, o) if grouped else (r, parts, o))
+        if parts > 1
+        else (r, top, o)
+        if grouped
+        else (r, o)
+    )
+
+    @T.macro
+    def body(
+        x,
+        w,
+        scales,
+        input_scales,
+        experts,
+        routes,
+        out,
+        bx,
+        group,
+        expert,
+        rowbase,
+        part,
+    ):
+        lhs = T.alloc_shared((m, 128), mma_dtype)
+        rhs = T.alloc_shared((n, 128), mma_dtype)
+        absolute = T.alloc_fragment((m, 128), "float32")
+        maxima = T.alloc_fragment((m,), "float32")
+        activation_scales = T.alloc_shared((m,), "float32")
+        block = T.alloc_fragment((m, n), "float32")
+        total = T.alloc_fragment((m, n), "float32")
+        T.clear(total)
+        for local_tile in T.Pipelined(k // (128 * parts), num_stages=stages):
+            tile = part * (k // (128 * parts)) + local_tile
+            if prequantized:
+                for b in T.Parallel(m):
+                    if grouped:
+                        activation_scales[b] = 1
+                        if rowbase + b < r:
+                            if routes[group, rowbase + b] >= 0:
+                                if routed:
+                                    activation_scales[b] = input_scales[
+                                        rowbase + b, routes[group, rowbase + b], tile
+                                    ]
+                                else:
+                                    activation_scales[b] = input_scales[
+                                        rowbase + b, tile
+                                    ]
+                    else:
+                        activation_scales[b] = T.if_then_else(
+                            rowbase + b < r,
+                            input_scales[T.min(rowbase + b, r - 1), tile],
+                            1,
+                        )
+                T.sync_threads()
+                if not grouped:
+                    activations = T.view(x, dtype="float8_e4m3fn")
+                    T.copy(
+                        activations[
+                            rowbase : rowbase + m, tile * 128 : tile * 128 + 128
+                        ],
+                        lhs,
+                    )
+                else:
+                    for b, j in T.Parallel(m, 128):
+                        bits = T.alloc_var("uint8")
+                        bits = 0
+                        if rowbase + b < r:
+                            if routes[group, rowbase + b] >= 0:
+                                if routed:
+                                    bits = x[
+                                        rowbase + b,
+                                        routes[group, rowbase + b],
+                                        tile * 128 + j,
+                                    ]
+                                else:
+                                    bits = x[rowbase + b, tile * 128 + j]
+                        lhs[b, j] = T.reinterpret("float8_e4m3fn", bits)
+            else:
+                for b, j in T.Parallel(m, 128):
+                    if rowbase + b < r:
+                        if grouped:
+                            if routes[group, rowbase + b] >= 0:
+                                if routed:
+                                    absolute[b, j] = T.abs(
+                                        T.cast(
+                                            x[
+                                                rowbase + b,
+                                                routes[group, rowbase + b],
+                                                tile * 128 + j,
+                                            ],
+                                            "float32",
+                                        )
+                                    )
+                                else:
+                                    absolute[b, j] = T.abs(
+                                        T.cast(
+                                            x[rowbase + b, tile * 128 + j], "float32"
+                                        )
+                                    )
+                            else:
+                                absolute[b, j] = 0
+                        else:
+                            absolute[b, j] = T.abs(
+                                T.cast(x[rowbase + b, tile * 128 + j], "float32")
+                            )
+                    else:
+                        absolute[b, j] = 0
+                T.reduce_max(absolute, maxima, dim=1)
+                for b in T.Parallel(m):
+                    activation_scales[b] = T.max(
+                        maxima[b], T.float32(1e-12)
+                    ) / T.float32(448)
+                T.sync_threads()
+                for b, j in T.Parallel(m, 128):
+                    value = T.alloc_var("float32")
+                    value = 0
+                    if rowbase + b < r:
+                        if grouped:
+                            if routes[group, rowbase + b] >= 0:
+                                if routed:
+                                    value = T.cast(
+                                        x[
+                                            rowbase + b,
+                                            routes[group, rowbase + b],
+                                            tile * 128 + j,
+                                        ],
+                                        "float32",
+                                    )
+                                else:
+                                    value = T.cast(
+                                        x[rowbase + b, tile * 128 + j], "float32"
+                                    )
+                        else:
+                            value = T.cast(x[rowbase + b, tile * 128 + j], "float32")
+                    bits = T.cast(
+                        T.call_extern(
+                            "uint32", "tensor_encode_e4m3", value / activation_scales[b]
+                        ),
+                        "uint8",
+                    )
+                    lhs[b, j] = T.reinterpret("float8_e4m3fn", bits)
+            if packed_copy:
+                weights = T.view(w, dtype="float8_e4m3fn")
+                if grouped:
+                    T.copy(
+                        weights[
+                            expert, bx * n : bx * n + n, tile * 128 : tile * 128 + 128
+                        ],
+                        rhs,
+                    )
+                else:
+                    T.copy(
+                        weights[bx * n : bx * n + n, tile * 128 : tile * 128 + 128], rhs
+                    )
+            else:
+                for i, j in T.Parallel(n, 128):
+                    if grouped:
+                        rhs[i, j] = T.reinterpret(
+                            "float8_e4m3fn", w[expert, bx * n + i, tile * 128 + j]
+                        )
+                    else:
+                        rhs[i, j] = T.reinterpret(
+                            "float8_e4m3fn", w[bx * n + i, tile * 128 + j]
+                        )
+            T.gemm(lhs, rhs, block, transpose_B=True, clear_accum=True)
+            for b, j in T.Parallel(m, n):
+                if grouped:
+                    total[b, j] += (
+                        block[b, j]
+                        * activation_scales[b]
+                        * T.cast(scales[expert, (bx * n + j) // 128, tile], "float32")
+                    )
+                else:
+                    total[b, j] += (
+                        block[b, j]
+                        * activation_scales[b]
+                        * T.cast(scales[(bx * n + j) // 128, tile], "float32")
+                    )
+        for b, j in T.Parallel(m, n):
+            if rowbase + b < r:
+                if grouped:
+                    if routes[group, rowbase + b] >= 0:
+                        if parts > 1:
+                            out[
+                                rowbase + b,
+                                routes[group, rowbase + b],
+                                part,
+                                bx * n + j,
+                            ] = total[b, j]
+                        else:
+                            out[rowbase + b, routes[group, rowbase + b], bx * n + j] = (
+                                total[b, j]
+                            )
+                elif parts > 1:
+                    out[rowbase + b, part, bx * n + j] = total[b, j]
+                else:
+                    out[rowbase + b, bx * n + j] = total[b, j]
+
+    @T.macro
+    def experts(x, w, scales, expert_ids, routes, out):
+        with T.Kernel(o // n, r * top * T.ceildiv(r, m), parts, threads=threads) as (
+            bx,
+            group_tile,
+            part,
+        ):
+            group = group_tile // T.ceildiv(r, m)
+            rowbase = group_tile % T.ceildiv(r, m) * m
+            expert = expert_ids[group]
+            if expert >= 0:
+                body(
+                    x,
+                    w,
+                    scales,
+                    None,
+                    expert_ids,
+                    routes,
+                    out,
+                    bx,
+                    group,
+                    expert,
+                    rowbase,
+                    part,
+                )
+
+    if grouped and prequantized:
+
+        @kernel
+        def compute(
+            x: Tensor((r, top, k) if routed else (r, k), "uint8"),
+            w: Tensor((e, o, k), "uint8"),
+            scales: Tensor((e, T.ceildiv(o, 128), k // 128), "bfloat16"),
+            activation_scales: Tensor(
+                (r, top, k // 128) if routed else (r, k // 128), "float32"
+            ),
+            experts: Tensor((r * top,), "int32"),
+            routes: Tensor((r * top, r), "int32"),
+        ) -> Tensor(output_shape, "float32"):
+            out = output(output_shape, "float32")
+            with T.Kernel(
+                o // n, r * top * T.ceildiv(r, m), parts, threads=threads
+            ) as (bx, group_tile, part):
+                group = group_tile // T.ceildiv(r, m)
+                rowbase = group_tile % T.ceildiv(r, m) * m
+                expert = experts[group]
+                if expert >= 0:
+                    body(
+                        x,
+                        w,
+                        scales,
+                        activation_scales,
+                        experts,
+                        routes,
+                        out,
+                        bx,
+                        group,
+                        expert,
+                        rowbase,
+                        part,
+                    )
+            return out
+
+        return compute
+    if grouped and (not prequantized):
+
+        @kernel
+        def compute(
+            x: Tensor((r, top, k) if routed else (r, k), input_dtype),
+            w: Tensor((e, o, k), "uint8"),
+            scales: Tensor((e, T.ceildiv(o, 128), k // 128), "bfloat16"),
+            experts: Tensor((r * top,), "int32"),
+            routes: Tensor((r * top, r), "int32"),
+        ) -> Tensor(output_shape, "float32"):
+            out = output(output_shape, "float32")
+            with T.Kernel(
+                o // n, r * top * T.ceildiv(r, m), parts, threads=threads
+            ) as (bx, group_tile, part):
+                group = group_tile // T.ceildiv(r, m)
+                rowbase = group_tile % T.ceildiv(r, m) * m
+                expert = experts[group]
+                if expert >= 0:
+                    body(
+                        x,
+                        w,
+                        scales,
+                        None,
+                        experts,
+                        routes,
+                        out,
+                        bx,
+                        group,
+                        expert,
+                        rowbase,
+                        part,
+                    )
+            return out
+
+        return compute
+    if not grouped and prequantized:
+
+        @kernel
+        def compute(
+            x: Tensor((r, k), "uint8"),
+            w: Tensor((o, k), "uint8"),
+            scales: Tensor((T.ceildiv(o, 128), k // 128), "bfloat16"),
+            activation_scales: Tensor((r, k // 128), "float32"),
+        ) -> Tensor(output_shape, "float32"):
+            out = output(output_shape, "float32")
+            with T.Kernel(o // n, T.ceildiv(r, m), parts, threads=threads) as (
+                bx,
+                by,
+                part,
+            ):
+                body(
+                    x,
+                    w,
+                    scales,
+                    activation_scales,
+                    None,
+                    None,
+                    out,
+                    bx,
+                    0,
+                    0,
+                    by * m,
+                    part,
+                )
+            return out
+
+        return compute
+    if not grouped and (not prequantized):
+
+        @kernel
+        def compute(
+            x: Tensor((r, k), input_dtype),
+            w: Tensor((o, k), "uint8"),
+            scales: Tensor((T.ceildiv(o, 128), k // 128), "bfloat16"),
+        ) -> Tensor(output_shape, "float32"):
+            out = output(output_shape, "float32")
+            with T.Kernel(o // n, T.ceildiv(r, m), parts, threads=threads) as (
+                bx,
+                by,
+                part,
+            ):
+                body(x, w, scales, None, None, None, out, bx, 0, 0, by * m, part)
+            return out
+
+        return compute
+
+
 def fp8_inline(spec: KernelSpec, schedule: Mapping[str, object]):
     from akas.ops.linear.cuda import _mma
 

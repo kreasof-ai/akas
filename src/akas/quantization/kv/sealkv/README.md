@@ -77,6 +77,7 @@ weights do not need to be rewritten.
 | [kernel.py](kernel.py) | RHT, Viterbi encoder, block sealer, cache reads and attention. |
 | [cuda.py](cuda.py) | CUDA binding and capability inventory. |
 | [webgpu.py](webgpu.py) | Explicit unsupported backend declaration. |
+| [hip.py](hip.py) | Explicit unsupported backend declaration. |
 | [validation.py](validation.py) | Independent host codec, encoder and attention references. |
 
 ## Validation

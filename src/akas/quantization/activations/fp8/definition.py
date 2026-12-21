@@ -35,8 +35,9 @@ FORMAT = Format(
     (
         ("cuda", "akas.quantization.activations.fp8.cuda"),
         ("webgpu", "akas.quantization.activations.fp8.webgpu"),
+        ("hip", "akas.quantization.activations.fp8.hip"),
     ),
-    layouts=(("webgpu", webgpu_layout),),
+    layouts=(("webgpu", webgpu_layout), ("hip", webgpu_layout)),
 )
 
 
@@ -101,3 +102,42 @@ IMPLEMENTATIONS += (
         space=(("groups_per_block", (2, 4, 8)),),
     ),
 )
+
+
+# HIP registers portable implementations from kernel.py and keeps provider-
+# specific codec bindings in hip.py.
+SHARED_KERNELS = {}
+HIP_DIRECT_KERNELS = {"quantize": "quantize", "dequantize": "dequantize"}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        if source == "webgpu":
+            factory = HIP_DIRECT_KERNELS.get(item.factory)
+            if factory is None:
+                continue
+        elif source == "kernel":
+            shared = SHARED_KERNELS.get(item.factory, item.factory)
+            factory = f"_kernel_{shared}"
+        else:
+            continue
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += _hip_implementations()

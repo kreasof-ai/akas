@@ -26,7 +26,7 @@ accelerated expert-projection specializations.**
   different intermediate layouts and resource requirements. Keep those optimized choices
   behind the same routed-projection feature instead of duplicating the entire MoE block.
 
-The six-file structure is implemented. Consolidation preserves the existing
+The seven-file structure is implemented. Consolidation preserves the existing
 registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
 guide](../../../../docs/operations.md)
 for the fixed file roles and the distinction between construction,
@@ -41,6 +41,7 @@ compilation, execution and performance.
 | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
 | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
 | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
+| [hip.py](hip.py) | HIP registrations; portable computations and packed layouts are shared from kernel.py. |
 | [validation.py](validation.py) | Independent host expectations for qualification. |
 
 `cuda.py` contains the current router, route grouping, expert algorithms, merges, combination and Hopper variant. Shared portable counterparts still need qualification/implementation; the common `kernel.py` is their designated home. `definition.lower` contains routed execution policies.

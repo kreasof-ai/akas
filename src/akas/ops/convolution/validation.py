@@ -9,8 +9,24 @@ def image_patches_validation(kind, p, signature):
     size, stride, padding = (p[k] for k in ("kernel", "stride", "padding"))
     image = np.pad(values["image"], ((padding, padding), (padding, padding), (0, 0)))
     patches = np.lib.stride_tricks.sliding_window_view(image, (size, size), axis=(0, 1))
-    # The input is time, frequency, channel, and the weight is channel, frequency, time.
-    expected = patches[::stride, ::stride].swapaxes(-1, -2)
+    windows = patches[::stride, ::stride]
+    order = p.get("order", "flat")
+    if order == "onednn":
+        # Flatten each spatial filter with channels innermost, one block at a time.
+        blocks = [
+            np.moveaxis(windows[:, :, start : start + 8], 2, -1).reshape(
+                *windows.shape[:2], -1
+            )
+            for start in range(0, windows.shape[2], 8)
+        ]
+        expected = np.concatenate(blocks, axis=-1)
+    elif order == "thnn":
+        expected = windows
+    elif order == "flat":
+        # Audio weights index frequency before time.
+        expected = windows.swapaxes(-1, -2)
+    else:
+        raise ValueError(f"unsupported image patch order: {order}")
     return ValidationCase(
         values, {"out": expected.reshape(values["out"].shape)}, rtol=0, atol=0
     )

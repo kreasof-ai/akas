@@ -167,7 +167,7 @@ def upload_packed(device, checkpoint, *, layouts=None, placements=None, arena=Fa
                         raw = repack_host(raw, target=layouts[name])
                 if info.type in (0, 1):
                     raw = raw.view(np.float32 if info.type == 0 else np.float16)
-                elif device.info["provider"] == "webgpu":
+                elif device.info["provider"] in ("webgpu", "hip"):
                     from akas.quantization.host import pack_words
 
                     raw = pack_words(raw)

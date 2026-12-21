@@ -24,13 +24,39 @@ def compose(
     attention_algorithm="native",
     projection_mode="f32",
 ):
+    provider = "webgpu" if provider == "hip" else provider
     if provider != "webgpu":
         raise ValueError(
             "LoopDVR currently uses the WebGPU FP32 projection and attention implementations"
         )
-    if decoder_arithmetic not in ("native", "reference"):
+    if decoder_arithmetic not in (
+        "native",
+        "reference",
+        "deformable_reference",
+        "expectation_reference",
+        "bins_reference",
+        "deformable_bins_reference",
+        "deformable_first_bins_reference",
+        "deformable_second_bins_reference",
+        "deformable_first_occurrence_bins_reference",
+        "deformable_layer0_second_occurrence_bins_reference",
+        "deformable_second_occurrence_bins_expectation_reference",
+        "deformable_second_occurrence_expectation_reference",
+        "deformable_first_occurrence_bins_expectation_reference",
+        "deformable_first_occurrence_expectation_reference",
+        "deformable_expectation_reference",
+        "bins_expectation_reference",
+        "group1_deformable_reference",
+        "expectation_group1_deformable_reference",
+    ):
         raise ValueError("unsupported LoopDVR decoder arithmetic")
-    if attention_algorithm not in ("native", "matrix", "flash"):
+    if attention_algorithm not in (
+        "native",
+        "matrix",
+        "matrix_exact",
+        "flash",
+        "flash_exact",
+    ):
         raise ValueError("unsupported LoopDVR attention algorithm")
     if projection_mode not in ("f32", "f32-fused", "w16a16"):
         raise ValueError("unsupported LoopDVR projection mode")

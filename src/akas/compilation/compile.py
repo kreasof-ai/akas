@@ -103,18 +103,44 @@ def build(
         else:
             manifest["tuning"] = {"status": "explicitly disabled"}
     records = dict(manifest.get("kernels", {}))
-    for kernel in bundle.kernels:
-        records[kernel.key] = compile_kernel(
-            out,
-            kernel,
-            target=kernel.target or bundle.target,
-            provider=bundle.provider,
-            source_directory=bundle.source_directory,
-            artifact_directory=bundle.artifact_directory,
-            path_field=bundle.path_field,
-        )
-        if progress:
-            progress(kernel.kind, kernel.parameters)
+    if bundle.provider == "hip" and len(bundle.kernels) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        import os
+
+        workers = int(os.environ.get("AKAS_COMPILE_WORKERS", "4"))
+        workers = max(1, min(workers, len(bundle.kernels)))
+
+        def compile_one(kernel):
+            return kernel, compile_kernel(
+                out,
+                kernel,
+                target=kernel.target or bundle.target,
+                provider=bundle.provider,
+                source_directory=bundle.source_directory,
+                artifact_directory=bundle.artifact_directory,
+                path_field=bundle.path_field,
+            )
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(compile_one, kernel) for kernel in bundle.kernels]
+            for future in futures:
+                kernel, record = future.result()
+                records[kernel.key] = record
+                if progress:
+                    progress(kernel.kind, kernel.parameters)
+    else:
+        for kernel in bundle.kernels:
+            records[kernel.key] = compile_kernel(
+                out,
+                kernel,
+                target=kernel.target or bundle.target,
+                provider=bundle.provider,
+                source_directory=bundle.source_directory,
+                artifact_directory=bundle.artifact_directory,
+                path_field=bundle.path_field,
+            )
+            if progress:
+                progress(kernel.kind, kernel.parameters)
     manifest["kernels"] = records
     if "status" in manifest:
         manifest["status"] = "built"
@@ -133,7 +159,9 @@ def plan(
 ):
     from akas.compilation.buffers import scratch_slots
 
-    target = target or ("sm_89" if provider == "cuda" else "webgpu-portable-v1")
+    from akas.compilation.targets import resolve_target
+
+    target = resolve_target(provider, target)
     kernels = assemble(
         kernel_requirements(forward),
         contract=forward.contract,
@@ -186,6 +214,7 @@ def compile_forwards(
     provider="webgpu",
     device=None,
     search_settings=None,
+    search=True,
     parallel=None,
     parallelism=None,
     shard=None,
@@ -197,8 +226,10 @@ def compile_forwards(
     from akas.artifacts.read import read_forward_set
 
     filename, schema = definition.forward_index
+    from akas.compilation.targets import graph_provider
+
     metadata, graphs = definition.forward_phases(
-        checkpoint, provider=provider, **model_options
+        checkpoint, provider=graph_provider(provider), **model_options
     )
     from akas.compilation.tuning import SearchSettings
 
@@ -209,6 +240,10 @@ def compile_forwards(
         from akas.tensor.device import vulkan_device
 
         scope = vulkan_device()
+    elif device is None and provider == "hip":
+        from tensor.providers.hip.device import Device
+
+        scope = Device()
     folder = Path(out)
     version = uuid4().hex
     phases = {}
@@ -244,7 +279,13 @@ def compile_forwards(
             bundle = plan(graph, filename=path, provider=provider)
             bundle.source_directory = f"{phase_directory}/sources"
             bundle.artifact_directory = f"{phase_directory}/kernels"
-            build(bundle, folder, device=adapter, search_settings=search_settings)
+            build(
+                bundle,
+                folder,
+                device=adapter,
+                search=search,
+                search_settings=search_settings,
+            )
             records[str(rows)] = {"path": path, "sha256": checksum(folder / path)}
     manifest = dict(metadata, schema=schema, provider=provider, phases=phases)
     if program_parallelism is not None:
@@ -284,10 +325,12 @@ def compile_model(
 
     from akas.compilation.phases import graphs, token_phases
 
+    from akas.compilation.targets import graph_provider
+
     options = dict(
         batch=batch,
         capacity=capacity,
-        provider=provider,
+        provider=graph_provider(provider),
         kv_dtype=kv_dtype,
         max_weight_bytes=max_weight_bytes,
         **getattr(checkpoint, "definition_options", {}),
@@ -447,6 +490,9 @@ def compile_program(
     resets = set(reset_buffers)
     program_parallelism = None
     program_shards = None
+    from akas.compilation.targets import graph_provider
+
+    composition_provider = graph_provider(provider)
     for geometry in geometries:
         if len(geometry) not in (2, 3):
             raise ValueError(
@@ -482,7 +528,7 @@ def compile_program(
             chunk=chunk,
             max_requests=max_requests,
             max_context=max_context,
-            provider=provider,
+            provider=composition_provider,
             **definition_options,
             **({"phase": definition_phase} if purpose is not None else {}),
         )
@@ -501,11 +547,15 @@ def compile_program(
             policy,
             schedules,
             dict(phase=policy_phase, rows=rows, chunk=chunk),
-            provider=provider,
+            provider=composition_provider,
             target=target,
         )
         graph, commit = lower(
-            graph, commit, policy=phase_policy, provider=provider, target=target
+            graph,
+            commit,
+            policy=phase_policy,
+            provider=composition_provider,
+            target=target,
         )
         graph, shard_map, rank_parallelism = _apply_external_shard(
             graph, shard, parallelism

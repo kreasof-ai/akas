@@ -98,7 +98,7 @@ class PartitionedPackedWeights:
                 count, dtype = weight_storage(
                     info.type,
                     rows * prod(info.shape[1:]),
-                    packed_words=provider == "webgpu",
+                    packed_words=provider in ("webgpu", "hip"),
                 )
                 self.buffers[part_name] = graph.buffer(
                     part_name, (count,), dtype, role="weight"
@@ -112,7 +112,7 @@ class PartitionedPackedWeights:
                 count, dtype = weight_storage(
                     info.type,
                     rows * prod(info.shape[1:]),
-                    packed_words=provider == "webgpu",
+                    packed_words=provider in ("webgpu", "hip"),
                 )
                 self.buffers[part_name] = graph.buffer(
                     part_name, (count,), dtype, role="weight"
@@ -165,6 +165,7 @@ class NanbeigeCheckpoint:
         return Tokenizer.from_gguf(self.gguf.metadata)
 
     def graph_weights(self, graph, *, provider):
+        provider = "webgpu" if provider == "hip" else provider
         if provider not in ("cuda", "webgpu"):
             raise ValueError("Nanbeige requires CUDA or WebGPU")
         return PartitionedPackedWeights(graph, self.gguf, provider=provider)
@@ -211,7 +212,7 @@ class NanbeigeCheckpoint:
                             ].reshape(-1)
                         if info.type in (0, 1):
                             raw = raw.view(np.float32 if info.type == 0 else np.float16)
-                        elif device.info["provider"] == "webgpu":
+                        elif device.info["provider"] in ("webgpu", "hip"):
                             raw = pack_words(raw)
                         result[part_name] = device.from_numpy(np.ascontiguousarray(raw))
                         transfers.add(raw.nbytes)
@@ -253,7 +254,7 @@ class NanbeigeCheckpoint:
                             raw = raw.view(
                                 np.float32 if fused_info.type == 0 else np.float16
                             )
-                        elif device.info["provider"] == "webgpu":
+                        elif device.info["provider"] in ("webgpu", "hip"):
                             raw = pack_words(raw)
                         result[part_name] = device.from_numpy(np.ascontiguousarray(raw))
                         transfers.add(raw.nbytes)

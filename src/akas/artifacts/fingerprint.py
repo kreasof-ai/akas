@@ -83,6 +83,8 @@ def runtime_hashes(provider="cuda"):
             for name in ("device", "adapter", "buffer", "plan")
         )
         names.add("tensor.artifacts.webgpu")
+    elif provider == "hip":
+        names.add("tensor.providers.hip.device")
     else:
         raise ValueError("unsupported fingerprint provider")
     result = backbone_hashes() | source_hashes(names)

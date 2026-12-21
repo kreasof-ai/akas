@@ -15,6 +15,9 @@ def plot(
     baseline_label=None,
     footer=None,
     hashsalt=None,
+    baseline_report=None,
+    llama_report=None,
+    llama_label=None,
 ):
     import matplotlib
 
@@ -22,7 +25,43 @@ def plot(
     import matplotlib.pyplot as plt
     from matplotlib.ticker import StrMethodFormatter
 
-    data = json.loads(Path(report).read_text(encoding="utf-8"))
+    def profiles(path, raw_kind):
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if "profiles" in data:
+            return data["profiles"]
+        # Accept a retained native run report directly from the benchmark archive.
+        measurements = []
+        for row in data.get("results", ()):
+            if row.get("status") != "ok":
+                continue
+            samples = row.get("samples", [])
+            if "summary" in row:
+                prefill = row["summary"]["prefill_tokens_per_second"]["median"]
+                decode = row["summary"]["decode_tokens_per_second"]["median"]
+            else:
+                from statistics import median
+
+                prefill = median(
+                    sample["prefill_tokens_per_second"] for sample in samples
+                )
+                decode = median(
+                    sample["decode_tokens_per_second"] for sample in samples
+                )
+            measurements.append(
+                {
+                    "prefix": row["case"]["prompt"],
+                    "prefill_tok_s": prefill,
+                    "decode_tok_s": decode,
+                    "samples": samples,
+                }
+            )
+        return [{"kind": raw_kind, "measurements": measurements}]
+
+    data = {"profiles": profiles(report, "akas")}
+    if baseline_report is not None:
+        data["profiles"] += profiles(baseline_report, "baseline")
+    if llama_report is not None:
+        data["profiles"] += profiles(llama_report, "llama")
     # Outline the same DejaVu Sans fallback used by the other showcase plots.
     # GitHub then renders the intended font without relying on installed fonts.
     plt.rcParams.update(
@@ -34,10 +73,11 @@ def plot(
         }
     )
     fig, axes = plt.subplots(1, 2, figsize=(13, 6.2))
-    series = (
-        ("akas", akas_label or "AKAS · FP16 KV", "#2563eb", "o"),
-        ("baseline", baseline_label or "llama.cpp · FP16 KV", "#ea580c", "s"),
-    )
+    series = [("akas", akas_label or "AKAS · FP16 KV", "#2563eb", "o")]
+    if any(profile.get("kind") == "baseline" for profile in data["profiles"]):
+        series.append(("baseline", baseline_label or "AKAS · WebGPU", "#ea580c", "s"))
+    if any(profile.get("kind") == "llama" for profile in data["profiles"]):
+        series.append(("llama", llama_label or "llama.cpp · Vulkan", "#0d9488", "^"))
     phases = (
         ("prefill_tok_s", "prefill_tokens_per_second", "Prefill"),
         ("decode_tok_s", "decode_tokens_per_second", "Decode"),
@@ -110,7 +150,7 @@ def plot(
         labels,
         loc="lower left",
         bbox_to_anchor=(0.06, 0.15),
-        ncol=2,
+        ncol=len(series),
         frameon=False,
         columnspacing=2.5,
     )
@@ -148,6 +188,17 @@ if __name__ == "__main__":
     parser.add_argument("--baseline-label")
     parser.add_argument("--footer")
     parser.add_argument("--hashsalt")
+    parser.add_argument(
+        "--baseline-report",
+        type=Path,
+        help="optional retained WebGPU run report for a two-series comparison",
+    )
+    parser.add_argument(
+        "--llama-report",
+        type=Path,
+        help="optional retained llama.cpp run report",
+    )
+    parser.add_argument("--llama-label")
     args = parser.parse_args()
     plot(
         args.report,
@@ -158,4 +209,7 @@ if __name__ == "__main__":
         baseline_label=args.baseline_label,
         footer=args.footer,
         hashsalt=args.hashsalt,
+        baseline_report=args.baseline_report,
+        llama_report=args.llama_report,
+        llama_label=args.llama_label,
     )

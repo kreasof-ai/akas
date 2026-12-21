@@ -2659,3 +2659,52 @@ IMPLEMENTATIONS += (
         space=(("threads", (128, 64, 256)),),
     ),
 )
+
+
+# HIP registers the portable implementations from kernel.py while retaining
+# provider-specific routing and schedule identities.
+SHARED_KERNELS = {
+    "expert_swiglu": "simt_expert_swiglu",
+    "routed_expert_sum": "simt_routed_expert_sum",
+}
+HIP_DIRECT_KERNELS = {
+    "expert_swiglu": "expert_swiglu",
+    "register_experts": "register_experts",
+    "tiled_experts": "tiled_experts",
+    "warp_experts": "warp_experts",
+    "packed_float_experts": "packed_float_experts",
+    "majorana_decode_experts": "majorana_decode_experts",
+}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        if source not in ("kernel", "webgpu"):
+            continue
+        shared = (
+            SHARED_KERNELS.get(item.factory, item.factory)
+            if source == "webgpu"
+            else item.factory
+        )
+        direct = HIP_DIRECT_KERNELS.get(item.factory) if source == "webgpu" else None
+        factory = f"_kernel_{shared}" if direct is None else direct
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += _hip_implementations()

@@ -17,4 +17,5 @@ WebGPU has no NVFP4 KV provider.
 | [kernel.py](kernel.py) | Portable E2M1/E4M3 codec and standalone pair conversion. |
 | [cuda.py](cuda.py) | CUDA binding and pair encode/decode factories. |
 | [webgpu.py](webgpu.py) | Explicit unsupported backend declaration. |
+| [hip.py](hip.py) | Explicit unsupported backend declaration. |
 | [validation.py](validation.py) | Independent host encode/decode references. |

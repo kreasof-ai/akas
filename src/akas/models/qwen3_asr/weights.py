@@ -74,7 +74,7 @@ class Qwen3ASRCheckpoint:
             size, dtype = weight_storage(
                 1 if half else info.type,
                 prod(info.shape),
-                packed_words=provider == "webgpu",
+                packed_words=provider in ("webgpu", "hip"),
             )
             if aligned:
                 size = prod(info.shape) // 32 * 9
@@ -85,7 +85,7 @@ class Qwen3ASRCheckpoint:
         from types import SimpleNamespace
 
         from akas.checkpoints.upload import UploadBatch, upload_packed
-        from akas.quantization.weights.ggml.webgpu import q8_aligned_words
+        from akas.quantization.weights.ggml import kernel as ggml_kernel
 
         with ExitStack() as cleanup:
             weights = upload_packed(
@@ -108,7 +108,9 @@ class Qwen3ASRCheckpoint:
                         continue
                     if name.endswith(ALIGNED_SUFFIX):
                         base = name.removesuffix(ALIGNED_SUFFIX)
-                        host = q8_aligned_words(self.packed(base))
+                        host = ggml_kernel.resolve("q8_aligned_words")(
+                            self.packed(base)
+                        )
                         self.discard(base)
                     else:
                         base = name.removesuffix(HALF_SUFFIX).removesuffix(TAP_SUFFIX)

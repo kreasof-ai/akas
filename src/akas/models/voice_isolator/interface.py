@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from akas.models.voice_isolator.model import VoiceIsolator
-from akas.tensor.device import vulkan_device
+from akas.tensor.device import provider_device
 
 
 @contextmanager
@@ -19,7 +19,7 @@ def service(checkpoint, bundle, *, device=0, compact_scratch=True, cache=None):
         fp32_projections=index.get("fp32_projections", ()),
     )
     with (
-        vulkan_device(device) as adapter,
+        provider_device(index.get("provider", "webgpu"), device) as adapter,
         VoiceIsolator(
             loaded, bundle, adapter, compact_scratch=compact_scratch, cache=cache
         ) as model,

@@ -12,3 +12,6 @@ accumulating their products in FP32.
 The lane MMA candidate converts two E4M3 values at a time using Ada's packed
 conversion instruction. It applies the block scale and rounds both values
 into the BF16 pair consumed by the MMA instruction.
+
+HIP has no registered MXFP8 implementation yet; `hip.py` keeps the provider
+inventory explicitly empty.

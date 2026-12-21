@@ -3183,7 +3183,7 @@ def render_speech(data, out, history):
                 else "—"
             )
             lines.append(
-                f"| {lang} | {case_id} | {item['tier']} | {status} | {len(reps)} | "
+                f"| {lang} | {case_id} | {item.get('tier', '—')} | {status} | {len(reps)} | "
                 f"{f'{wall * 1000:.1f}' if wall is not None else '—'} | "
                 f"{f'{audio:.3f}' if audio is not None else '—'} | "
                 f"{f'{rtf:.3f}' if rtf is not None else '—'} | "
@@ -3198,7 +3198,7 @@ def render_speech(data, out, history):
                         run_id=profile["run_id"],
                         language=lang,
                         case_id=case_id,
-                        tier=item["tier"],
+                        tier=item.get("tier"),
                         source_row=item.get("source_row"),
                         text=item["text"],
                         status=status,

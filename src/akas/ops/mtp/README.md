@@ -18,7 +18,7 @@ outside generic operation infrastructure.**
   cast or normalization. Specialize a reduction or schedule only if target qualification
   or measurements justify it.
 
-The six-file structure is implemented. Consolidation preserves the existing
+The seven-file structure is implemented. Consolidation preserves the existing
 registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
 guide](../../../../docs/operations.md)
 for the fixed file roles and the distinction between construction,
@@ -33,6 +33,7 @@ compilation, execution and performance.
 | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
 | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
 | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
+| [hip.py](hip.py) | HIP registrations; portable computations and packed layouts are shared from kernel.py. |
 | [validation.py](validation.py) | Independent host expectations for qualification. |
 
 `kernel.py` contains `mtp_cast` and `mtp_join`; both backend files expose the same shared helpers. Existing BF16/block-FP8 registrations remain CUDA-only. The model-specific definition stays in [Qwen MTP](../../models/qwen35/mtp.py).

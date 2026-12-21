@@ -63,18 +63,44 @@ phase setup.
 <details>
 <summary>Prefill observations and decode medians (tokens per second)</summary>
 
-| Prefix tokens | AKAS prefill tok/s | llama.cpp prefill tok/s | AKAS decode tok/s | llama.cpp decode tok/s |
-| ---: | ---: | ---: | ---: | ---: |
-| 32 | 899.0 | 1,182.3 | 247.5 | 208.2 |
-| 512 | 344.8 | 3,514.8 | 244.1 | 202.1 |
-| 2,048 | 859.0 | 2,176.9 | 225.4 | 187.5 |
-| 8,192 | 1,014.5 | 935.6 | 186.6 | 180.1 |
-| 16,384 | 767.5 | 529.2 | 179.6 | 164.4 |
-| 32,768 | 462.5 | 282.7 | 153.4 | 140.9 |
-| 65,536 | 226.5 | 146.3 | 117.3 | 109.6 |
-| 130,944 | 64.0 | 74.0 | 79.5 | 74.6 |
+| Prefix tokens | AKAS WebGPU prefill | llama.cpp prefill | AKAS WebGPU decode | AKAS HIP decode | HIP / WebGPU decode | llama.cpp decode |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 | 899.0 | 1,182.3 | 247.5 | 252.7 | 1.0210× | 208.2 |
+| 512 | 344.8 | 3,514.8 | 244.1 | 247.2 | 1.0128× | 202.1 |
+| 2,048 | 859.0 | 2,176.9 | 225.4 | 231.1 | 1.0252× | 187.5 |
+| 8,192 | 1,014.5 | 935.6 | 186.6 | 211.4 | 1.1328× | 180.1 |
+| 16,384 | 767.5 | 529.2 | 179.6 | 194.3 | 1.0820× | 164.4 |
+| 32,768 | 462.5 | 282.7 | 153.4 | 168.2 | 1.0966× | 140.9 |
+| 65,536 | 226.5 | 146.3 | 117.3 | 138.8 | 1.1832× | 109.6 |
+| 130,944 | 64.0 | 74.0 | 79.5 | 105.1 | 1.3224× | 74.6 |
 
 </details>
+
+The HIP decode column is the wall-decode run
+`20261221064740889927-b7665b82`; its separate 32-token run
+`20261221070627479688-2b897577` gives 252.21 tok/s against 248.54 WebGPU
+(1.0148×). The strictest retained WebGPU wall comparator at 130,944 is 46.34
+tok/s, making the HIP ratio 2.2691×. Prefill is compared separately below
+because the wall-decode protocol does not measure prefill.
+
+The native-protocol comparison adds all three canonical metrics:
+
+| Prefix tokens | WebGPU prefill | HIP prefill | llama.cpp prefill | WebGPU decode | HIP decode | llama.cpp decode | WebGPU output | HIP output |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 | 911.40 | 1,033.24 | 1,182.3 | 232.16 | 234.30 | 208.2 | 219.88 | 223.38 |
+| 512 | 1,403.06 | 2,117.34 | 3,514.8 | 224.90 | 231.08 | 202.1 | 137.69 | 161.74 |
+| 2,048 | 1,327.90 | 1,985.50 | 2,167.9 | 221.18 | 227.69 | 187.5 | 60.48 | 80.54 |
+| 8,192 | 1,023.53 | 1,556.29 | 935.6 | 203.72 | 211.49 | 180.1 | 14.84 | 21.83 |
+| 16,384 | 800.11 | 1,208.85 | 529.2 | 185.36 | 194.47 | 164.4 | 6.05 | 9.01 |
+| 32,768 | 414.89 | 766.03 | 282.7 | 156.05 | 161.84 | 140.9 | 1.60 | 2.94 |
+| 65,536 | 204.55 | 416.20 | 146.3 | 119.07 | 127.99 | 109.6 | 0.40 | 0.81 |
+| 130,944 | 70.99 | 168.26 | 74.0 | 81.40 | 89.30 | 74.6 | 0.07 | 0.16 |
+
+The native HIP run is `20261219192336612749-985c9195`; its WebGPU comparator is
+`20261218072514586392-73bfc8d9`. HIP exceeds WebGPU for every native
+prefill, decode, and complete-burst output value in this table. The llama.cpp
+columns are the retained Vulkan control shown above; their timing boundaries
+differ from the AKAS native protocol.
 
 Decode medians exceed llama.cpp at **8/8 prefixes**, by **3.6–20.8%**. The
 full-context case reaches **79.55 tok/s versus 74.63 tok/s (+6.59%)**. Shared KV
@@ -105,3 +131,38 @@ python -m tools.lfm3_vulkan_plot REPORT_DIRECTORY/report.json build/throughput.s
 ```
 
 Replace `REPORT_DIRECTORY` with the verified directory printed by the fetch command.
+
+## Radeon RX 6700 XT: retained HIP evidence
+
+**LFM3-1.7B · QAD Q4_0 weights · FP16 KV · AMD Radeon RX 6700 XT · HIP**
+
+The retained native run is `20261219192336612749-985c9195`. Its completed
+qualification campaign winner is
+[20261221091429720085-0f41baff](../../benchmarks/runs/20261221091429720085-0f41baff/report.json),
+with separate model qualification record `20261221040708318092-ab827160`.
+
+![LFM3-1.7B prefill and decode throughput on the AMD Radeon RX 6700 XT comparing WebGPU and HIP.](../assets/lfm3/hip-webgpu-throughput.svg)
+
+Evidence: [main run report](../../benchmarks/runs/20261219192336612749-985c9195/report.json) ·
+[main run record](../../benchmarks/runs/20261219192336612749-985c9195/run.json) ·
+[wall-decode run](../../benchmarks/runs/20261221064740889927-b7665b82/report.json) ·
+[32-token wall run](../../benchmarks/runs/20261221070627479688-2b897577/report.json) ·
+[full-prefix feature diagnostics](../../benchmarks/runs/20261221144719610003-1905f2d0/report.json).
+
+Regenerate the plot from the archived run:
+
+```sh
+run=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261219192336612749-985c9195)
+web=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261218072514586392-73bfc8d9)
+uv run --no-sync python -m tools.lfm3_plot "$run/report.json" \
+  docs/assets/lfm3/hip-webgpu-throughput.svg \
+  --baseline-report "$web/report.json" \
+  --title "LFM3-1.7B on AMD Radeon RX 6700 XT" \
+  --subtitle "QAD Q4_0 weights  ·  HIP and WebGPU  ·  FP16 KV  ·  1 request × 128 output tokens  ·  December 2026" \
+  --akas-label "AKAS · HIP" \
+  --baseline-label "AKAS · WebGPU" \
+  --footer "Native token-step timing · one retained sample per prefix after one warmup"
+```
+
+The archived runs contain the exact source snapshots, benchmark profiles,
+program manifests, and kernel evidence.

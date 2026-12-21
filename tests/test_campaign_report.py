@@ -510,7 +510,7 @@ def test_all_shapes_and_failed_baseline_values_are_visible(campaign_evidence):
     assert baseline["qualifying_status"] == "unqualified"
     assert baseline["measurements"][0]["burst_output_tok_s"] == 123
     assert baseline["measurements"][0]["qualification"] == "unqualified"
-    assert "123.0 †" in (out / "COMPARISON.md").read_text()
+    assert "123.0 †" in (out / "COMPARISON.md").read_text(encoding="utf-8")
     unsupported = next(p for p in data["profiles"] if p["provider"] == "webgpu")
     assert all(
         r["burst_output_tok_s"] is None and r["qualification"] == "unsupported"

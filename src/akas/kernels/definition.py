@@ -39,7 +39,7 @@ def definition(spec, schedule=None, capabilities=None, *, preferred=None, catalo
 
 
 def define(spec, schedule=None, capabilities=None, implementation=None):
-    """Construct a kernel through the same API for CUDA and WebGPU.
+    """Construct a kernel through the same API for CUDA, WebGPU and HIP.
 
     The compiler supplies a resolved, serializable implementation declaration.
     Direct callers may omit it and use the operation registry. Resolved choices

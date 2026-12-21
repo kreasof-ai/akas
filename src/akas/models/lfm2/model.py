@@ -26,9 +26,13 @@ def compose(
     dense_weight_layout="raw",
     auxiliary_layers=(),
     prefill_start=False,
+    hip_decode_attention=False,
+    hip_decode_splits=128,
+    hip_prefill_splits=0,
 ):
     from akas.models.lfm2._composition import program
 
+    provider = "webgpu" if provider == "hip" else provider
     if phase not in (None, "decode", "prefill", "verify"):
         raise ValueError("LFM2 supports decode, prefill and verification phases")
     result = program(
@@ -48,6 +52,9 @@ def compose(
         auxiliary_layers=auxiliary_layers,
         phase=phase,
         prefill_start=prefill_start,
+        hip_decode_attention=hip_decode_attention,
+        hip_decode_splits=hip_decode_splits,
+        hip_prefill_splits=hip_prefill_splits,
     )
     return Composition(*result) if isinstance(result, tuple) else Composition(result)
 

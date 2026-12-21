@@ -4,22 +4,9 @@ from akas.quantization.formats import Format
 from akas.kernels.spec import Implementation, OutputABI
 from akas.quantization.storage.ggml import ENCODINGS
 from .validation import validation
+from .kernel import integer_layout, weight_storage
 
-
-def weight_storage(kind, elements, *, packed_words=False):
-    if kind not in ENCODINGS:
-        raise ValueError(f"unsupported GGML encoding: {kind}")
-    _, block, size = ENCODINGS[kind]
-    if type(elements) is not int or elements <= 0 or elements % block:
-        raise ValueError(
-            f"GGML {ENCODINGS[kind][0]} requires whole blocks of {block} values"
-        )
-    if kind in (0, 1):
-        return (elements, "float16" if kind == 1 else "float32")
-    count = elements // block * size
-    if packed_words:
-        return ((count + 3) // 4, "uint32")
-    return (count, "uint8")
+__all__ = ["ENCODINGS", "FORMAT", "integer_layout", "weight_storage"]
 
 
 def layout(shape, *, encoding, layout="raw"):
@@ -46,26 +33,15 @@ def webgpu_layout(shape, *, encoding, layout="raw"):
     return Storage(BufferSpec((count,), dtype))
 
 
-def integer_layout(shape, *, prepacked=False):
-    """Derived Q4_0 word cache used by packed integer consumers."""
-    if not prepacked:
-        return webgpu_layout(shape, encoding=2)
-    from math import prod
-    from akas.memory.state import BufferSpec
-    from akas.quantization.formats import Storage
-
-    weight_storage(2, shape[-1])
-    return Storage(BufferSpec((prod(shape) // 32 * 9,), "uint32"))
-
-
 FORMAT = Format(
     "ggml",
     layout,
     (
         ("cuda", "akas.quantization.weights.ggml.cuda"),
         ("webgpu", "akas.quantization.weights.ggml.webgpu"),
+        ("hip", "akas.quantization.weights.ggml.hip"),
     ),
-    layouts=(("webgpu", webgpu_layout),),
+    layouts=(("webgpu", webgpu_layout), ("hip", webgpu_layout)),
 )
 
 
@@ -101,3 +77,42 @@ def validate_layout(shape, *, encoding, layout="raw"):
         or (encoding == 8 and shape[-1] % 32 == 0)
     ):
         raise ValueError("planar storage requires aligned Q4_0 or Q8_0 rows")
+
+
+# HIP registers portable implementations from kernel.py and keeps provider-
+# specific codec bindings in hip.py.
+SHARED_KERNELS = {}
+HIP_DIRECT_KERNELS = {"dequantize": "dequantize"}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        if source == "webgpu":
+            factory = HIP_DIRECT_KERNELS.get(item.factory)
+            if factory is None:
+                continue
+        elif source == "kernel":
+            shared = SHARED_KERNELS.get(item.factory, item.factory)
+            factory = f"_kernel_{shared}"
+        else:
+            continue
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += _hip_implementations()

@@ -171,7 +171,7 @@ class Context:
         elif self.workload.get("protocol") == VISION_PROTOCOL:
             raise ValueError("image workload requires vision mode")
         if (
-            self.backend not in ("auto", "cuda", "webgpu")
+            self.backend not in ("auto", "cuda", "webgpu", "hip")
             or type(self.device) is not int
             or self.device < 0
         ):
@@ -227,3 +227,13 @@ def source_root():
         if (checkout / "src/akas").is_dir()
         else Path(__file__).resolve().parents[1]
     )
+
+
+def dependency_sources():
+    """Snapshot Tensor when the worker uses the sibling source checkout."""
+    import tensor
+
+    checkout = (source_root().parent / "tensor").resolve()
+    if Path(tensor.__file__).resolve().is_relative_to(checkout / "src" / "tensor"):
+        return {"tensor": checkout}
+    return {}

@@ -24,7 +24,7 @@ GDN preparation convolution.
   gate arithmetic. Specialize only if a new measured convolution algorithm warrants it,
   while retaining the same history order and inactive-token behavior.
 
-The six-file structure is implemented. Consolidation preserves the existing
+The seven-file structure is implemented. Consolidation preserves the existing
 registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
 guide](../../../../docs/operations.md)
 for the fixed file roles and the distinction between construction,
@@ -39,6 +39,7 @@ compilation, execution and performance.
 | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
 | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
 | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
+| [hip.py](hip.py) | HIP registrations; portable computations and packed layouts are shared from kernel.py. |
 | [validation.py](validation.py) | Independent host expectations for qualification. |
 
 Both reference/chunk and flat-history bodies are in `kernel.py`. The empty legacy CUDA package has been removed.
@@ -81,9 +82,10 @@ three input dimensions and checks exact resets at those boundaries.
 
 `image_patches` extracts zero-padded square patches from contiguous
 `(width, height, channels)` floats. It writes one row per output position in
-`(channel, kernel height, kernel width)` order for the existing tiled linear
-operation. CUDA and WebGPU share the gather. The audio frontend uses stride
-two and 3×3 filters.
+`(channel, kernel height, kernel width)` order by default. `thnn` keeps the
+two spatial axes in input order. `onednn` groups up to eight channels per
+block and stores channels consecutively within each spatial tap. CUDA, HIP
+and WebGPU share the gather. The audio frontend uses stride two and 3×3 filters.
 
 WebGPU `single_channel_conv2d` shares a short input patch across filters, avoiding
 a separate gather for the first audio convolution. `image_patches_half` stages

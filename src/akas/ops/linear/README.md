@@ -20,7 +20,7 @@ variants have additional explicit results or effects.
   helper is shared between consumers but still contains CUDA-oriented FP8/external
   operations; its name does not prove cross-backend portability.
 
-The six-file structure is implemented. Consolidation preserves the existing
+The seven-file structure is implemented. Consolidation preserves the existing
 registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
 guide](../../../../docs/operations.md)
 for the fixed file roles and the distinction between construction,
@@ -35,6 +35,7 @@ compilation, execution and performance.
 | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
 | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
 | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
+| [hip.py](hip.py) | HIP registrations; portable computations and packed layouts are shared from kernel.py. |
 | [validation.py](validation.py) | Independent host expectations for qualification. |
 
 Portable projections and epilogue/ABI helpers are in `kernel.py`. CUDA GEMV/GEMM, shared dense/expert FP8 MMA, split/merge and Hopper variants are in `cuda.py`. WebGPU subgroup/integer implementations are in `webgpu.py`. `definition.py` contains projection composition, scheduling, rewrites and split policy.

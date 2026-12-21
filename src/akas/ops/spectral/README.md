@@ -17,3 +17,5 @@ clip never receives fictitious future audio from an eight-second zero pad.
 CUDA has no registered implementation yet. Host validation uses NumPy FFT and
 independent tensor formulas; it does not invoke a Torch model or a device
 kernel as its reference.
+
+The portable scalar kernels live in `kernel.py`; HIP registers them through `hip.py`.

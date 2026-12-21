@@ -693,7 +693,9 @@ class _NativeNonexpert:
 
             encoding = self._encoding(info.dtype)
             count, dtype = weight_storage(
-                encoding, prod(self.shapes[name]), packed_words=provider == "webgpu"
+                encoding,
+                prod(self.shapes[name]),
+                packed_words=provider in ("webgpu", "hip"),
             )
             buffer = (
                 graph.buffer_at(name)

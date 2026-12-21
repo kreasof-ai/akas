@@ -301,3 +301,42 @@ for _kind in ("capped_expert_activation", "logit_softcap"):
         )
         for provider in ("cuda", "webgpu")
     )
+
+
+# HIP registers the portable implementations from kernel.py while retaining
+# provider-specific routing and schedule identities.
+SHARED_KERNELS = {}
+HIP_DIRECT_KERNELS = {}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        if source not in ("kernel", "webgpu"):
+            continue
+        shared = (
+            SHARED_KERNELS.get(item.factory, item.factory)
+            if source == "webgpu"
+            else item.factory
+        )
+        direct = HIP_DIRECT_KERNELS.get(item.factory) if source == "webgpu" else None
+        factory = f"_kernel_{shared}" if direct is None else direct
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += _hip_implementations()

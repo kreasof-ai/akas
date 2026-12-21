@@ -10,7 +10,7 @@ import traceback
 
 from akas.benchmarking.history import Recorder
 from akas.benchmarking.provenance import digest, write, utc
-from akas.optimization.context import symbol
+from akas.optimization.context import dependency_sources, symbol
 
 
 def status(path, phase, **details):
@@ -78,6 +78,7 @@ def candidate(job, output):
         job["history"],
         metadata,
         parent=job.get("parent_run"),
+        dependency_sources=dependency_sources(),
         kind="configuration",
         change="Automatic compilation and serving optimization",
     )

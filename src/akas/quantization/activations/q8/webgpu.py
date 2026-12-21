@@ -1,43 +1,18 @@
-"""WebGPU specializations and shared bindings for q8."""
+"""WebGPU bindings for Q8 activation storage."""
 
 from .definition import FORMAT, IMPLEMENTATIONS as _CHOICES
 
-from collections.abc import Mapping
-from akas.kernels.spec import KernelSpec
-from akas.kernels.kernel import Tensor, kernel, output
 
+def quantize(spec, schedule):
+    from .kernel import quantize as implementation
 
-def quantize(spec: KernelSpec, schedule: Mapping[str, object]):
-    from akas.quantization.activations._shared.packing import packing
-
-    p = {**spec.parameters, **schedule}
-    rows = p.get("r", 1)
-    depth = p["k"]
-    storage = FORMAT.storage((rows, depth), provider="webgpu")
-    scale, total = storage.metadata
-    encode = packing(p, components=1)
-
-    @kernel
-    def compute(
-        x: Tensor((rows * depth,), "float32"),
-    ) -> tuple[
-        Tensor(storage.values.shape, storage.values.dtype),
-        Tensor(scale.shape, scale.dtype),
-        Tensor(total.shape, total.dtype),
-    ]:
-        out = output(storage.values.shape, storage.values.dtype)
-        scales = output(scale.shape, scale.dtype)
-        sums = output(total.shape, total.dtype)
-        encode(x, out, scales, sums)
-        return (out, scales, sums)
-
-    return compute
+    return implementation(spec, schedule, provider="webgpu")
 
 
 def dequantize(spec, schedule):
-    from .kernel import dequantize
+    from .kernel import dequantize as implementation
 
-    return dequantize(spec, schedule, provider="webgpu")
+    return implementation(spec, schedule, provider="webgpu")
 
 
 def bind(shape):

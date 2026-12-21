@@ -45,7 +45,7 @@ def main():
     generate.add_argument(
         "--out", type=Path, help="save generated token IDs and text as JSON"
     )
-    generate.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
+    generate.add_argument("--provider", choices=("cuda", "webgpu", "hip"), default="cuda")
     generate.add_argument("--device", type=int, default=0)
     generate.set_defaults(run=_generate)
     predict = commands.add_parser(
@@ -130,7 +130,7 @@ def main():
     cache.add_argument("--midpoint-turns", type=int, help="diagnostic: replay N turns starting halfway through each session")
     cache.add_argument("--profile-phases", action="store_true", help="diagnostic: time scheduler, cache and CUDA graph spans")
     cache.add_argument("--cache-options", type=_settings, default={}, help="trace CacheConfig options as JSON")
-    cache.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
+    cache.add_argument("--provider", choices=("cuda", "webgpu", "hip"), default="cuda")
     cache.add_argument("--device", type=int, default=0)
     cache.add_argument("--config", type=_settings, default={})
     cache.add_argument("--context", type=int)
@@ -149,7 +149,7 @@ def main():
     scale.add_argument("--definition", required=True, type=_factory)
     scale.add_argument("--checkpoint", required=True, type=Path)
     scale.add_argument("--bundle", required=True, type=Path)
-    scale.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
+    scale.add_argument("--provider", choices=("cuda", "webgpu", "hip"), default="cuda")
     scale.add_argument("--device", type=int, default=0)
     scale.add_argument("--config", type=_settings, default={})
     scale.add_argument("--length", type=int, action="append", dest="lengths")
@@ -350,7 +350,7 @@ def _benchmark_arguments(parser):
         action="store_true",
         help="build missing/stale bundles before measurement",
     )
-    parser.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
+    parser.add_argument("--provider", choices=("cuda", "webgpu", "hip"), default="cuda")
     parser.add_argument("--target")
     parser.add_argument(
         "--schedule-profile",

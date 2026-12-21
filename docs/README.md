@@ -6,7 +6,8 @@ Start with the [project setup](../README.md) and the
 | Task | Guide |
 | --- | --- |
 | Add a model or checkpoint reader | [Models](../src/akas/models/README.md) |
-| Write an operation for CUDA and WebGPU | [Operations](operations.md) |
+| Write an operation for CUDA, WebGPU and HIP | [Operations](operations.md) |
+| Select and use CUDA, WebGPU, or HIP | [Execution backends](backend.md) |
 | Define tensor inputs and results | [Kernel functions](kernels.md) |
 | Add a quantized representation | [Quantization](../src/akas/quantization/README.md) |
 | Compile and tune a program | [Compilation](../src/akas/compilation/README.md) |

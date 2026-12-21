@@ -1,0 +1,65 @@
+{
+  "title": "LoopDVR vision on AMD Radeon RX 6700 XT",
+  "subtitle": "FP32 · 640×640 deterministic RGB fixtures · three repetitions per seed · December 2026",
+  "cases": ["image-seed-17", "image-seed-29"],
+  "models": [
+    {
+      "label": "LoopDet-S",
+      "hip": "benchmarks/runs/20261218111001001447-92dcf18f/report.json",
+      "webgpu": "benchmarks/runs/20261201113137556382-be9649cb/report.json"
+    },
+    {
+      "label": "LoopSeg-S",
+      "hip": "benchmarks/runs/20261220210517924181-20f59596/report.json"
+    },
+    {
+      "label": "LoopPose-S",
+      "hip": "benchmarks/runs/20261218112527736431-32fd3ef1/report.json",
+      "webgpu": "benchmarks/runs/20261201113752023532-b5e2a2e1/report.json"
+    },
+    {
+      "label": "LoopDet-M",
+      "hip": "benchmarks/runs/20261218113209637880-c5201628/report.json",
+      "webgpu": "benchmarks/runs/20261201114048789887-c0296536/report.json"
+    },
+    {
+      "label": "LoopSeg-M",
+      "hip": "benchmarks/runs/20261220210537143530-1c81bf5a/report.json",
+      "webgpu": "benchmarks/runs/20261201102233264691-9bbca851/report.json"
+    },
+    {
+      "label": "LoopPose-M",
+      "hip": "benchmarks/runs/20261218114552533051-716e828a/report.json",
+      "webgpu": "benchmarks/runs/20261201114539319528-a5a396a7/report.json"
+    },
+    {
+      "label": "LoopDet-L",
+      "hip": "benchmarks/runs/20261218115103374116-4b06bd9a/report.json",
+      "webgpu": "benchmarks/runs/20261201114830121283-85cdabb5/report.json"
+    },
+    {
+      "label": "LoopSeg-L",
+      "hip": "benchmarks/runs/20261218115550834493-61374d84/report.json",
+      "webgpu": "benchmarks/runs/20261201115056206241-cd8d6afa/report.json"
+    },
+    {
+      "label": "LoopPose-L",
+      "hip": "benchmarks/runs/20261218115709473789-4b1e20ba/report.json",
+      "webgpu": "benchmarks/runs/20261201115155174158-c616e64c/report.json"
+    },
+    {
+      "label": "LoopDet-X",
+      "hip": "benchmarks/runs/20261218115838308110-c1dd677a/report.json",
+      "webgpu": "benchmarks/runs/20261201115306372756-2d7ed738/report.json"
+    },
+    {
+      "label": "LoopSeg-X",
+      "hip": "benchmarks/runs/20261220210553625413-d90ae464/report.json"
+    },
+    {
+      "label": "LoopPose-X",
+      "hip": "benchmarks/runs/20261218120406673135-2465a622/report.json",
+      "webgpu": "benchmarks/runs/20261201115636506161-91237463/report.json"
+    }
+  ]
+}

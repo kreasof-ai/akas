@@ -3,7 +3,7 @@
 These fixed-shape operations cover static layout changes, spatial interpolation,
 depthwise filtering, coordinate transformations, selection and deformable attention.
 They use the same portable functional kernels on CUDA and WebGPU, with explicit
-FP32 arithmetic. The model uses the existing tiled projection/attention operations
+FP32 arithmetic. HIP registers the portable bindings from `kernel.py` through `hip.py`. The model uses the existing tiled projection/attention operations
 for dense work, rather than a separate compiler or host-side neural-network path.
 Sampling uses zero padding and half-pixel coordinates; resize uses border clamping.
 Box-referenced attention with non-nominal point scales takes the actual stored

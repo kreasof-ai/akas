@@ -14,6 +14,9 @@
         "inline:0dbef03cac768cdbdbe0a6793ca2a717aea4cf81a21a7fb5d71e74c6ce446984",
         "inline:4193471c2e7dfaa29a0ee3d5922d2977f7f1b9765ff90b8fa71958fbc0d345c2",
         "inline:58acfe63f34d5db90814300eb4251c4ff03b90a2ea62fa020918f03fe7afd5b0"
+      ],
+      "related_modules": [
+        "akas.kernels.reductions"
       ]
     },
     {
@@ -131,6 +134,79 @@
         "launch:9cff3ba83fa67b4f35a07ee17e877dac1e341afae6b6660d6a83f2dcc0b15661",
         "launch:c1d6c6df418807aeea95f48dfdd95fd7a097a32ddb1ca2297fad4c1465b9554a",
         "launch:d3ff3864c0e3b637deeca83bdb6ff0b0167feba69e74d8f6af87649034052036"
+      ],
+      "qualified_replacements": [
+        {
+          "original": [
+            "launch:5a31e5c31ce9b971aa2a8c8078dcb6724261820a866a4650e4393e13fd843e22"
+          ],
+          "replacement": [
+            "launch:54ff12413e403312b681cb1e3961d8aa41cfebaad71c3d265ff17675e00c1f10"
+          ],
+          "reason": "Preserve the qualified attention contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        },
+        {
+          "original": [
+            "launch:817a445f758cb1ee9d35da20cbe16b786f064c575f4df42419c291f2bfada493"
+          ],
+          "replacement": [
+            "launch:8b381ece2ad768beee0efee1d0defbc7012c66038d4a106bb001a5fd00d8719e"
+          ],
+          "reason": "Preserve the qualified cache_normalization contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        },
+        {
+          "original": [
+            "launch:c1d6c6df418807aeea95f48dfdd95fd7a097a32ddb1ca2297fad4c1465b9554a"
+          ],
+          "replacement": [
+            "launch:99d388f5a89ef667c83ee34c8055f4a613e58411f7f0170bcb037099a1c4068b"
+          ],
+          "reason": "Preserve the qualified cache_write contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        },
+        {
+          "original": [
+            "launch:d3ff3864c0e3b637deeca83bdb6ff0b0167feba69e74d8f6af87649034052036"
+          ],
+          "replacement": [
+            "launch:e1f554323486b078f33e30ded3b5fca721b5b065c67f19d454421a2d5a29f4dd",
+            "launch:ec674062bab19465deea0058a1f6506315711b9453fdcb1292aee1ec4da92458"
+          ],
+          "reason": "Preserve the qualified online_attention contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        },
+        {
+          "original": [
+            "launch:574a01949bf987c62720b5e2141c8be9ec23e9966cb4a1eec1099206205d3f15"
+          ],
+          "replacement": [
+            "launch:a850b8ee7f8aeb16b78be9da2036baa6f30e8f876bc6f48e4848954aa219313a"
+          ],
+          "reason": "Preserve the qualified prepare_flat contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        }
       ]
     },
     {
@@ -151,6 +227,9 @@
         "launch:866e1f24f604719e390a7bc48c92fa1c41b5862fd4e970df108e58373d21e17b",
         "launch:9913d0536e16aa64f591c5794ae1e91e0e9c0e4999854e798d4332dcd1d29497",
         "launch:d4f5b6c830db48ebf7f44aa4914b6fb90e4ba5abf85a3842e83fefb270a574e6"
+      ],
+      "related_modules": [
+        "akas.ops.attention.kernel"
       ]
     },
     {
@@ -301,6 +380,34 @@
             "tests/test_lfm_moe_native.py::test_native_model_reordered_ragged_requests_reuse_common_executor"
           ],
           "qualification_run": "20261101010121902886-7ccc89a7"
+        },
+        {
+          "original": [
+            "launch:950a9418f4a814f23e7eb847153cead9eda9419e78e66be3c692d948ce6fe663"
+          ],
+          "replacement": [
+            "launch:ecfc7248be54baeead3f75840609096491761b970814f2260ed2f3ac2d736d1b"
+          ],
+          "reason": "Preserve the qualified _packed contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        },
+        {
+          "original": [
+            "launch:4847f4dda58609509c420808c88308c929cf5c3a3753292d1ae7e34fbc0f5f75"
+          ],
+          "replacement": [
+            "launch:74dcddf09ba376be2a2231264a6c8bed6fac40dda92cfd581987a43959987bad"
+          ],
+          "reason": "Preserve the qualified hopper_gemm_partial contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
         }
       ]
     },
@@ -347,7 +454,9 @@
         "launch:9a63170de00246449cfe4ff0f7c44d8110906a82ffc85f926078963639aab65a"
       ],
       "related_modules": [
-        "akas.quantization.weights.ggml.webgpu"
+        "akas.quantization.weights.ggml.webgpu",
+        "akas.ops.linear.kernel",
+        "akas.quantization.weights.ggml.kernel"
       ],
       "previous_computations": [
         "inline:0dbef03cac768cdbdbe0a6793ca2a717aea4cf81a21a7fb5d71e74c6ce446984",
@@ -372,7 +481,40 @@
         "revision": "ce32f41e6d5cb8ff9dbb46b2da025c999acc1fa0",
         "source_sha256": "afa1fcfa37fdbb9d42df933a37dbd183dbbeec2a317a842cef3af3a268059078",
         "reason": "Refresh stale migration inventory to the unchanged published source; this change modifies neither module."
-      }
+      },
+      "qualified_replacements": [
+        {
+          "original": [
+            "inline:276401cb51ff888d73470a322693b2e0d5b337efb47bde91aa10706fc175121b"
+          ],
+          "replacement": [
+            "inline:6417ef9d5ef86192103ab5d1f59f12df5b02dd1a97bbf34159614058c0712153",
+            "inline:cc7ebec5d96a89e1a512be544f66f5aece81e4005c59e5227c29313b9046eb56",
+            "inline:f3c8a888d17ff19e0443310763804db6b97896223bd03aad47b21cb044979cc3",
+            "inline:ffe082d2a2ef7aa6e1cec352ef0854e89b550c783bb1cc49a57b46fe14cefa22"
+          ],
+          "reason": "Preserve the qualified gemv_terms contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        },
+        {
+          "original": [
+            "inline:40e54e21cd93cbf1f64848abd455c8a1071a56d53614d6a26748e57bad0d65b4"
+          ],
+          "replacement": [
+            "inline:b1ef260c36afcc5609c25597fc4b696b5a0a86d48fadd1be4e1fbe81b1532de7"
+          ],
+          "reason": "Preserve the qualified tiled_bias_post_activation contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        }
+      ]
     },
     {
       "module": "akas.ops.moe.cuda",
@@ -536,6 +678,66 @@
             "build/lfm-serving/qualify-packed-defaults.py"
           ],
           "qualification_run": "20261101062001213356-659251b4"
+        },
+        {
+          "original": [
+            "inline:d3f910d0808ab203cfbeb85e58ab3a3db4f92ece00840ef8dd4a88b37ff1db15"
+          ],
+          "replacement": [
+            "inline:c38a34740986c1b46292dcf81e7d166d890aad36786bb84ea08af9761f64446e",
+            "inline:ebebd111968dba624bdf5cea4b65e9467c1bca884f8a0245fa8b8b6340227182"
+          ],
+          "reason": "Preserve the qualified _bucketed contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        },
+        {
+          "original": [
+            "inline:a1ff547f3f347c00ced275c6c157bf2f90e0108a460f3e3a3580662ffa5a1d95",
+            "launch:eb378a2e8cdbe93aee57c7955793696232c607e6195013c66631eab9948304da"
+          ],
+          "replacement": [
+            "inline:b6a2e33518792fb3b32f2778d1b0a40a333509630bc0e3e01d8b6dc669456225",
+            "launch:812e6838c6c90d801d8697df3fdc7df0530b253c4bdb87ca39f66d8a0159306b",
+            "launch:e3250489aab36f7973a8bce2e65f0b20d4f4c443ee297579438c680bdac78ea3"
+          ],
+          "reason": "Preserve the qualified _tile_map contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        },
+        {
+          "original": [
+            "inline:c6b6140995dc4c95e96a2c08f567ccf55e572af713824031f60593a109b93c50"
+          ],
+          "replacement": [
+            "inline:56a13ce3ffa4a223519a7aa1b5e9e0c53d5ee0434ffbeb6049387c7d452ad737"
+          ],
+          "reason": "Preserve the qualified hopper_experts_partial contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        },
+        {
+          "original": [
+            "launch:15d2b4bb41a2f36eceea5b731cc0669f6e1c4f7dca1abab9f8f6766cf585cc0f"
+          ],
+          "replacement": [
+            "launch:1e1176966af837ee360e1f2264c6339787a4869c29de08b09b6856aeac4bc32c"
+          ],
+          "reason": "Preserve the qualified pack_experts contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
         }
       ]
     },
@@ -802,6 +1004,22 @@
         "launch:de5d41f6835faa8f75d4b98b5da3efee0b76b4d09513db0fe8a83690b43e7438",
         "launch:f44395eb30fb0de50442bde039c00c7c355711e805bbef1852b36915252df922",
         "launch:f7d023546bba578d0c29e4811d02c648722321258a0757bdd74d9c49bee7bd6d"
+      ],
+      "qualified_replacements": [
+        {
+          "original": [
+            "launch:3e7d94b20a89cfb3ae6a4ea673b18c18564af13af5c117a6a041234df7a9208e"
+          ],
+          "replacement": [
+            "launch:11564b78ea1bc34bfa0cf830fa4514094842c1703a7f01a2868c1f742cbbe56d"
+          ],
+          "reason": "Preserve the qualified unary contract while sharing the implementation.",
+          "qualification_tests": [
+            "tests/test_engine_layout.py",
+            "tests/test_functional_kernels.py"
+          ],
+          "qualification_run": "20261219174604230020-47ad925d"
+        }
       ]
     }
   ]

@@ -10,7 +10,8 @@ codec-owned storage consists of:
 
 WebGPU decoding is performed by `majorana_decode_experts` in `ops/moe`, which
 uses `kernel.decode`. It reconstructs the native radix-12 Hadamard transform
-into scratch and then uses the common quantized-expert product. Native weights
+into scratch and then uses the common quantized-expert product. HIP exposes the
+same provider surface through `hip.py` when the format is registered for HIP. Native weights
 deliberately have no scalar `read` binding: a single weight depends on a whole
 transformed tile, so random-access reads would be both incorrect and
 prohibitively expensive.

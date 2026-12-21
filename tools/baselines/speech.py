@@ -603,7 +603,9 @@ def run(args, definition_path, model, speech, weight_format):
         protocol=workload["protocol"],
         speech_workload=dict(id=workload["id"], definition=workload),
         runtime=args.runtime,
-        provider="webgpu" if native else args.provider,
+        provider=("webgpu" if args.provider == "vulkan" else args.provider)
+        if native
+        else args.provider,
         model=model["model"],
         mode=mode,
         purpose="speech-demo",
@@ -655,8 +657,9 @@ def run(args, definition_path, model, speech, weight_format):
     try:
         env = dict(os.environ, PYTHONUTF8="1")
         if native:
-            env["WGPU_BACKEND_TYPE"] = "Vulkan"
-            metadata["environment"]["WGPU_BACKEND_TYPE"] = "Vulkan"
+            if args.provider in ("vulkan", "webgpu"):
+                env["WGPU_BACKEND_TYPE"] = "Vulkan"
+                metadata["environment"]["WGPU_BACKEND_TYPE"] = "Vulkan"
             if asr and env.get("AKAS_ASR_PROFILE") == "1":
                 metadata["environment"]["AKAS_ASR_PROFILE"] = "1"
             metadata["runtime_revision"] = recorder.record["source"]["revision"]

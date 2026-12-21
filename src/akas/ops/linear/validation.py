@@ -372,11 +372,11 @@ def _sample_projection_weight(buffer, encoding, width, depth, *, aligned, seed=3
 
     if not aligned:
         return sample_weight(buffer, encoding, seed=seed).reshape(width, depth)
-    from akas.quantization.weights.ggml.webgpu import q8_aligned_words
+    from akas.quantization.weights.ggml import kernel as ggml_kernel
 
     raw = np.empty(width * depth // 32 * 34, "uint8")
     decoded = sample_weight(raw, encoding, seed=seed).reshape(width, depth)
-    buffer[:] = q8_aligned_words(raw)
+    buffer[:] = ggml_kernel.resolve("q8_aligned_words")(raw)
     return decoded
 
 

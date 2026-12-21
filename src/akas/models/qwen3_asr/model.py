@@ -106,6 +106,7 @@ def compose(
     integer="q8",
     signed_decode=True,
 ):
+    provider = "webgpu" if provider == "hip" else provider
     if provider != "webgpu":
         raise ValueError("Qwen3 ASR requires WebGPU")
     if phase == "frontend" and rows == CONV_ROWS:
@@ -156,6 +157,7 @@ class Qwen3ASR:
         integer="q8",
         signed_decode=True,
     ):
+        provider = "webgpu" if provider == "hip" else provider
         if (
             type(context) is not int
             or type(prefill_rows) is not int

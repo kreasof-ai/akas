@@ -88,6 +88,14 @@ def export_kernel(module, factory, *arguments, dependencies=()):
 
 
 def compiler_identity(provider):
+    if provider == "hip":
+        from tensor.compiler.hip.identity import lowering_hash
+
+        producer = Path(find_spec("tensor.compiler.hip.build").origin)
+        return {
+            "lowering_sha256": lowering_hash(),
+            "producer_sha256": hashlib.sha256(producer.read_bytes()).hexdigest(),
+        }
     if provider == "cuda":
         from tensor.compiler.cuda.prelower import lowering_identity
 

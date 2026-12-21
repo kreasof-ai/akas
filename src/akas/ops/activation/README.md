@@ -18,7 +18,7 @@ CUDA/WebGPU body is used by draft confidence heads.
   justification here. If a measured vectorization improvement needs a specialized
   schedule, keep the element formula shared and declare the schedule's eligible shapes.
 
-The six-file structure is implemented. Consolidation preserves the existing
+The seven-file structure is implemented. Consolidation preserves the existing
 registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
 guide](../../../../docs/operations.md)
 for the fixed file roles and the distinction between construction,
@@ -33,6 +33,7 @@ compilation, execution and performance.
 | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
 | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
 | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
+| [hip.py](hip.py) | HIP registrations; portable computations and packed layouts are shared from kernel.py. |
 | [validation.py](validation.py) | Independent host expectations for qualification. |
 
 `swiglu` and `swiglu_experts` share `_swiglu` in `kernel.py`; provider defaults remain in `definition.py`.

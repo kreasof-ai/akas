@@ -197,6 +197,33 @@ def test_workload_prefills_fit_every_short_prompt_without_a_large_padded_frame(w
         assert (2, 512, "proposal") in result
 
 
+def test_tunable_axes_already_fixed_by_graph_parameters_are_not_searched():
+    variant = Implementation(
+        "add",
+        "baseline",
+        "packed",
+        space=(("threads", (64, 128)),),
+        factory="kernel",
+    )
+    options = dict(contract="packed", target="sm_89", catalog=[variant])
+    seen = []
+
+    def measure(item, parameters, workload):
+        seen.append(parameters["threads"])
+        return Measurement(1.0, True)
+
+    result = tune(
+        "add",
+        dict(c=256, threads=128),
+        [Workload("shape")],
+        measure,
+        budget=2,
+        **options,
+    )
+    assert seen == [128, 128]
+    assert result.schedule == {}
+
+
 def test_partial_beam_progress_resumes_and_requalifies_winner(tmp_path):
     variant = Implementation(
         "add",

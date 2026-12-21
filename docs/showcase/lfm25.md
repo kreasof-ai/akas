@@ -97,7 +97,7 @@ python -m tools.benchmark_archive fetch reports 20261103T091207Z-e3686524dce5
 uv run python -m tools.plot_comparison REPORT_DIRECTORY/report.json build/throughput-h200.svg
 ```
 
-## Radeon RX 6700 XT: Q4_0 on Vulkan
+## Radeon RX 6700 XT: Q4_0 on WebGPU and HIP
 
 **LFM2.5-2.6B · Q4_0 weights · AMD Radeon RX 6700 XT (12 GB) · Vulkan**
 
@@ -110,30 +110,52 @@ both runtimes use FP16 KV.
 <details>
 <summary>Measurements (tokens per second)</summary>
 
-| Mode | Phase | Prefix tokens | AKAS FP16 KV | llama.cpp FP16 KV |
-| --- | --- | ---: | ---: | ---: |
-| Autoregressive | Prefill | 32 | 458.0 | 921.0 |
-| Autoregressive | Prefill | 512 | 974.8 | 2,596.5 |
-| Autoregressive | Prefill | 2,048 | 953.1 | 2,470.2 |
-| Autoregressive | Prefill | 8,192 | 835.6 | 1,997.9 |
-| Autoregressive | Prefill | 16,384 | 712.8 | 1,556.3 |
-| Autoregressive | Prefill | 32,768 | 556.0 | 1,068.5 |
-| Autoregressive | Prefill | 65,536 | 386.2 | 655.5 |
-| Autoregressive | Prefill | 130,944 | 239.5 | 367.6 |
-| Autoregressive | Decode | 32 | 169.8 | 165.4 |
-| Autoregressive | Decode | 512 | 168.5 | 161.5 |
-| Autoregressive | Decode | 2,048 | 163.3 | 160.8 |
-| Autoregressive | Decode | 8,192 | 152.9 | 151.5 |
-| Autoregressive | Decode | 16,384 | 139.8 | 144.0 |
-| Autoregressive | Decode | 32,768 | 122.2 | 127.9 |
-| Autoregressive | Decode | 65,536 | 97.1 | 105.2 |
-| Autoregressive | Decode | 130,944 | 68.2 | 78.2 |
+| Mode | Phase | Prefix tokens | AKAS WebGPU FP16 KV | AKAS HIP FP16 KV | HIP / WebGPU | llama.cpp FP16 KV |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Autoregressive | Prefill | 32 | 458.0 | 596.8 | 1.3032× | 921.0 |
+| Autoregressive | Prefill | 512 | 974.8 | 1,384.7 | 1.4205× | 2,596.5 |
+| Autoregressive | Prefill | 2,048 | 953.1 | 1,284.2 | 1.3474× | 2,470.2 |
+| Autoregressive | Prefill | 8,192 | 835.6 | 989.9 | 1.1846× | 1,997.9 |
+| Autoregressive | Prefill | 16,384 | 712.8 | 760.8 | 1.0673× | 1,556.3 |
+| Autoregressive | Prefill | 32,768 | 556.0 | 669.6 | 1.2042× | 1,068.5 |
+| Autoregressive | Prefill | 65,536 | 386.2 | 516.8 | 1.3382× | 655.5 |
+| Autoregressive | Prefill | 130,944 | 239.5 | 354.6 | 1.4808× | 367.6 |
+| Autoregressive | Decode | 32 | 169.8 | 175.5 | 1.0332× | 165.4 |
+| Autoregressive | Decode | 512 | 168.5 | 173.7 | 1.0311× | 161.5 |
+| Autoregressive | Decode | 2,048 | 163.3 | 168.9 | 1.0344× | 160.8 |
+| Autoregressive | Decode | 8,192 | 152.9 | 157.2 | 1.0279× | 151.5 |
+| Autoregressive | Decode | 16,384 | 139.8 | 143.4 | 1.0255× | 144.0 |
+| Autoregressive | Decode | 32,768 | 122.2 | 121.7 | **0.9958×** | 127.9 |
+| Autoregressive | Decode | 65,536 | 97.1 | 96.1 | **0.9897×** | 105.2 |
+| Autoregressive | Decode | 130,944 | 68.2 | 68.5 | 1.0046× | 78.2 |
 
 </details>
 
+The WebGPU column uses the fastest retained AKAS WebGPU value for each
+phase/prefix across the three archived AKAS runs; HIP values are from
+`20261219185403770189-dc034df6`. Bold ratios are the two retained decode cases
+where the best HIP measurement does not exceed the fastest WebGPU value.
+
+Complete-burst output throughput is also retained for every prefix:
+
+| Prefix tokens | AKAS WebGPU output tok/s | AKAS HIP output tok/s | HIP / WebGPU | llama.cpp FP16 KV output tok/s |
+| ---: | ---: | ---: | ---: | ---: |
+| 32 | 156.53 | 164.64 | 1.0519× | — |
+| 512 | 100.07 | 116.27 | 1.1619× | — |
+| 2,048 | 43.74 | 54.55 | 1.2471× | — |
+| 8,192 | 12.04 | 14.09 | 1.1707× | — |
+| 16,384 | 5.36 | 5.71 | 1.0657× | — |
+| 32,768 | 2.13 | 2.56 | 1.1999× | — |
+| 65,536 | 0.75 | 1.00 | 1.3346× | — |
+| 130,944 | 0.23 | 0.34 | 1.4784× | — |
+
+The archived llama.cpp run does not record complete-burst output throughput, so
+that column is marked rather than estimated.
+
 These are reported phase rates with one retained sample per prefix. AKAS preloads
-its phases; llama.cpp has one warmup per prefix. Timing boundaries differ, and
-complete-burst throughput was not measured for AKAS. See the
+its phases; llama.cpp has one warmup per prefix. Timing boundaries differ.
+Complete-burst output for AKAS is shown separately above; it is not used to infer
+end-to-end parity with llama.cpp. See the
 [tuning report](https://github.com/kreasof-ai/akas/blob/1313601fac2716250811b46f727493a64df4b82d/benchmarks/reports/20261024T191042Z-60f28059ed28/TUNING.md)
 for mixed-precision prefill, FP32 decode arithmetic, qualification and output
 agreement, and the [replay instructions](https://github.com/kreasof-ai/akas/blob/2a5fff2394e5822373e18fdb9f072c9d204169e8/benchmarks/runs/20261025123404575934-98dca4dc/REPRODUCE.md)
@@ -147,3 +169,40 @@ uv run python -m tools.vulkan_plot REPORT_DIRECTORY/report.json build/throughput
 ```
 
 Replace `REPORT_DIRECTORY` with the verified directory printed by the fetch command.
+
+## Radeon RX 6700 XT: retained HIP evidence
+
+**LFM2.5-2.6B · Q4_0 weights · FP16 KV · AMD Radeon RX 6700 XT · HIP**
+
+The best complete retained HIP run is `20261219185403770189-dc034df6`. It uses
+the native token-step protocol with one request, 128 generated tokens, one
+warmup and one retained sample per prefix. The table above adds this run as the
+HIP column beside the fastest retained WebGPU values.
+
+![LFM2.5-2.6B prefill and decode throughput on the AMD Radeon RX 6700 XT comparing WebGPU and HIP.](../assets/lfm25/hip-webgpu-throughput.svg)
+
+Evidence: [run report](../../benchmarks/runs/20261219185403770189-dc034df6/report.json) ·
+[run record and artifacts](../../benchmarks/runs/20261219185403770189-dc034df6/run.json) ·
+[native qualification campaign winner](../../benchmarks/runs/20261221072456476590-632ae5a7/report.json) ·
+[full-prefix feature diagnostics](../../benchmarks/runs/20261221142339457563-a5da4ad6/report.json).
+
+Regenerate the plot from the archived run:
+
+```sh
+run=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261219185403770189-dc034df6)
+web=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261025121928791585-816cf540)
+llama=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261024191042883833-974e6fff)
+uv run --no-sync python -m tools.lfm3_plot "$run/report.json" \
+  docs/assets/lfm25/hip-webgpu-throughput.svg \
+  --baseline-report "$web/report.json" \
+  --llama-report "$llama/report.json" \
+  --title "LFM2.5-2.6B on AMD Radeon RX 6700 XT" \
+  --subtitle "Q4_0 weights  ·  HIP, WebGPU and llama.cpp  ·  FP16 KV  ·  1 request × 128 output tokens  ·  December 2026" \
+  --akas-label "AKAS · HIP" \
+  --baseline-label "AKAS · WebGPU" \
+  --llama-label "llama.cpp · Vulkan" \
+  --footer "Native token-step timing · one retained sample per prefix after one warmup"
+```
+
+The archived run contains the exact source snapshot, benchmark profile, program
+manifests, and kernel evidence.

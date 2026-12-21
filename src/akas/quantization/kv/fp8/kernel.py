@@ -20,7 +20,7 @@ def reference_writer(head_dim, *, provider="cuda", chunk=1, round_inputs=False):
 
     d = head_dim
     blocks = (d + 127) // 128
-    packed = provider == "webgpu"
+    packed = provider in ("webgpu", "hip")
     encode, _ = helpers()
     portable_scale, encode_scaled = portable_scaling()
     maximum = tree_reduce(128, "max")
@@ -112,7 +112,7 @@ def reference_decoder(*, provider="cuda"):
     import tilelang.language as T
 
     _, decode = helpers()
-    packed = provider == "webgpu"
+    packed = provider in ("webgpu", "hip")
 
     @T.macro
     def read(cache, metadata, slot, head, position, channel):
@@ -243,7 +243,7 @@ def quantize(spec, schedule, *, provider="webgpu"):
     return compute
 
 
-def dequantize(spec, schedule):
+def dequantize(spec, schedule, *, provider="webgpu"):
     import tilelang.language as T
     from akas.kernels.kernel import Tensor, kernel, output
     from akas.quantization.storage.rounding import round_values
@@ -254,7 +254,7 @@ def dequantize(spec, schedule):
         p[n] for n in ("slots", "kv_heads", "d", "capacity")
     )
     shape = (slots, heads, capacity, depth)
-    binding = FORMAT.bind(shape, provider="webgpu")
+    binding = FORMAT.bind(shape, provider=provider)
     payload, scale = binding.storage.buffers
     read, rounded = binding.read, round_values("bfloat16")
 

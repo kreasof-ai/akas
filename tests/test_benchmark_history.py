@@ -214,11 +214,11 @@ def test_installed_source_without_git_has_no_invented_revision(tmp_path):
 def test_dependency_working_sources_are_retained_and_checked(tmp_path, source, changed):
     dependency = tmp_path / "compiler"
     dependency.mkdir()
-    (dependency / "lowering.py").write_text("x = 1\n")
+    (dependency / "lowering.py").write_bytes(b"x = 1\n")
     (dependency / "model").mkdir()
-    (dependency / "model" / "codec.py").write_text("codec = True\n")
+    (dependency / "model" / "codec.py").write_bytes(b"codec = True\n")
     (dependency / "servers").mkdir()
-    (dependency / "servers" / "scheduler.py").write_text("slots = True\n")
+    (dependency / "servers" / "scheduler.py").write_bytes(b"slots = True\n")
     run = Recorder(tmp_path / "history", report()["metadata"], source_root=source,
                    dependency_sources={"compiler": dependency})
     with tarfile.open(run.directory / "dependencies/compiler/source.tar.gz") as archive:

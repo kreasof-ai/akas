@@ -4,6 +4,22 @@ Each report contains the full requested matrix, all available AKAS and baseline 
 
 | Started UTC | Workload | Source | Qualified AKAS | Qualified baselines | Report |
 | --- | --- | --- | ---: | ---: | --- |
+| 2026-12-21T12:13:25.301171Z | nanbeige-long-context-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 1/1 | 0/2 | [full tables](20261221T121325Z-2ebd2c951beb/README.md) |
+| 2026-12-21T09:14:22.517537Z | single-user-long-context-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 1/1 | 0/2 | [full tables](20261221T091422Z-21198e05ed37/README.md) |
+| 2026-12-21T07:24:48.466382Z | single-user-long-context-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 1/1 | 0/2 | [full tables](20261221T072448Z-8d360f6c8f51/README.md) |
+| 2026-12-20T21:05:14.245420Z | vision-640-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 3/3 | 0/0 | [full tables](20261220T210514Z-30d57b281085/README.md) |
+| 2026-12-20T09:58:29.161452Z | voice-enhancement-golden-3s-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 0/1 | 0/1 | [full tables](20261220T095829Z-4775f719b375/README.md) |
+| 2026-12-20T09:58:19.378608Z | asr-demo-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 0/1 | 0/1 | [full tables](20261220T095819Z-96a6212e4af4/README.md) |
+| 2026-12-20T09:57:32.696163Z | speech-demo-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 0/1 | 0/1 | [full tables](20261220T095732Z-352a11ea017f/README.md) |
+| 2026-12-20T09:56:12.661610Z | speech-english-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 0/1 | 0/1 | [full tables](20261220T095612Z-59d2082d91dc/README.md) |
+| 2026-12-20T09:52:56.485319Z | speech-language-voices-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 0/1 | 0/1 | [full tables](20261220T095256Z-1b94268e64bc/README.md) |
+| 2026-12-20T09:40:32.543957Z | asr-length-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 0/1 | 0/1 | [full tables](20261220T094032Z-e810137ed36e/README.md) |
+| 2026-12-20T09:39:45.450693Z | voice-enhancement-demo-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 0/1 | 0/1 | [full tables](20261220T093945Z-bd8e0826e7fb/README.md) |
+| 2026-12-18T11:09:56.045942Z | vision-640-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 9/12 | 0/0 | [full tables](20261218T110956Z-eb208899644a/README.md) |
+| 2026-12-18T07:25:14.586392Z | single-user-long-context-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 0/2 | 0/2 | [full tables](20261218T072514Z-8a14d8da54d4/README.md) |
+| 2026-12-17T22:20:43.520692Z | single-user-long-context-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 0/2 | 0/2 | [full tables](20261217T222043Z-025cf17c120b/README.md) |
+| 2026-12-10T10:53:56.539208Z | nanbeige-long-context-v1 | `eac63560b252a62f013385894c3619940f7ce3f1` | 0/2 | 0/2 | [full tables](20261210T105356Z-dfcfead76cd3/README.md) |
+| 2026-12-10T09:54:55.030111Z | nanbeige-short-20261210095455030111-76d6da91 | `eac63560b252a62f013385894c3619940f7ce3f1` | 0/2 | 0/2 | [full tables](20261210T095455Z-68915072d1af/README.md) |
 | 2026-12-07T01:11:28.698273Z | decision-vision-v1 | `e9a4cc1fa1cfcfe0199b878e24290327df2a50e9` | 0/2 | 1/2 | [full tables](https://github.com/kreasof-ai/akas/blob/0a336aaae67fdfd6f688cda7dee78989ee36fd5a/benchmarks/reports/20261207T011128Z-f871093b36eb/README.md) |
 | 2026-12-07T01:05:34.029355Z | decision-forward-v1 | `e9a4cc1fa1cfcfe0199b878e24290327df2a50e9` | 0/2 | 1/2 | [full tables](https://github.com/kreasof-ai/akas/blob/0a336aaae67fdfd6f688cda7dee78989ee36fd5a/benchmarks/reports/20261207T010534Z-bb2f492907c7/README.md) |
 | 2026-12-05T08:43:26.322695Z | concurrent-prefill-v1 | `None` | 1/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/98eba0ab418b4cea933adc8c118d9005dd1a7ebf/benchmarks/reports/20261205T084326Z-ae1b049d4138/README.md) |
@@ -11,6 +27,15 @@ Each report contains the full requested matrix, all available AKAS and baseline 
 | 2026-12-05T01:10:55.502122Z | concurrent-prefill-v1 | `None` | 0/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/7a21967cb66082e1e8bd385c7c4658b333457dd9/benchmarks/reports/20261205T011055Z-ac714660adac/README.md) |
 | 2026-12-04T20:28:10.091371Z | concurrent-prefill-v1 | `None` | 0/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/b4383735aa1abde804aaa94b479dbe27dd3f0a7c/benchmarks/reports/20261204T202810Z-209e6a6aca2a/README.md) |
 | 2026-12-04T13:01:12.627651Z | single-user-long-context-v1 | `946a4e8f676297b56275cfa743d0db3d044179d4` | 1/1 | 1/3 | [full tables](https://github.com/kreasof-ai/akas/blob/24468a13c4e798dc098f40821750a689d7e3d715/benchmarks/reports/20261204T130112Z-956545abf2d4/README.md) |
+| 2026-12-01T11:31:31.349615Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 9/12 | 0/0 | [full tables](20261201T113131Z-586336d03c6e/README.md) |
+| 2026-12-01T11:24:16.695587Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/1 | 0/0 | [full tables](20261201T112416Z-9c5e6fe43a9c/README.md) |
+| 2026-12-01T11:19:21.030991Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 1/1 | 0/0 | [full tables](20261201T111921Z-ce45b1107c0a/README.md) |
+| 2026-12-01T11:12:51.445511Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 1/1 | 0/0 | [full tables](20261201T111251Z-498060ea5fd1/README.md) |
+| 2026-12-01T10:49:43.616209Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/2 | 0/0 | [full tables](20261201T104943Z-0fa91af77707/README.md) |
+| 2026-12-01T10:48:33.323406Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/2 | 0/0 | [full tables](20261201T104833Z-0fa91af77707/README.md) |
+| 2026-12-01T10:42:04.675031Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/2 | 0/0 | [full tables](20261201T104204Z-c13a996cf156/README.md) |
+| 2026-12-01T10:40:17.865721Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 0/2 | 0/0 | [full tables](20261201T104017Z-fe7eb69842ea/README.md) |
+| 2026-12-01T10:14:35.048125Z | vision-640-v1 | `a45502f9d0ae8a204833feb1dec2a336a983f075` | 10/12 | 0/0 | [full tables](20261201T101435Z-376a41318f42/README.md) |
 | 2026-11-20T14:49:56.732293Z | voice-enhancement-demo-v1 | `f0ae08c399aa772b3b6581da59e6eb5299935d31` | 0/1 | 0/1 | [full tables](https://github.com/kreasof-ai/akas/blob/3509655cbc7a2d69d909888bcb2e537e35673921/benchmarks/reports/20261120T144956Z-62830d583809/README.md) |
 | 2026-11-20T08:43:41.194215Z | asr-length-v1 | `d1c4d39f378e007e8dd87fd1d4a9a940733df847` | 0/1 | 0/1 | [full tables](https://github.com/kreasof-ai/akas/blob/415ff7dc9f59135e1fe0eb7674290b2a3fdeb94b/benchmarks/reports/20261120T084341Z-00a86639c319/README.md) |
 | 2026-11-17T22:44:39.048177Z | speech-concurrent-v1 | `a3f3cc4a9cbdafe266de7187cd2bbb645826370d` | 0/5 | 0/5 | [full tables](https://github.com/kreasof-ai/akas/blob/71eaf6e680f9d5ec85a5043cc5e35433ac144232/benchmarks/reports/20261117T224439Z-2426baf919b1/README.md) |

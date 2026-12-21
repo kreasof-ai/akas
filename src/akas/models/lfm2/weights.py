@@ -76,7 +76,10 @@ class LFM2Checkpoint:
             raise ValueError("expert weight layout must be raw or planar")
         if dense_weight_layout not in ("raw", "planar"):
             raise ValueError("dense weight layout must be raw or planar")
-        if dense_weight_layout != "raw" and device.info["provider"] != "webgpu":
+        if dense_weight_layout != "raw" and device.info["provider"] not in (
+            "webgpu",
+            "hip",
+        ):
             raise ValueError("dense planar weights currently require WebGPU")
         layouts = {
             name: "planar"
@@ -465,7 +468,7 @@ class PackedWeights:
             raise ValueError("expert weight layout must be raw or planar")
         if dense_weight_layout not in ("raw", "planar"):
             raise ValueError("dense weight layout must be raw or planar")
-        if dense_weight_layout != "raw" and provider != "webgpu":
+        if dense_weight_layout != "raw" and provider not in ("webgpu", "hip"):
             raise ValueError("dense planar weights currently require WebGPU")
         self.checkpoint = checkpoint
         self.expert_weight_layout = expert_weight_layout
@@ -477,7 +480,7 @@ class PackedWeights:
 
                 validate_layout(info.shape, encoding=2, layout="planar")
             count, dtype = weight_storage(
-                info.type, prod(info.shape), packed_words=provider == "webgpu"
+                info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
             )
             self.buffers[name] = graph.buffer(name, (count,), dtype, role="weight")
 

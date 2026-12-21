@@ -176,7 +176,14 @@ def tune(
         raise ValueError("expected a positive finite operation deadline")
     spaces, seeds, by_family = {}, [], {}
     for item in variants:
-        axes = dict(item.space) or {"_default": (True,)}
+        fixed = set(parameters) | {
+            name for workload in workloads for name in workload.parameters
+        }
+        axes = {
+            name: values
+            for name, values in dict(item.space).items()
+            if name not in fixed
+        } or {"_default": (True,)}
         protected = (
             set(parameters) if item.semantic_keys is None else set(item.semantic_keys)
         )
@@ -1038,9 +1045,11 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                         k: v for k, v in op_context["settings"].items() if k != "budget"
                     },
                 }
+                # Keep checkpoint paths below Windows' legacy 260-character limit.
+                # The event checksum remains the full 256-bit identity.
                 resume_identity = hashlib.sha256(
                     json.dumps(resume_context, sort_keys=True).encode()
-                ).hexdigest()
+                ).hexdigest()[:32]
                 result = tune(
                     kind,
                     semantic,

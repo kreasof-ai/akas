@@ -16,3 +16,6 @@ bodies and their qualification records remain unchanged.
 
 All arithmetic accumulates in FP32. Matrix products use FP16 operands with FP32
 accumulation on CUDA. Independent NumPy references live in `validation.py`.
+
+HIP currently has no registered implementations in this family; `hip.py` keeps the
+provider inventory explicitly empty until portable kernels are qualified.

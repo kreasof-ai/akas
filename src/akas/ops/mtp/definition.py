@@ -62,3 +62,37 @@ IMPLEMENTATIONS += (
         factory="mtp_cast",
     ),
 )
+
+
+# HIP reuses the portable WebGPU implementation contracts. Registration keeps
+# provider-specific routing and schedule identities while Tensor's shared SIMT
+# lowering owns code generation.
+SHARED_KERNELS = {}
+HIP_DIRECT_KERNELS = {}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        shared = SHARED_KERNELS.get(item.factory, item.factory)
+        direct = HIP_DIRECT_KERNELS.get(item.factory)
+        factory = f"_kernel_{shared}" if direct is None else direct
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += _hip_implementations()

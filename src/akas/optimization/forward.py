@@ -11,7 +11,7 @@ import math
 import time
 
 from akas.benchmarking.provenance import digest, source_identity, write, utc
-from akas.optimization.context import identity, source_root, symbol
+from akas.optimization.context import dependency_sources, identity, source_root, symbol
 
 
 def reference_sources(source):
@@ -26,8 +26,8 @@ def reference_sources(source):
 def optimize_forward(context, out, *, budget, history, lock, execute):
     if not math.isfinite(budget) or budget <= 0:
         raise ValueError("optimization budget must be positive")
-    if context.backend not in ("auto", "webgpu"):
-        raise ValueError("this vision profile currently requires WebGPU")
+    if context.backend not in ("auto", "webgpu", "hip"):
+        raise ValueError("this vision profile currently requires WebGPU or HIP")
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     frozen = dict(
@@ -159,10 +159,13 @@ def forward_candidate(job, output):
     from akas.compilation import compile_checkpoint
     from akas.compilation.cache import seed
     from akas.compilation.tuning import SearchSettings
-    from akas.tensor.device import vulkan_device
+    from akas.tensor.device import provider_device
 
     root = Path(output).parent
     context = job["context"]
+    provider = (
+        "webgpu" if context.get("backend", "webgpu") == "auto" else context["backend"]
+    )
     checkpoint = context["checkpoint"]
     workload = vision.validate(context["workload"])
     definition = symbol(context["definition"])
@@ -181,7 +184,7 @@ def forward_candidate(job, output):
         protocol=workload["protocol"],
         vision_workload=dict(id=workload["id"], definition=workload),
         runtime="akas",
-        provider="webgpu",
+        provider=provider,
         mode="vision",
         model=model.config.model_id,
         purpose="forward-optimization",
@@ -198,6 +201,7 @@ def forward_candidate(job, output):
         job["history"],
         meta,
         source_root=source_root(),
+        dependency_sources=dependency_sources(),
         change="Fixed-forward beam search and full-model evaluation",
     )
     write(root / "history.json", dict(directory=str(recorder.directory)))
@@ -217,7 +221,7 @@ def forward_candidate(job, output):
         )
         print("Compiling and qualifying exact model geometry", flush=True)
         write(root / "progress.json", dict(phase="compile", updated_at=utc()))
-        with vulkan_device(context["device"]) as device:
+        with provider_device(provider, context["device"]) as device:
             meta["device"] = dict(device.info)
             index_name = definition.forward_index[0]
             index = program / index_name
@@ -228,7 +232,7 @@ def forward_candidate(job, output):
                     program,
                     profile="vision",
                     device=device,
-                    provider="webgpu",
+                    provider=provider,
                     search_settings=settings,
                     **context.get("forward_options", {}),
                 )

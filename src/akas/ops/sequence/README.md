@@ -21,7 +21,7 @@ next-token input and position, and masks a lane when it encounters a stop ID.
   position-update rules are contracts, not backend identities; reconcile those before
   sharing superficially similar bodies.
 
-The six-file structure is implemented. Consolidation preserves the existing
+The seven-file structure is implemented. Consolidation preserves the existing
 registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
 guide](../../../../docs/operations.md)
 for the fixed file roles and the distinction between construction,
@@ -36,6 +36,7 @@ compilation, execution and performance.
 | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
 | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
 | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
+| [hip.py](hip.py) | HIP registrations; portable computations and packed layouts are shared from kernel.py. |
 | [validation.py](validation.py) | Independent host expectations for qualification. |
 
 Row movement, positions, control masks, native/flat ABI variants and both flat-tail schedules are now together in `kernel.py`. Backend files expose shared bindings; `definition.py` shows which cases are approved for each provider.

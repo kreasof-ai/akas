@@ -21,7 +21,7 @@ retain accelerated fused-head specializations.**
   matching semantics is required before sharing. Byte versus word-packed storage belongs
   to quantization, not embedding's mathematical definition.
 
-The six-file structure is implemented. Consolidation preserves the existing
+The seven-file structure is implemented. Consolidation preserves the existing
 registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
 guide](../../../../docs/operations.md)
 for the fixed file roles and the distinction between construction,
@@ -36,6 +36,7 @@ compilation, execution and performance.
 | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
 | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
 | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
+| [hip.py](hip.py) | HIP registrations; portable computations and packed layouts are shared from kernel.py. |
 | [validation.py](validation.py) | Independent host expectations for qualification. |
 
 `kernel.py` contains shared/reference, native-masked and packed-word lookup/argmax variants. Packed lookup now consumes a [quantization-owned weight reader](../../quantization/weights/__init__.py). `cuda.py` contains the optimized head projection/reduction stages; the corresponding WebGPU head remains a feature gap.

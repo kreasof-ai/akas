@@ -18,3 +18,29 @@ def vulkan_device(index=0):
     with device:
         device.info["adapter_storage_buffers_reported"] = limit
         yield device
+
+
+@contextmanager
+def hip_device(index=0):
+    import tensor
+
+    with tensor.Device(index, provider="hip") as device:
+        yield device
+
+
+def provider_device(provider, index=0):
+    """Open the execution provider that produced a compiled bundle."""
+    if provider == "webgpu":
+        return vulkan_device(index)
+    if provider == "hip":
+        return hip_device(index)
+    if provider == "cuda":
+        import tensor
+
+        @contextmanager
+        def cuda_device():
+            with tensor.Device(index, provider="cuda") as device:
+                yield device
+
+        return cuda_device()
+    raise ValueError(f"unsupported provider {provider!r}")

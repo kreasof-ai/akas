@@ -129,7 +129,18 @@ class Builder:
             x.view((n,)),
         ).view(x.shape)
 
-    def affine(self, x, w, b, activation="identity"):
+    def affine(
+        self,
+        x,
+        w,
+        b,
+        activation="identity",
+        *,
+        serial_k=False,
+        bias_first=False,
+        bias_last=False,
+        k_block=0,
+    ):
         k, o = x.shape[-1], w.shape[0]
         r = prod(x.shape[:-1])
         assert prod(w.shape) == o * k
@@ -140,6 +151,16 @@ class Builder:
         )
         fused = activation if activation in fused_kinds else "identity"
         parameters = dict(r=r, k=k, o=o, activation=fused)
+        if serial_k:
+            parameters["serial_k"] = True
+        if bias_first:
+            parameters["bias_first"] = True
+        if bias_last:
+            parameters["bias_last"] = True
+        if k_block:
+            parameters["k_block"] = k_block
+        if not serial_k and o <= 8 and k % 4 == 0:
+            parameters["mkl_small_n"] = True
         if (
             self.projection_mode == "w16a16"
             and w.role == "weight"
@@ -181,6 +202,18 @@ class Builder:
             self.weight(prefix + ".bias", (c,)),
         ).view(x.shape)
 
+    def batch_norm(self, x, prefix, width):
+        alpha, beta = self.checkpoint.batch_norm(self.graph, prefix, width)
+        return self.binary(self.binary(x, alpha, "multiply"), beta, "add")
+
+    def _onednn_conv(self, h, w, c, o, kernel, stride):
+        if kernel == 3 and (c, o, h, w, stride) in {
+            (32, 32, 20, 20, 1),
+            (32, 24, 20, 20, 1),
+        }:
+            return False
+        return True
+
     def conv(
         self,
         x,
@@ -196,13 +229,37 @@ class Builder:
     ):
         h, w, c = x.shape
         shape = (columns, 1 if depthwise else c, kernel, kernel)
+        if reparameterize:
+            first = self.conv(
+                x,
+                prefix + ".conv1",
+                columns,
+                kernel=3,
+                stride=stride,
+                normalized=True,
+            )
+            second = self.conv(
+                x,
+                prefix + ".conv2",
+                columns,
+                kernel=1,
+                stride=stride,
+                normalized=True,
+            )
+            result = self.binary(first, second)
+            return (
+                self.unary(result, activation) if activation != "identity" else result
+            )
         weights, bias = self.checkpoint.convolution(
             self.graph,
             prefix,
             shape,
             normalized=normalized,
             depthwise=depthwise,
-            reparameterize=reparameterize,
+            fused=not normalized,
+            k_order="onednn"
+            if self._onednn_conv(h, w, c, columns, kernel, stride)
+            else "thnn",
         )
         oh, ow = (h - 1) // stride + 1, (w - 1) // stride + 1
         if depthwise:
@@ -214,6 +271,8 @@ class Builder:
                 weights,
                 bias,
             )
+            if normalized:
+                out = self.batch_norm(out, prefix, c)
             return self.unary(out, activation) if activation != "identity" else out
         if kernel == 1 and stride == 1:
             patches = x.view((h * w, c))
@@ -227,11 +286,30 @@ class Builder:
                     kernel=kernel,
                     stride=stride,
                     padding=kernel // 2,
+                    order="onednn"
+                    if self._onednn_conv(h, w, c, columns, kernel, stride)
+                    else "thnn",
                 ),
                 (oh * ow, c * kernel * kernel),
                 x,
             )
-        return self.affine(patches, weights, bias, activation).view((oh, ow, columns))
+        result = self.affine(
+            patches,
+            weights,
+            bias,
+            "identity" if normalized else activation,
+            serial_k=True,
+            bias_first=self._onednn_conv(h, w, c, columns, kernel, stride),
+            k_block=128
+            if kernel == 1
+            else (0 if self._onednn_conv(h, w, c, columns, kernel, stride) else 144),
+        ).view((oh, ow, columns))
+        if normalized:
+            result = self.batch_norm(result, prefix, columns)
+            return (
+                self.unary(result, activation) if activation != "identity" else result
+            )
+        return result
 
     def resize(self, x, side, nearest=False):
         h, w, c = x.shape
@@ -247,6 +325,15 @@ class Builder:
     def attention(self, q, k, v, heads, chunk):
         width = q.shape[-1]
         rows = prod(q.shape[:-1])
+        if self.attention_algorithm == "flash_exact" and width // heads == 64:
+            return self.op(
+                "full_attention_reference_flash",
+                dict(r=rows, h=heads, d=64, chunk=chunk),
+                (rows, width),
+                q.view((rows, width)),
+                k.view((rows, width)),
+                v.view((rows, width)),
+            ).view(q.shape)
         if self.attention_algorithm == "flash" and chunk > 512:
             params = dict(r=rows, h=heads, d=width // heads, chunk=chunk, splits=4)
             data = (rows, width)
@@ -285,6 +372,36 @@ class Builder:
                 probabilities,
                 v.view(data),
             ).view(q.shape)
+        if self.attention_algorithm == "matrix_exact" and chunk > 512:
+            parameters = dict(r=rows, h=heads, d=width // heads, chunk=chunk)
+            data = (rows, width)
+            matrix = (rows // chunk * heads, chunk, chunk)
+            scores = self.op(
+                "full_attention_matrix",
+                {**parameters, "product": "qk"},
+                matrix,
+                q.view(data),
+                k.view(data),
+            )
+            probabilities = self.allocate(matrix)
+            stats = self.allocate(
+                (rows // chunk * heads, chunk, (chunk + 511) // 512, 2)
+            )
+            self.graph(
+                "full_attention_softmax_stats",
+                parameters,
+                scores,
+                probabilities,
+                stats,
+            )
+            return self.op(
+                "full_attention_matrix_pv_stats",
+                {**parameters, "product": "pv"},
+                data,
+                probabilities,
+                stats,
+                v.view(data),
+            ).view(q.shape)
         return self.op(
             "full_attention",
             dict(r=rows, h=heads, d=width // heads, chunk=chunk),
@@ -294,14 +411,14 @@ class Builder:
             v.view((rows, width)),
         ).view(q.shape)
 
-    def mha(self, q, v, prefix, heads, chunk):
+    def mha(self, q, v, prefix, heads, chunk, *, bias_last=False):
         width = q.shape[-1]
-        w, b = self.checkpoint.mha(self.graph, prefix, width, "qk")
-        qk = self.affine(q, w, b)
+        w, b = self.checkpoint.mha(self.graph, prefix, width, "q")
+        query = self.affine(q, w, b, bias_last=bias_last)
+        w, b = self.checkpoint.mha(self.graph, prefix, width, "k")
+        key = self.affine(q, w, b, bias_last=bias_last)
         w, b = self.checkpoint.mha(self.graph, prefix, width, "v")
-        value = self.affine(v, w, b)
-        query = self.slice(qk, len(qk.shape) - 1, 0, width)
-        key = self.slice(qk, len(qk.shape) - 1, width, width * 2)
+        value = self.affine(v, w, b, bias_last=bias_last)
         return self.linear(
             self.attention(query, key, value, heads, chunk), prefix + ".out_proj", width
         )
@@ -385,7 +502,21 @@ class Builder:
         return self.op("vision_gather", dict(r=r, c=c, k=k), (k, c), x, indices)
 
     def topk(self, x, k):
-        return self.op("vision_topk", dict(n=x.shape[0], k=k), (k,), x, dtype="int32")
+        n = x.shape[0]
+        out = self.allocate((k,), dtype="int32")
+        ids = self.allocate((n,), dtype="int32")
+        work = self.allocate((32,), dtype="int32")
+        stack = self.allocate((384,), dtype="int32")
+        self.graph(
+            "vision_topk_reference",
+            dict(n=n, k=k),
+            x,
+            out,
+            ids,
+            work,
+            stack,
+        )
+        return out
 
     def output(self, x, name):
         n = prod(x.shape)

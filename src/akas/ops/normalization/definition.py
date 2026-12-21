@@ -564,3 +564,103 @@ IMPLEMENTATIONS += (
         factory="projected_head_norm",
     ),
 )
+
+
+# HIP registers the portable implementations from kernel.py while retaining
+# provider-specific routing and schedule identities.
+SHARED_KERNELS = {
+    "affine_layer_norm": "simt_affine_layer_norm",
+    "projected_head_norm": "simt_projected_head_norm",
+}
+HIP_DIRECT_KERNELS = {}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        if source not in ("kernel", "webgpu"):
+            continue
+        shared = (
+            SHARED_KERNELS.get(item.factory, item.factory)
+            if source == "webgpu"
+            else item.factory
+        )
+        direct = HIP_DIRECT_KERNELS.get(item.factory) if source == "webgpu" else None
+        factory = f"_kernel_{shared}" if direct is None else direct
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "affine_layer_norm",
+        "akas.ops.normalization.hip",
+        "reference",
+        provider="hip",
+        priority=30,
+        targets=("gfx1031",),
+        factory="_kernel_affine_layer_norm",
+        name="normalization.hip.affine_layer_norm_portable",
+        defaults=(("threads", 32),),
+        space=(("threads", (32, 64, 128, 256)),),
+        accepts=lambda p: p["c"] % 32 == 0,
+    ),
+)
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "affine_layer_norm",
+        "akas.ops.normalization.hip",
+        "reference",
+        provider="hip",
+        priority=50,
+        targets=("gfx1031",),
+        factory="affine_layer_norm_avx2",
+        name="normalization.hip.affine_layer_norm_avx2",
+        accepts=lambda p: p["c"] == 192,
+    ),
+)
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "affine_layer_norm",
+        "akas.ops.normalization.hip",
+        "reference",
+        provider="hip",
+        priority=50,
+        targets=("gfx1031",),
+        factory="affine_layer_norm_avx2_wide",
+        name="normalization.hip.affine_layer_norm_avx2_wide",
+        accepts=lambda p: p["c"] == 256,
+    ),
+)
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "affine_layer_norm",
+        "akas.ops.normalization.hip",
+        "reference",
+        provider="hip",
+        priority=50,
+        targets=("gfx1031",),
+        factory="affine_layer_norm_avx2_384",
+        name="normalization.hip.affine_layer_norm_avx2_384",
+        accepts=lambda p: p["c"] == 384,
+    ),
+)
+
+IMPLEMENTATIONS += _hip_implementations()

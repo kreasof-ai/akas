@@ -231,6 +231,7 @@ class LFM3Checkpoint:
         )
 
     def graph_weights(self, graph, *, provider, q4_layout="raw"):
+        provider = "webgpu" if provider == "hip" else provider
         if provider not in ("cuda", "webgpu") or (
             provider == "webgpu" and self.gguf is None
         ):
@@ -269,8 +270,8 @@ class LFM3Checkpoint:
         import numpy as np
 
         provider = device.info["provider"]
-        if provider not in ("cuda", "webgpu") or (
-            provider == "webgpu" and self.gguf is None
+        if provider not in ("cuda", "webgpu", "hip") or (
+            provider in ("webgpu", "hip") and self.gguf is None
         ):
             raise ValueError("LFM3 requires CUDA, or WebGPU with GGUF weights")
         from akas.checkpoints.upload import upload_packed

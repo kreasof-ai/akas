@@ -27,6 +27,7 @@ class Enhancement:
 
 
 def compose(checkpoint, *, phase, rows, provider="webgpu"):
+    provider = "webgpu" if provider == "hip" else provider
     if provider != "webgpu" or phase != "enhance":
         raise ValueError("offline Voice Isolator requires a WebGPU enhance graph")
     return _composition.enhance(checkpoint, rows)
@@ -39,6 +40,7 @@ class VoiceIsolator:
 
     @classmethod
     def forward_phases(cls, checkpoint, *, provider, chunks=(144000, 384000)):
+        provider = "webgpu" if provider == "hip" else provider
         if provider != "webgpu":
             raise ValueError("offline Voice Isolator requires WebGPU")
         if not chunks or any(
@@ -135,7 +137,11 @@ class VoiceIsolator:
     @property
     def metadata(self):
         return dict(
-            device=dict(self.device.info, name=self.device.info["adapter"]["device"]),
+            device=dict(
+                self.device.info,
+                name=self.device.info.get("adapter", {}).get("device")
+                or self.device.info.get("name", ""),
+            ),
             sample_rate_hz=self.config.sample_rate,
             weight_dtype=self.checkpoint.weight_dtype,
             projection_activation_dtype=self.checkpoint.weight_dtype,

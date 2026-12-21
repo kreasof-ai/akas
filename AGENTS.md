@@ -33,7 +33,7 @@ Before writing any script in `tools/` or `build/`, check the existing entry poin
 
 ## 3. Structural & Codebase Invariants (Enforced by Tests & CI)
 
-### A. Uniform Six-File Operation & Codec Layout (`tests/test_ops_structure.py`)
+### A. Uniform Seven-File Operation & Codec Layout (`tests/test_ops_structure.py`)
 Every operation family (`src/akas/ops/<family>/`) and every quantization codec (`src/akas/quantization/<scope>/<format>/`) must have **exact** file parity:
 ```text
 __init__.py        package boundary (codecs export only FORMAT)
@@ -41,6 +41,7 @@ definition.py     signatures, OutputABI, VALIDATIONS, policies, IMPLEMENTATIONS
 kernel.py         shared portable @kernel computations and inline @T.macro helpers
 cuda.py           CUDA specializations, shared bindings, and provider IMPLEMENTATIONS
 webgpu.py         WebGPU specializations, shared bindings, and provider IMPLEMENTATIONS
+hip.py           HIP specializations; shared computations live in kernel.py
 validation.py     independent host/reference numerical and state expectations
 README.md         concrete backend specialization reasons and supported contracts
 ```

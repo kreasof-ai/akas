@@ -34,7 +34,7 @@ class Capabilities:
     target: str | None = None
 
     def __post_init__(self):
-        if self.provider not in ("cuda", "webgpu"):
+        if self.provider not in ("cuda", "webgpu", "hip"):
             raise ValueError(f"unsupported kernel provider {self.provider!r}")
 
 

@@ -4,7 +4,7 @@ A format owns its encoded representation and how to access it. An operation owns
 its computation, tiling and scheduling. CUDA and WebGPU use the same codec
 interface even when their physical buffers or hardware instructions differ.
 
-## The same six files as operations
+## The same seven files as operations
 
 ```text
 <activations|weights|kv>/<format>/
@@ -13,6 +13,7 @@ interface even when their physical buffers or hardware instructions differ.
     kernel.py         shared callable computations and inline access
     cuda.py           CUDA factories, bind, CAPABILITIES and IMPLEMENTATIONS
     webgpu.py         WebGPU factories, bind, CAPABILITIES and IMPLEMENTATIONS
+    hip.py            HIP registrations backed by shared kernels and provider-specific layouts
     validation.py     independent numerical expectations
     README.md         numerical rules and actual backend capabilities
 ```
@@ -22,15 +23,15 @@ small arithmetic/access helpers in [_shared](_shared); this is infrastructure,
 not another format or backend hierarchy. Shared integer activation arithmetic
 lives in [activations/_shared](activations/_shared).
 
-| Format | CUDA | WebGPU |
-| --- | --- | --- |
-| [Activation FP8](activations/fp8/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; packed words and software conversion |
-| [Activation Q8](activations/q8/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; existing packed integer consumer retained |
-| [Activation Q16](activations/q16/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; existing packed integer consumer retained |
-| [Weight FP8](weights/fp8/README.md) | Dequantize, fused scalar/tile reads; specialized operand widening | Dequantize, fused scalar/tile reads |
-| [Weight GGML](weights/ggml/README.md) | Dequantize, fused scalar/tile reads; qualified pair/dot specializations | Dequantize, fused scalar/tile reads; retained packed GEMV/integer helpers |
-| [KV FP8](kv/fp8/README.md) | Pair conversions, inline reads/writes and tile reads; qualified native pair/packed access | Pair conversions, inline reads/writes and tile reads |
-| [KV SealKV K4V4](kv/sealkv/README.md) | RHT, INT4 block means, CPTC-4 sealing and fused attention reads | Not supported |
+| Format | CUDA | WebGPU | HIP |
+| --- | --- | --- | --- |
+| [Activation FP8](activations/fp8/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; packed words and software conversion | Shared kernels and packed layouts |
+| [Activation Q8](activations/q8/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; existing packed integer consumer retained | Shared kernels and packed layouts |
+| [Activation Q16](activations/q16/README.md) | Quantize, dequantize, fused scalar/tile reads | Same capabilities; existing packed integer consumer retained | Shared kernels and packed layouts |
+| [Weight FP8](weights/fp8/README.md) | Dequantize, fused scalar/tile reads; specialized operand widening | Dequantize, fused scalar/tile reads | Shared kernels and packed layouts |
+| [Weight GGML](weights/ggml/README.md) | Dequantize, fused scalar/tile reads; qualified pair/dot specializations | Dequantize, fused scalar/tile reads; retained packed GEMV/integer helpers | Shared kernels and packed layouts |
+| [KV FP8](kv/fp8/README.md) | Pair conversions, inline reads/writes and tile reads; qualified native pair/packed access | Pair conversions, inline reads/writes and tile reads | Shared kernels and packed layouts |
+| [KV SealKV K4V4](kv/sealkv/README.md) | RHT, INT4 block means, CPTC-4 sealing and fused attention reads | Not supported | Not supported |
 
 These are codec capabilities. Model support, attention geometry, native FP8 matrix
 instructions, and a faster implementation for every shape are separate matters.
@@ -163,7 +164,7 @@ formats with separate scale buffers use the explicit `quantized_linear` ABI.
 
 ## Adding a format
 
-1. Copy the six-file roles from a format in the same scope. Export only `FORMAT`
+1. Copy the seven-file roles from a format in the same scope. Export only `FORMAT`
    from `__init__.py`; discovery reads `definition.py` without a compiler.
 2. Define exact block sizes, geometry, payload packing, named metadata, rounding,
    scales and provider layouts. Reject invalid rows rather than truncating blocks.

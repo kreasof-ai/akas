@@ -22,6 +22,7 @@ def compose(
 
     from akas.graph import Graph
 
+    provider = "webgpu" if provider == "hip" else provider
     c = checkpoint.config
     if provider not in ("cuda", "webgpu"):
         raise ValueError("Nanbeige requires CUDA or WebGPU")

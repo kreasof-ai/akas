@@ -5,6 +5,7 @@ from akas.ops.attention.validation import VALIDATIONS as VALIDATIONS
 from akas.ops.attention.validation import relative_cache_validation
 from akas.ops.attention.validation import relative_prefill_validation
 from akas.ops.attention.validation import relative_webgpu_validation
+from akas.ops.attention.validation import full_attention_reference_flash_validation
 from akas.ops.attention.validation import relative_controls_validation
 from akas.kernels.spec import Implementation
 from akas.quantization.kv import is_quantized
@@ -482,8 +483,10 @@ def lower(graph, commit, settings, *, provider, target):
             and type(settings["adaptive_splits"]) is not bool
         ):
             raise ValueError("adaptive attention splits must be a boolean")
-        if settings.get("adaptive_splits") and provider != "webgpu":
-            raise ValueError("adaptive floating attention currently requires WebGPU")
+        if settings.get("adaptive_splits") and provider not in ("webgpu", "hip"):
+            raise ValueError(
+                "adaptive floating attention currently requires WebGPU or HIP"
+            )
         calls, workspaces, tails = [], {}, {}
         for call in graph.calls:
             if "decode_precision" in settings and call.kind == "attention_partial":
@@ -2188,3 +2191,137 @@ IMPLEMENTATIONS += (
         ),
     ),
 )
+
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "cooperative_scores",
+        "akas.ops.attention.hip",
+        "reference",
+        provider="hip",
+        priority=45,
+        factory="persistent_scores",
+        name="attention.hip.persistent_scores",
+        defaults=(("score_tile", 64), ("tiles_per_cta", 4)),
+        space=(
+            ("score_tile", (16, 32, 64, 128)),
+            ("tiles_per_cta", (1, 2, 4, 8, 16)),
+        ),
+        accepts=lambda p: (
+            p.get("r") == 1
+            and p["d"] in (64, 128)
+            and p["h"] % p["kh"] == 0
+            and p["h"] // p["kh"] in (1, 2, 4, 8)
+        ),
+    ),
+    Implementation(
+        "cooperative_values",
+        "akas.ops.attention.hip",
+        "reference",
+        provider="hip",
+        priority=45,
+        factory="adaptive_values",
+        name="attention.hip.adaptive_values",
+        defaults=(("value_tile", 64), ("extent_limit", 0)),
+        space=(("value_tile", (16, 32, 64)), ("extent_limit", (0,))),
+        accepts=lambda p: (
+            p.get("r") == 1
+            and p["d"] in (64, 128)
+            and p["h"] % p["kh"] == 0
+            and p["h"] // p["kh"] in (1, 2, 4, 8)
+        ),
+    ),
+)
+
+
+# HIP registers the portable implementations from kernel.py while retaining
+# provider-specific routing and schedule identities.
+SHARED_KERNELS = {
+    "attention": "simt_attention",
+    "commit_relative_cache": "simt_commit_relative_cache",
+    "relative_attention_partials": "simt_relative_attention_partials",
+    "window_merge": "simt_window_merge",
+}
+HIP_DIRECT_KERNELS = {"mapped_webgpu": "mapped_webgpu"}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        if source not in ("kernel", "webgpu"):
+            continue
+        shared = (
+            SHARED_KERNELS.get(item.factory, item.factory)
+            if source == "webgpu"
+            else item.factory
+        )
+        direct = HIP_DIRECT_KERNELS.get(item.factory) if source == "webgpu" else None
+        factory = f"_kernel_{shared}" if direct is None else direct
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "full_attention",
+        "akas.ops.attention.hip",
+        "reference",
+        provider="hip",
+        priority=30,
+        targets=("gfx1031",),
+        factory="full_attention_small_heads_reference",
+        name="attention.hip.full_attention_small_heads_reference",
+        accepts=lambda p: p["d"] == 24 and p["chunk"] in (300, 400),
+    ),
+)
+
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "full_attention",
+        "akas.ops.attention.hip",
+        "reference",
+        provider="hip",
+        priority=30,
+        targets=("gfx1031",),
+        factory="full_attention_small_heads_reference_32",
+        name="attention.hip.full_attention_small_heads_reference_32",
+        accepts=lambda p: p["d"] == 32 and p["chunk"] in (300, 400),
+    ),
+)
+
+
+OUTPUT_ARGUMENTS["reference"]["full_attention_reference_flash"] = OutputABI(
+    (-1,), ("out",)
+)
+VALIDATIONS["full_attention_reference_flash"] = (
+    full_attention_reference_flash_validation
+)
+IMPLEMENTATIONS += (
+    Implementation(
+        "full_attention_reference_flash",
+        "akas.ops.attention.hip",
+        "reference",
+        provider="hip",
+        targets=("gfx1031",),
+        factory="full_attention_reference_flash",
+        name="attention.hip.full_attention_reference_flash",
+        accepts=lambda p: p["d"] == 64 and 0 < p["chunk"] <= 2048,
+    ),
+)
+
+IMPLEMENTATIONS += _hip_implementations()

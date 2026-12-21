@@ -77,6 +77,41 @@ Each prompt has two measured requests after one warmup.
 
 </details>
 
+### HIP and WebGPU on the canonical 60-case suite
+
+The retained `speech-language-voices-v1` runs cover 60 prompts across 10
+languages. The table uses tier medians from
+[WebGPU](../../benchmarks/runs/20261117114524389596-212345e0/report.json) and
+[HIP](../../benchmarks/runs/20261220095256485319-a33412f5/report.json);
+speed is the ratio of tier-median RTFs.
+
+| Prompt tier | WebGPU wall s | HIP wall s | WebGPU RTF | HIP RTF | HIP speed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Short | 0.852 | 0.673 | 0.240 | 0.189 | 1.2694× |
+| Medium | 1.052 | 0.777 | 0.222 | 0.178 | 1.2513× |
+| Long | 1.710 | 1.336 | 0.209 | 0.169 | 1.2376× |
+| All | 1.098 | 0.838 | 0.221 | 0.177 | 1.2494× |
+
+Across the individual prompts, the slowest HIP-over-WebGPU ratio is 1.0238× and
+the geometric mean is 1.2470×. The separate English and demo workloads also
+retain HIP runs
+[20261220095612661610-c76d724c](../../benchmarks/runs/20261220095612661610-c76d724c/report.json)
+and
+[20261220095732696163-4e6034f6](../../benchmarks/runs/20261220095732696163-4e6034f6/report.json),
+with worst ratios 1.1564× and 1.0753× respectively.
+
+![ZONOS3-Mini request latency and real-time factor on the RX 6700 XT comparing WebGPU and HIP.](../assets/zonos3-mini/hip-webgpu.svg)
+
+Regenerate the comparison plot from the archived runs:
+
+```sh
+web=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261117114524389596-212345e0)
+hip=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261220095256485319-a33412f5)
+uv run --no-sync python -m tools.plot_comparison \
+  --webgpu-run "$web" --hip-run "$hip" \
+  --out docs/assets/zonos3-mini/hip-webgpu.svg
+```
+
 Across the **253 prompts completed by all three runtimes**, AKAS delivered **1.534× wall-time speedup**
 and **1.712× audio-throughput speedup** over llama.cpp Vulkan by geometric mean. Relative to llama.cpp CPU, AKAS achieved **1.876× wall-time speedup**, while llama.cpp Vulkan achieved **1.223×**.
 
@@ -122,3 +157,16 @@ uv run --no-sync python -m tools.plot_comparison REPORT_DIRECTORY/report.json do
 ```
 
 Replace `REPORT_DIRECTORY` with the verified directory printed by the fetch command.
+
+## Radeon RX 6700 XT: HIP evidence
+
+The HIP runs above retain their frozen references, deterministic PCM checks,
+and output checks. The exact codec80 backbone qualification passed 160 checks
+as
+[20261221170430386861-218026ac](../../benchmarks/runs/20261221170430386861-218026ac/report.json).
+Fetch the main run to inspect its source snapshot, benchmark profile, speech
+program, phase manifests, and kernel evidence:
+
+```sh
+uv run --no-sync python -m tools.benchmark_archive fetch runs 20261220095256485319-a33412f5
+```

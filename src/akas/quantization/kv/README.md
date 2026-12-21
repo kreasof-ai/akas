@@ -1,6 +1,6 @@
 # KV quantization
 
-Each cache format follows the same six-file pattern as operations:
+Each cache format follows the same seven-file pattern as operations:
 
 ```text
 fp8/
@@ -9,6 +9,7 @@ fp8/
     kernel.py
     cuda.py
     webgpu.py
+    hip.py
     validation.py
     README.md
 ```

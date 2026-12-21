@@ -62,7 +62,7 @@ def _coarse(b, x):
     x = x.view((side * side, width))
     prefix = "encoder.encoder.0.layers.0"
     query = b.binary(x, b.checkpoint.encoder_position(b.graph, side, width))
-    update = b.mha(query, x, prefix + ".self_attn", 8, side * side)
+    update = b.mha(query, x, prefix + ".self_attn", 8, side * side, bias_last=True)
     x = b.norm(b.binary(x, update), prefix + ".norm1")
     update = b.linear(x, prefix + ".linear1", b.config.encoder_ffn, "silu")
     update = b.linear(update, prefix + ".linear2", width)

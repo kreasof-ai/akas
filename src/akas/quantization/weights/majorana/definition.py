@@ -40,8 +40,50 @@ def layout(
 FORMAT = Format(
     "majorana",
     layout,
-    (("webgpu", "akas.quantization.weights.majorana.webgpu"),),
+    (
+        ("webgpu", "akas.quantization.weights.majorana.webgpu"),
+        ("hip", "akas.quantization.weights.majorana.hip"),
+    ),
 )
 OUTPUT_ARGUMENTS = {"*": {}}
 VALIDATIONS = {}
 IMPLEMENTATIONS = ()
+
+
+# HIP registers portable implementations from kernel.py and keeps provider-
+# specific codec bindings in hip.py.
+SHARED_KERNELS = {}
+HIP_DIRECT_KERNELS = {}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        if source == "webgpu":
+            factory = HIP_DIRECT_KERNELS.get(item.factory)
+            if factory is None:
+                continue
+        elif source == "kernel":
+            shared = SHARED_KERNELS.get(item.factory, item.factory)
+            factory = f"_kernel_{shared}"
+        else:
+            continue
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += _hip_implementations()

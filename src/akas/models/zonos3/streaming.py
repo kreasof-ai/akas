@@ -48,6 +48,7 @@ def compose_codec_stream(checkpoint, *, slots, frames, pool=256, provider="cuda"
     """Compose stateful multi-slot keep2_plain prefix codec + streaming GPU synthesis."""
     from akas.ops.linear.definition import floating_matmuls as _floating_matmuls
 
+    provider = "webgpu" if provider == "hip" else provider
     if (
         provider not in ("cuda", "webgpu")
         or any(type(v) is not int or v < 1 for v in (slots, frames, pool))

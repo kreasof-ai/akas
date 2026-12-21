@@ -201,8 +201,8 @@ def lower(graph, commit, settings, *, provider, target):
             raise ValueError("split FFN minimum rows must be an integer >= 2")
         if type(settings.get("stage_weights", False)) is not bool:
             raise ValueError("weight staging policy must be a boolean")
-        if settings.get("stage_weights") and provider != "webgpu":
-            raise ValueError("floating weight staging currently requires WebGPU")
+        if settings.get("stage_weights") and provider not in ("webgpu", "hip"):
+            raise ValueError("floating weight staging currently requires WebGPU or HIP")
         if type(settings.get("stage_inputs", False)) is not bool:
             raise ValueError("input staging policy must be a boolean")
         if settings.get("split_ffn"):
@@ -1818,7 +1818,7 @@ IMPLEMENTATIONS += tuple(
         priority=39,
         factory="vector_decode",
         defaults=(("decode_layout", 0),),
-        space=(("decode_layout", tuple(range(8))),),
+        space=(("decode_layout", tuple(range(8)) + (19,)),),
         semantic_keys=("r", "k", "o", "type", "ggml"),
         accepts=lambda p: (
             p.get("ggml", False) and p["r"] == 1 and p["type"] in (2, 12, 14)
@@ -2346,3 +2346,143 @@ IMPLEMENTATIONS += (
         ),
     ),
 )
+
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        priority=45,
+        factory="_kernel_shfl_gemv",
+        name="linear.hip.shfl_gemv",
+        accepts=lambda p: (
+            p.get("r") == 1
+            and p.get("ggml", False)
+            and p.get("type") == 2
+            and p["k"] % 256 == 0
+            and p.get("weight_layout", "raw") == "raw"
+        ),
+    ),
+    Implementation(
+        "linear_add",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        priority=45,
+        factory="_kernel_shfl_gemv_add",
+        name="linear.hip.shfl_gemv_add",
+        accepts=lambda p: (
+            p.get("r") == 1
+            and p.get("ggml", False)
+            and p.get("type") == 2
+            and p["k"] % 256 == 0
+            and p.get("weight_layout", "raw") == "raw"
+        ),
+    ),
+)
+
+
+# HIP registers the portable implementations from kernel.py while retaining
+# provider-specific routing and schedule identities.
+SHARED_KERNELS = {"linear": "simt_linear", "projection": "simt_projection"}
+HIP_DIRECT_KERNELS = {"quantized": "quantized", "projection": "projection"}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        if source not in ("kernel", "webgpu"):
+            continue
+        shared = (
+            SHARED_KERNELS.get(item.factory, item.factory)
+            if source == "webgpu"
+            else item.factory
+        )
+        direct = HIP_DIRECT_KERNELS.get(item.factory) if source == "webgpu" else None
+        factory = f"_kernel_{shared}" if direct is None else direct
+        defaults = item.defaults
+        if item.factory in ("tiled_f32_bias", "tiled_w16a16_bias"):
+            defaults = defaults + (("approximate_gelu", True),)
+        if item.factory == "tiled_bias_post_activation":
+            defaults = defaults + (("reciprocal_activation", True),)
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+                defaults=defaults,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "linear_bias_activation",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        priority=58,
+        targets=("gfx1031",),
+        factory="exact_tiled_blocked",
+        name="linear.hip.exact_tiled_blocked",
+        accepts=lambda p: (
+            p.get("activation") in ("silu", "identity", "gelu", "relu")
+            and not p.get("mkl_small_n", False)
+            and (
+                not p.get("serial_k", False)
+                or p.get("k_block", 0)
+                or p.get("k", 0) <= 192
+            )
+        ),
+        space=(
+            ("block_m", (16, 32, 64)),
+            ("block_n", (16, 32, 64)),
+            ("thread_m", (1, 2, 4, 8)),
+            ("thread_n", (1, 2, 4, 8)),
+        ),
+    ),
+    Implementation(
+        "linear_bias_activation",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        priority=59,
+        targets=("gfx1031",),
+        factory="exact_tiled",
+        name="linear.hip.exact_tiled",
+        accepts=lambda p: (
+            p.get("activation") in ("silu", "identity", "gelu", "relu")
+            and not p.get("mkl_small_n", False)
+            and (
+                not p.get("serial_k", False)
+                or p.get("k_block", 0)
+                or p.get("k", 0) <= 192
+            )
+        ),
+    ),
+    Implementation(
+        "linear_bias_activation",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        priority=60,
+        targets=("gfx1031",),
+        factory="linear_reference",
+        name="linear.hip.linear_reference",
+        accepts=lambda p: p.get("activation") in ("silu", "identity", "gelu", "relu"),
+    ),
+)
+
+
+IMPLEMENTATIONS += _hip_implementations()

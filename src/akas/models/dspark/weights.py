@@ -126,7 +126,7 @@ class DraftWeights:
         self.buffers = {}
         for name, info in self.infos.items():
             count, dtype = weight_storage(
-                info.type, prod(info.shape), packed_words=provider == "webgpu"
+                info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
             )
             self.buffers[name] = graph.buffer(name, (count,), dtype, role="weight")
 

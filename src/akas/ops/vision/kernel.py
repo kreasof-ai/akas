@@ -139,7 +139,10 @@ def unary(spec, schedule):
                 if kind == "sigmoid":
                     out[i] = 1.0 / (1.0 + T.exp(-v))
                 elif kind == "silu":
-                    out[i] = v / (1.0 + T.exp(-v))
+                    if p.get("silu_reciprocal", False):
+                        out[i] = v * (1.0 / (1.0 + T.exp(-v)))
+                    else:
+                        out[i] = v / (1.0 + T.exp(-v))
                 elif kind == "relu":
                     out[i] = T.max(v, 0.0)
                 elif kind == "clamp":
@@ -382,6 +385,246 @@ def topk(spec, schedule):
                     prev_id[0] = ids[0]
                 T.sync_threads()
         return out
+
+    return compute
+
+
+def topk_reference(spec, schedule):
+    """PyTorch CPU top-k ordering, including its deterministic tie permutation."""
+    import tilelang.language as T
+
+    n, k = (spec.parameters[v] for v in ("n", "k"))
+
+    @T.macro
+    def swap(a, i, j, work):
+        work[31] = a[i]
+        a[i] = a[j]
+        a[j] = work[31]
+
+    @T.macro
+    def med3(a, x, first, mid, last, work):
+        if x[a[mid]] > x[a[first]]:
+            swap(a, mid, first, work)
+        if x[a[last]] > x[a[mid]]:
+            swap(a, last, mid, work)
+            if x[a[mid]] > x[a[first]]:
+                swap(a, mid, first, work)
+
+    @T.macro
+    def insertion(a, x, first, last, work):
+        if first != last:
+            work[16] = first + 1
+            while work[16] != last:
+                work[17] = work[16]
+                work[18] = a[work[16]]
+                if x[work[18]] > x[a[first]]:
+                    work[19] = work[16]
+                    while work[19] > first:
+                        a[work[19]] = a[work[19] - 1]
+                        work[19] -= 1
+                    a[first] = work[18]
+                else:
+                    work[20] = work[17] - 1
+                    while x[work[18]] > x[a[work[20]]]:
+                        a[work[17]] = a[work[20]]
+                        work[17] = work[20]
+                        work[20] -= 1
+                    a[work[17]] = work[18]
+                work[16] += 1
+
+    @T.macro
+    def guess_median(a, x, first, mid, last, work):
+        work[21] = last - first
+        if 40 < work[21]:
+            work[22] = (work[21] + 1) >> 3
+            work[23] = work[22] << 1
+            med3(a, x, first, first + work[22], first + work[23], work)
+            med3(a, x, mid - work[22], mid, mid + work[22], work)
+            med3(a, x, last - work[23], last - work[22], last, work)
+            med3(a, x, first + work[22], mid, last - work[22], work)
+        else:
+            med3(a, x, first, mid, last, work)
+
+    @T.macro
+    def partition_pivot(a, x, first, pfirst, last, work):
+        work[0] = pfirst
+        work[1] = pfirst + 1
+        work[27] = 1
+        while first < work[0] and work[27] == 1:
+            if x[a[work[0] - 1]] > x[a[work[0]]]:
+                work[27] = 0
+            elif x[a[work[0]]] > x[a[work[0] - 1]]:
+                work[27] = 0
+            else:
+                work[0] -= 1
+        work[28] = 1
+        while work[1] < last and work[28] == 1:
+            if x[a[work[1]]] > x[a[work[0]]]:
+                work[28] = 0
+            elif x[a[work[0]]] > x[a[work[1]]]:
+                work[28] = 0
+            else:
+                work[1] += 1
+        work[2] = work[1]
+        work[3] = work[0]
+        work[24] = 1
+        while work[24] == 1:
+            while work[2] < last:
+                if x[a[work[0]]] > x[a[work[2]]]:
+                    work[2] += 1
+                    continue
+                elif x[a[work[2]]] > x[a[work[0]]]:
+                    break
+                elif work[1] != work[2]:
+                    swap(a, work[1], work[2], work)
+                    work[1] += 1
+                else:
+                    work[1] += 1
+                work[2] += 1
+            while first < work[3]:
+                work[4] = work[3] - 1
+                if x[a[work[4]]] > x[a[work[0]]]:
+                    work[3] -= 1
+                    continue
+                elif x[a[work[0]]] > x[a[work[4]]]:
+                    break
+                else:
+                    work[0] -= 1
+                    if work[0] != work[4]:
+                        swap(a, work[0], work[4], work)
+                work[3] -= 1
+            if work[3] == first and work[2] == last:
+                break
+            elif work[3] == first:
+                if work[1] != work[2]:
+                    swap(a, work[0], work[1], work)
+                work[1] += 1
+                swap(a, work[0], work[2], work)
+                work[0] += 1
+                work[2] += 1
+            elif work[2] == last:
+                work[3] -= 1
+                work[0] -= 1
+                if work[3] != work[0]:
+                    swap(a, work[3], work[0], work)
+                work[1] -= 1
+                swap(a, work[0], work[1], work)
+            else:
+                work[3] -= 1
+                swap(a, work[2], work[3], work)
+                work[2] += 1
+
+    @T.macro
+    def nth_element(a, x, nth, count, work):
+        work[6] = 0
+        work[7] = count
+        work[8] = count
+        work[25] = 1
+        while work[25] == 1:
+            work[9] = work[7] - work[6]
+            if work[9] <= 32:
+                insertion(a, x, work[6], work[7], work)
+                break
+            guess_median(
+                a,
+                x,
+                work[6],
+                work[6] + (work[9] >> 1),
+                work[7] - 1,
+                work,
+            )
+            partition_pivot(
+                a,
+                x,
+                work[6],
+                work[6] + (work[9] >> 1),
+                work[7],
+                work,
+            )
+            work[10] = work[0]
+            work[11] = work[1]
+            if work[11] <= nth:
+                work[6] = work[11]
+            elif work[10] <= nth:
+                break
+            else:
+                work[7] = work[10]
+            work[8] = (work[8] >> 1) + (work[8] >> 2)
+
+    @T.macro
+    def sort_range(a, x, first, last, ideal, work, stack):
+        work[12] = 1
+        stack[0] = first
+        stack[1] = last
+        stack[2] = ideal
+        while work[12] > 0:
+            work[12] -= 1
+            work[13] = stack[work[12] * 3]
+            work[14] = stack[work[12] * 3 + 1]
+            work[15] = stack[work[12] * 3 + 2]
+            work[26] = 1
+            while work[26] == 1:
+                if work[14] - work[13] <= 32:
+                    insertion(a, x, work[13], work[14], work)
+                    break
+                if work[15] <= 0:
+                    insertion(a, x, work[13], work[14], work)
+                    break
+                guess_median(
+                    a,
+                    x,
+                    work[13],
+                    work[13] + ((work[14] - work[13]) >> 1),
+                    work[14] - 1,
+                    work,
+                )
+                partition_pivot(
+                    a,
+                    x,
+                    work[13],
+                    work[13] + ((work[14] - work[13]) >> 1),
+                    work[14],
+                    work,
+                )
+                work[10] = work[0]
+                work[11] = work[1]
+                work[15] = (work[15] >> 1) + (work[15] >> 2)
+                if work[10] - work[13] < work[14] - work[11]:
+                    stack[work[12] * 3] = work[11]
+                    stack[work[12] * 3 + 1] = work[14]
+                    stack[work[12] * 3 + 2] = work[15]
+                    work[12] += 1
+                    work[14] = work[10]
+                else:
+                    stack[work[12] * 3] = work[13]
+                    stack[work[12] * 3 + 1] = work[10]
+                    stack[work[12] * 3 + 2] = work[15]
+                    work[12] += 1
+                    work[13] = work[11]
+
+    @kernel
+    def compute(
+        x: Tensor((n,), "float32"),
+    ) -> tuple[
+        Tensor((k,), "int32"),
+        Tensor((n,), "int32"),
+        Tensor((32,), "int32"),
+        Tensor((384,), "int32"),
+    ]:
+        out = output((k,), "int32")
+        ids = output((n,), "int32")
+        work = output((32,), "int32")
+        stack = output((384,), "int32")
+        with T.Kernel(1, threads=128):
+            lane = T.get_thread_binding()
+            if lane == 0:
+                for i in T.serial(n):
+                    ids[i] = i
+                nth_element(ids, x, k - 1, n, work)
+                sort_range(ids, x, 0, k - 1, k - 1, work, stack)
+                for i in T.serial(k):
+                    out[i] = ids[i]
+        return out, ids, work, stack
 
     return compute
 

@@ -70,6 +70,7 @@ def detection(b, features):
             c.activation,
         )
         corners = update if corners is None else b.binary(corners, update)
+        b.decoder_layer = layer
         delta = d.expectation(b, corners, 4, radix)
         refs = b.op(
             "vision_refine_boxes",

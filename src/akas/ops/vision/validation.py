@@ -169,6 +169,10 @@ def _reference(kind, p, v):
         return x[v["indices"]]
     if kind == "topk":
         return np.argsort(-x, kind="stable")[: p["k"]]
+    if kind == "topk_reference":
+        import torch
+
+        return torch.from_numpy(x).topk(p["k"]).indices.numpy()
     if kind in ("topstats", "expectation"):
         y = x.astype("float64")
         if kind == "expectation" or p["softmax"]:
@@ -258,4 +262,24 @@ def validation(kind, p, signature):
     expected["out"][:] = result
     if kind in ("vision_bias_gelu_bf16", "vision_attention"):
         return ValidationCase(values, expected, rtol=2e-3, atol=2e-3)
+    if kind == "vision_topk_reference":
+        # ids/work/stack are implementation scratch for the CPU-compatible
+        # selection. The semantic result is checked exactly through out and the
+        # selected prefix of ids; scratch storage only has an ABI contract.
+        k = p["k"]
+
+        def selected_ids(actual, target):
+            np.testing.assert_array_equal(actual[:k], result)
+
+        def scratch(actual, target):
+            assert actual.shape == target.shape
+            assert actual.dtype == target.dtype
+
+        return ValidationCase(
+            values,
+            expected,
+            rtol=0,
+            atol=0,
+            comparators={"ids": selected_ids, "work": scratch, "stack": scratch},
+        )
     return ValidationCase(values, expected, rtol=2e-4, atol=2e-5)

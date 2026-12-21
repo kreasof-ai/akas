@@ -30,6 +30,7 @@ This representation differs from weight FP8's 128×128 scaling and metadata type
 | [kernel.py](kernel.py) | Shared callable computation and inline access. |
 | [cuda.py](cuda.py) | CUDA factories, binding and capability inventory. |
 | [webgpu.py](webgpu.py) | WebGPU factories, binding and capability inventory. |
+| [hip.py](hip.py) | HIP registrations; portable computations and packed layouts are shared from kernel.py. |
 | [validation.py](validation.py) | Independent numerical expectations. |
 
 ## Extending and validating

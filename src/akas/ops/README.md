@@ -1,6 +1,6 @@
 # Operations and kernels
 
-Every operation family now has the same six Python files and this README:
+Every operation family now has the same seven Python files and this README:
 
 ```text
 ops/<family>/
@@ -9,6 +9,7 @@ ops/<family>/
     kernel.py
     cuda.py
     webgpu.py
+    hip.py
     validation.py
     README.md
 ```
@@ -20,10 +21,11 @@ ops/<family>/
 | `kernel.py` | Shared TileLang computations and inline helpers. |
 | `cuda.py` | CUDA specializations, shared bindings and approved CUDA choices. |
 | `webgpu.py` | WebGPU specializations, shared bindings and approved WebGPU choices. |
+| `hip.py` | HIP specializations; portable computations and packed layouts are shared from `kernel.py`. |
 | `validation.py` | Independent numerical/state expectations, including host references. |
 
 Start with the [beginner authoring guide](../../../docs/operations.md).
-Its complete example uses the actual six-file structure and current discovery API.
+Its complete example uses the actual seven-file structure and current discovery API.
 
 ## Share a computation or specialize it
 
@@ -78,7 +80,7 @@ Request-state mapping lives in
 [compilation/transforms/state.py](../compilation/transforms/state.py).
 Inline reductions live in [kernel primitives](../kernels/README.md#inline-primitives).
 
-[Quantization](../quantization/README.md) uses the same six-file format package
+[Quantization](../quantization/README.md) uses the same seven-file format package
 structure. It owns encoded storage, packing, metadata and codec rounding. Packed
 lookup and portable packed projection consume a quantization-owned weight reader;
 GGUF parsing consumes quantization's encoding definitions.

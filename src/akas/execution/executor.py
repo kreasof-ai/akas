@@ -107,6 +107,8 @@ class Executor(DeviceOwner):
 
             executor.bundle, executor.program = Path(directory), program
             executor.weights = weights
+            executor.decode_phases = program.get("decode_phases")
+            executor.prefill_phases = program.get("prefill_phases")
             return executor
         except BaseException:
             if bank is not None:
@@ -257,19 +259,32 @@ class Executor(DeviceOwner):
 
     def prefill_geometry(self, requested=None):
         records = getattr(self.batches, "records", ())
+        config = getattr(self, "prefill_phases", None) or {}
+        phases = {
+            "decode",
+            "prefill",
+            *(config.get(name) for name in ("short", "long") if config.get(name)),
+        }
         if requested is None:
             requested = max(
                 (row["chunk"] for row in records if row.get("dynamic_prefill")),
                 default=32,
             )
-        chunks = {
-            row["chunk"] for row in records if row["phase"] in ("decode", "prefill")
-        }
+        chunks = {row["chunk"] for row in records if row["phase"] in phases}
         if not chunks:
             return requested
         return min(
             (chunk for chunk in chunks if chunk >= requested), default=max(chunks)
         )
+
+    def prefill_phase(self, prompts):
+        config = getattr(self, "prefill_phases", None)
+        if not config:
+            return None
+        threshold = config.get("threshold", 0)
+        if any(len(prompt) >= threshold for prompt in prompts):
+            return config.get("long")
+        return config.get("short")
 
     def decode_steps(self, slots, tokens, steps, *, read=True):
         """Replay greedy steps with one control upload and optional final readback.
@@ -296,7 +311,7 @@ class Executor(DeviceOwner):
         if any(self.positions[slot] + steps > self.context for slot in slots):
             raise ValueError("context exhausted")
         self._materialize(slots)
-        frame = self.batch(len(slots))
+        frame = self.batch(len(slots), 1, phase=self.decode_phase(slots))
         if not getattr(frame, "feedback", False):
             raise ValueError("compiled decode phase has no device token feedback")
         if tokens is None:
@@ -330,7 +345,17 @@ class Executor(DeviceOwner):
             )
         return None
 
-    def batch(self, count, chunk=1, *, verify=False):
+    def decode_phase(self, slots):
+        """Select a context-specialized token phase when the program declares one."""
+        config = getattr(self, "decode_phases", None)
+        if not config:
+            return None
+        threshold = config.get("threshold", 0)
+        if any(self.positions[slot] >= threshold for slot in slots):
+            return config.get("long", "decode_long")
+        return config.get("short", "decode")
+
+    def batch(self, count, chunk=1, *, verify=False, phase=None):
         self._check()
         if (
             self.batches is None
@@ -338,7 +363,9 @@ class Executor(DeviceOwner):
             or not 1 <= count <= self.capacity
         ):
             raise ValueError("invalid execution batch size")
-        return self.batches.select(count, chunk, phase="verify" if verify else None)
+        return self.batches.select(
+            count, chunk, phase="verify" if verify else phase
+        )
 
     def prefill_batch(self, requests, sequences, chunk, *, on_chunk=None):
         self.last_restore = None
@@ -375,17 +402,21 @@ class Executor(DeviceOwner):
         on_chunk=None,
         streams=None,
         start=False,
+        phase=None,
     ):
         self._check()
         slots, sequences = self._validate_batch(slots, sequences, chunk)
         result = []
         group_size = self._phase_rows(chunk)
-        phase = None
-        if start and any(
-            row["phase"] == "prefill_start"
-            and row["chunk"] == chunk
-            and row["rows"] >= len(slots)
-            for row in getattr(self.batches, "records", ())
+        if (
+            phase is None
+            and start
+            and any(
+                row["phase"] == "prefill_start"
+                and row["chunk"] == chunk
+                and row["rows"] >= len(slots)
+                for row in getattr(self.batches, "records", ())
+            )
         ):
             phase = "prefill_start"
         for start_row in range(0, len(slots), group_size):
@@ -438,10 +469,25 @@ class Executor(DeviceOwner):
         ):
             raise ValueError("invalid prefill sequence")
         budget = self.prefill_geometry(chunk)
+        config = getattr(self, "prefill_phases", None) or {}
+        selected_phase = self.prefill_phase(prompts)
+        state_name = (
+            config.get(
+                "long_state" if selected_phase == config.get("long") else "short_state",
+                "prefill_state",
+            )
+            if config
+            else "prefill_state"
+        )
+        phases = {
+            "decode",
+            "prefill",
+            *(config.get(name) for name in ("short", "long") if config.get(name)),
+        }
         qualified = {
             row["chunk"]
             for row in getattr(self.batches, "records", ())
-            if row["phase"] in ("decode", "prefill") and row["chunk"] <= budget
+            if row["phase"] in phases and row["chunk"] <= budget
         }
         qualified = qualified or {budget}
         dynamic = any(
@@ -464,7 +510,7 @@ class Executor(DeviceOwner):
             state_only = [
                 row
                 for row in getattr(self.batches, "records", ())
-                if row["phase"] == "prefill_state" and row["chunk"] == chunk
+                if row["phase"] == state_name and row["chunk"] == chunk
             ]
             intermediate = (
                 [i for i in active if begin + chunk < len(prompts[i])]
@@ -481,7 +527,7 @@ class Executor(DeviceOwner):
                         [slots[i] for i in indexes],
                         [prompts[i][begin : begin + chunk] for i in indexes],
                         chunk,
-                        phase="prefill_state",
+                        phase=state_name,
                         read=False,
                         streams=streams,
                     )
@@ -515,6 +561,7 @@ class Executor(DeviceOwner):
                     start=(
                         begin == 0 and all(self.positions[slots[i]] == 0 for i in final)
                     ),
+                    phase=selected_phase,
                 )
                 for index, token in zip(final, result):
                     predicted[index] = token
@@ -651,6 +698,8 @@ class Executor(DeviceOwner):
         if self.batches is None:
             raise NotImplementedError
         self._materialize(slots)
+        if phase is None and chunk == 1:
+            phase = self.decode_phase(slots)
         frame = self.batches.select(len(slots), chunk, phase=phase)
         active = (
             {slot: streams[slot] for slot in slots if slot in streams}

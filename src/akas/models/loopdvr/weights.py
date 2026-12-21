@@ -8,6 +8,20 @@ import numpy as np
 from akas.models.loopdvr.config import LoopDVRConfig
 
 
+def _projection_order(weight, shape, k_order):
+    if k_order == "thnn":
+        return weight.reshape(shape[0], -1)
+    if k_order == "onednn" and shape[2] > 1:
+        width, channels = shape[0], shape[1]
+        values = weight.reshape(width, channels, shape[2], shape[3])
+        blocks = []
+        for start in range(0, channels, 8):
+            block = values[:, start : start + 8]
+            blocks.append(block.transpose(0, 2, 3, 1).reshape(width, -1))
+        return np.concatenate(blocks, axis=1)
+    return weight.transpose(0, 1, 3, 2).reshape(shape[0], -1)
+
+
 class LoopDVRCheckpoint:
     def __init__(self, path):
         # PTH is only a source format; the runtime stores plain FP32 tensors.
@@ -54,12 +68,14 @@ class LoopDVRCheckpoint:
         """Retain a distinct checkpoint-bound FP16 weight representation."""
         return self.constant(graph, name + ".w16", self._weights[name], dtype="float16")
 
-    def _conv(self, prefix, shape, normalized):
+    def _conv(self, prefix, shape, normalized, *, fused=True):
         raw = self.array(
             prefix + ".conv.weight" if normalized else prefix + ".weight", shape
         )
         if not normalized:
             return raw, self.array(prefix + ".bias", (shape[0],))
+        if not fused:
+            return raw, np.zeros(shape[0], dtype=np.float32)
         width = shape[0]
         g = self.array(prefix + ".norm.weight", (width,))
         b = self.array(prefix + ".norm.bias", (width,))
@@ -67,6 +83,19 @@ class LoopDVRCheckpoint:
         variance = self.array(prefix + ".norm.running_var", (width,))
         scale = g / np.sqrt(variance + 1e-5)
         return raw * scale[:, None, None, None], b - mean * scale
+
+    def batch_norm(self, graph, prefix, width):
+        """Keep the reference's unfused BatchNorm arithmetic."""
+        g = self.array(prefix + ".norm.weight", (width,))
+        b = self.array(prefix + ".norm.bias", (width,))
+        mean = self.array(prefix + ".norm.running_mean", (width,))
+        variance = self.array(prefix + ".norm.running_var", (width,))
+        scale = np.asarray(1.0 / np.sqrt(variance + np.float32(1e-5)), dtype=np.float32)
+        scale = np.asarray(scale * g, dtype=np.float32)
+        beta = np.asarray(b - mean * scale, dtype=np.float32)
+        return self.constant(graph, prefix + ".inference.alpha", scale), self.constant(
+            graph, prefix + ".inference.beta", beta
+        )
 
     def convolution(
         self,
@@ -77,6 +106,8 @@ class LoopDVRCheckpoint:
         normalized=False,
         depthwise=False,
         reparameterize=False,
+        fused=True,
+        k_order="flat",
     ):
         if reparameterize:
             w, b = self._conv(prefix + ".conv1", shape, True)
@@ -85,14 +116,14 @@ class LoopDVRCheckpoint:
             w[:, :, 1:2, 1:2] += w1
             b = b + b1
         else:
-            w, b = self._conv(prefix, shape, normalized)
+            w, b = self._conv(prefix, shape, normalized, fused=fused)
         # Dense image_patches orders taps (channel, axis 1, axis 0). PyTorch
         # OIHW filters use (channel, axis 0, axis 1). The direct depthwise op
         # uses conventional height/width order and must not transpose taps.
         w = (
             w.reshape(shape[0], 3, 3)
             if depthwise
-            else w.transpose(0, 1, 3, 2).reshape(shape[0], -1)
+            else _projection_order(w, shape, k_order)
         )
         return self.constant(graph, prefix + ".inference.weight", w), self.constant(
             graph, prefix + ".inference.bias", b
@@ -101,36 +132,58 @@ class LoopDVRCheckpoint:
     def mha(self, graph, prefix, width, part):
         weight = self.array(prefix + ".in_proj_weight", (3 * width, width))
         bias = self.array(prefix + ".in_proj_bias", (3 * width,))
-        start, end = (0, 2 * width) if part == "qk" else (2 * width, 3 * width)
+        if part == "qk":
+            start, end = 0, 2 * width
+        elif part == "q":
+            start, end = 0, width
+        elif part == "k":
+            start, end = width, 2 * width
+        else:
+            start, end = 2 * width, 3 * width
         return self.constant(
             graph, prefix + "." + part + ".weight", weight[start:end]
         ), self.constant(graph, prefix + "." + part + ".bias", bias[start:end])
 
     def rope(self, graph, side):
         """Prepare the fixed spatial rotation table, including the register row."""
-        periods = self.array("looped_vit.rope_embed.periods", (16,))
-        axis = 2 * (np.arange(side, dtype="float32") + 0.5) / side - 1
-        y, x = np.meshgrid(axis, axis, indexing="ij")
-        angles = 2 * np.pi * np.stack((y, x), axis=-1).reshape(-1, 2, 1) / periods
-        angles = np.tile(angles.reshape(-1, 32), (1, 2))
-        angles = np.concatenate((np.zeros((1, 64), dtype="float32"), angles), axis=0)
-        return self.constant(graph, "derived.rope.sin", np.sin(angles)), self.constant(
-            graph, "derived.rope.cos", np.cos(angles)
+        import math
+
+        import torch
+
+        periods = torch.from_numpy(self.array("looped_vit.rope_embed.periods", (16,)))
+        coords_h = torch.arange(0.5, side, dtype=torch.float32) / side
+        coords_w = torch.arange(0.5, side, dtype=torch.float32) / side
+        coords = torch.stack(torch.meshgrid(coords_h, coords_w, indexing="ij"), dim=-1)
+        coords = 2.0 * coords.flatten(0, 1) - 1.0
+        angles = 2 * math.pi * coords[:, :, None] / periods[None, None, :]
+        angles = angles.flatten(1, 2).repeat(1, 2)
+        sin = torch.cat(
+            (torch.zeros((1, 64), dtype=torch.float32), angles.sin()), dim=0
+        ).numpy()
+        cos = torch.cat(
+            (torch.ones((1, 64), dtype=torch.float32), angles.cos()), dim=0
+        ).numpy()
+        return self.constant(graph, "derived.rope.sin", sin), self.constant(
+            graph, "derived.rope.cos", cos
         )
 
     def encoder_position(self, graph, side, width):
-        grid_w, grid_h = np.meshgrid(
-            np.arange(side, dtype="float32"),
-            np.arange(side, dtype="float32"),
+        import torch
+
+        grid_w, grid_h = torch.meshgrid(
+            torch.arange(side, dtype=torch.float32),
+            torch.arange(side, dtype=torch.float32),
             indexing="ij",
         )
-        omega = 1 / (10000 ** (np.arange(width // 4, dtype="float32") / (width // 4)))
-        w, h = grid_w.reshape(-1, 1) * omega, grid_h.reshape(-1, 1) * omega
-        return self.constant(
-            graph,
-            "derived.encoder.position",
-            np.concatenate((np.sin(w), np.cos(w), np.sin(h), np.cos(h)), axis=1),
+        pos_dim = width // 4
+        omega = torch.arange(pos_dim, dtype=torch.float32) / pos_dim
+        omega = 1.0 / (10000**omega)
+        out_w = grid_w.flatten()[..., None] @ omega[None]
+        out_h = grid_h.flatten()[..., None] @ omega[None]
+        position = torch.cat(
+            [out_w.sin(), out_w.cos(), out_h.sin(), out_h.cos()], dim=1
         )
+        return self.constant(graph, "derived.encoder.position", position.numpy())
 
     def regression_bins(self, graph, *, reference_order=False):
         c = self.config

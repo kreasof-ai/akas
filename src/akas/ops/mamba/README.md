@@ -16,3 +16,6 @@ the shared convolution family with the same sequence geometry.
 CUDA has no registered implementation yet. NumPy validation runs the complete
 frame recurrence independently and checks final outputs, not a simplified
 linear-time invariant.
+
+The portable scan lives in `kernel.py`; HIP registers it through `hip.py`; it remains
+subject to HIP-specific numerical and performance qualification.

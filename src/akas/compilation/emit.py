@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from threading import Lock
 
 from akas.artifacts.schema import Kernel, Source
 from akas.compilation.source import (
@@ -9,6 +10,15 @@ from akas.compilation.source import (
     export_kernel,
 )
 from akas.benchmarking.provenance import digest as checksum
+
+
+_POOL_LOCKS = {}
+_POOL_LOCKS_GUARD = Lock()
+
+
+def _pool_lock(digest):
+    with _POOL_LOCKS_GUARD:
+        return _POOL_LOCKS.setdefault(digest, Lock())
 
 
 def needs_build(source, destination, text, target, *, provider="cuda"):
@@ -44,7 +54,11 @@ def build_artifact(source, destination, *, target, provider="cuda", cache_dir=No
         destination,
         provider=provider,
         target=target,
-        compiler="nvrtc" if provider == "cuda" else "wgsl",
+        compiler="nvrtc"
+        if provider == "cuda"
+        else "hipcc"
+        if provider == "hip"
+        else "wgsl",
         cache_dir=cache_dir,
         nvrtc_home=(
             os.environ.get("TENSOR_NVRTC_HOME", "build/nvrtc-12.9")
@@ -92,23 +106,24 @@ def compile_kernel(
         digest = hashlib.sha256(text.encode()).hexdigest()
         pooled_source = search_pool / (digest + ".py")
         pooled_artifact = search_pool / (digest + ".tbin")
-        if not needs_build(
-            pooled_source, pooled_artifact, text, target, provider=provider
-        ):
-            shutil.copyfile(pooled_artifact, artifact)
-        else:
-            build_artifact(
-                source,
-                artifact,
-                target=target,
-                provider=provider,
-                cache_dir=out / "compiler-cache",
-            )
-            if pooled_artifact.resolve() != artifact.resolve():
-                pooled_source.unlink(missing_ok=True)
-                pooled_source.write_text(text)
-                pooled_artifact.unlink(missing_ok=True)
-                shutil.copyfile(artifact, pooled_artifact)
+        with _pool_lock(digest):
+            if not needs_build(
+                pooled_source, pooled_artifact, text, target, provider=provider
+            ):
+                shutil.copyfile(pooled_artifact, artifact)
+            else:
+                build_artifact(
+                    source,
+                    artifact,
+                    target=target,
+                    provider=provider,
+                    cache_dir=out / "compiler-cache",
+                )
+                if pooled_artifact.resolve() != artifact.resolve():
+                    pooled_source.unlink(missing_ok=True)
+                    pooled_source.write_text(text)
+                    pooled_artifact.unlink(missing_ok=True)
+                    shutil.copyfile(artifact, pooled_artifact)
     record = dict(
         kind=kernel.kind, parameters=kernel.parameters, sha256=checksum(artifact)
     )

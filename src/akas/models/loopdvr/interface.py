@@ -1,11 +1,13 @@
 """Image preprocessing, task-specific postprocessing and model opening."""
 
 from contextlib import contextmanager
+import json
+from pathlib import Path
 
 import numpy as np
 
 from akas.models.loopdvr.model import LoopDVR
-from akas.tensor.device import vulkan_device
+from akas.tensor.device import provider_device
 
 
 class ImagePredictor:
@@ -72,8 +74,11 @@ def postprocess(outputs, size_wh, task):
 
 @contextmanager
 def service(checkpoint, bundle, *, device=0):
+    provider = json.loads(
+        (Path(bundle) / LoopDVR.forward_index[0]).read_text(encoding="utf-8")
+    )["provider"]
     with (
-        vulkan_device(device) as adapter,
+        provider_device(provider, device) as adapter,
         LoopDVR(LoopDVR.checkpoint_type(checkpoint), bundle, adapter) as model,
     ):
         yield ImagePredictor(model)

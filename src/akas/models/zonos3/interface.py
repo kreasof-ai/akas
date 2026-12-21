@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+import json
 from pathlib import Path
 from threading import Thread
 from typing import TYPE_CHECKING
@@ -9,7 +10,7 @@ from typing import TYPE_CHECKING
 from akas.benchmarking.provenance import digest
 from akas.models.zonos3.config import LANGUAGES
 from akas.models.zonos3.model import Zonos3MiniSynthesis
-from akas.tensor.device import vulkan_device
+from akas.tensor.device import provider_device
 
 if TYPE_CHECKING:
     from akas.models.zonos3.streaming import Zonos3StreamingEngine
@@ -26,12 +27,17 @@ def service(checkpoint, projector, bundle, *, device=0):
     """Open a compiled model on the speech server's device-owner thread."""
     from akas.serving.speech import SpeechService
 
+    provider = json.loads(
+        (Path(bundle) / Zonos3MiniSynthesis.forward_index[0]).read_text(
+            encoding="utf-8"
+        )
+    )["provider"]
     loaded = Zonos3MiniSynthesis.checkpoint_type(checkpoint, projector)
     with (
-        vulkan_device(device) as adapter,
+        provider_device(provider, device) as adapter,
         Zonos3MiniSynthesis(loaded, bundle, adapter) as model,
     ):
-        name = adapter.info["adapter"]["device"]
+        name = adapter.info.get("adapter", {}).get("device", adapter.info["name"])
         yield SpeechService(
             model.synthesize,
             dict(

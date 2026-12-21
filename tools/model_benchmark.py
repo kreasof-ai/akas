@@ -46,11 +46,23 @@ class Profile:
 
     @property
     def baseline_provider(self):
-        return "vulkan" if self.provider == "webgpu" else "cuda"
+        return (
+            "vulkan"
+            if self.provider == "webgpu"
+            else "cuda"
+            if self.provider == "cuda"
+            else "hip"
+        )
 
     @property
     def target(self):
-        return "webgpu-portable-v1" if self.provider == "webgpu" else "sm_89"
+        return (
+            "webgpu-portable-v1"
+            if self.provider == "webgpu"
+            else "sm_89"
+            if self.provider == "cuda"
+            else "gfx1031"
+        )
 
     @property
     def model_class(self):
@@ -66,10 +78,10 @@ def prompts(prefix, vocab=131072):
 
 @contextmanager
 def device_for(profile):
-    if profile.provider == "webgpu":
-        from tools.context_sweep import vulkan_device
+    if profile.provider in ("webgpu", "hip"):
+        from akas.tensor.device import provider_device
 
-        with vulkan_device() as device:
+        with provider_device(profile.provider) as device:
             yield device
     else:
         import tensor
@@ -271,7 +283,8 @@ def akas(args):
 
             meta["native_submission_helper_sha256"] = digest(_webgpu_native.__file__)
             meta["wgpu_native"] = dict(
-                path=str(lib_path), version=list(lib_version_info),
+                path=str(lib_path),
+                version=list(lib_version_info),
                 sha256=digest(Path(lib_path)),
             )
         with (

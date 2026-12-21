@@ -1,4 +1,4 @@
-# Writing operations for CUDA and WebGPU
+# Writing operations for CUDA, WebGPU and HIP
 
 Write one TileLang computation for both backends whenever its arithmetic, buffer
 contract and device primitives can be shared. Keep a specialized implementation
@@ -78,6 +78,7 @@ definition.py     signatures, effects, composition, policies and registrations
 kernel.py         shared portable computations
 cuda.py           CUDA implementations and shared bindings
 webgpu.py         WebGPU implementations and shared bindings
+hip.py            HIP registrations; shared bindings live in kernel.py
 validation.py     independent numerical and state expectations
 ```
 
@@ -163,7 +164,7 @@ Only declare row independence when each output row depends on its corresponding
 input row and declared row-local state. It permits graph pruning; it is not a
 general performance hint.
 
-In both `cuda.py` and `webgpu.py`, bind the same computation and expose each
+In `cuda.py`, `webgpu.py` and `hip.py`, bind the same computation and expose each
 provider's approved inventory:
 
 ```python

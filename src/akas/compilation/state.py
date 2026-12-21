@@ -68,7 +68,13 @@ def map_requests(graph, kernels):
             capacities.add(new[0] // (old[0] // rows))
         if len(capacities) != 1:
             raise ValueError("operation state pools disagree")
-        mapping = (states, rows, capacities.pop())
+        capacity = capacities.pop()
+        if rows == 1 and capacity == 1:
+            # A one-request pool addresses its only slot directly. Avoid the
+            # identity mapping indirection in generated kernels.
+            result.append(declaration)
+            continue
+        mapping = (states, rows, capacity)
         mappings[declaration.key] = mapping
         argument_names[declaration.key] = tuple(buffer.name for buffer in signature)
         result.append(

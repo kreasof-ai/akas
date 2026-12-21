@@ -14,6 +14,7 @@ _KINDS = (
     "vision_reduce",
     "vision_gather",
     "vision_topk",
+    "vision_topk_reference",
     "vision_topstats",
     "vision_expectation",
     "vision_expectation_reference",
@@ -27,6 +28,9 @@ _KINDS = (
     "vision_scaled_residual",
 )
 OUTPUT_ARGUMENTS = {"reference": {kind: OutputABI((-1,), ("out",)) for kind in _KINDS}}
+OUTPUT_ARGUMENTS["reference"]["vision_topk_reference"] = OutputABI(
+    (-4, -3, -2, -1), ("out", "ids", "work", "stack")
+)
 OUTPUT_ARGUMENTS["bf16"] = {
     kind: OutputABI((-1,), ("out",)) for kind in ("vision_reindex", "vision_concat")
 }
@@ -191,3 +195,41 @@ IMPLEMENTATIONS += (
         name="vision.block_fp8.bias_add",
     ),
 )
+
+
+# HIP reuses the portable WebGPU implementation contracts. Registration keeps
+# provider-specific routing and schedule identities while Tensor's shared SIMT
+# lowering owns code generation.
+SHARED_KERNELS = {}
+HIP_DIRECT_KERNELS = {}
+
+
+def _hip_implementations():
+    from dataclasses import replace
+
+    family = __name__.rsplit(".", 1)[0]
+    result = []
+    for item in IMPLEMENTATIONS:
+        if item.provider != "webgpu":
+            continue
+        source = item.module_name.rsplit(".", 1)[-1]
+        shared = SHARED_KERNELS.get(item.factory, item.factory)
+        direct = HIP_DIRECT_KERNELS.get(item.factory)
+        factory = f"_kernel_{shared}" if direct is None else direct
+        defaults = item.defaults
+        if item.factory == "unary":
+            defaults = defaults + (("silu_reciprocal", True),)
+        result.append(
+            replace(
+                item,
+                module=f"{family}.hip",
+                factory=factory,
+                provider="hip",
+                name=item.identifier,
+                defaults=defaults,
+            )
+        )
+    return tuple(result)
+
+
+IMPLEMENTATIONS += _hip_implementations()

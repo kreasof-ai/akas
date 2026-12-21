@@ -74,7 +74,7 @@ def validation(kind, p, signature):
         )
         expected["predicted"][:] = np.where(values["active"] != 0, winners, -1)
         return ValidationCase(values, expected, rtol=0, atol=0)
-    if kind in ("embedding", "embedding_f32"):
+    if kind in ("embedding", "embedding_f32", "embedding_offset"):
         v, start = (p.get("v", p.get("vocab")), p.get("start", 0))
         token_name = "tokens" if "tokens" in values else "ids"
         values[token_name][:] = start + np.arange(r) % v
@@ -330,3 +330,23 @@ def codebook_sample_validation(kind, p, signature):
             expected["history"][s, step % window, cb] = tok
     expected["out"] = out
     return ValidationCase(values, expected, rtol=0, atol=0)
+
+
+def concat_parts_validation(kind, p, signature):
+    import numpy as np
+    from akas.validation import ValidationCase, sample_arguments
+
+    v = sample_arguments(signature)
+    sizes, offsets = p["sizes"], p["offsets"]
+    rows = p["r"]
+    total = sum(sizes)
+    expected = {name: value.copy() for name, value in v.items()}
+    out = np.zeros((rows, total), dtype="float32")
+    for index, (size, offset) in enumerate(zip(sizes, offsets)):
+        out[:, offset : offset + size] = v[f"x{index}"].reshape(rows, size)
+    expected["out"][:] = out.reshape(-1)
+    return ValidationCase(v, expected, rtol=0, atol=0)
+
+
+VALIDATIONS["embedding_offset"] = validation
+VALIDATIONS["concat_parts"] = concat_parts_validation

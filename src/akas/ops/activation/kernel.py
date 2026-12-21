@@ -296,14 +296,7 @@ def gelu_erf():
 
     @T.macro
     def activate(value):
-        x = value * T.float32(0.7071067811865476)
-        t = 1 / (1 + T.float32(0.3275911) * T.abs(x))
-        poly = (
-            ((T.float32(1.061405429) * t - 1.453152027) * t + 1.421413741) * t
-            - 0.284496736
-        ) * t + 0.254829592
-        erf = 1 - poly * t * T.exp(-x * x)
-        return 0.5 * value * (1 + T.if_then_else(x < 0, -erf, erf))
+        return 0.5 * value * (1 + T.erf(value * T.float32(0.7071067811865476)))
 
     return activate
 
@@ -363,7 +356,9 @@ def column_activation(spec, schedule):
                 for lane in T.Parallel(128):
                     col = tile * 128 + lane
                     if col < c:
-                        out[row, col] = x[row, col] / (1 + T.exp(-x[row, col]))
+                        out[row, col] = x[row, col] * (
+                            1.0 / (1.0 + T.exp(-x[row, col]))
+                        )
             return out
 
         return compute
@@ -449,6 +444,89 @@ def logit_softcap(spec, schedule):
                 i = block * 256 + lane
                 if i < size:
                     out[i] = cap * T.tanh(x[i] / cap)
+        return out
+
+    return compute
+
+
+# Shared SIMT implementations. Both WebGPU and HIP register these
+# portable kernels from this module.
+
+
+def capped_expert_activation_f32(spec, schedule):
+    """Float32 WebGPU handoff of the reference's BF16-rounded capped activation."""
+    import tilelang.language as T
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, top, width = (p[name] for name in ("r", "top", "c"))
+    gate_cap, up_cap = (p["gate_cap"], p["up_cap"])
+    from akas.quantization.storage.rounding import round_values
+
+    rounded = round_values("bfloat16")
+
+    @kernel
+    def compute(
+        x: Tensor((rows, top, 2 * width), "float32"),
+        weights: Tensor((rows, top), "float32"),
+    ) -> Tensor((rows, top, width), "float32"):
+        out = output((rows, top, width), "float32")
+        with T.Kernel(rows * top, T.ceildiv(width, 128), threads=128) as (route, tile):
+            for lane in T.Parallel(128):
+                col = tile * 128 + lane
+                if col < width:
+                    row, rank = (route // top, route % top)
+                    gate = rounded(x[row, rank, 2 * col])
+                    up = rounded(x[row, rank, 2 * col + 1])
+                    capped_gate = gate_cap * T.tanh(gate / gate_cap)
+                    capped_up = up_cap * T.tanh(up / up_cap)
+                    value = (
+                        capped_gate
+                        / (1 + T.exp(-gate))
+                        * capped_up
+                        * weights[row, rank]
+                    )
+                    out[row, rank, col] = rounded(value)
+        return out
+
+    return compute
+
+
+def capped_expert_activation_split(spec, schedule):
+    """Capped SwiGLU for separately decoded native gate and up banks."""
+    import tilelang.language as T
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, top, width = (p[name] for name in ("r", "top", "c"))
+    gate_cap, up_cap = (p["gate_cap"], p["up_cap"])
+    from akas.quantization.storage.rounding import round_values
+
+    rounded = round_values("bfloat16")
+
+    @kernel
+    def compute(
+        gate: Tensor((rows, top, width), "float32"),
+        up: Tensor((rows, top, width), "float32"),
+        weights: Tensor((rows, top), "float32"),
+    ) -> Tensor((rows, top, width), "float32"):
+        out = output((rows, top, width), "float32")
+        with T.Kernel(rows * top, T.ceildiv(width, 128), threads=128) as (route, tile):
+            for lane in T.Parallel(128):
+                col = tile * 128 + lane
+                if col < width:
+                    row, rank = (route // top, route % top)
+                    gate_value = rounded(gate[row, rank, col])
+                    up_value = rounded(up[row, rank, col])
+                    capped_gate = gate_cap * T.tanh(gate_value / gate_cap)
+                    capped_up = up_cap * T.tanh(up_value / up_cap)
+                    value = (
+                        capped_gate
+                        / (1 + T.exp(-gate_value))
+                        * capped_up
+                        * weights[row, rank]
+                    )
+                    out[row, rank, col] = rounded(value)
         return out
 
     return compute

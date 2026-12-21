@@ -65,10 +65,55 @@ def deformable(b, q, refs, mem, prefix):
     )
     kind = "vision_deformable"
     if scale:
+        occurrence_key = prefix.rsplit(".cross_attn", 1)[0]
+        occurrences = getattr(b, "_deformable_occurrences", {})
+        occurrence = occurrences.get(occurrence_key, 0)
+        occurrences[occurrence_key] = occurrence + 1
+        b._deformable_occurrences = occurrences
+        reference = (
+            b.decoder_arithmetic
+            in (
+                "reference",
+                "deformable_reference",
+                "deformable_bins_reference",
+                "deformable_expectation_reference",
+            )
+            or (
+                b.decoder_arithmetic
+                in (
+                    "group1_deformable_reference",
+                    "expectation_group1_deformable_reference",
+                    "deformable_second_bins_reference",
+                )
+                and ".layers.1." in prefix
+            )
+            or (
+                b.decoder_arithmetic in ("deformable_first_bins_reference",)
+                and ".layers.0." in prefix
+            )
+            or (
+                b.decoder_arithmetic
+                in (
+                    "deformable_first_occurrence_bins_reference",
+                    "deformable_first_occurrence_bins_expectation_reference",
+                    "deformable_first_occurrence_expectation_reference",
+                )
+                and ".layers.0." in prefix
+                and occurrence == 0
+            )
+            or (
+                b.decoder_arithmetic
+                in (
+                    "deformable_layer0_second_occurrence_bins_reference",
+                    "deformable_second_occurrence_bins_expectation_reference",
+                    "deformable_second_occurrence_expectation_reference",
+                )
+                and ".layers.0." in prefix
+                and occurrence == 1
+            )
+        )
         kind = (
-            "vision_deformable_reference"
-            if b.decoder_arithmetic == "reference"
-            else "vision_deformable_scaled"
+            "vision_deformable_reference" if reference else "vision_deformable_scaled"
         )
     out = b.op(
         kind,
@@ -93,7 +138,22 @@ def deformable(b, q, refs, mem, prefix):
 
 def bins(b):
     return b.checkpoint.regression_bins(
-        b.graph, reference_order=b.decoder_arithmetic == "reference"
+        b.graph,
+        reference_order=b.decoder_arithmetic
+        in (
+            "reference",
+            "expectation_reference",
+            "bins_reference",
+            "deformable_bins_reference",
+            "deformable_first_bins_reference",
+            "deformable_first_occurrence_bins_reference",
+            "deformable_first_occurrence_bins_expectation_reference",
+            "deformable_layer0_second_occurrence_bins_reference",
+            "deformable_second_occurrence_bins_expectation_reference",
+            "deformable_second_bins_reference",
+            "bins_expectation_reference",
+            "expectation_group1_deformable_reference",
+        ),
     )
 
 
@@ -101,7 +161,18 @@ def expectation(b, corners, coordinates, radix):
     n = prod(corners.shape[:-1]) * coordinates
     return b.op(
         "vision_expectation_reference"
-        if b.decoder_arithmetic == "reference"
+        if b.decoder_arithmetic
+        in (
+            "reference",
+            "expectation_reference",
+            "deformable_expectation_reference",
+            "deformable_second_occurrence_bins_expectation_reference",
+            "deformable_second_occurrence_expectation_reference",
+            "deformable_first_occurrence_bins_expectation_reference",
+            "deformable_first_occurrence_expectation_reference",
+            "bins_expectation_reference",
+            "expectation_group1_deformable_reference",
+        )
         else "vision_expectation",
         dict(r=n, c=radix.shape[0]),
         (n,),

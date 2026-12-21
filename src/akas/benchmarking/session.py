@@ -19,6 +19,7 @@ class Session:
         self.kv_dtype = executor.program.get("model_options", {}).get("kv_dtype")
         self.slots, self.tokens, self.feedback_ready = [], None, False
         self.last_chunk = None
+        self.decode_phase = None
 
     @property
     def allocated_bytes(self):
@@ -53,6 +54,7 @@ class Session:
             raise
         self.tokens, self.feedback_ready = None, False
         self.last_chunk = None
+        self.decode_phase = None
         self.deadline = time.perf_counter() + self.timeout if self.timeout > 0 else None
 
     def prefill(self, prompts, *, read=True):
@@ -82,6 +84,14 @@ class Session:
             raise ValueError("decode steps must be positive")
         if self.tokens is None:
             raise ValueError("benchmark decode requires prefill")
+        phase = (
+            self.executor.decode_phase(self.slots)
+            if hasattr(self.executor, "decode_phase")
+            else None
+        )
+        if phase != self.decode_phase:
+            self.feedback_ready = False
+            self.decode_phase = phase
         if self.deadline is None:
             result = self.executor.decode_steps(
                 self.slots,

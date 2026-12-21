@@ -90,7 +90,7 @@ def _vulkan_device(binary):
 
 def _device_memory(provider):
     """Best-effort whole-device memory sample for the active provider."""
-    if provider not in ("cuda", "vulkan", "webgpu"):
+    if provider not in ("cuda", "vulkan", "webgpu", "hip"):
         return None
     if provider == "cuda":
         try:
@@ -123,7 +123,7 @@ def _device_memory(provider):
             return int(max(values)) if values else None
         except (OSError, subprocess.SubprocessError, ValueError):
             return None
-    if provider in ("vulkan", "webgpu"):
+    if provider in ("vulkan", "webgpu", "hip"):
         values = []
         for path in Path("/sys/class/drm").glob("card*/device/mem_info_vram_used"):
             try:
@@ -165,7 +165,7 @@ def main():
     parser.add_argument("--models", type=Path, default=Path("benchmarks/models"))
     parser.add_argument("--mtp", action="store_true")
     parser.add_argument(
-        "--provider", choices=("cpu", "cuda", "vulkan", "webgpu"), default="cuda"
+        "--provider", choices=("cpu", "cuda", "vulkan", "webgpu", "hip"), default="cuda"
     )
     parser.add_argument(
         "--format",
@@ -184,7 +184,9 @@ def main():
     parser.add_argument(
         "--prefill-chunk", type=int, help="select a compiled AKAS text prefill chunk"
     )
-    parser.add_argument("--tensor-source", type=Path, help="snapshot the local Tensor source for AKAS")
+    parser.add_argument(
+        "--tensor-source", type=Path, help="snapshot the local Tensor source for AKAS"
+    )
     parser.add_argument(
         "--runtime-source",
         type=Path,
@@ -284,7 +286,10 @@ def main():
             or (args.runtime == "inworld" and args.provider != "cpu")
             or (
                 args.runtime == "akas"
-                and (args.provider != "vulkan" or args.bundle is None)
+                and (
+                    args.provider not in ("vulkan", "webgpu", "hip")
+                    or args.bundle is None
+                )
             )
         ):
             parser.error("voice enhancement uses upstream CPU or AKAS Vulkan")
@@ -305,11 +310,15 @@ def main():
     speech = model.get("runtime_options", {}).get("llama", {}).get("speech")
     if speech and args.runtime in ("llama", "akas"):
         if args.mtp or args.optimized or args.streaming or args.provider == "cuda":
-            parser.error("the speech probe supports CPU or Vulkan and its own workload")
+            parser.error(
+                "the speech probe supports CPU, Vulkan or HIP and its own workload"
+            )
         if args.runtime == "akas" and (
-            args.provider != "vulkan" or args.bundle is None or args.binary is not None
+            args.provider not in ("vulkan", "webgpu", "hip")
+            or args.bundle is None
+            or args.binary is not None
         ):
-            parser.error("AKAS speech requires Vulkan and --bundle")
+            parser.error("AKAS speech requires Vulkan, WebGPU or HIP and --bundle")
         if args.runtime == "llama" and (args.bundle is not None or args.reference_run):
             parser.error("--bundle and --reference-run apply to AKAS speech")
         from tools.baselines.speech import run
@@ -332,11 +341,11 @@ def main():
         args.bundle is None
         or not args.streaming
         or not args.optimized
-        or args.provider not in ("cuda", "webgpu")
+        or args.provider not in ("cuda", "webgpu", "hip")
         or args.mtp
     ):
         parser.error(
-            "AKAS text requires CUDA/WebGPU, --bundle, --optimized and --streaming"
+            "AKAS text requires CUDA, WebGPU or HIP, --bundle, --optimized and --streaming"
         )
     if (
         args.provider == "cpu"
@@ -381,15 +390,18 @@ def main():
         "--out",
         str(raw),
     ]
-    if args.provider == "webgpu":
+    if args.provider in ("webgpu", "hip"):
         import tensor
 
-        with tensor.Device(provider="webgpu", max_buffer_size=1024**3) as device:
+        with tensor.Device(
+            provider=args.provider,
+            **(dict(max_buffer_size=1024**3) if args.provider == "webgpu" else {}),
+        ) as device:
             info = dict(device.info)
         adapter = info.get("adapter", {})
         gpu_name = info["name"]
         capability = ""
-        gpu_uuid = str(adapter.get("device", "webgpu"))
+        gpu_uuid = str(adapter.get("device", info.get("arch", args.provider)))
         driver = str(adapter.get("description", ""))
         memory_mib = int(info.get("memory_mib", 0))
         target = info["arch"]
@@ -483,7 +495,10 @@ def main():
 
         config["bundle"] = str(args.bundle.resolve())
         program = read_program(config["bundle"])
-        if native_text and max(b for b, _ in config["shapes"]) > program["max_requests"]:
+        if (
+            native_text
+            and max(b for b, _ in config["shapes"]) > program["max_requests"]
+        ):
             parser.error("streaming burst exceeds the program's request capacity")
         if args.prefill_chunk is not None:
             if not any(
@@ -498,8 +513,8 @@ def main():
             program["target"], "sm_" + capability.replace(".", "")
         ):
             parser.error("AKAS bundle must target this CUDA GPU")
-        if args.provider == "webgpu" and program["target"] != target:
-            parser.error("AKAS bundle must target this WebGPU adapter")
+        if args.provider in ("webgpu", "hip") and program["target"] != target:
+            parser.error("AKAS bundle must target this GPU")
         if program["model_options"].get("kv_dtype") not in (
             "float16",
             "bfloat16",

@@ -23,7 +23,7 @@ def arguments(parser):
         required=True,
         help="additional wall-clock allowance, e.g. 30m or 4h; includes compilation",
     )
-    parser.add_argument("--backend", choices=("auto", "cuda", "webgpu"), default="auto")
+    parser.add_argument("--backend", choices=("auto", "cuda", "webgpu", "hip"), default="auto")
     parser.add_argument("--device", type=int, default=0)
     parser.add_argument(
         "--mode",

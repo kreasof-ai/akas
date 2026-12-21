@@ -8,7 +8,7 @@ def reader(shape, *, role, provider):
     if len(shape) not in (2, 3):
         raise ValueError("FP8 matrix access requires rank two or three")
     _, decode = helpers()
-    packed = provider == "webgpu"
+    packed = provider in ("webgpu", "hip")
     width = shape[-2]
 
     @T.macro

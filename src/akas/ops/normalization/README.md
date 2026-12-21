@@ -25,7 +25,7 @@ primitive/schedule.**
   Keep those differences local, and preserve the existing precision contract instead of
   assuming every RMS variant is interchangeable.
 
-The six-file structure is implemented. Consolidation preserves the existing
+The seven-file structure is implemented. Consolidation preserves the existing
 registered support; shared bindings alone do not establish new device support. See the [shared authoring and backend
 guide](../../../../docs/operations.md)
 for the fixed file roles and the distinction between construction,
@@ -40,6 +40,7 @@ compilation, execution and performance.
 | [kernel.py](kernel.py) | Shared TileLang computations and inline helpers. |
 | [cuda.py](cuda.py) | CUDA specializations, shared bindings and approved CUDA registration inventory. |
 | [webgpu.py](webgpu.py) | WebGPU specializations, shared bindings and approved WebGPU registration inventory. |
+| [hip.py](hip.py) | HIP registrations; portable computations and packed layouts are shared from kernel.py. |
 | [validation.py](validation.py) | Independent host expectations for qualification. |
 
 Fragment, parallel-tree and serial-tree algorithms remain in `kernel.py`; target subgroup helpers live in [kernel infrastructure](../../kernels/README.md). Fused graph rewrites are in `definition.py`.

@@ -16,3 +16,6 @@ The lane MMA candidate builds a 2 KiB table for one expert in shared memory.
 It tabulates the eight rounded magnitudes for each absolute E4M3 scale. Each
 lane loads two entries, restores the signed nibbles and scale sign, and packs
 its BF16 operand register. Both scales are applied before BF16 rounding.
+
+HIP has no registered NVFP4 implementation yet; `hip.py` keeps the provider
+inventory explicitly empty.

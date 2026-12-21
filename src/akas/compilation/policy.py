@@ -31,7 +31,9 @@ def resolve(policy, schedules, parameters, *, provider, target):
     }
     if set(names) - families:
         raise ValueError(f"unknown operation policies: {sorted(set(names) - families)}")
-    target = target or ("sm_89" if provider == "cuda" else "webgpu-portable-v1")
+    from akas.compilation.targets import resolve_target
+
+    target = resolve_target(provider, target)
     for name in names:
         selected = schedules.select(
             "policy." + name, parameters, provider=provider, target=target

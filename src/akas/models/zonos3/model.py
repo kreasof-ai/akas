@@ -23,6 +23,7 @@ from akas.models.zonos3.weights import (
 
 def compose(checkpoint, *, phase, rows=1, provider="webgpu", context=1024):
     """Declare a compiled forward stage using the GGUF pair's native storage."""
+    provider = "webgpu" if provider == "hip" else provider
     if type(rows) is not int or rows < 1 or provider not in ("cuda", "webgpu"):
         raise ValueError("ZONOS3 requires positive row counts and CUDA or WebGPU")
     if phase == "backbone":
@@ -86,6 +87,7 @@ def compose_backbone(
     from akas.quantization.weights import Weight
 
     c = checkpoint.config
+    provider = "webgpu" if provider == "hip" else provider
     if slots is None:
         if type(rows) is not int or rows < 1:
             raise ValueError("ZONOS3 backbone requires positive row counts")
@@ -435,6 +437,7 @@ SPECTRUM_ROWS_PER_FRAME = 1 << (len(STAGE_WINDOWS) - 1)
 
 
 def compose_codec(checkpoint, *, frames, provider):
+    provider = "webgpu" if provider == "hip" else provider
     if provider != "webgpu":
         raise ValueError("ZONOS3 codec requires WebGPU")
     config = checkpoint.config

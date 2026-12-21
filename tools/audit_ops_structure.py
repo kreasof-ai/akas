@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "akas"
-PROVIDERS = ("cuda", "webgpu")
+PROVIDERS = ("cuda", "webgpu", "hip")
 
 
 def python_files(directory):
@@ -192,6 +192,8 @@ def audit():
             both_kinds=sorted(kinds["cuda"] & kinds["webgpu"]),
             cuda_only_kinds=sorted(kinds["cuda"] - kinds["webgpu"]),
             webgpu_only_kinds=sorted(kinds["webgpu"] - kinds["cuda"]),
+            hip_kinds=sorted(kinds["hip"]),
+            hip_only_kinds=sorted(kinds["hip"] - kinds["cuda"] - kinds["webgpu"]),
         ),
         families=families,
         formats=formats,
@@ -210,11 +212,11 @@ def main():
     result = audit()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
-    print("family          files  kernels   CUDA  WebGPU registrations")
+    print("family          files  kernels   CUDA  WebGPU     HIP")
     for family in result["families"]:
         counts = family["registrations"]
         print(
-            f"{family['family']:16}{len(family['files']):5}{family['kernels']:9}{counts.get('cuda', 0):7}{counts.get('webgpu', 0):8}"
+            f"{family['family']:16}{len(family['files']):5}{family['kernels']:9}{counts.get('cuda', 0):7}{counts.get('webgpu', 0):8}{counts.get('hip', 0):7}"
         )
     print(f"Full inventory: {args.output}")
 

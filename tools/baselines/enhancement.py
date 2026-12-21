@@ -298,6 +298,7 @@ def run(args, definition_path, model, enhancement_options, weight_format):
     if args.runtime not in ("inworld", "akas"):
         raise ValueError("unsupported enhancement runtime")
     native = args.runtime == "akas"
+    native_provider = "webgpu" if args.provider == "vulkan" else args.provider
     if not native and args.repeats is not None:
         raise ValueError(
             "freeze the complete upstream reference before changing repeat counts"
@@ -306,7 +307,7 @@ def run(args, definition_path, model, enhancement_options, weight_format):
         protocol=workload["protocol"],
         speech_workload=dict(id=workload["id"], definition=workload),
         runtime=args.runtime,
-        provider="webgpu" if native else "cpu",
+        provider=native_provider if native else "cpu",
         model=model["model"],
         mode="enhance",
         purpose="speech-demo",
@@ -321,7 +322,9 @@ def run(args, definition_path, model, enhancement_options, weight_format):
         repeats=args.repeats or workload["repeats"],
         deadline_seconds=args.seconds,
         weight_dtype="float32",
-        environment={"WGPU_BACKEND_TYPE": "Vulkan"} if native else {},
+        environment={"WGPU_BACKEND_TYPE": "Vulkan"}
+        if native and native_provider == "webgpu"
+        else {},
     )
     if native:
         import tensor
@@ -401,7 +404,10 @@ def run(args, definition_path, model, enhancement_options, weight_format):
                 from akas.benchmarking.archive import read_file
 
                 raw, reference = enhancement.reference_report(
-                    args.history, args.reference_run, workload, weight["sha256"],
+                    args.history,
+                    args.reference_run,
+                    workload,
+                    weight["sha256"],
                     golden_only=True,
                 )
                 metadata["reference"] = dict(

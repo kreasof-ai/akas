@@ -28,6 +28,16 @@ def write_many(device, updates):
     if device.info["provider"] == "webgpu":
         for buffer, values in prepared:
             device.write(buffer, values)
+    elif device.info["provider"] == "hip":
+        device.synchronize()
+        for buffer, values in prepared:
+            device.driver.call(
+                "hipMemcpyHtoD",
+                buffer.pointer,
+                ct.c_void_p(values.ctypes.data),
+                values.nbytes,
+            )
+        device.synchronize()
     else:
         # Tensor launches on a nonblocking stream; order mutable controls after
         # prior launches and complete the default-stream copy before replay.

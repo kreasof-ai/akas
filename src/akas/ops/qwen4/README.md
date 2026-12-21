@@ -23,6 +23,7 @@ validated there.
 | `kernel.py` | Shared TileLang computations for hyper mixing, PLE and QSA. |
 | `cuda.py` | Hyper-connection projection and residual fusions, CTA-parallel PLE gating, warp-resident GDN scan, and parallel QSA scoring, selection, and split attention. |
 | `webgpu.py` | Empty WebGPU inventory until support is qualified. |
+| `hip.py` | Empty HIP inventory until support is qualified. |
 | `validation.py` | Independent host references for every operation. |
 
 ## Validation
