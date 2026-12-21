@@ -1,6 +1,6 @@
 {
-  "model_id": "LoopSeg-L",
-  "checkpoint_sha256": "97f59c0d6cb6c76e76fa7796e4faaa8f94d41427c18bd7cfff05f8aa9272b680",
+  "model_id": "LoopSeg-X",
+  "checkpoint_sha256": "7e6c4bef9805e896e386cf9c862aee1ca81962eb7a9e9bbac10882fe2b5a8c4f",
   "image_size": 640,
   "precision": "float32",
   "decoder_arithmetic": "native",
@@ -11,8 +11,8 @@
   "phases": {
     "predict": {
       "1": {
-        "path": "phases/b0d2aa114d694ed8995957daea32c67c/predict-1/forward.json",
-        "sha256": "25f74bda648c79dd44f99b393397aa0fd4f7723fd1e2e05b3a830ee4d24acd92"
+        "path": "phases/00e9836bc2854e86aa2bb886548bf4cb/predict-1/forward.json",
+        "sha256": "ea312c7f629e8b15ee031924d03dcb56725eb6e6ec2a605589680f4f7098ae2c"
       }
     }
   }
