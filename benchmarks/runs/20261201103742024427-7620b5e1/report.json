@@ -1,0 +1,118 @@
+{
+  "metadata": {
+    "model": "loopseg-s",
+    "runtime": "akas",
+    "provider": "webgpu",
+    "purpose": "precision-matched-oracle-diagnostic",
+    "protocol": "vision-fp64-oracle-diagnostic-v1",
+    "checkpoint_sha256": "ac0a418dd78d055ad7b9c1b4fc7c08d49b514380058675de3b9f733042714f3d",
+    "program_sha256": "d4a2f57186f1347a01a0d8e502fcbe89ffefd0c378bcae28a1e52b5f7b334703",
+    "checks": [
+      {
+        "case": "image-seed-17",
+        "checks": {
+          "pred_logits": {
+            "akas_fp64": {
+              "max_abs": 0.001803274891956974,
+              "rms": 0.000763866811938966,
+              "close": true,
+              "violations": 0
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.0016089412018889249,
+              "rms": 0.0003420219656215682,
+              "close": true,
+              "violations": 0
+            },
+            "oracle_sha256": "32a5d5396ad10277b1a8a9050e0ba38db5d85163f65c0dac8a42aad97c6f95c7"
+          },
+          "pred_boxes": {
+            "akas_fp64": {
+              "max_abs": 0.0005088784867446627,
+              "rms": 3.76333178682365e-05,
+              "close": true,
+              "violations": 0
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 3.889270697055025e-05,
+              "rms": 1.4842479320635652e-05,
+              "close": true,
+              "violations": 0
+            },
+            "oracle_sha256": "58945dd20d82fbaab8c8482e6b02ec34ee0a16ab8f11653e4a5323aa22f0b2b1"
+          },
+          "pred_masks": {
+            "akas_fp64": {
+              "max_abs": 0.10671350580739869,
+              "rms": 0.006197664739828269,
+              "close": false,
+              "violations": 33529
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.04538843256521119,
+              "rms": 0.002633085286824959,
+              "close": false,
+              "violations": 3049
+            },
+            "oracle_sha256": "b5c63ff4e72c3d68fe487599de14ac35cef24a3aa8e7cb3558d6469a63dca2f4",
+            "akas_fp64_mask_disagreements": 261,
+            "upstream_fp32_fp64_mask_disagreements": 4
+          }
+        }
+      },
+      {
+        "case": "image-seed-29",
+        "checks": {
+          "pred_logits": {
+            "akas_fp64": {
+              "max_abs": 0.000957698269058227,
+              "rms": 0.0001081922558091432,
+              "close": true,
+              "violations": 0
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.0009357637597808832,
+              "rms": 6.820838680895891e-05,
+              "close": true,
+              "violations": 0
+            },
+            "oracle_sha256": "3dce01163416d1ff2b521d89f9154273dca4725ac3b955a699c1edd9b6d888c2"
+          },
+          "pred_boxes": {
+            "akas_fp64": {
+              "max_abs": 0.00016128100902473852,
+              "rms": 5.449864391651944e-06,
+              "close": true,
+              "violations": 0
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.00017040051967537329,
+              "rms": 5.829163631033298e-06,
+              "close": true,
+              "violations": 0
+            },
+            "oracle_sha256": "2a607f037d034bf35c2077e41b34e328dd491c6fde2fccfd9c3463cab2757052"
+          },
+          "pred_masks": {
+            "akas_fp64": {
+              "max_abs": 0.008899249085743577,
+              "rms": 0.0002844176113661405,
+              "close": true,
+              "violations": 0
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.014800751343841512,
+              "rms": 0.0002967434113153732,
+              "close": true,
+              "violations": 0
+            },
+            "oracle_sha256": "901fbee1e069ee0e14726dd746b6622a6cf835796d7748895b40718d0d7ff505",
+            "akas_fp64_mask_disagreements": 5,
+            "upstream_fp32_fp64_mask_disagreements": 1
+          }
+        }
+      }
+    ]
+  },
+  "results": []
+}

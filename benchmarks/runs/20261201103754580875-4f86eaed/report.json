@@ -1,0 +1,118 @@
+{
+  "metadata": {
+    "model": "loopseg-x",
+    "runtime": "akas",
+    "provider": "webgpu",
+    "purpose": "precision-matched-oracle-diagnostic",
+    "protocol": "vision-fp64-oracle-diagnostic-v1",
+    "checkpoint_sha256": "7e6c4bef9805e896e386cf9c862aee1ca81962eb7a9e9bbac10882fe2b5a8c4f",
+    "program_sha256": "054ce1bd5d746b626e36352a75610b8068ba1313cbae647fdbd0d9a27e6b4a56",
+    "checks": [
+      {
+        "case": "image-seed-17",
+        "checks": {
+          "pred_logits": {
+            "akas_fp64": {
+              "max_abs": 0.011127536541902572,
+              "rms": 0.00033384577167541767,
+              "close": true,
+              "violations": 0
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.016498501055753678,
+              "rms": 0.0005745826874182511,
+              "close": true,
+              "violations": 0
+            },
+            "oracle_sha256": "7dd1b923cf70e72821d3067aab2a4e698c2bb2d3bc725f41adb366a006f39fd0"
+          },
+          "pred_boxes": {
+            "akas_fp64": {
+              "max_abs": 0.001499066886422984,
+              "rms": 8.348827543009573e-05,
+              "close": true,
+              "violations": 0
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.001964047966614091,
+              "rms": 9.179921983154666e-05,
+              "close": true,
+              "violations": 0
+            },
+            "oracle_sha256": "f76c49acc86d1100082d498bc171a7b22c72b30766cb38e2b361ede49bdc4416"
+          },
+          "pred_masks": {
+            "akas_fp64": {
+              "max_abs": 0.32817222518679046,
+              "rms": 0.0022115641421576538,
+              "close": false,
+              "violations": 3595
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.46273658828977204,
+              "rms": 0.004173840937362462,
+              "close": false,
+              "violations": 21839
+            },
+            "oracle_sha256": "1e2abc7ea981919e425f3c3fe9fcf9388f067eb0619112691968d83b4aa3fceb",
+            "akas_fp64_mask_disagreements": 515,
+            "upstream_fp32_fp64_mask_disagreements": 2240
+          }
+        }
+      },
+      {
+        "case": "image-seed-29",
+        "checks": {
+          "pred_logits": {
+            "akas_fp64": {
+              "max_abs": 0.03116510980936127,
+              "rms": 0.0011224582434478238,
+              "close": false,
+              "violations": 9
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.015043706449610283,
+              "rms": 0.0009985254788061255,
+              "close": true,
+              "violations": 0
+            },
+            "oracle_sha256": "f9e401e032b79bf087fc70e381485692eaeff2c78ee5bba997a29cb023efb79c"
+          },
+          "pred_boxes": {
+            "akas_fp64": {
+              "max_abs": 0.0009102832730381039,
+              "rms": 3.098771425536446e-05,
+              "close": true,
+              "violations": 0
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.0030588519032566097,
+              "rms": 9.918133349320274e-05,
+              "close": false,
+              "violations": 1
+            },
+            "oracle_sha256": "bc5cfef00bff33f734342b8cbe7c3410f9f68ee7af21f09bfb0e95b2ac030c28"
+          },
+          "pred_masks": {
+            "akas_fp64": {
+              "max_abs": 0.22953524669360093,
+              "rms": 0.004231292009279408,
+              "close": false,
+              "violations": 254460
+            },
+            "upstream_fp32_fp64": {
+              "max_abs": 0.2180375273991899,
+              "rms": 0.005966934833716073,
+              "close": false,
+              "violations": 899166
+            },
+            "oracle_sha256": "54c2766f65b2de45d93d16d3858ebe68e67b6d11f58bc734711f5c28d452737d",
+            "akas_fp64_mask_disagreements": 605,
+            "upstream_fp32_fp64_mask_disagreements": 1555
+          }
+        }
+      }
+    ]
+  },
+  "results": []
+}

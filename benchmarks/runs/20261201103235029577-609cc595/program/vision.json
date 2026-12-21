@@ -1,0 +1,16 @@
+{
+  "model_id": "LoopPose-X",
+  "checkpoint_sha256": "8fb3c86361f108e8cce3dbb96f4094a300a2d6513cd1bc0284a5150e0796d460",
+  "image_size": 640,
+  "precision": "float32",
+  "schema": "akas.loopdvr-forward.v1",
+  "provider": "webgpu",
+  "phases": {
+    "predict": {
+      "1": {
+        "path": "phases/abbde6589f6a4ec1ac568bc0a450303a/predict-1/forward.json",
+        "sha256": "47ce6ac5d24bdeef07974bcab9e360d776ea8f2cd02ccc93cf23128bbca21fbf"
+      }
+    }
+  }
+}
