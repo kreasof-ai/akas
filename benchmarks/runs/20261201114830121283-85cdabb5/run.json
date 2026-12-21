@@ -1,9 +1,9 @@
 {
   "schema": "akas.benchmark-run.v1",
-  "id": "20261201114422224487-6b2e89b1",
-  "started_at": "2026-12-01T11:44:22.224487Z",
-  "completed_at": "2026-12-01T11:45:33.306598Z",
-  "status": "failed",
+  "id": "20261201114830121283-85cdabb5",
+  "started_at": "2026-12-01T11:48:30.121283Z",
+  "completed_at": "2026-12-01T11:50:50.061153Z",
+  "status": "passed",
   "source": {
     "revision": "a45502f9d0ae8a204833feb1dec2a336a983f075",
     "dirty": true,
@@ -660,7 +660,7 @@
       "tools/vulkan_tune.py": "ffb685d3b8727c8a1a8a6db34c2c26586fb20285be6e0a594a7c6bcf2024443c",
       "uv.lock": "15355186fdf307b9358424716f03faef061b75ac5d38233ccf8afff768588895"
     },
-    "captured_at": "2026-12-01T11:44:22.224487Z",
+    "captured_at": "2026-12-01T11:48:30.121283Z",
     "changed_during_run": false
   },
   "metadata": {
@@ -696,10 +696,10 @@
     "runtime": "akas",
     "provider": "webgpu",
     "mode": "vision",
-    "model": "LoopSeg-M",
+    "model": "LoopDet-L",
     "purpose": "forward-optimization",
     "weight_format": "f32",
-    "checkpoint_sha256": "7bea9815e0e911691a6d4e33bff440d9d94f63ff4eb87018613c82814e83c6ed",
+    "checkpoint_sha256": "9a8883a4b723a28c5bf8aab7fd03fed7750f905dd6e4cbcd1ce2f35eb779b83a",
     "definition": "akas.models.loopdvr:LoopDVR",
     "reference_sources": {
       "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
@@ -779,9 +779,8 @@
       "adapter_storage_buffers_reported": 4294967295
     },
     "compute_precision": "float32",
-    "program_sha256": "22d563559580a74fbafa811767e97382875a84773a3b953b8f3bb1119ab11095",
-    "qualified": false,
-    "error": "full-model reference parity or repeat check failed"
+    "program_sha256": "a4d7f817068e1ef908c72b5a00723268b37538e63cdb2af0ab6ba9b482245f47",
+    "qualified": true
   },
   "change": {
     "kind": "configuration",
@@ -914,39 +913,33 @@
         "id": "image-seed-17",
         "seed": 17
       },
-      "status": "failed",
+      "status": "ok",
       "samples": [
         {
-          "milliseconds": 79.70030000433326
+          "milliseconds": 93.42010004911572
         },
         {
-          "milliseconds": 87.40289998240769
+          "milliseconds": 93.39350007940084
         },
         {
-          "milliseconds": 92.76690008118749
+          "milliseconds": 93.09530002065003
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.0010848045349121094,
-          "rms": 7.385030410264745e-05,
+          "max_abs": 0.0036687850952148438,
+          "rms": 0.002241064745521018,
           "deterministic": true,
           "close": true
         },
         "pred_boxes": {
-          "max_abs": 4.845857620239258e-05,
-          "rms": 2.603388698277733e-06,
+          "max_abs": 0.0012050867080688477,
+          "rms": 0.0006634953696478767,
           "deterministic": true,
           "close": true
-        },
-        "pred_masks": {
-          "max_abs": 0.005858182907104492,
-          "rms": 0.0004156248948233237,
-          "deterministic": true,
-          "close": false
         }
       },
-      "median_ms": 87.40289998240769
+      "median_ms": 93.39350007940084
     },
     {
       "case": {
@@ -956,43 +949,37 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 82.02859992161393
+          "milliseconds": 93.76859990879893
         },
         {
-          "milliseconds": 88.15329999197274
+          "milliseconds": 93.53379998356104
         },
         {
-          "milliseconds": 87.80269999988377
+          "milliseconds": 93.49560004193336
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.0005288124084472656,
-          "rms": 0.0001277627676756077,
+          "max_abs": 0.0008983612060546875,
+          "rms": 0.00035924207238532366,
           "deterministic": true,
           "close": true
         },
         "pred_boxes": {
-          "max_abs": 9.244680404663086e-05,
-          "rms": 2.983560820516103e-06,
-          "deterministic": true,
-          "close": true
-        },
-        "pred_masks": {
-          "max_abs": 0.0027098655700683594,
-          "rms": 0.0002708101699270343,
+          "max_abs": 0.0001436471939086914,
+          "rms": 7.884537831529013e-05,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 87.80269999988377
+      "median_ms": 93.53379998356104
     }
   ],
   "search": [],
   "artifacts": [
     {
       "path": "source.tar.gz",
-      "sha256": "fe7281c80780a452d9f1f9a6d36ebfbff280016b10f4fd3613cddb091bb7c93e",
+      "sha256": "cab46a12a7b698d31e459b73ae0d8cc5e12e01a613b0a6c7239b44b0d6486f4e",
       "bytes": 1270627
     },
     {
@@ -1042,28 +1029,28 @@
     },
     {
       "path": "reference.npz",
-      "sha256": "391bb5e1369994753570e6510c812937d0b6a5441292934eb5f7fceaaa9c83b2",
-      "bytes": 55542551
+      "sha256": "4455af78ec79cce9ba9480980cf0a747db67a410257b51d477b97e00501859c8",
+      "bytes": 8809
     },
     {
       "path": "reference.json",
-      "sha256": "757284bc528751431ee056d8686e682ef0f52a9e206999052f0c45db587925ab",
+      "sha256": "7ba68a806c061e47faf446a0e393a8d3bd6ddde5c862a6f4f556873b6541d2fa",
       "bytes": 1689
     },
     {
       "path": "program/vision.json",
-      "sha256": "22d563559580a74fbafa811767e97382875a84773a3b953b8f3bb1119ab11095",
+      "sha256": "a4d7f817068e1ef908c72b5a00723268b37538e63cdb2af0ab6ba9b482245f47",
       "bytes": 583
     },
     {
-      "path": "program/phases/9819e60604834a92851f1d058acaaf51/predict-1/forward.json",
-      "sha256": "52d839197684c74555bee047c76f95b54e20e04e2eab07917215a90d1953e1d8",
-      "bytes": 1931828
+      "path": "program/phases/9d34aec0f9504f8392672ff430022da2/predict-1/forward.json",
+      "sha256": "45aab9fd8c1aabf9a6d6ad53306390fe1ef708174a1aa6189a8711d9e1ed04a0",
+      "bytes": 1920949
     },
     {
       "path": "report.json",
-      "sha256": "a13fa47b938d9865132e1c3456b4a0376112ea7a09f55ad757cf354f09c6a0b2",
-      "bytes": 6519
+      "sha256": "062190bd6b90088c55a22e7598941865797d5993d23be79925dd573e085ddaac",
+      "bytes": 6095
     }
   ],
   "dependency_sources": {}

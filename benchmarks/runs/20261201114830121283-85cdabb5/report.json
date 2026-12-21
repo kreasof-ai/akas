@@ -33,10 +33,10 @@
     "runtime": "akas",
     "provider": "webgpu",
     "mode": "vision",
-    "model": "LoopSeg-M",
+    "model": "LoopDet-L",
     "purpose": "forward-optimization",
     "weight_format": "f32",
-    "checkpoint_sha256": "7bea9815e0e911691a6d4e33bff440d9d94f63ff4eb87018613c82814e83c6ed",
+    "checkpoint_sha256": "9a8883a4b723a28c5bf8aab7fd03fed7750f905dd6e4cbcd1ce2f35eb779b83a",
     "definition": "akas.models.loopdvr:LoopDVR",
     "reference_sources": {
       "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
@@ -116,9 +116,8 @@
       "adapter_storage_buffers_reported": 4294967295
     },
     "compute_precision": "float32",
-    "program_sha256": "22d563559580a74fbafa811767e97382875a84773a3b953b8f3bb1119ab11095",
-    "qualified": false,
-    "error": "full-model reference parity or repeat check failed"
+    "program_sha256": "a4d7f817068e1ef908c72b5a00723268b37538e63cdb2af0ab6ba9b482245f47",
+    "qualified": true
   },
   "results": [
     {
@@ -126,39 +125,33 @@
         "id": "image-seed-17",
         "seed": 17
       },
-      "status": "failed",
+      "status": "ok",
       "samples": [
         {
-          "milliseconds": 79.70030000433326
+          "milliseconds": 93.42010004911572
         },
         {
-          "milliseconds": 87.40289998240769
+          "milliseconds": 93.39350007940084
         },
         {
-          "milliseconds": 92.76690008118749
+          "milliseconds": 93.09530002065003
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.0010848045349121094,
-          "rms": 7.385030410264745e-05,
+          "max_abs": 0.0036687850952148438,
+          "rms": 0.002241064745521018,
           "deterministic": true,
           "close": true
         },
         "pred_boxes": {
-          "max_abs": 4.845857620239258e-05,
-          "rms": 2.603388698277733e-06,
+          "max_abs": 0.0012050867080688477,
+          "rms": 0.0006634953696478767,
           "deterministic": true,
           "close": true
-        },
-        "pred_masks": {
-          "max_abs": 0.005858182907104492,
-          "rms": 0.0004156248948233237,
-          "deterministic": true,
-          "close": false
         }
       },
-      "median_ms": 87.40289998240769
+      "median_ms": 93.39350007940084
     },
     {
       "case": {
@@ -168,36 +161,30 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 82.02859992161393
+          "milliseconds": 93.76859990879893
         },
         {
-          "milliseconds": 88.15329999197274
+          "milliseconds": 93.53379998356104
         },
         {
-          "milliseconds": 87.80269999988377
+          "milliseconds": 93.49560004193336
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.0005288124084472656,
-          "rms": 0.0001277627676756077,
+          "max_abs": 0.0008983612060546875,
+          "rms": 0.00035924207238532366,
           "deterministic": true,
           "close": true
         },
         "pred_boxes": {
-          "max_abs": 9.244680404663086e-05,
-          "rms": 2.983560820516103e-06,
-          "deterministic": true,
-          "close": true
-        },
-        "pred_masks": {
-          "max_abs": 0.0027098655700683594,
-          "rms": 0.0002708101699270343,
+          "max_abs": 0.0001436471939086914,
+          "rms": 7.884537831529013e-05,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 87.80269999988377
+      "median_ms": 93.53379998356104
     }
   ]
 }
