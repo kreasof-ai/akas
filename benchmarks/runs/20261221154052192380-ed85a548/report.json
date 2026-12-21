@@ -1,0 +1,124 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "purpose": "cross-provider-diagnostics",
+    "protocol": "full-prefix-features-v1",
+    "model": "Nanbeige/Nanbeige4.3-3B",
+    "measured_run_id": "20261220075346133576-2397524e",
+    "comparator_run_id": "20261210105356539208-e0e27680",
+    "devices": {
+      "webgpu": {
+        "ordinal": 0,
+        "provider": "webgpu",
+        "arch": "webgpu-portable-v1",
+        "name": "AMD Radeon RX 6700 XT",
+        "adapter": {
+          "vendor": "AMD proprietary driver",
+          "architecture": "",
+          "device": "AMD Radeon RX 6700 XT",
+          "description": "26.6.2 (AMD proprietary shader compiler)",
+          "stackgroup_min_size": 4,
+          "stackgroup_max_size": 128,
+          "vendor_id": 4098,
+          "device_id": 29663,
+          "adapter_type": "DiscreteGPU",
+          "backend_type": "Vulkan"
+        },
+        "features": [
+          "shader-f16",
+          "subgroup"
+        ],
+        "limits": {
+          "max-bind-groups": 8,
+          "max-bind-groups-plus-vertex-buffers": 0,
+          "max-bindings-per-bind-group": 1000,
+          "max-buffer-size": 1073741824,
+          "max-color-attachment-bytes-per-sample": 0,
+          "max-color-attachments": 0,
+          "max-compute-invocations-per-workgroup": 1024,
+          "max-compute-workgroup-size-x": 1024,
+          "max-compute-workgroup-size-y": 1024,
+          "max-compute-workgroup-size-z": 1024,
+          "max-compute-workgroup-storage-size": 32768,
+          "max-compute-workgroups-per-dimension": 65535,
+          "max-dynamic-storage-buffers-per-pipeline-layout": 8,
+          "max-dynamic-uniform-buffers-per-pipeline-layout": 8,
+          "max-inter-stage-shader-variables": 0,
+          "max-non-sampler-bindings": 1000000,
+          "max-push-constant-size": 256,
+          "max-sampled-textures-per-shader-stage": 16,
+          "max-samplers-per-shader-stage": 16,
+          "max-storage-buffer-binding-size": 1073741824,
+          "max-storage-buffers-per-shader-stage": 32,
+          "max-storage-textures-per-shader-stage": 4,
+          "max-texture-array-layers": 8192,
+          "max-texture-dimension-1d": 16384,
+          "max-texture-dimension-2d": 16384,
+          "max-texture-dimension-3d": 8192,
+          "max-uniform-buffer-binding-size": 2147483647,
+          "max-uniform-buffers-per-shader-stage": 12,
+          "max-vertex-attributes": 64,
+          "max-vertex-buffer-array-stride": 16383,
+          "max-vertex-buffers": 16,
+          "min-storage-buffer-offset-alignment": 32,
+          "min-uniform-buffer-offset-alignment": 32
+        },
+        "adapter_storage_buffers_reported": 4294967295,
+        "prepared_encoding": "native",
+        "prepared_submission": "native"
+      },
+      "hip": {
+        "ordinal": 0,
+        "provider": "hip",
+        "name": "AMD Radeon RX 6700 XT",
+        "arch": "gfx1031"
+      }
+    },
+    "checks": [
+      {
+        "case": "b1-p32",
+        "relative_error": 0.013271378128586189,
+        "prompt_sha256": "28ec5e0bca9a1763e68b44c80f210405595d9408fa01be93fb82e79174da5671",
+        "passed": false
+      },
+      {
+        "case": "b1-p512",
+        "relative_error": 0.024652311534330885,
+        "prompt_sha256": "31f355813ee715e25a434695e8d36d5b7ae59246b00db70838a1d7528457c915",
+        "passed": false
+      },
+      {
+        "case": "b1-p2048",
+        "relative_error": 0.022766956026704185,
+        "prompt_sha256": "2e07cd8e9e507ee459181b691d5b7ca42b96de033141825a7cf04822a0160da3",
+        "passed": false
+      },
+      {
+        "case": "b1-p8192",
+        "relative_error": 0.012417980543376797,
+        "prompt_sha256": "f2259538d92d9262c2963c898db5f32712b620199130410d56d8a0de4f7aad81",
+        "passed": false
+      },
+      {
+        "case": "b1-p16384",
+        "relative_error": 0.007782070262950072,
+        "prompt_sha256": "0a0b77669f8c4ee82ed25abbebedac5539634d941f8c5942f880e63b32a68053",
+        "passed": true
+      },
+      {
+        "case": "b1-p32768",
+        "relative_error": 0.025508843764389003,
+        "prompt_sha256": "139827dc2401803adea2d894a691f1a489438891b3b7713a9dacb50db25e78dc",
+        "passed": false
+      },
+      {
+        "case": "b1-p65408",
+        "relative_error": 0.01615300942336086,
+        "prompt_sha256": "8b1098394412b0f9c78916ae0ad9898a6d5f52008a02908803c912a2733774d4",
+        "passed": false
+      }
+    ],
+    "error": "Model features differ beyond optimizer tolerance"
+  },
+  "results": []
+}

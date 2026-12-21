@@ -1,0 +1,16 @@
+SAMPLE B=1 P=32 rep=0 prefill=1023.3 decode=205.6 ttft_ms=31.3 tpot_ms=4.86
+SAMPLE B=1 P=32 rep=1 prefill=1002.8 decode=204.8 ttft_ms=31.9 tpot_ms=4.88
+SAMPLE B=1 P=512 rep=0 prefill=2114.3 decode=200.4 ttft_ms=242.2 tpot_ms=4.99
+SAMPLE B=1 P=512 rep=1 prefill=2114.5 decode=204.6 ttft_ms=242.1 tpot_ms=4.89
+SAMPLE B=1 P=2048 rep=0 prefill=1979.2 decode=198.1 ttft_ms=1034.8 tpot_ms=5.05
+SAMPLE B=1 P=2048 rep=1 prefill=1980.7 decode=200.8 ttft_ms=1034.0 tpot_ms=4.98
+SAMPLE B=1 P=8192 rep=0 prefill=1549.8 decode=188.1 ttft_ms=5285.7 tpot_ms=5.32
+SAMPLE B=1 P=8192 rep=1 prefill=1550.4 decode=185.3 ttft_ms=5283.7 tpot_ms=5.39
+SAMPLE B=1 P=16384 rep=0 prefill=1205.9 decode=174.4 ttft_ms=13586.6 tpot_ms=5.73
+SAMPLE B=1 P=16384 rep=1 prefill=1204.6 decode=168.4 ttft_ms=13601.2 tpot_ms=5.94
+SAMPLE B=1 P=32768 rep=0 prefill=755.3 decode=145.8 ttft_ms=43383.2 tpot_ms=6.86
+SAMPLE B=1 P=32768 rep=1 prefill=755.4 decode=146.7 ttft_ms=43380.0 tpot_ms=6.82
+SAMPLE B=1 P=65536 rep=0 prefill=418.9 decode=118.2 ttft_ms=156452.3 tpot_ms=8.46
+SAMPLE B=1 P=65536 rep=1 prefill=418.5 decode=116.2 ttft_ms=156607.3 tpot_ms=8.61
+SAMPLE B=1 P=130944 rep=0 prefill=163.8 decode=84.4 ttft_ms=799303.2 tpot_ms=11.85
+SAMPLE B=1 P=130944 rep=1 prefill=166.1 decode=84.3 ttft_ms=788314.8 tpot_ms=11.86

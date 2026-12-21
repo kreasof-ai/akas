@@ -1,0 +1,129 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "purpose": "cross-provider-diagnostics",
+    "protocol": "full-prefix-features-v1",
+    "model": "LiquidAI/LFM3-1.7B",
+    "measured_run_id": "20261219192336612749-985c9195",
+    "comparator_run_id": "20261218072514586392-73bfc8d9",
+    "devices": {
+      "webgpu": {
+        "ordinal": 0,
+        "provider": "webgpu",
+        "arch": "webgpu-portable-v1",
+        "name": "AMD Radeon RX 6700 XT",
+        "adapter": {
+          "vendor": "AMD proprietary driver",
+          "architecture": "",
+          "device": "AMD Radeon RX 6700 XT",
+          "description": "26.6.2 (AMD proprietary shader compiler)",
+          "stackgroup_min_size": 4,
+          "stackgroup_max_size": 128,
+          "vendor_id": 4098,
+          "device_id": 29663,
+          "adapter_type": "DiscreteGPU",
+          "backend_type": "Vulkan"
+        },
+        "features": [
+          "shader-f16",
+          "subgroup"
+        ],
+        "limits": {
+          "max-bind-groups": 8,
+          "max-bind-groups-plus-vertex-buffers": 0,
+          "max-bindings-per-bind-group": 1000,
+          "max-buffer-size": 1073741824,
+          "max-color-attachment-bytes-per-sample": 0,
+          "max-color-attachments": 0,
+          "max-compute-invocations-per-workgroup": 1024,
+          "max-compute-workgroup-size-x": 1024,
+          "max-compute-workgroup-size-y": 1024,
+          "max-compute-workgroup-size-z": 1024,
+          "max-compute-workgroup-storage-size": 32768,
+          "max-compute-workgroups-per-dimension": 65535,
+          "max-dynamic-storage-buffers-per-pipeline-layout": 8,
+          "max-dynamic-uniform-buffers-per-pipeline-layout": 8,
+          "max-inter-stage-shader-variables": 0,
+          "max-non-sampler-bindings": 1000000,
+          "max-push-constant-size": 256,
+          "max-sampled-textures-per-shader-stage": 16,
+          "max-samplers-per-shader-stage": 16,
+          "max-storage-buffer-binding-size": 1073741824,
+          "max-storage-buffers-per-shader-stage": 32,
+          "max-storage-textures-per-shader-stage": 4,
+          "max-texture-array-layers": 8192,
+          "max-texture-dimension-1d": 16384,
+          "max-texture-dimension-2d": 16384,
+          "max-texture-dimension-3d": 8192,
+          "max-uniform-buffer-binding-size": 2147483647,
+          "max-uniform-buffers-per-shader-stage": 12,
+          "max-vertex-attributes": 64,
+          "max-vertex-buffer-array-stride": 16383,
+          "max-vertex-buffers": 16,
+          "min-storage-buffer-offset-alignment": 32,
+          "min-uniform-buffer-offset-alignment": 32
+        },
+        "adapter_storage_buffers_reported": 4294967295,
+        "prepared_encoding": "native",
+        "prepared_submission": "native"
+      },
+      "hip": {
+        "ordinal": 0,
+        "provider": "hip",
+        "name": "AMD Radeon RX 6700 XT",
+        "arch": "gfx1031"
+      }
+    },
+    "checks": [
+      {
+        "case": "b1-p32",
+        "relative_error": 0.0022761671323870973,
+        "prompt_sha256": "904590f4d6b33631f7d4a744e26c945eed8549d5ce3b65e5adc39121499d51aa",
+        "passed": true
+      },
+      {
+        "case": "b1-p512",
+        "relative_error": 0.001579047303990573,
+        "prompt_sha256": "246d02652a8fc68d592c68c03b612f2488b4d33961e28147a782b596ecec8c3c",
+        "passed": true
+      },
+      {
+        "case": "b1-p2048",
+        "relative_error": 0.0008506702224479103,
+        "prompt_sha256": "4c55d026e7a85cadf670b6d157dc0d86f49afc1c3df0afd0f05ae956f02ab4e7",
+        "passed": true
+      },
+      {
+        "case": "b1-p8192",
+        "relative_error": 0.0008992777283509122,
+        "prompt_sha256": "04119ecee0db5808547e97ee731a8b1d668aaea1aa0b47db65ebe35dcce19b65",
+        "passed": true
+      },
+      {
+        "case": "b1-p16384",
+        "relative_error": 0.0007209566405109081,
+        "prompt_sha256": "bf670e4338cc732f8ca767dbe6b801d11130088db634b054c8b6269dbd72d7c0",
+        "passed": true
+      },
+      {
+        "case": "b1-p32768",
+        "relative_error": 0.0010042345992418464,
+        "prompt_sha256": "60eff717fad4806c7153ec7ced19e5f352899bd7e28f6de76aeb85fdffa8134f",
+        "passed": true
+      },
+      {
+        "case": "b1-p65536",
+        "relative_error": 0.0005690172697041666,
+        "prompt_sha256": "deec467c99c15c59f764a5096cdd55f53ffe4c862832fa8248d8751472ecd104",
+        "passed": true
+      },
+      {
+        "case": "b1-p130944",
+        "relative_error": 0.00044072695283192594,
+        "prompt_sha256": "1aea2ab20e0b423e10d5b08b3d8695e52da6bf09c72bfcca4c91cbd821ec049a",
+        "passed": true
+      }
+    ]
+  },
+  "results": []
+}
