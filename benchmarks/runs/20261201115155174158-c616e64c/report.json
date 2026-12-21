@@ -33,10 +33,10 @@
     "runtime": "akas",
     "provider": "webgpu",
     "mode": "vision",
-    "model": "LoopDet-L",
+    "model": "LoopPose-L",
     "purpose": "forward-optimization",
     "weight_format": "f32",
-    "checkpoint_sha256": "9a8883a4b723a28c5bf8aab7fd03fed7750f905dd6e4cbcd1ce2f35eb779b83a",
+    "checkpoint_sha256": "ae83b6f37134288d5d71fa4e09a543f70849faca29ec03dc62f02c8991f6d66d",
     "definition": "akas.models.loopdvr:LoopDVR",
     "reference_sources": {
       "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
@@ -116,7 +116,7 @@
       "adapter_storage_buffers_reported": 4294967295
     },
     "compute_precision": "float32",
-    "program_sha256": "a4d7f817068e1ef908c72b5a00723268b37538e63cdb2af0ab6ba9b482245f47",
+    "program_sha256": "75794be955d4a90e5dafcbbac157cee2dfb8275aafad06009969d47bb14903d1",
     "qualified": true
   },
   "results": [
@@ -128,30 +128,30 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 93.42010004911572
+          "milliseconds": 95.91510007157922
         },
         {
-          "milliseconds": 93.39350007940084
+          "milliseconds": 96.01419989485294
         },
         {
-          "milliseconds": 93.09530002065003
+          "milliseconds": 96.01600002497435
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.0036687850952148438,
-          "rms": 0.002241064745521018,
+          "max_abs": 4.7206878662109375e-05,
+          "rms": 1.0390692710478453e-05,
           "deterministic": true,
           "close": true
         },
-        "pred_boxes": {
-          "max_abs": 0.0012050867080688477,
-          "rms": 0.0006634953696478767,
+        "pred_keypoints": {
+          "max_abs": 9.357929229736328e-06,
+          "rms": 8.186409821090982e-07,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 93.39350007940084
+      "median_ms": 96.01419989485294
     },
     {
       "case": {
@@ -161,30 +161,30 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 93.76859990879893
+          "milliseconds": 95.90730001218617
         },
         {
-          "milliseconds": 93.53379998356104
+          "milliseconds": 95.79239995218813
         },
         {
-          "milliseconds": 93.49560004193336
+          "milliseconds": 95.47930001281202
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.0008983612060546875,
-          "rms": 0.00035924207238532366,
+          "max_abs": 6.341934204101562e-05,
+          "rms": 1.1165526689123273e-05,
           "deterministic": true,
           "close": true
         },
-        "pred_boxes": {
-          "max_abs": 0.0001436471939086914,
-          "rms": 7.884537831529013e-05,
+        "pred_keypoints": {
+          "max_abs": 1.5974044799804688e-05,
+          "rms": 8.820564876161944e-07,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 93.53379998356104
+      "median_ms": 95.79239995218813
     }
   ]
 }

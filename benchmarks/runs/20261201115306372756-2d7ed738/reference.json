@@ -1,6 +1,6 @@
 {
   "inputs": {
-    "checkpoint_sha256": "9a8883a4b723a28c5bf8aab7fd03fed7750f905dd6e4cbcd1ce2f35eb779b83a",
+    "checkpoint_sha256": "b1064a4ad5c409a8f2de81691a006c771faa673d76d5bc7d9685c19a5c97ad3d",
     "sources": {
       "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
       "loopdvr/models/detection.py": "fbb411a7d57bf35c2ce1487b646f5fe7c7a75d9d441055d7ef83c6add7f3dc57",
@@ -38,5 +38,5 @@
     },
     "factory": "akas.models.loopdvr.reference:service"
   },
-  "sha256": "4455af78ec79cce9ba9480980cf0a747db67a410257b51d477b97e00501859c8"
+  "sha256": "f66845c2ee901ae0a8d417aa5726e0c27ca2a4dc52bd9ac21d9f698e0440e4a4"
 }
