@@ -1,0 +1,61 @@
+{
+  "context": 1024,
+  "schema": "akas.speech-program.v1",
+  "provider": "hip",
+  "phases": {
+    "backbone": {
+      "1": {
+        "path": "phases/d22f55c905d949aebf54f426566c5dfd/backbone-1/forward.json",
+        "sha256": "a1057eef184397f6921bd01153c8e69a099b3fca8497bc46143b402bf344782e"
+      },
+      "256": {
+        "path": "phases/d22f55c905d949aebf54f426566c5dfd/backbone-256/forward.json",
+        "sha256": "4b8d60d10f34023262011da3108028f9458eb63823406d7079f76e11a10be52a"
+      }
+    },
+    "audio_head": {
+      "1": {
+        "path": "phases/69b3460c7f76481782edf700d0fdaf72/audio_head-1/forward.json",
+        "sha256": "674d071b5995066f6d1e3f815d4dfe7709df7dd86aa4d517c2fa756a4777c11c"
+      }
+    },
+    "codec": {
+      "16": {
+        "path": "phases/69b3460c7f76481782edf700d0fdaf72/codec-16/forward.json",
+        "sha256": "6d47a09d8d63d47d95cf205d50b62b2fca5bd1f4309f5458f5df29c5692c9d91"
+      },
+      "32": {
+        "path": "phases/69b3460c7f76481782edf700d0fdaf72/codec-32/forward.json",
+        "sha256": "6ed5a9153bc753d823e348d9c1244d9eb65da8b89016bfd275874296f9a8a4f7"
+      },
+      "64": {
+        "path": "phases/69b3460c7f76481782edf700d0fdaf72/codec-64/forward.json",
+        "sha256": "6ce4798242e690813e6b4fe137bfad61347054768e051e720b579dce179945ae"
+      },
+      "128": {
+        "path": "phases/69b3460c7f76481782edf700d0fdaf72/codec-128/forward.json",
+        "sha256": "ebc852d8c733d551c956a8eefa7c4d2cb4cb53aebcb985c28f488655c4b09a73"
+      },
+      "256": {
+        "path": "phases/9019c516b3c84178b70c2b193065043c/codec-256/forward.json",
+        "sha256": "30235b768740b8aa1b873ef515f025673b40c0bf8ec0e4cf733c29bc181f1724"
+      },
+      "384": {
+        "path": "phases/69b3460c7f76481782edf700d0fdaf72/codec-384/forward.json",
+        "sha256": "3eb7fb1d461d393ff64e02c8f253b6fe5e844dbcd0463bcc7dde570f6f0fec33"
+      },
+      "160": {
+        "path": "phases/766bddac514948fdbbc426b00f8cbd33/codec-160/forward.json",
+        "sha256": "65fa7fb0f286ba145921c9bd086b9eee9ff37a95d5058db0f79e77d54d6cc9b8"
+      },
+      "192": {
+        "path": "phases/766bddac514948fdbbc426b00f8cbd33/codec-192/forward.json",
+        "sha256": "1c19c58f21dc41be15f54430788b6dccba6ee78d249dcfb13fa9b011bac0f3ff"
+      },
+      "80": {
+        "path": "phases/43016287c5cc426b95a38847d60802a2/codec-80/forward.json",
+        "sha256": "1e00777fb8fe34e294c96829003349b7254badde40e39f4df306f0a03d002425"
+      }
+    }
+  }
+}

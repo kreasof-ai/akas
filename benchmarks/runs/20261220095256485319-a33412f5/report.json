@@ -1,0 +1,3761 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "protocol": "client-speech-pcm-v1",
+    "speech_workload": {
+      "id": "speech-language-voices-v1",
+      "definition": {
+        "schema": "akas.speech-workload.v1",
+        "id": "speech-language-voices-v1",
+        "protocol": "client-speech-pcm-v1",
+        "warmup": 1,
+        "repeats": 2,
+        "request": {
+          "seed": 17,
+          "temperature": 0.75,
+          "n_predict": 384,
+          "stream": false,
+          "response_format": "pcm16"
+        },
+        "language_source": "https://huggingface.co/Zyphra/ZONOS3-Mini#languages",
+        "corpus": {
+          "name": "FLORES-200 devtest",
+          "url": "https://github.com/facebookresearch/flores/tree/main/flores200",
+          "download_url": "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz",
+          "archive_sha256": "b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6",
+          "license": "CC BY-SA 4.0",
+          "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "split": "devtest",
+          "selection": "Six aligned one-based rows, two per length tier by English character count. Rows use translated text as distributed and exclude digits across the selected languages."
+        },
+        "languages": {
+          "en": {
+            "name": "English",
+            "locale": "eng_Latn"
+          },
+          "fr": {
+            "name": "French",
+            "locale": "fra_Latn"
+          },
+          "es": {
+            "name": "Spanish",
+            "locale": "spa_Latn"
+          },
+          "de": {
+            "name": "German",
+            "locale": "deu_Latn"
+          },
+          "it": {
+            "name": "Italian",
+            "locale": "ita_Latn"
+          },
+          "pt": {
+            "name": "Portuguese",
+            "locale": "por_Latn"
+          },
+          "zh": {
+            "name": "Mandarin Chinese",
+            "locale": "zho_Hans"
+          },
+          "ko": {
+            "name": "Korean",
+            "locale": "kor_Hang"
+          },
+          "hi": {
+            "name": "Hindi",
+            "locale": "hin_Deva"
+          },
+          "te": {
+            "name": "Telugu",
+            "locale": "tel_Telu"
+          }
+        },
+        "utterances": [
+          {
+            "id": "en-0007",
+            "lang": "en",
+            "tier": "short",
+            "source_row": 7,
+            "text": "He built a WiFi door bell, he said.",
+            "voice": "Savannah_en-American_F_1"
+          },
+          {
+            "id": "en-0320",
+            "lang": "en",
+            "tier": "short",
+            "source_row": 320,
+            "text": "Fellow wrestlers also paid tribute to Luna.",
+            "voice": "Savannah_en-American_F_1"
+          },
+          {
+            "id": "en-0942",
+            "lang": "en",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "The major religion in Moldova is Orthodox Christian.",
+            "voice": "Savannah_en-American_F_1"
+          },
+          {
+            "id": "en-0030",
+            "lang": "en",
+            "tier": "medium",
+            "source_row": 30,
+            "text": "The find also grants insight into the evolution of feathers in birds.",
+            "voice": "Savannah_en-American_F_1"
+          },
+          {
+            "id": "en-0082",
+            "lang": "en",
+            "tier": "long",
+            "source_row": 82,
+            "text": "The National Hurricane Center (NHC) says that at this point Jerry poses no threat to land.",
+            "voice": "Savannah_en-American_F_1"
+          },
+          {
+            "id": "en-0977",
+            "lang": "en",
+            "tier": "long",
+            "source_row": 977,
+            "text": "The main letters to watch out for are c and g, since their pronunciation varies based on the following vowel.",
+            "voice": "Savannah_en-American_F_1"
+          },
+          {
+            "id": "fr-0007",
+            "lang": "fr",
+            "tier": "short",
+            "source_row": 7,
+            "text": "Il dit avoir con\u00e7u une sonnette de porte Wi-Fi.",
+            "voice": "Gaspard_fr_M_1"
+          },
+          {
+            "id": "fr-0320",
+            "lang": "fr",
+            "tier": "short",
+            "source_row": 320,
+            "text": "Les autres lutteurs ont \u00e9galement rendu hommage \u00e0 Luna.",
+            "voice": "Gaspard_fr_M_1"
+          },
+          {
+            "id": "fr-0942",
+            "lang": "fr",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "La principale religion en Moldavie est le christianisme orthodoxe.",
+            "voice": "Gaspard_fr_M_1"
+          },
+          {
+            "id": "fr-0030",
+            "lang": "fr",
+            "tier": "medium",
+            "source_row": 30,
+            "text": "Cette d\u00e9couverte permet \u00e9galement de mieux comprendre l'\u00e9volution des plumes chez les oiseaux.",
+            "voice": "Gaspard_fr_M_1"
+          },
+          {
+            "id": "fr-0082",
+            "lang": "fr",
+            "tier": "long",
+            "source_row": 82,
+            "text": "Le National Hurricane Center (NHC) affirme qu'\u00e0 ce stade, Jerry ne repr\u00e9sente aucune menace pour les terres.",
+            "voice": "Gaspard_fr_M_1"
+          },
+          {
+            "id": "fr-0977",
+            "lang": "fr",
+            "tier": "long",
+            "source_row": 977,
+            "text": "Les principales lettres \u00e0 surveiller sont le c et le g, car leur prononciation varie en fonction de la voyelle suivante.",
+            "voice": "Gaspard_fr_M_1"
+          },
+          {
+            "id": "es-0007",
+            "lang": "es",
+            "tier": "short",
+            "source_row": 7,
+            "text": "\u00c9l dijo que construy\u00f3 un timbre wifi.",
+            "voice": "Rodrigo_es_M_1"
+          },
+          {
+            "id": "es-0320",
+            "lang": "es",
+            "tier": "short",
+            "source_row": 320,
+            "text": "Los luchadores compa\u00f1eros de Luna tambi\u00e9n le rindieron homenaje.",
+            "voice": "Rodrigo_es_M_1"
+          },
+          {
+            "id": "es-0942",
+            "lang": "es",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "El cristianismo ortodoxo es la religi\u00f3n mayoritaria en Moldavia. ",
+            "voice": "Rodrigo_es_M_1"
+          },
+          {
+            "id": "es-0030",
+            "lang": "es",
+            "tier": "medium",
+            "source_row": 30,
+            "text": "Asimismo, el hallazgo permite comprender mejor la evoluci\u00f3n de las plumas de las aves.",
+            "voice": "Rodrigo_es_M_1"
+          },
+          {
+            "id": "es-0082",
+            "lang": "es",
+            "tier": "long",
+            "source_row": 82,
+            "text": "El Centro Nacional de Huracanes (CNH) declar\u00f3 que por ahora est\u00e1 previsto que Jerry toque el suelo.",
+            "voice": "Rodrigo_es_M_1"
+          },
+          {
+            "id": "es-0977",
+            "lang": "es",
+            "tier": "long",
+            "source_row": 977,
+            "text": "La c y la g son las letras con las que se debe estar m\u00e1s atentos, dado que se pronuncian de diferente forma dependiendo de la vocal que les sigue.",
+            "voice": "Rodrigo_es_M_1"
+          },
+          {
+            "id": "de-0007",
+            "lang": "de",
+            "tier": "short",
+            "source_row": 7,
+            "text": "Er sagte, dass er eine WLAN-T\u00fcrklingel gebaut habe.",
+            "voice": "Liesel_de_F_1"
+          },
+          {
+            "id": "de-0320",
+            "lang": "de",
+            "tier": "short",
+            "source_row": 320,
+            "text": "Ringer-Kollegen zollten Luna ebenfalls Tribut.",
+            "voice": "Liesel_de_F_1"
+          },
+          {
+            "id": "de-0942",
+            "lang": "de",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "Die wichtigste Religion in Moldawien ist die christlich-orthodoxe.",
+            "voice": "Liesel_de_F_1"
+          },
+          {
+            "id": "de-0030",
+            "lang": "de",
+            "tier": "medium",
+            "source_row": 30,
+            "text": "Der Fund gew\u00e4hrt auch Einblicke in die Evolution von Federn bei V\u00f6geln.",
+            "voice": "Liesel_de_F_1"
+          },
+          {
+            "id": "de-0082",
+            "lang": "de",
+            "tier": "long",
+            "source_row": 82,
+            "text": "Das National Hurricane Center (NHC) sagt, dass Jerry zu diesem Zeitpunkt keine Gefahr f\u00fcr die Landung darstellt.",
+            "voice": "Liesel_de_F_1"
+          },
+          {
+            "id": "de-0977",
+            "lang": "de",
+            "tier": "long",
+            "source_row": 977,
+            "text": "Die wichtigsten Buchstaben, auf die man achten muss, sind c und g, da ihre Aussprache je nach Folgevokal variiert.",
+            "voice": "Liesel_de_F_1"
+          },
+          {
+            "id": "it-0007",
+            "lang": "it",
+            "tier": "short",
+            "source_row": 7,
+            "text": "Ha detto di aver costruito un campanello Wi-Fi.",
+            "voice": "Ginevra_it_F_1"
+          },
+          {
+            "id": "it-0320",
+            "lang": "it",
+            "tier": "short",
+            "source_row": 320,
+            "text": "Anche i suoi compagni di wrestling hanno voluto rendere omaggio a Luna.",
+            "voice": "Ginevra_it_F_1"
+          },
+          {
+            "id": "it-0942",
+            "lang": "it",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "La religione predominante in Moldavia \u00e8 quella cristiano-ortodossa.",
+            "voice": "Ginevra_it_F_1"
+          },
+          {
+            "id": "it-0030",
+            "lang": "it",
+            "tier": "medium",
+            "source_row": 30,
+            "text": "La scoperta permette inoltre di ottenere informazioni dettagliate in merito all'evoluzione delle piume degli uccelli.",
+            "voice": "Ginevra_it_F_1"
+          },
+          {
+            "id": "it-0082",
+            "lang": "it",
+            "tier": "long",
+            "source_row": 82,
+            "text": "Secondo il National Hurricane Center (NHC), Jerry a questo punto non costituisce una minaccia per la terraferma.",
+            "voice": "Ginevra_it_F_1"
+          },
+          {
+            "id": "it-0977",
+            "lang": "it",
+            "tier": "long",
+            "source_row": 977,
+            "text": "Le lettere principali a cui fare attenzione sono la c e la g, dal momento che la loro pronuncia cambia in base alla vocale che segue.",
+            "voice": "Ginevra_it_F_1"
+          },
+          {
+            "id": "pt-0007",
+            "lang": "pt",
+            "tier": "short",
+            "source_row": 7,
+            "text": "Ele montou uma campainha sem fio, disse.",
+            "voice": "Leonor_pt_F_1"
+          },
+          {
+            "id": "pt-0320",
+            "lang": "pt",
+            "tier": "short",
+            "source_row": 320,
+            "text": "Outros lutadores tamb\u00e9m prestaram homenagem a Luna.",
+            "voice": "Leonor_pt_F_1"
+          },
+          {
+            "id": "pt-0942",
+            "lang": "pt",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "A religi\u00e3o principal na Mold\u00e1via \u00e9 o cristianismo ortodoxo. ",
+            "voice": "Leonor_pt_F_1"
+          },
+          {
+            "id": "pt-0030",
+            "lang": "pt",
+            "tier": "medium",
+            "source_row": 30,
+            "text": "A descoberta tamb\u00e9m concede pistas sobre a evolu\u00e7\u00e3o das penas nas aves.",
+            "voice": "Leonor_pt_F_1"
+          },
+          {
+            "id": "pt-0082",
+            "lang": "pt",
+            "tier": "long",
+            "source_row": 82,
+            "text": "O Centro Nacional de Furac\u00f5es (NHC) diz que, neste momento, Jerry n\u00e3o causa amea\u00e7as \u00e0 terra.",
+            "voice": "Leonor_pt_F_1"
+          },
+          {
+            "id": "pt-0977",
+            "lang": "pt",
+            "tier": "long",
+            "source_row": 977,
+            "text": "As principais letras a serem observadas s\u00e3o o C e G, pois sua pron\u00fancia varia de acordo com a vogal a seguir.",
+            "voice": "Leonor_pt_F_1"
+          },
+          {
+            "id": "zh-0007",
+            "lang": "zh",
+            "tier": "short",
+            "source_row": 7,
+            "text": "\u4ed6\u79f0\uff0c\u4ed6\u5236\u4f5c\u4e86\u4e00\u4e2a WiFi \u95e8\u94c3\u3002",
+            "voice": "Haoran_zh-energetic_M_1"
+          },
+          {
+            "id": "zh-0320",
+            "lang": "zh",
+            "tier": "short",
+            "source_row": 320,
+            "text": "\u5176\u4ed6\u6454\u8de4\u9009\u624b\u4e5f\u7eb7\u7eb7\u60bc\u5ff5\u9732\u5a1c (Luna) \u3002",
+            "voice": "Haoran_zh-energetic_M_1"
+          },
+          {
+            "id": "zh-0942",
+            "lang": "zh",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "\u6469\u5c14\u591a\u74e6 (Moldova) \u7684\u4e3b\u8981\u5b97\u6559\u662f\u4e1c\u6b63\u6559\u3002",
+            "voice": "Haoran_zh-energetic_M_1"
+          },
+          {
+            "id": "zh-0030",
+            "lang": "zh",
+            "tier": "medium",
+            "source_row": 30,
+            "text": "\u8fd9\u4e00\u53d1\u73b0\u4e5f\u6709\u52a9\u4e8e\u6df1\u5165\u4e86\u89e3\u9e1f\u7c7b\u7fbd\u6bdb\u7684\u8fdb\u5316\u3002",
+            "voice": "Haoran_zh-energetic_M_1"
+          },
+          {
+            "id": "zh-0082",
+            "lang": "zh",
+            "tier": "long",
+            "source_row": 82,
+            "text": "\u56fd\u5bb6\u98d3\u98ce\u4e2d\u5fc3 (NHC) \u8868\u793a\uff0c\u76ee\u524d\u201c\u6770\u745e\u201d\u5bf9\u9646\u5730\u6ca1\u6709\u5a01\u80c1\u3002",
+            "voice": "Haoran_zh-energetic_M_1"
+          },
+          {
+            "id": "zh-0977",
+            "lang": "zh",
+            "tier": "long",
+            "source_row": 977,
+            "text": "\u9700\u8981\u6ce8\u610f\u7684\u4e3b\u8981\u5b57\u6bcd\u662f c \u548c g\uff0c\u56e0\u4e3a\u5b83\u4eec\u7684\u53d1\u97f3\u662f\u6839\u636e\u4ee5\u4e0b\u5143\u97f3\u53d8\u5316\u7684\u3002",
+            "voice": "Haoran_zh-energetic_M_1"
+          },
+          {
+            "id": "ko-0007",
+            "lang": "ko",
+            "tier": "short",
+            "source_row": 7,
+            "text": "\uadf8\ub294 \ubb34\uc120 \ub3c4\uc5b4\ubca8(Wi-Fi doorbell)\uc744 \ub9cc\ub4e4\uc5c8\ub2e4\uace0 \ub9d0\ud588\ub2e4.",
+            "voice": "Minjun_ko_M_1"
+          },
+          {
+            "id": "ko-0320",
+            "lang": "ko",
+            "tier": "short",
+            "source_row": 320,
+            "text": "\ub2e4\ub978 \ub3d9\ub8cc \ub808\uc2ac\ub9c1 \uc120\uc218\ub4e4\ub3c4 \ub8e8\ub098\uc5d0\uac8c \uacbd\uc758\ub97c \ud45c\ud588\uc2b5\ub2c8\ub2e4.",
+            "voice": "Minjun_ko_M_1"
+          },
+          {
+            "id": "ko-0942",
+            "lang": "ko",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "\ubab0\ub3c4\ubc14\uc758 \uc8fc\uc694 \uc885\uad50\ub294 \ub3d9\ubc29\uc815\uad50\uc785\ub2c8\ub2e4.",
+            "voice": "Minjun_ko_M_1"
+          },
+          {
+            "id": "ko-0030",
+            "lang": "ko",
+            "tier": "medium",
+            "source_row": 30,
+            "text": "\uadf8\ub7ec\ud55c \ubc1c\uacac\uc740 \ub610\ud55c \uc870\ub958\uc5d0 \uc788\uc5b4\uc11c \uae43\ud138\uc758 \uc9c4\ud654\uc5d0 \ub300\ud55c \ud1b5\ucc30\uc744 \uc81c\uacf5\ud55c\ub2e4.",
+            "voice": "Minjun_ko_M_1"
+          },
+          {
+            "id": "ko-0082",
+            "lang": "ko",
+            "tier": "long",
+            "source_row": 82,
+            "text": "\ubbf8\uad6d \uad6d\ub9bd \ud5c8\ub9ac\ucf00\uc778 \uc13c\ud130 (NHC)\uc5d0 \uc758\ud558\uba74, \ud0dc\ud48d \uc81c\ub9ac\ub294 \ub354 \uc774\uc0c1 \uc704\ud611\uc774 \ub418\uc9c0 \uc54a\ub294\ub2e4.",
+            "voice": "Minjun_ko_M_1"
+          },
+          {
+            "id": "ko-0977",
+            "lang": "ko",
+            "tier": "long",
+            "source_row": 977,
+            "text": "\uc8fc\uc758\ud574\uc57c \ud560 \uc8fc\uc694 \ubb38\uc790\ub294 c\uc640 g\uc778\ub370, \uc774\ub294 \ubc1c\uc74c\uc774 \ub4a4\uc5d0 \uc624\ub294 \ubaa8\uc74c\uc5d0 \ub530\ub77c \ub2e4\uc591\ud558\uac8c \ubcc0\ud558\uae30 \ub54c\ubb38\uc774\ub2e4.",
+            "voice": "Minjun_ko_M_1"
+          },
+          {
+            "id": "hi-0007",
+            "lang": "hi",
+            "tier": "short",
+            "source_row": 7,
+            "text": "\u0909\u0928\u094d\u0939\u094b\u0902\u0928\u0947 (\u091c\u0947\u092e\u0940 \u0938\u093f\u092e\u093f\u0928\u0949\u092b\u093c) \u0915\u0939\u093e, \u0915\u093f \u0909\u0928\u094d\u0939\u094b\u0902\u0928\u0947 \u090f\u0915 \u0935\u093e\u0908\u092b\u093c\u093e\u0908 \u0921\u094b\u0930 \u092c\u0947\u0932 \u092c\u0928\u093e\u0908 \u0939\u0948.",
+            "voice": "Ananya_hi_F_1"
+          },
+          {
+            "id": "hi-0320",
+            "lang": "hi",
+            "tier": "short",
+            "source_row": 320,
+            "text": "\u0932\u0942\u0928\u093e \u0915\u094b \u0938\u093e\u0925\u0940 \u092a\u0939\u0932\u0935\u093e\u0928\u094b\u0902 \u0928\u0947 \u092d\u0940 \u0936\u094d\u0930\u0926\u094d\u0927\u093e\u0902\u091c\u0932\u093f \u0926\u0940.",
+            "voice": "Ananya_hi_F_1"
+          },
+          {
+            "id": "hi-0942",
+            "lang": "hi",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "\u092e\u094b\u0932\u094d\u0926\u094b\u0935\u093e \u092e\u0947\u0902 \u092a\u094d\u0930\u092e\u0941\u0916 \u0927\u0930\u094d\u092e \u0930\u0942\u0922\u093c\u093f\u0935\u093e\u0926\u0940 \u0908\u0938\u093e\u0908 \u0927\u0930\u094d\u092e \u0939\u0948\u0964",
+            "voice": "Ananya_hi_F_1"
+          },
+          {
+            "id": "hi-0030",
+            "lang": "hi",
+            "tier": "medium",
+            "source_row": 30,
+            "text": "\u092f\u0939 \u0916\u094b\u091c \u092a\u0915\u094d\u0937\u093f\u092f\u094b\u0902 \u092e\u0947\u0902 \u092a\u0902\u0916\u094b\u0902 \u0915\u0947 \u0935\u093f\u0915\u093e\u0938 \u0915\u0940 \u092a\u0942\u0930\u0940 \u091c\u093e\u0928\u0915\u093e\u0930\u0940 \u092d\u0940 \u092a\u094d\u0930\u0926\u093e\u0928 \u0915\u0930\u0924\u0940 \u0939\u0948.",
+            "voice": "Ananya_hi_F_1"
+          },
+          {
+            "id": "hi-0082",
+            "lang": "hi",
+            "tier": "long",
+            "source_row": 82,
+            "text": "\u0930\u093e\u0937\u094d\u091f\u094d\u0930\u0940\u092f \u0924\u0942\u095e\u093e\u0928 \u0915\u0947\u0902\u0926\u094d\u0930 (\u090f\u0928\u090f\u091a\u0938\u0940) \u0915\u093e \u0915\u0939\u0928\u093e \u0939\u0948 \u0915\u093f \u0907\u0938 \u0938\u092e\u092f \u091c\u0948\u0930\u0940 \u0915\u093e \u095b\u092e\u0940\u0928 \u0915\u094b \u0915\u094b\u0908 \u0916\u0924\u0930\u093e \u0928\u0939\u0940\u0902 \u0939\u0948\u0964",
+            "voice": "Ananya_hi_F_1"
+          },
+          {
+            "id": "hi-0977",
+            "lang": "hi",
+            "tier": "long",
+            "source_row": 977,
+            "text": "\u0927\u094d\u092f\u093e\u0928 \u0930\u0916\u0928\u0947 \u0935\u093e\u0932\u0947 \u092e\u0941\u0916\u094d\u092f \u0935\u0930\u094d\u0923 c \u0914\u0930 g \u0939\u0948, \u091a\u0942\u0901\u0915\u093f \u0909\u0928\u0915\u093e \u0909\u091a\u094d\u091a\u093e\u0930\u0923 \u0928\u093f\u092e\u094d\u0928 \u0938\u094d\u0935\u0930 \u0915\u0947 \u0906\u0927\u093e\u0930 \u092a\u0930 \u092d\u093f\u0928\u094d\u0928 \u0939\u094b\u0924\u093e \u0939\u0948.",
+            "voice": "Ananya_hi_F_1"
+          },
+          {
+            "id": "te-0007",
+            "lang": "te",
+            "tier": "short",
+            "source_row": 7,
+            "text": "\u0c05\u0c24\u0c28\u0c41 WiFi \u0c21\u0c4b\u0c30\u0c4d \u0c2c\u0c46\u0c32\u0c4d \u0c28\u0c3f\u0c30\u0c4d\u0c2e\u0c3f\u0c02\u0c1a\u0c3e\u0c21\u0c41. \u0c05\u0c28\u0c3f \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c3e\u0c21\u0c41.",
+            "voice": "Chaitanya_te_M_1"
+          },
+          {
+            "id": "te-0320",
+            "lang": "te",
+            "tier": "short",
+            "source_row": 320,
+            "text": "\u0c24\u0c4b\u0c1f\u0c3f \u0c2e\u0c32\u0c4d\u0c32 \u0c2f\u0c41\u0c26\u0c4d\u0c27\u0c15\u0c3e\u0c30\u0c41\u0c32\u0c41 \u0c15\u0c42\u0c21\u0c3e \u0c32\u0c42\u0c28\u0c3e\u0c15\u0c41 \u0c28\u0c3f\u0c35\u0c3e\u0c33\u0c41\u0c32\u0c41 \u0c05\u0c30\u0c4d\u0c2a\u0c3f\u0c02\u0c1a\u0c3e\u0c30\u0c41.",
+            "voice": "Chaitanya_te_M_1"
+          },
+          {
+            "id": "te-0942",
+            "lang": "te",
+            "tier": "medium",
+            "source_row": 942,
+            "text": "\u0c06\u0c30\u0c4d\u0c25\u0c4b\u0c21\u0c3e\u0c15\u0c4d\u0c38\u0c4d  \u0c15\u0c4d\u0c30\u0c3f\u0c38\u0c4d\u0c1f\u0c3f\u0c2f\u0c28\u0c4d \u0c2e\u0c4b\u0c32\u0c4d\u0c21\u0c4b\u0c35\u0c3e\u0c32\u0c4b \u0c2a\u0c4d\u0c30\u0c27\u0c3e\u0c28 \u0c2e\u0c24\u0c02\u0c17\u0c3e \u0c09\u0c02\u0c26\u0c3f.",
+            "voice": "Chaitanya_te_M_1"
+          },
+          {
+            "id": "te-0030",
+            "lang": "te",
+            "tier": "medium",
+            "source_row": 30,
+            "text": " \u0c36\u0c4b\u0c27\u0c28 \u0c15\u0c42\u0c21\u0c3e \u0c2a\u0c15\u0c4d\u0c37\u0c41\u0c32\u0c32\u0c4b \u0c08\u0c15\u0c32 \u0c2f\u0c4a\u0c15\u0c4d\u0c15 \u0c2a\u0c30\u0c3f\u0c23\u0c3e\u0c2e\u0c02\u0c2a\u0c48  \u0c32\u0c4b\u0c24\u0c41\u0c17\u0c3e \u0c24\u0c46\u0c32\u0c41\u0c38\u0c41\u0c15\u0c4b\u0c35\u0c21\u0c3e\u0c28\u0c3f\u0c15\u0c3f  \u0c35\u0c40\u0c32\u0c41 \u0c15\u0c32\u0c4d\u0c2a\u0c3f\u0c38\u0c4d\u0c24\u0c41\u0c02\u0c26\u0c3f. ",
+            "voice": "Chaitanya_te_M_1"
+          },
+          {
+            "id": "te-0082",
+            "lang": "te",
+            "tier": "long",
+            "source_row": 82,
+            "text": "\u0c08 \u0c38\u0c2e\u0c2f\u0c02\u0c32\u0c4b \u0c1c\u0c46\u0c30\u0c4d\u0c30\u0c40 \u0c35\u0c32\u0c4d\u0c32 \u0c2d\u0c42\u0c2e\u0c3f\u0c15\u0c3f \u0c0e\u0c1f\u0c41\u0c35\u0c02\u0c1f\u0c3f \u0c2e\u0c41\u0c2a\u0c4d\u0c2a\u0c41 \u0c32\u0c47\u0c26\u0c28\u0c3f \u0c28\u0c47\u0c37\u0c28\u0c32\u0c4d \u0c39\u0c30\u0c3f\u0c15\u0c47\u0c28\u0c4d \u0c38\u0c46\u0c02\u0c1f\u0c30\u0c4d (\u0c0e\u0c28\u0c4d\u200c\u0c39\u0c46\u0c1a\u0c4d\u200c\u0c38\u0c3f) \u0c2a\u0c47\u0c30\u0c4d\u0c15\u0c4a\u0c02\u0c26\u0c3f.",
+            "voice": "Chaitanya_te_M_1"
+          },
+          {
+            "id": "te-0977",
+            "lang": "te",
+            "tier": "long",
+            "source_row": 977,
+            "text": "\u0c2a\u0c4d\u0c30\u0c27\u0c3e\u0c28\u0c02\u0c17\u0c3e \u0c26\u0c43\u0c37\u0c4d\u0c1f\u0c3f \u0c38\u0c3e\u0c30\u0c3f\u0c02\u0c1a\u0c3e\u0c32\u0c4d\u0c38\u0c3f\u0c28 \u0c05\u0c15\u0c4d\u0c37\u0c30\u0c3e\u0c32\u0c41 c \u0c2e\u0c30\u0c3f\u0c2f\u0c41 g. \u0c0e\u0c02\u0c26\u0c41\u0c15\u0c02\u0c1f\u0c47, \u0c35\u0c3e\u0c1f\u0c3f \u0c2f\u0c4a\u0c15\u0c4d\u0c15 \u0c09\u0c1a\u0c4d\u0c1b\u0c3e\u0c30\u0c23, \u0c24\u0c30\u0c4d\u0c35\u0c3e\u0c24 \u0c35\u0c1a\u0c4d\u0c1a\u0c47 \u0c35\u0c4a\u0c35\u0c46\u0c32\u0c4d \u0c2e\u0c40\u0c26 \u0c06\u0c27\u0c3e\u0c30\u0c2a\u0c21\u0c3f \u0c09\u0c02\u0c1f\u0c41\u0c02\u0c26\u0c3f.",
+            "voice": "Chaitanya_te_M_1"
+          }
+        ]
+      }
+    },
+    "runtime": "akas",
+    "provider": "hip",
+    "model": "Zyphra/ZONOS3-Mini",
+    "mode": "tts",
+    "purpose": "speech-demo",
+    "weight_format": "q8_0",
+    "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\zonos3-mini\\ZONOS3-Mini-Q8_0.gguf",
+    "checkpoint_sha256": "60568efc88e2f9231f4f5c061e246421f575986642d72ab9ae68f77d6cf76be4",
+    "checkpoint_source": {
+      "repo": "ggml-org/ZONOS3-Mini-GGUF",
+      "revision": "2e7bc4126a2343787298e1a297a3d1c4a13165aa",
+      "file": "ZONOS3-Mini-Q8_0.gguf"
+    },
+    "projector": {
+      "path": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\zonos3-mini\\mmproj-ZONOS3-Mini-F32.gguf",
+      "sha256": "aeeb92325b4b6927bef656390b78e1246148065f947d8b59c2663557a809414d",
+      "source": {
+        "repo": "ggml-org/ZONOS3-Mini-GGUF",
+        "revision": "2e7bc4126a2343787298e1a297a3d1c4a13165aa",
+        "file": "mmproj-ZONOS3-Mini-F32.gguf"
+      }
+    },
+    "model_definition_sha256": "96410c7ed26fd4b1019ee2b52b9655dec7a111b611401e9f5b19d3c18abcb949",
+    "device": {
+      "ordinal": 0,
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "sample_rate_hz": 44100,
+    "warmup": 1,
+    "repeats": 2,
+    "configuration": [
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\.venv\\Scripts\\python.exe",
+      "-u",
+      "-m",
+      "akas.cli",
+      "serve",
+      "--speech",
+      "--factory",
+      "akas.models.zonos3.interface:service",
+      "--config",
+      "{\"checkpoint\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\checkpoints\\\\zonos3-mini\\\\ZONOS3-Mini-Q8_0.gguf\", \"projector\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\checkpoints\\\\zonos3-mini\\\\mmproj-ZONOS3-Mini-F32.gguf\", \"bundle\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\hip-zonos-comparison\\\\program-f32-codec80\"}",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "50259"
+    ],
+    "deadline_seconds": 5400,
+    "environment": {},
+    "voice": "Savannah_en-American_F_1",
+    "runtime_revision": "6f4ee7d1408b93afb0f3b974db60fa6238088cda",
+    "program_sha256": "e4bfda846ec7597942c9a84d73b73f7d3ac10fe70eaf92db2449f50e28e0d02e",
+    "default_voices": {
+      "en": "Savannah_en-American_F_1",
+      "fr": "Gaspard_fr_M_1",
+      "de": "Liesel_de_F_1",
+      "hi": "Ananya_hi_F_1",
+      "it": "Ginevra_it_F_1",
+      "ko": "Minjun_ko_M_1",
+      "zh": "Haoran_zh-energetic_M_1",
+      "pt": "Leonor_pt_F_1",
+      "es": "Rodrigo_es_M_1",
+      "te": "Chaitanya_te_M_1"
+    },
+    "fallback_voice": "Savannah_en-American_F_1",
+    "compiled_codec_frames": [
+      16,
+      32,
+      64,
+      80,
+      128,
+      160,
+      192,
+      256,
+      384
+    ],
+    "reference": {
+      "run_id": "20261117075749615890-46300cb5",
+      "report_sha256": "332d2e60bda5b58e14025fca99e9bdd050d33f09dce8f270d85b885b5d9350e9"
+    }
+  },
+  "results": [
+    {
+      "case": {
+        "id": "en-0007",
+        "lang": "en",
+        "tier": "short",
+        "source_row": 7,
+        "text": "He built a WiFi door bell, he said.",
+        "voice": "Savannah_en-American_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 120540,
+          "audio_seconds": 2.7333333333333334,
+          "peak_pcm16": 12798,
+          "terminated": true,
+          "audio_frames": 41,
+          "wall_seconds": 0.5582323999842629,
+          "real_time_factor": 0.20423136584790105,
+          "wav": "audio/01-01.wav",
+          "repeat": 1,
+          "wav_sha256": "9b7046889a5a0542da02c309ea8ab9eb92308d4bad64d30701215b3a132e4147"
+        },
+        {
+          "samples": 120540,
+          "audio_seconds": 2.7333333333333334,
+          "peak_pcm16": 12798,
+          "terminated": true,
+          "audio_frames": 41,
+          "wall_seconds": 0.5575605999911204,
+          "real_time_factor": 0.20398558536260503,
+          "wav": "audio/01-02.wav",
+          "repeat": 2,
+          "wav_sha256": "9b7046889a5a0542da02c309ea8ab9eb92308d4bad64d30701215b3a132e4147"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.5578964999876916,
+        "audio_seconds": 2.7333333333333334,
+        "real_time_factor": 0.20410847560525303
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.4479521691171292,
+        "speedup": 2.1946769617910005,
+        "wall_speedup": 1.8199760170949755
+      }
+    },
+    {
+      "case": {
+        "id": "en-0320",
+        "lang": "en",
+        "tier": "short",
+        "source_row": 320,
+        "text": "Fellow wrestlers also paid tribute to Luna.",
+        "voice": "Savannah_en-American_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 120540,
+          "audio_seconds": 2.7333333333333334,
+          "peak_pcm16": 12317,
+          "terminated": true,
+          "audio_frames": 41,
+          "wall_seconds": 0.5549369000364095,
+          "real_time_factor": 0.20302569513527177,
+          "wav": "audio/02-01.wav",
+          "repeat": 1,
+          "wav_sha256": "fc51285f0e0f75d8009f4301872c1adb5c06c928c5ffac17a2e5f0882e739ca8"
+        },
+        {
+          "samples": 120540,
+          "audio_seconds": 2.7333333333333334,
+          "peak_pcm16": 12317,
+          "terminated": true,
+          "audio_frames": 41,
+          "wall_seconds": 0.5577130999881774,
+          "real_time_factor": 0.20404137804445516,
+          "wav": "audio/02-02.wav",
+          "repeat": 2,
+          "wav_sha256": "fc51285f0e0f75d8009f4301872c1adb5c06c928c5ffac17a2e5f0882e739ca8"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.5563250000122935,
+        "audio_seconds": 2.7333333333333334,
+        "real_time_factor": 0.20353353658986345
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.4135560937502305,
+        "speedup": 2.0318818248787154,
+        "wall_speedup": 1.9823237315889903
+      }
+    },
+    {
+      "case": {
+        "id": "en-0942",
+        "lang": "en",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "The major religion in Moldova is Orthodox Christian.",
+        "voice": "Savannah_en-American_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 147000,
+          "audio_seconds": 3.3333333333333335,
+          "peak_pcm16": 8986,
+          "terminated": true,
+          "audio_frames": 50,
+          "wall_seconds": 0.6258244999917224,
+          "real_time_factor": 0.18774734999751672,
+          "wav": "audio/03-01.wav",
+          "repeat": 1,
+          "wav_sha256": "7abc0b030796e8bb105731bc7e0ada99bb12ce5205bcc87079fbd956ffd780ef"
+        },
+        {
+          "samples": 147000,
+          "audio_seconds": 3.3333333333333335,
+          "peak_pcm16": 8986,
+          "terminated": true,
+          "audio_frames": 50,
+          "wall_seconds": 0.6245940999360755,
+          "real_time_factor": 0.18737822998082265,
+          "wav": "audio/03-02.wav",
+          "repeat": 2,
+          "wav_sha256": "7abc0b030796e8bb105731bc7e0ada99bb12ce5205bcc87079fbd956ffd780ef"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.625209299963899,
+        "audio_seconds": 3.3333333333333335,
+        "real_time_factor": 0.1875627899891697
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3969465750000381,
+        "speedup": 2.1163396802903107,
+        "wall_speedup": 2.116339680290311
+      }
+    },
+    {
+      "case": {
+        "id": "en-0030",
+        "lang": "en",
+        "tier": "medium",
+        "source_row": 30,
+        "text": "The find also grants insight into the evolution of feathers in birds.",
+        "voice": "Savannah_en-American_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 176400,
+          "audio_seconds": 4.0,
+          "peak_pcm16": 11711,
+          "terminated": true,
+          "audio_frames": 60,
+          "wall_seconds": 0.6837274999124929,
+          "real_time_factor": 0.17093187497812323,
+          "wav": "audio/04-01.wav",
+          "repeat": 1,
+          "wav_sha256": "b451ef80a60c4d850a442fa9609dd36a8238873bcb0abab8155a77fab61fc9e8"
+        },
+        {
+          "samples": 176400,
+          "audio_seconds": 4.0,
+          "peak_pcm16": 11711,
+          "terminated": true,
+          "audio_frames": 60,
+          "wall_seconds": 0.695028500049375,
+          "real_time_factor": 0.17375712501234375,
+          "wav": "audio/04-02.wav",
+          "repeat": 2,
+          "wav_sha256": "b451ef80a60c4d850a442fa9609dd36a8238873bcb0abab8155a77fab61fc9e8"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.689377999980934,
+        "audio_seconds": 4.0,
+        "real_time_factor": 0.1723444999952335
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3789789880950897,
+        "speedup": 2.198961893797429,
+        "wall_speedup": 2.3089099884873003
+      }
+    },
+    {
+      "case": {
+        "id": "en-0082",
+        "lang": "en",
+        "tier": "long",
+        "source_row": 82,
+        "text": "The National Hurricane Center (NHC) says that at this point Jerry poses no threat to land.",
+        "voice": "Savannah_en-American_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 285180,
+          "audio_seconds": 6.466666666666667,
+          "peak_pcm16": 14389,
+          "terminated": true,
+          "audio_frames": 97,
+          "wall_seconds": 1.1327665999997407,
+          "real_time_factor": 0.17517009278346507,
+          "wav": "audio/05-01.wav",
+          "repeat": 1,
+          "wav_sha256": "725d8232b6e82abb95d920bc106aaba80ce6379679d65e465b508e252196bc47"
+        },
+        {
+          "samples": 285180,
+          "audio_seconds": 6.466666666666667,
+          "peak_pcm16": 14389,
+          "terminated": true,
+          "audio_frames": 97,
+          "wall_seconds": 1.1116736999247223,
+          "real_time_factor": 0.17190830411207045,
+          "wav": "audio/05-02.wav",
+          "repeat": 2,
+          "wav_sha256": "725d8232b6e82abb95d920bc106aaba80ce6379679d65e465b508e252196bc47"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.1222201499622315,
+        "audio_seconds": 6.466666666666667,
+        "real_time_factor": 0.17353919844776777
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.34036720878977755,
+        "speedup": 1.9613275377218136,
+        "wall_speedup": 1.8400083085843821
+      }
+    },
+    {
+      "case": {
+        "id": "en-0977",
+        "lang": "en",
+        "tier": "long",
+        "source_row": 977,
+        "text": "The main letters to watch out for are c and g, since their pronunciation varies based on the following vowel.",
+        "voice": "Savannah_en-American_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 276360,
+          "audio_seconds": 6.266666666666667,
+          "peak_pcm16": 9094,
+          "terminated": true,
+          "audio_frames": 94,
+          "wall_seconds": 1.0954116000793874,
+          "real_time_factor": 0.1747997234169235,
+          "wav": "audio/06-01.wav",
+          "repeat": 1,
+          "wav_sha256": "11598513babc29060765d81340b85f1b91ebef1a04cc357847b98acd96302a39"
+        },
+        {
+          "samples": 276360,
+          "audio_seconds": 6.266666666666667,
+          "peak_pcm16": 9094,
+          "terminated": true,
+          "audio_frames": 94,
+          "wall_seconds": 1.1402114999946207,
+          "real_time_factor": 0.18194864361616286,
+          "wav": "audio/06-02.wav",
+          "repeat": 2,
+          "wav_sha256": "11598513babc29060765d81340b85f1b91ebef1a04cc357847b98acd96302a39"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.117811550037004,
+        "audio_seconds": 6.266666666666667,
+        "real_time_factor": 0.1783741835165432
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3494860263159162,
+        "speedup": 1.9592859203389337,
+        "wall_speedup": 1.9801293875765817
+      }
+    },
+    {
+      "case": {
+        "id": "fr-0007",
+        "lang": "fr",
+        "tier": "short",
+        "source_row": 7,
+        "text": "Il dit avoir con\u00e7u une sonnette de porte Wi-Fi.",
+        "voice": "Gaspard_fr_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 238140,
+          "audio_seconds": 5.4,
+          "peak_pcm16": 10731,
+          "terminated": true,
+          "audio_frames": 81,
+          "wall_seconds": 1.089763700030744,
+          "real_time_factor": 0.20180809259828592,
+          "wav": "audio/07-01.wav",
+          "repeat": 1,
+          "wav_sha256": "cfd96120d5e1c00ad7906c72437ad6a4fecd3dddaf99557d29717ebeca6c2e5a"
+        },
+        {
+          "samples": 238140,
+          "audio_seconds": 5.4,
+          "peak_pcm16": 10731,
+          "terminated": true,
+          "audio_frames": 81,
+          "wall_seconds": 1.0737531000049785,
+          "real_time_factor": 0.19884316666758858,
+          "wav": "audio/07-02.wav",
+          "repeat": 2,
+          "wav_sha256": "cfd96120d5e1c00ad7906c72437ad6a4fecd3dddaf99557d29717ebeca6c2e5a"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.0817584000178613,
+        "audio_seconds": 5.4,
+        "real_time_factor": 0.20032562963293726
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3697622536770616,
+        "speedup": 1.845806022697087,
+        "wall_speedup": 1.549565549918542
+      }
+    },
+    {
+      "case": {
+        "id": "fr-0320",
+        "lang": "fr",
+        "tier": "short",
+        "source_row": 320,
+        "text": "Les autres lutteurs ont \u00e9galement rendu hommage \u00e0 Luna.",
+        "voice": "Gaspard_fr_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 235200,
+          "audio_seconds": 5.333333333333333,
+          "peak_pcm16": 11219,
+          "terminated": true,
+          "audio_frames": 80,
+          "wall_seconds": 1.047943500103429,
+          "real_time_factor": 0.19648940626939293,
+          "wav": "audio/08-01.wav",
+          "repeat": 1,
+          "wav_sha256": "a8028baef93dd17a752b4a03e4f394e1fa089a3e979b6a04ac755bc316a4a6e7"
+        },
+        {
+          "samples": 235200,
+          "audio_seconds": 5.333333333333333,
+          "peak_pcm16": 11219,
+          "terminated": true,
+          "audio_frames": 80,
+          "wall_seconds": 1.0481627999106422,
+          "real_time_factor": 0.1965305249832454,
+          "wav": "audio/08-02.wav",
+          "repeat": 2,
+          "wav_sha256": "a8028baef93dd17a752b4a03e4f394e1fa089a3e979b6a04ac755bc316a4a6e7"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.0480531500070356,
+        "audio_seconds": 5.333333333333333,
+        "real_time_factor": 0.19650996562631917
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.34261899999910383,
+        "speedup": 1.7435197187435456,
+        "wall_speedup": 1.9614596835864888
+      }
+    },
+    {
+      "case": {
+        "id": "fr-0942",
+        "lang": "fr",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "La principale religion en Moldavie est le christianisme orthodoxe.",
+        "voice": "Gaspard_fr_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 317520,
+          "audio_seconds": 7.2,
+          "peak_pcm16": 13341,
+          "terminated": true,
+          "audio_frames": 108,
+          "wall_seconds": 1.2339630000060424,
+          "real_time_factor": 0.17138375000083922,
+          "wav": "audio/09-01.wav",
+          "repeat": 1,
+          "wav_sha256": "fcc582bdfb7f99878deaf1aeb85ad2923d7eefcc298ec852006a6db53715d55e"
+        },
+        {
+          "samples": 317520,
+          "audio_seconds": 7.2,
+          "peak_pcm16": 13341,
+          "terminated": true,
+          "audio_frames": 108,
+          "wall_seconds": 1.238257999997586,
+          "real_time_factor": 0.1719802777774425,
+          "wav": "audio/09-02.wav",
+          "repeat": 2,
+          "wav_sha256": "fcc582bdfb7f99878deaf1aeb85ad2923d7eefcc298ec852006a6db53715d55e"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.2361105000018142,
+        "audio_seconds": 7.2,
+        "real_time_factor": 0.17168201388914084
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3319988839280086,
+        "speedup": 1.933801196800896,
+        "wall_speedup": 2.005423463349077
+      }
+    },
+    {
+      "case": {
+        "id": "fr-0030",
+        "lang": "fr",
+        "tier": "medium",
+        "source_row": 30,
+        "text": "Cette d\u00e9couverte permet \u00e9galement de mieux comprendre l'\u00e9volution des plumes chez les oiseaux.",
+        "voice": "Gaspard_fr_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 376320,
+          "audio_seconds": 8.533333333333333,
+          "peak_pcm16": 8487,
+          "terminated": true,
+          "audio_frames": 128,
+          "wall_seconds": 1.460908200009726,
+          "real_time_factor": 0.17120017968863976,
+          "wav": "audio/10-01.wav",
+          "repeat": 1,
+          "wav_sha256": "50d11b7ca94f13bbb37d1b15462f41b8a1e6459a439dce4031621cff10b01ddb"
+        },
+        {
+          "samples": 376320,
+          "audio_seconds": 8.533333333333333,
+          "peak_pcm16": 8487,
+          "terminated": true,
+          "audio_frames": 128,
+          "wall_seconds": 1.4555052000796422,
+          "real_time_factor": 0.17056701563433307,
+          "wav": "audio/10-02.wav",
+          "repeat": 2,
+          "wav_sha256": "50d11b7ca94f13bbb37d1b15462f41b8a1e6459a439dce4031621cff10b01ddb"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.4582067000446841,
+        "audio_seconds": 8.533333333333333,
+        "real_time_factor": 0.17088359766148642
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.333110364000604,
+        "speedup": 1.9493407709058324,
+        "wall_speedup": 1.903653096587727
+      }
+    },
+    {
+      "case": {
+        "id": "fr-0082",
+        "lang": "fr",
+        "tier": "long",
+        "source_row": 82,
+        "text": "Le National Hurricane Center (NHC) affirme qu'\u00e0 ce stade, Jerry ne repr\u00e9sente aucune menace pour les terres.",
+        "voice": "Gaspard_fr_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 517440,
+          "audio_seconds": 11.733333333333333,
+          "peak_pcm16": 12759,
+          "terminated": true,
+          "audio_frames": 176,
+          "wall_seconds": 1.8788429000414908,
+          "real_time_factor": 0.16012865625353614,
+          "wav": "audio/11-01.wav",
+          "repeat": 1,
+          "wav_sha256": "4205fc1b0262a59467825b55b2262ef9ba92235baaa0646370c84fa72ab7218d"
+        },
+        {
+          "samples": 517440,
+          "audio_seconds": 11.733333333333333,
+          "peak_pcm16": 12759,
+          "terminated": true,
+          "audio_frames": 176,
+          "wall_seconds": 1.8715108999749646,
+          "real_time_factor": 0.15950376988422996,
+          "wav": "audio/11-02.wav",
+          "repeat": 2,
+          "wav_sha256": "4205fc1b0262a59467825b55b2262ef9ba92235baaa0646370c84fa72ab7218d"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.8751769000082277,
+        "audio_seconds": 11.733333333333333,
+        "real_time_factor": 0.15981621306888305
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3138947227264659,
+        "speedup": 1.9640981143206844,
+        "wall_speedup": 1.8413419821756418
+      }
+    },
+    {
+      "case": {
+        "id": "fr-0977",
+        "lang": "fr",
+        "tier": "long",
+        "source_row": 977,
+        "text": "Les principales lettres \u00e0 surveiller sont le c et le g, car leur prononciation varie en fonction de la voyelle suivante.",
+        "voice": "Gaspard_fr_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 523320,
+          "audio_seconds": 11.866666666666667,
+          "peak_pcm16": 18835,
+          "terminated": true,
+          "audio_frames": 178,
+          "wall_seconds": 1.8884033999638632,
+          "real_time_factor": 0.15913511797448285,
+          "wav": "audio/12-01.wav",
+          "repeat": 1,
+          "wav_sha256": "abc929fe72e98e00157eefdd30b884851a86e4d8b5335e8b61e4439145a4f39c"
+        },
+        {
+          "samples": 523320,
+          "audio_seconds": 11.866666666666667,
+          "peak_pcm16": 18835,
+          "terminated": true,
+          "audio_frames": 178,
+          "wall_seconds": 1.8969315000576898,
+          "real_time_factor": 0.15985377809474913,
+          "wav": "audio/12-02.wav",
+          "repeat": 2,
+          "wav_sha256": "abc929fe72e98e00157eefdd30b884851a86e4d8b5335e8b61e4439145a4f39c"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.8926674500107765,
+        "audio_seconds": 11.866666666666667,
+        "real_time_factor": 0.159494448034616
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3217117011832702,
+        "speedup": 2.0170714726913084,
+        "wall_speedup": 1.9150847128361297
+      }
+    },
+    {
+      "case": {
+        "id": "es-0007",
+        "lang": "es",
+        "tier": "short",
+        "source_row": 7,
+        "text": "\u00c9l dijo que construy\u00f3 un timbre wifi.",
+        "voice": "Rodrigo_es_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 120540,
+          "audio_seconds": 2.7333333333333334,
+          "peak_pcm16": 16096,
+          "terminated": true,
+          "audio_frames": 41,
+          "wall_seconds": 0.5619674000190571,
+          "real_time_factor": 0.2055978292752648,
+          "wav": "audio/13-01.wav",
+          "repeat": 1,
+          "wav_sha256": "e7046860b1d094b4461e34b0de2377818ee65dd105a648ac6f2e2caa088c5aea"
+        },
+        {
+          "samples": 120540,
+          "audio_seconds": 2.7333333333333334,
+          "peak_pcm16": 16096,
+          "terminated": true,
+          "audio_frames": 41,
+          "wall_seconds": 0.5657187999458984,
+          "real_time_factor": 0.20697029266313355,
+          "wav": "audio/13-02.wav",
+          "repeat": 2,
+          "wav_sha256": "e7046860b1d094b4461e34b0de2377818ee65dd105a648ac6f2e2caa088c5aea"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.5638430999824777,
+        "audio_seconds": 2.7333333333333334,
+        "real_time_factor": 0.20628406096919916
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3749700652176967,
+        "speedup": 1.817736491399035,
+        "wall_speedup": 2.039411673276966
+      }
+    },
+    {
+      "case": {
+        "id": "es-0320",
+        "lang": "es",
+        "tier": "short",
+        "source_row": 320,
+        "text": "Los luchadores compa\u00f1eros de Luna tambi\u00e9n le rindieron homenaje.",
+        "voice": "Rodrigo_es_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 179340,
+          "audio_seconds": 4.066666666666666,
+          "peak_pcm16": 22174,
+          "terminated": true,
+          "audio_frames": 61,
+          "wall_seconds": 0.6868006999138743,
+          "real_time_factor": 0.16888541801160845,
+          "wav": "audio/14-01.wav",
+          "repeat": 1,
+          "wav_sha256": "fa7c88f65b8bba6650a8b12b39b887cbe5ee049f271f974cacc30d0308d95ddf"
+        },
+        {
+          "samples": 179340,
+          "audio_seconds": 4.066666666666666,
+          "peak_pcm16": 22174,
+          "terminated": true,
+          "audio_frames": 61,
+          "wall_seconds": 0.6862033000215888,
+          "real_time_factor": 0.16873851639875134,
+          "wav": "audio/14-02.wav",
+          "repeat": 2,
+          "wav_sha256": "fa7c88f65b8bba6650a8b12b39b887cbe5ee049f271f974cacc30d0308d95ddf"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6865019999677315,
+        "audio_seconds": 4.066666666666666,
+        "real_time_factor": 0.16881196720517988
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3547281666659627,
+        "speedup": 2.1013212068953253,
+        "wall_speedup": 1.8601859864319275
+      }
+    },
+    {
+      "case": {
+        "id": "es-0942",
+        "lang": "es",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "El cristianismo ortodoxo es la religi\u00f3n mayoritaria en Moldavia. ",
+        "voice": "Rodrigo_es_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 194040,
+          "audio_seconds": 4.4,
+          "peak_pcm16": 22912,
+          "terminated": true,
+          "audio_frames": 66,
+          "wall_seconds": 0.7665900000138208,
+          "real_time_factor": 0.1742250000031411,
+          "wav": "audio/15-01.wav",
+          "repeat": 1,
+          "wav_sha256": "9f4352aa1da5f2350f3ff0792ac45719ec877388da239b60b0f60b970439ed01"
+        },
+        {
+          "samples": 194040,
+          "audio_seconds": 4.4,
+          "peak_pcm16": 22912,
+          "terminated": true,
+          "audio_frames": 66,
+          "wall_seconds": 0.7670740999747068,
+          "real_time_factor": 0.17433502272152426,
+          "wav": "audio/15-02.wav",
+          "repeat": 2,
+          "wav_sha256": "9f4352aa1da5f2350f3ff0792ac45719ec877388da239b60b0f60b970439ed01"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7668320499942638,
+        "audio_seconds": 4.4,
+        "real_time_factor": 0.17428001136233268
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.38971972881218964,
+        "speedup": 2.2361699759242737,
+        "wall_speedup": 1.9990004330232143
+      }
+    },
+    {
+      "case": {
+        "id": "es-0030",
+        "lang": "es",
+        "tier": "medium",
+        "source_row": 30,
+        "text": "Asimismo, el hallazgo permite comprender mejor la evoluci\u00f3n de las plumas de las aves.",
+        "voice": "Rodrigo_es_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 223440,
+          "audio_seconds": 5.066666666666666,
+          "peak_pcm16": 21888,
+          "terminated": true,
+          "audio_frames": 76,
+          "wall_seconds": 0.8308798000216484,
+          "real_time_factor": 0.16398943421479903,
+          "wav": "audio/16-01.wav",
+          "repeat": 1,
+          "wav_sha256": "4d0f237ddc2c193422d7320359fb6d05c2f0cca090657e7936f17006d9b9a6fe"
+        },
+        {
+          "samples": 223440,
+          "audio_seconds": 5.066666666666666,
+          "peak_pcm16": 21888,
+          "terminated": true,
+          "audio_frames": 76,
+          "wall_seconds": 0.8345589000964537,
+          "real_time_factor": 0.164715572387458,
+          "wav": "audio/16-02.wav",
+          "repeat": 2,
+          "wav_sha256": "4d0f237ddc2c193422d7320359fb6d05c2f0cca090657e7936f17006d9b9a6fe"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.8327193500590511,
+        "audio_seconds": 5.066666666666666,
+        "real_time_factor": 0.1643525033011285
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.33552911470563707,
+        "speedup": 2.041521169232676,
+        "wall_speedup": 2.2832802550628615
+      }
+    },
+    {
+      "case": {
+        "id": "es-0082",
+        "lang": "es",
+        "tier": "long",
+        "source_row": 82,
+        "text": "El Centro Nacional de Huracanes (CNH) declar\u00f3 que por ahora est\u00e1 previsto que Jerry toque el suelo.",
+        "voice": "Rodrigo_es_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 323400,
+          "audio_seconds": 7.333333333333333,
+          "peak_pcm16": 21787,
+          "terminated": true,
+          "audio_frames": 110,
+          "wall_seconds": 1.226379600004293,
+          "real_time_factor": 0.16723358181876724,
+          "wav": "audio/17-01.wav",
+          "repeat": 1,
+          "wav_sha256": "6e7fc62c966f05585ab1b4b4563c46b79d7bfa3c06ddbe7ddfaef9bf8bc0946a"
+        },
+        {
+          "samples": 323400,
+          "audio_seconds": 7.333333333333333,
+          "peak_pcm16": 21787,
+          "terminated": true,
+          "audio_frames": 110,
+          "wall_seconds": 1.2170744000468403,
+          "real_time_factor": 0.16596469091547822,
+          "wav": "audio/17-02.wav",
+          "repeat": 2,
+          "wav_sha256": "6e7fc62c966f05585ab1b4b4563c46b79d7bfa3c06ddbe7ddfaef9bf8bc0946a"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.2217270000255667,
+        "audio_seconds": 7.333333333333333,
+        "real_time_factor": 0.16659913636712273
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.32432617067325525,
+        "speedup": 1.946745810005645,
+        "wall_speedup": 1.8405596749144282
+      }
+    },
+    {
+      "case": {
+        "id": "es-0977",
+        "lang": "es",
+        "tier": "long",
+        "source_row": 977,
+        "text": "La c y la g son las letras con las que se debe estar m\u00e1s atentos, dado que se pronuncian de diferente forma dependiendo de la vocal que les sigue.",
+        "voice": "Rodrigo_es_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 414540,
+          "audio_seconds": 9.4,
+          "peak_pcm16": 20013,
+          "terminated": true,
+          "audio_frames": 141,
+          "wall_seconds": 1.5512941000051796,
+          "real_time_factor": 0.16503128723459357,
+          "wav": "audio/18-01.wav",
+          "repeat": 1,
+          "wav_sha256": "b7e8bac2adde695d8727cc2bd805fda9e8ab34d6b06588958725fa6b6cdbb8da"
+        },
+        {
+          "samples": 414540,
+          "audio_seconds": 9.4,
+          "peak_pcm16": 20013,
+          "terminated": true,
+          "audio_frames": 141,
+          "wall_seconds": 1.5102435000007972,
+          "real_time_factor": 0.16066420212774438,
+          "wav": "audio/18-02.wav",
+          "repeat": 2,
+          "wav_sha256": "b7e8bac2adde695d8727cc2bd805fda9e8ab34d6b06588958725fa6b6cdbb8da"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.5307688000029884,
+        "audio_seconds": 9.4,
+        "real_time_factor": 0.16284774468116897
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.31562494199926727,
+        "speedup": 1.9381597369813917,
+        "wall_speedup": 1.7182267171820849
+      }
+    },
+    {
+      "case": {
+        "id": "de-0007",
+        "lang": "de",
+        "tier": "short",
+        "source_row": 7,
+        "text": "Er sagte, dass er eine WLAN-T\u00fcrklingel gebaut habe.",
+        "voice": "Liesel_de_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 167580,
+          "audio_seconds": 3.8,
+          "peak_pcm16": 11842,
+          "terminated": true,
+          "audio_frames": 57,
+          "wall_seconds": 0.668463799986057,
+          "real_time_factor": 0.17591152631212026,
+          "wav": "audio/19-01.wav",
+          "repeat": 1,
+          "wav_sha256": "8e069a33431056c3c14607c3c61a4d29fc8bca4eeaaf69a9fa804f1662cef763"
+        },
+        {
+          "samples": 167580,
+          "audio_seconds": 3.8,
+          "peak_pcm16": 11842,
+          "terminated": true,
+          "audio_frames": 57,
+          "wall_seconds": 0.6641176999546587,
+          "real_time_factor": 0.17476781577754177,
+          "wav": "audio/19-02.wav",
+          "repeat": 2,
+          "wav_sha256": "8e069a33431056c3c14607c3c61a4d29fc8bca4eeaaf69a9fa804f1662cef763"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6662907499703579,
+        "audio_seconds": 3.8,
+        "real_time_factor": 0.175339671044831
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.35973377631499287,
+        "speedup": 2.0516393932495505,
+        "wall_speedup": 2.0516393932495505
+      }
+    },
+    {
+      "case": {
+        "id": "de-0320",
+        "lang": "de",
+        "tier": "short",
+        "source_row": 320,
+        "text": "Ringer-Kollegen zollten Luna ebenfalls Tribut.",
+        "voice": "Liesel_de_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 152880,
+          "audio_seconds": 3.466666666666667,
+          "peak_pcm16": 15579,
+          "terminated": true,
+          "audio_frames": 52,
+          "wall_seconds": 0.6584553000284359,
+          "real_time_factor": 0.1899390288543565,
+          "wav": "audio/20-01.wav",
+          "repeat": 1,
+          "wav_sha256": "8932a4b58495cc259319578b012869757c91be1ca5efa44ea799601297a9b2b2"
+        },
+        {
+          "samples": 152880,
+          "audio_seconds": 3.466666666666667,
+          "peak_pcm16": 15579,
+          "terminated": true,
+          "audio_frames": 52,
+          "wall_seconds": 0.6373153999447823,
+          "real_time_factor": 0.18384098075330257,
+          "wav": "audio/20-02.wav",
+          "repeat": 2,
+          "wav_sha256": "8932a4b58495cc259319578b012869757c91be1ca5efa44ea799601297a9b2b2"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6478853499866091,
+        "audio_seconds": 3.466666666666667,
+        "real_time_factor": 0.18689000480382956
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.36455563889022513,
+        "speedup": 1.9506427819555336,
+        "wall_speedup": 2.025667504338439
+      }
+    },
+    {
+      "case": {
+        "id": "de-0942",
+        "lang": "de",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "Die wichtigste Religion in Moldawien ist die christlich-orthodoxe.",
+        "voice": "Liesel_de_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 188160,
+          "audio_seconds": 4.266666666666667,
+          "peak_pcm16": 16972,
+          "terminated": true,
+          "audio_frames": 64,
+          "wall_seconds": 0.7566730000544339,
+          "real_time_factor": 0.17734523438775796,
+          "wav": "audio/21-01.wav",
+          "repeat": 1,
+          "wav_sha256": "96ffbb94018dd92a6c6352c81e094185c599a126375b646facc9cb5a2b5d2ee0"
+        },
+        {
+          "samples": 188160,
+          "audio_seconds": 4.266666666666667,
+          "peak_pcm16": 16972,
+          "terminated": true,
+          "audio_frames": 64,
+          "wall_seconds": 0.7547090000007302,
+          "real_time_factor": 0.17688492187517113,
+          "wav": "audio/21-02.wav",
+          "repeat": 2,
+          "wav_sha256": "96ffbb94018dd92a6c6352c81e094185c599a126375b646facc9cb5a2b5d2ee0"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.755691000027582,
+        "audio_seconds": 4.266666666666667,
+        "real_time_factor": 0.17711507813146454
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3648433125005113,
+        "speedup": 2.0599223756077083,
+        "wall_speedup": 2.0599223756077083
+      }
+    },
+    {
+      "case": {
+        "id": "de-0030",
+        "lang": "de",
+        "tier": "medium",
+        "source_row": 30,
+        "text": "Der Fund gew\u00e4hrt auch Einblicke in die Evolution von Federn bei V\u00f6geln.",
+        "voice": "Liesel_de_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 196980,
+          "audio_seconds": 4.466666666666667,
+          "peak_pcm16": 18777,
+          "terminated": true,
+          "audio_frames": 67,
+          "wall_seconds": 0.7793002999387681,
+          "real_time_factor": 0.17447021640420182,
+          "wav": "audio/22-01.wav",
+          "repeat": 1,
+          "wav_sha256": "cdaf907f3fd905ae7f4497fd20a617b1c804065051258f2b4e283ee2f4c59026"
+        },
+        {
+          "samples": 196980,
+          "audio_seconds": 4.466666666666667,
+          "peak_pcm16": 18777,
+          "terminated": true,
+          "audio_frames": 67,
+          "wall_seconds": 0.7807880999753252,
+          "real_time_factor": 0.17480330596462504,
+          "wav": "audio/22-02.wav",
+          "repeat": 2,
+          "wav_sha256": "cdaf907f3fd905ae7f4497fd20a617b1c804065051258f2b4e283ee2f4c59026"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7800441999570467,
+        "audio_seconds": 4.466666666666667,
+        "real_time_factor": 0.17463676118441343
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3882460477929913,
+        "speedup": 2.2231633543810982,
+        "wall_speedup": 2.2563448969838014
+      }
+    },
+    {
+      "case": {
+        "id": "de-0082",
+        "lang": "de",
+        "tier": "long",
+        "source_row": 82,
+        "text": "Das National Hurricane Center (NHC) sagt, dass Jerry zu diesem Zeitpunkt keine Gefahr f\u00fcr die Landung darstellt.",
+        "voice": "Liesel_de_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 346920,
+          "audio_seconds": 7.866666666666666,
+          "peak_pcm16": 16403,
+          "terminated": true,
+          "audio_frames": 118,
+          "wall_seconds": 1.299132600077428,
+          "real_time_factor": 0.16514397458611374,
+          "wav": "audio/23-01.wav",
+          "repeat": 1,
+          "wav_sha256": "2a23984fde25c82b0a0fae9e6b99677e24f5f7164b6fc8d64c6741764e2bc8e3"
+        },
+        {
+          "samples": 346920,
+          "audio_seconds": 7.866666666666666,
+          "peak_pcm16": 16403,
+          "terminated": true,
+          "audio_frames": 118,
+          "wall_seconds": 1.3002663999795914,
+          "real_time_factor": 0.16528810169232094,
+          "wav": "audio/23-02.wav",
+          "repeat": 2,
+          "wav_sha256": "2a23984fde25c82b0a0fae9e6b99677e24f5f7164b6fc8d64c6741764e2bc8e3"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.2996995000285096,
+        "audio_seconds": 7.866666666666666,
+        "real_time_factor": 0.16521603813921734
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3361490214842888,
+        "speedup": 2.034602846492644,
+        "wall_speedup": 2.2070268165343934
+      }
+    },
+    {
+      "case": {
+        "id": "de-0977",
+        "lang": "de",
+        "tier": "long",
+        "source_row": 977,
+        "text": "Die wichtigsten Buchstaben, auf die man achten muss, sind c und g, da ihre Aussprache je nach Folgevokal variiert.",
+        "voice": "Liesel_de_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 341040,
+          "audio_seconds": 7.733333333333333,
+          "peak_pcm16": 18390,
+          "terminated": true,
+          "audio_frames": 116,
+          "wall_seconds": 1.2721081000054255,
+          "real_time_factor": 0.16449673706966708,
+          "wav": "audio/24-01.wav",
+          "repeat": 1,
+          "wav_sha256": "b144a43e541550dfaa0c1a2b9a28a3a9c2b53072746796524a0715b0a68fe2c5"
+        },
+        {
+          "samples": 341040,
+          "audio_seconds": 7.733333333333333,
+          "peak_pcm16": 18390,
+          "terminated": true,
+          "audio_frames": 116,
+          "wall_seconds": 1.2787927000317723,
+          "real_time_factor": 0.1653611250041085,
+          "wav": "audio/24-02.wav",
+          "repeat": 2,
+          "wav_sha256": "b144a43e541550dfaa0c1a2b9a28a3a9c2b53072746796524a0715b0a68fe2c5"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.2754504000185989,
+        "audio_seconds": 7.733333333333333,
+        "real_time_factor": 0.16492893103688777
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3515825437498279,
+        "speedup": 2.1317214726335276,
+        "wall_speedup": 2.2052291096208902
+      }
+    },
+    {
+      "case": {
+        "id": "it-0007",
+        "lang": "it",
+        "tier": "short",
+        "source_row": 7,
+        "text": "Ha detto di aver costruito un campanello Wi-Fi.",
+        "voice": "Ginevra_it_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 141120,
+          "audio_seconds": 3.2,
+          "peak_pcm16": 16441,
+          "terminated": true,
+          "audio_frames": 48,
+          "wall_seconds": 0.6207544000353664,
+          "real_time_factor": 0.193985750011052,
+          "wav": "audio/25-01.wav",
+          "repeat": 1,
+          "wav_sha256": "0e52a589f175bfdedf8895d79620c9f53bc69cbc3c4f1bee6525e26b5c4b3436"
+        },
+        {
+          "samples": 141120,
+          "audio_seconds": 3.2,
+          "peak_pcm16": 16441,
+          "terminated": true,
+          "audio_frames": 48,
+          "wall_seconds": 0.6391521000768989,
+          "real_time_factor": 0.19973503127403092,
+          "wav": "audio/25-02.wav",
+          "repeat": 2,
+          "wav_sha256": "0e52a589f175bfdedf8895d79620c9f53bc69cbc3c4f1bee6525e26b5c4b3436"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6299532500561327,
+        "audio_seconds": 3.2,
+        "real_time_factor": 0.19686039064254146
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.39230380434832035,
+        "speedup": 1.9928021227015875,
+        "wall_speedup": 1.9097687009223547
+      }
+    },
+    {
+      "case": {
+        "id": "it-0320",
+        "lang": "it",
+        "tier": "short",
+        "source_row": 320,
+        "text": "Anche i suoi compagni di wrestling hanno voluto rendere omaggio a Luna.",
+        "voice": "Ginevra_it_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 199920,
+          "audio_seconds": 4.533333333333333,
+          "peak_pcm16": 17877,
+          "terminated": true,
+          "audio_frames": 68,
+          "wall_seconds": 0.7887619000393897,
+          "real_time_factor": 0.1739915955969242,
+          "wav": "audio/26-01.wav",
+          "repeat": 1,
+          "wav_sha256": "ae3d15cc7229d83b1c8797203a952f44bfdcca544616917879aa17c91db3eca4"
+        },
+        {
+          "samples": 199920,
+          "audio_seconds": 4.533333333333333,
+          "peak_pcm16": 17877,
+          "terminated": true,
+          "audio_frames": 68,
+          "wall_seconds": 0.7861481999279931,
+          "real_time_factor": 0.1734150441017632,
+          "wav": "audio/26-02.wav",
+          "repeat": 2,
+          "wav_sha256": "ae3d15cc7229d83b1c8797203a952f44bfdcca544616917879aa17c91db3eca4"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7874550499836914,
+        "audio_seconds": 4.533333333333333,
+        "real_time_factor": 0.1737033198493437
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.34834757954410056,
+        "speedup": 2.005416936453657,
+        "wall_speedup": 1.9464340853814905
+      }
+    },
+    {
+      "case": {
+        "id": "it-0942",
+        "lang": "it",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "La religione predominante in Moldavia \u00e8 quella cristiano-ortodossa.",
+        "voice": "Ginevra_it_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 194040,
+          "audio_seconds": 4.4,
+          "peak_pcm16": 17334,
+          "terminated": true,
+          "audio_frames": 66,
+          "wall_seconds": 0.7694173998897895,
+          "real_time_factor": 0.17486759088404305,
+          "wav": "audio/27-01.wav",
+          "repeat": 1,
+          "wav_sha256": "67ecd3dc6928442f17dda586b803388ff0260ff38b3c8ffd11e2ed1e411bcf04"
+        },
+        {
+          "samples": 194040,
+          "audio_seconds": 4.4,
+          "peak_pcm16": 17334,
+          "terminated": true,
+          "audio_frames": 66,
+          "wall_seconds": 0.7776816000696272,
+          "real_time_factor": 0.1767458181976425,
+          "wav": "audio/27-02.wav",
+          "repeat": 2,
+          "wav_sha256": "67ecd3dc6928442f17dda586b803388ff0260ff38b3c8ffd11e2ed1e411bcf04"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7735494999797083,
+        "audio_seconds": 4.4,
+        "real_time_factor": 0.1758067045408428
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3571652460942687,
+        "speedup": 2.0315792109697006,
+        "wall_speedup": 1.9700162045766794
+      }
+    },
+    {
+      "case": {
+        "id": "it-0030",
+        "lang": "it",
+        "tier": "medium",
+        "source_row": 30,
+        "text": "La scoperta permette inoltre di ottenere informazioni dettagliate in merito all'evoluzione delle piume degli uccelli.",
+        "voice": "Ginevra_it_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 294000,
+          "audio_seconds": 6.666666666666667,
+          "peak_pcm16": 18967,
+          "terminated": true,
+          "audio_frames": 100,
+          "wall_seconds": 1.1320678000338376,
+          "real_time_factor": 0.16981017000507562,
+          "wav": "audio/28-01.wav",
+          "repeat": 1,
+          "wav_sha256": "02733783c96b1e1f347c4406595a73cf24869d99bd2716ed08194c7ee86c6445"
+        },
+        {
+          "samples": 294000,
+          "audio_seconds": 6.666666666666667,
+          "peak_pcm16": 18967,
+          "terminated": true,
+          "audio_frames": 100,
+          "wall_seconds": 1.1467104000039399,
+          "real_time_factor": 0.17200656000059097,
+          "wav": "audio/28-02.wav",
+          "repeat": 2,
+          "wav_sha256": "02733783c96b1e1f347c4406595a73cf24869d99bd2716ed08194c7ee86c6445"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.1393891000188887,
+        "audio_seconds": 6.666666666666667,
+        "real_time_factor": 0.1709083650028333
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3220055659082639,
+        "speedup": 1.8840831219871874,
+        "wall_speedup": 2.0724914341859058
+      }
+    },
+    {
+      "case": {
+        "id": "it-0082",
+        "lang": "it",
+        "tier": "long",
+        "source_row": 82,
+        "text": "Secondo il National Hurricane Center (NHC), Jerry a questo punto non costituisce una minaccia per la terraferma.",
+        "voice": "Ginevra_it_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 358680,
+          "audio_seconds": 8.133333333333333,
+          "peak_pcm16": 18371,
+          "terminated": true,
+          "audio_frames": 122,
+          "wall_seconds": 1.285743199987337,
+          "real_time_factor": 0.15808318032631194,
+          "wav": "audio/29-01.wav",
+          "repeat": 1,
+          "wav_sha256": "deb7227ecd1b80a7067c7f5db7d25f46fce098917cf6aa02d6b55ce2d42e0f3f"
+        },
+        {
+          "samples": 358680,
+          "audio_seconds": 8.133333333333333,
+          "peak_pcm16": 18371,
+          "terminated": true,
+          "audio_frames": 122,
+          "wall_seconds": 1.2812687000259757,
+          "real_time_factor": 0.15753303688843964,
+          "wav": "audio/29-02.wav",
+          "repeat": 2,
+          "wav_sha256": "deb7227ecd1b80a7067c7f5db7d25f46fce098917cf6aa02d6b55ce2d42e0f3f"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.2835059500066563,
+        "audio_seconds": 8.133333333333333,
+        "real_time_factor": 0.1578081086073758
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3261519000006956,
+        "speedup": 2.066762619987777,
+        "wall_speedup": 2.032881265561748
+      }
+    },
+    {
+      "case": {
+        "id": "it-0977",
+        "lang": "it",
+        "tier": "long",
+        "source_row": 977,
+        "text": "Le lettere principali a cui fare attenzione sono la c e la g, dal momento che la loro pronuncia cambia in base alla vocale che segue.",
+        "voice": "Ginevra_it_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 391020,
+          "audio_seconds": 8.866666666666667,
+          "peak_pcm16": 19458,
+          "terminated": true,
+          "audio_frames": 133,
+          "wall_seconds": 1.547801100066863,
+          "real_time_factor": 0.1745640338421274,
+          "wav": "audio/30-01.wav",
+          "repeat": 1,
+          "wav_sha256": "3a204e4f175f63873e18aae07acaa43a6b2a0f8b8f5988a6590594dff6d9e7e4"
+        },
+        {
+          "samples": 391020,
+          "audio_seconds": 8.866666666666667,
+          "peak_pcm16": 19458,
+          "terminated": true,
+          "audio_frames": 133,
+          "wall_seconds": 1.4779235000023618,
+          "real_time_factor": 0.16668310150402577,
+          "wav": "audio/30-02.wav",
+          "repeat": 2,
+          "wav_sha256": "3a204e4f175f63873e18aae07acaa43a6b2a0f8b8f5988a6590594dff6d9e7e4"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.5128623000346124,
+        "audio_seconds": 8.866666666666667,
+        "real_time_factor": 0.17062356767307657
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3343536720005795,
+        "speedup": 1.9595984104682311,
+        "wall_speedup": 1.8417278293874353
+      }
+    },
+    {
+      "case": {
+        "id": "pt-0007",
+        "lang": "pt",
+        "tier": "short",
+        "source_row": 7,
+        "text": "Ele montou uma campainha sem fio, disse.",
+        "voice": "Leonor_pt_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 141120,
+          "audio_seconds": 3.2,
+          "peak_pcm16": 14311,
+          "terminated": true,
+          "audio_frames": 48,
+          "wall_seconds": 0.6057619000785053,
+          "real_time_factor": 0.1893005937745329,
+          "wav": "audio/31-01.wav",
+          "repeat": 1,
+          "wav_sha256": "db1e1f1d2101e9cbccefa1c9955438bc61146ddd9b66e2b8e9a1cf59f6ae73de"
+        },
+        {
+          "samples": 141120,
+          "audio_seconds": 3.2,
+          "peak_pcm16": 14311,
+          "terminated": true,
+          "audio_frames": 48,
+          "wall_seconds": 0.6337108999723569,
+          "real_time_factor": 0.19803465624136152,
+          "wav": "audio/31-02.wav",
+          "repeat": 2,
+          "wav_sha256": "db1e1f1d2101e9cbccefa1c9955438bc61146ddd9b66e2b8e9a1cf59f6ae73de"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6197364000254311,
+        "audio_seconds": 3.2,
+        "real_time_factor": 0.1936676250079472
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3857949951928346,
+        "speedup": 1.9920469163444505,
+        "wall_speedup": 2.1580508260398212
+      }
+    },
+    {
+      "case": {
+        "id": "pt-0320",
+        "lang": "pt",
+        "tier": "short",
+        "source_row": 320,
+        "text": "Outros lutadores tamb\u00e9m prestaram homenagem a Luna.",
+        "voice": "Leonor_pt_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 161700,
+          "audio_seconds": 3.6666666666666665,
+          "peak_pcm16": 15164,
+          "terminated": true,
+          "audio_frames": 55,
+          "wall_seconds": 0.6702571000205353,
+          "real_time_factor": 0.18279739091469144,
+          "wav": "audio/32-01.wav",
+          "repeat": 1,
+          "wav_sha256": "136fbea2989a2326c4e9bf326db9c31c7041479683dcb97c50615cd8f2d9c6c4"
+        },
+        {
+          "samples": 161700,
+          "audio_seconds": 3.6666666666666665,
+          "peak_pcm16": 15164,
+          "terminated": true,
+          "audio_frames": 55,
+          "wall_seconds": 0.6742555999662727,
+          "real_time_factor": 0.18388789089989258,
+          "wav": "audio/32-02.wav",
+          "repeat": 2,
+          "wav_sha256": "136fbea2989a2326c4e9bf326db9c31c7041479683dcb97c50615cd8f2d9c6c4"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.672256349993404,
+        "audio_seconds": 3.6666666666666665,
+        "real_time_factor": 0.18334264090729202
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3562746052634075,
+        "speedup": 1.9432173743126087,
+        "wall_speedup": 2.013879824287613
+      }
+    },
+    {
+      "case": {
+        "id": "pt-0942",
+        "lang": "pt",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "A religi\u00e3o principal na Mold\u00e1via \u00e9 o cristianismo ortodoxo. ",
+        "voice": "Leonor_pt_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 194040,
+          "audio_seconds": 4.4,
+          "peak_pcm16": 13723,
+          "terminated": true,
+          "audio_frames": 66,
+          "wall_seconds": 0.7884111000457779,
+          "real_time_factor": 0.17918434091949495,
+          "wav": "audio/33-01.wav",
+          "repeat": 1,
+          "wav_sha256": "93cb875486cf31a1bfb0655d41d58aa92762f5e0f04d86613fcf820ac75afc9d"
+        },
+        {
+          "samples": 194040,
+          "audio_seconds": 4.4,
+          "peak_pcm16": 13723,
+          "terminated": true,
+          "audio_frames": 66,
+          "wall_seconds": 0.8124660999746993,
+          "real_time_factor": 0.1846513863578862,
+          "wav": "audio/33-02.wav",
+          "repeat": 2,
+          "wav_sha256": "93cb875486cf31a1bfb0655d41d58aa92762f5e0f04d86613fcf820ac75afc9d"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.8004386000102386,
+        "audio_seconds": 4.4,
+        "real_time_factor": 0.18191786363869056
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3432969816180155,
+        "speedup": 1.8870987969595008,
+        "wall_speedup": 1.9442836089885764
+      }
+    },
+    {
+      "case": {
+        "id": "pt-0030",
+        "lang": "pt",
+        "tier": "medium",
+        "source_row": 30,
+        "text": "A descoberta tamb\u00e9m concede pistas sobre a evolu\u00e7\u00e3o das penas nas aves.",
+        "voice": "Leonor_pt_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 223440,
+          "audio_seconds": 5.066666666666666,
+          "peak_pcm16": 15799,
+          "terminated": true,
+          "audio_frames": 76,
+          "wall_seconds": 0.923567800084129,
+          "real_time_factor": 0.18228311843765704,
+          "wav": "audio/34-01.wav",
+          "repeat": 1,
+          "wav_sha256": "08c22cea01a940e5e166ad9852448e3d1b969b83ab5f5265ddcddbf812d7ebcb"
+        },
+        {
+          "samples": 223440,
+          "audio_seconds": 5.066666666666666,
+          "peak_pcm16": 15799,
+          "terminated": true,
+          "audio_frames": 76,
+          "wall_seconds": 0.961964700021781,
+          "real_time_factor": 0.1898614539516673,
+          "wav": "audio/34-02.wav",
+          "repeat": 2,
+          "wav_sha256": "08c22cea01a940e5e166ad9852448e3d1b969b83ab5f5265ddcddbf812d7ebcb"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.942766250052955,
+        "audio_seconds": 5.066666666666666,
+        "real_time_factor": 0.18607228619466218
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3552504375013661,
+        "speedup": 1.9092066033397137,
+        "wall_speedup": 1.9092066033397137
+      }
+    },
+    {
+      "case": {
+        "id": "pt-0082",
+        "lang": "pt",
+        "tier": "long",
+        "source_row": 82,
+        "text": "O Centro Nacional de Furac\u00f5es (NHC) diz que, neste momento, Jerry n\u00e3o causa amea\u00e7as \u00e0 terra.",
+        "voice": "Leonor_pt_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 367500,
+          "audio_seconds": 8.333333333333334,
+          "peak_pcm16": 14059,
+          "terminated": true,
+          "audio_frames": 125,
+          "wall_seconds": 1.358047700021416,
+          "real_time_factor": 0.1629657240025699,
+          "wav": "audio/35-01.wav",
+          "repeat": 1,
+          "wav_sha256": "60ccde6461bd0658f5bd52ea02801cab5013a008efdd83dc3c9d24d387b4db3b"
+        },
+        {
+          "samples": 367500,
+          "audio_seconds": 8.333333333333334,
+          "peak_pcm16": 14059,
+          "terminated": true,
+          "audio_frames": 125,
+          "wall_seconds": 1.3855465999804437,
+          "real_time_factor": 0.16626559199765323,
+          "wav": "audio/35-02.wav",
+          "repeat": 2,
+          "wav_sha256": "60ccde6461bd0658f5bd52ea02801cab5013a008efdd83dc3c9d24d387b4db3b"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.3717971500009298,
+        "audio_seconds": 8.333333333333334,
+        "real_time_factor": 0.16461565800011158
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.328118413865105,
+        "speedup": 1.9932393907806911,
+        "wall_speedup": 1.8975639000232178
+      }
+    },
+    {
+      "case": {
+        "id": "pt-0977",
+        "lang": "pt",
+        "tier": "long",
+        "source_row": 977,
+        "text": "As principais letras a serem observadas s\u00e3o o C e G, pois sua pron\u00fancia varia de acordo com a vogal a seguir.",
+        "voice": "Leonor_pt_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 393960,
+          "audio_seconds": 8.933333333333334,
+          "peak_pcm16": 18543,
+          "terminated": true,
+          "audio_frames": 134,
+          "wall_seconds": 1.510283200070262,
+          "real_time_factor": 0.1690615522466711,
+          "wav": "audio/36-01.wav",
+          "repeat": 1,
+          "wav_sha256": "5cd0912735b166790d27fd34c5ae42847bff9419ab86589325055505e2100861"
+        },
+        {
+          "samples": 393960,
+          "audio_seconds": 8.933333333333334,
+          "peak_pcm16": 18543,
+          "terminated": true,
+          "audio_frames": 134,
+          "wall_seconds": 1.4724300999660045,
+          "real_time_factor": 0.16482426492156765,
+          "wav": "audio/36-02.wav",
+          "repeat": 2,
+          "wav_sha256": "5cd0912735b166790d27fd34c5ae42847bff9419ab86589325055505e2100861"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.4913566500181332,
+        "audio_seconds": 8.933333333333334,
+        "real_time_factor": 0.16694290858411936
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.34087740756256285,
+        "speedup": 2.041880128084633,
+        "wall_speedup": 1.813311457030383
+      }
+    },
+    {
+      "case": {
+        "id": "zh-0007",
+        "lang": "zh",
+        "tier": "short",
+        "source_row": 7,
+        "text": "\u4ed6\u79f0\uff0c\u4ed6\u5236\u4f5c\u4e86\u4e00\u4e2a WiFi \u95e8\u94c3\u3002",
+        "voice": "Haoran_zh-energetic_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 108780,
+          "audio_seconds": 2.466666666666667,
+          "peak_pcm16": 17218,
+          "terminated": true,
+          "audio_frames": 37,
+          "wall_seconds": 0.5274427001131698,
+          "real_time_factor": 0.2138281216675013,
+          "wav": "audio/37-01.wav",
+          "repeat": 1,
+          "wav_sha256": "4f7b17e0b6351296ba8e27415b9f44582c7f83a5c9de49f07c0ae6059881f36c"
+        },
+        {
+          "samples": 108780,
+          "audio_seconds": 2.466666666666667,
+          "peak_pcm16": 17218,
+          "terminated": true,
+          "audio_frames": 37,
+          "wall_seconds": 0.5289885000092909,
+          "real_time_factor": 0.21445479730106387,
+          "wav": "audio/37-02.wav",
+          "repeat": 2,
+          "wav_sha256": "4f7b17e0b6351296ba8e27415b9f44582c7f83a5c9de49f07c0ae6059881f36c"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.5282156000612304,
+        "audio_seconds": 2.466666666666667,
+        "real_time_factor": 0.2141414594842826
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.40931639188882496,
+        "speedup": 1.9114299158816916,
+        "wall_speedup": 1.9114299158816919
+      }
+    },
+    {
+      "case": {
+        "id": "zh-0320",
+        "lang": "zh",
+        "tier": "short",
+        "source_row": 320,
+        "text": "\u5176\u4ed6\u6454\u8de4\u9009\u624b\u4e5f\u7eb7\u7eb7\u60bc\u5ff5\u9732\u5a1c (Luna) \u3002",
+        "voice": "Haoran_zh-energetic_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 141120,
+          "audio_seconds": 3.2,
+          "peak_pcm16": 20248,
+          "terminated": true,
+          "audio_frames": 48,
+          "wall_seconds": 0.6011415000539273,
+          "real_time_factor": 0.18785671876685228,
+          "wav": "audio/38-01.wav",
+          "repeat": 1,
+          "wav_sha256": "eac35fca06c6c87a39941b5033ece9dcc9c6e254749260b8ecd07709e4875751"
+        },
+        {
+          "samples": 141120,
+          "audio_seconds": 3.2,
+          "peak_pcm16": 20248,
+          "terminated": true,
+          "audio_frames": 48,
+          "wall_seconds": 0.6268661000067368,
+          "real_time_factor": 0.19589565625210525,
+          "wav": "audio/38-02.wav",
+          "repeat": 2,
+          "wav_sha256": "eac35fca06c6c87a39941b5033ece9dcc9c6e254749260b8ecd07709e4875751"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6140038000303321,
+        "audio_seconds": 3.2,
+        "real_time_factor": 0.19187618750947877
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3746330518841651,
+        "speedup": 1.9524728771550044,
+        "wall_speedup": 2.1558554685253175
+      }
+    },
+    {
+      "case": {
+        "id": "zh-0942",
+        "lang": "zh",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "\u6469\u5c14\u591a\u74e6 (Moldova) \u7684\u4e3b\u8981\u5b97\u6559\u662f\u4e1c\u6b63\u6559\u3002",
+        "voice": "Haoran_zh-energetic_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 147000,
+          "audio_seconds": 3.3333333333333335,
+          "peak_pcm16": 21677,
+          "terminated": true,
+          "audio_frames": 50,
+          "wall_seconds": 0.6175706000067294,
+          "real_time_factor": 0.1852711800020188,
+          "wav": "audio/39-01.wav",
+          "repeat": 1,
+          "wav_sha256": "69c9e2e94f33e78eac61cce0174173a895669ee5016a55da65a42bd3f3fe3e23"
+        },
+        {
+          "samples": 147000,
+          "audio_seconds": 3.3333333333333335,
+          "peak_pcm16": 21677,
+          "terminated": true,
+          "audio_frames": 50,
+          "wall_seconds": 0.6230951000470668,
+          "real_time_factor": 0.18692853001412005,
+          "wav": "audio/39-02.wav",
+          "repeat": 2,
+          "wav_sha256": "69c9e2e94f33e78eac61cce0174173a895669ee5016a55da65a42bd3f3fe3e23"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6203328500268981,
+        "audio_seconds": 3.3333333333333335,
+        "real_time_factor": 0.18609985500806941
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3797549843739034,
+        "speedup": 2.0405979593989314,
+        "wall_speedup": 1.958974041022974
+      }
+    },
+    {
+      "case": {
+        "id": "zh-0030",
+        "lang": "zh",
+        "tier": "medium",
+        "source_row": 30,
+        "text": "\u8fd9\u4e00\u53d1\u73b0\u4e5f\u6709\u52a9\u4e8e\u6df1\u5165\u4e86\u89e3\u9e1f\u7c7b\u7fbd\u6bdb\u7684\u8fdb\u5316\u3002",
+        "voice": "Haoran_zh-energetic_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 152880,
+          "audio_seconds": 3.466666666666667,
+          "peak_pcm16": 18960,
+          "terminated": true,
+          "audio_frames": 52,
+          "wall_seconds": 0.6285395000595599,
+          "real_time_factor": 0.1813094711710269,
+          "wav": "audio/40-01.wav",
+          "repeat": 1,
+          "wav_sha256": "78a8bc47ac153d8c00a160ac831f914abfe0b0ebf01e7a3fb2466dfe8245f366"
+        },
+        {
+          "samples": 152880,
+          "audio_seconds": 3.466666666666667,
+          "peak_pcm16": 18960,
+          "terminated": true,
+          "audio_frames": 52,
+          "wall_seconds": 0.6476243999786675,
+          "real_time_factor": 0.18681473076307717,
+          "wav": "audio/40-02.wav",
+          "repeat": 2,
+          "wav_sha256": "78a8bc47ac153d8c00a160ac831f914abfe0b0ebf01e7a3fb2466dfe8245f366"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6380819500191137,
+        "audio_seconds": 3.466666666666667,
+        "real_time_factor": 0.18406210096705203
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.37100764062643066,
+        "speedup": 2.0156655752443178,
+        "wall_speedup": 1.8606143771486012
+      }
+    },
+    {
+      "case": {
+        "id": "zh-0082",
+        "lang": "zh",
+        "tier": "long",
+        "source_row": 82,
+        "text": "\u56fd\u5bb6\u98d3\u98ce\u4e2d\u5fc3 (NHC) \u8868\u793a\uff0c\u76ee\u524d\u201c\u6770\u745e\u201d\u5bf9\u9646\u5730\u6ca1\u6709\u5a01\u80c1\u3002",
+        "voice": "Haoran_zh-energetic_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 211680,
+          "audio_seconds": 4.8,
+          "peak_pcm16": 20171,
+          "terminated": true,
+          "audio_frames": 72,
+          "wall_seconds": 0.8281013000523672,
+          "real_time_factor": 0.1725211041775765,
+          "wav": "audio/41-01.wav",
+          "repeat": 1,
+          "wav_sha256": "df8ce3b9d83463bf8fe8f9bc0c68944a1d856a3d899f39b327bd959b044bab4a"
+        },
+        {
+          "samples": 211680,
+          "audio_seconds": 4.8,
+          "peak_pcm16": 20171,
+          "terminated": true,
+          "audio_frames": 72,
+          "wall_seconds": 0.8397688999539241,
+          "real_time_factor": 0.17495185415706754,
+          "wav": "audio/41-02.wav",
+          "repeat": 2,
+          "wav_sha256": "df8ce3b9d83463bf8fe8f9bc0c68944a1d856a3d899f39b327bd959b044bab4a"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.8339351000031456,
+        "audio_seconds": 4.8,
+        "real_time_factor": 0.17373647916732202
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.34751918661845915,
+        "speedup": 2.0002660827710836,
+        "wall_speedup": 1.9724846093992627
+      }
+    },
+    {
+      "case": {
+        "id": "zh-0977",
+        "lang": "zh",
+        "tier": "long",
+        "source_row": 977,
+        "text": "\u9700\u8981\u6ce8\u610f\u7684\u4e3b\u8981\u5b57\u6bcd\u662f c \u548c g\uff0c\u56e0\u4e3a\u5b83\u4eec\u7684\u53d1\u97f3\u662f\u6839\u636e\u4ee5\u4e0b\u5143\u97f3\u53d8\u5316\u7684\u3002",
+        "voice": "Haoran_zh-energetic_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 238140,
+          "audio_seconds": 5.4,
+          "peak_pcm16": 23513,
+          "terminated": true,
+          "audio_frames": 81,
+          "wall_seconds": 1.0096136999782175,
+          "real_time_factor": 0.18696549999596618,
+          "wav": "audio/42-01.wav",
+          "repeat": 1,
+          "wav_sha256": "8a912444772ea59bc40251323302cf60cd688331ae4d4bcc1a9a7e351231739b"
+        },
+        {
+          "samples": 238140,
+          "audio_seconds": 5.4,
+          "peak_pcm16": 23513,
+          "terminated": true,
+          "audio_frames": 81,
+          "wall_seconds": 1.004788599908352,
+          "real_time_factor": 0.18607196294599107,
+          "wav": "audio/42-02.wav",
+          "repeat": 2,
+          "wav_sha256": "8a912444772ea59bc40251323302cf60cd688331ae4d4bcc1a9a7e351231739b"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.0072011499432847,
+        "audio_seconds": 5.4,
+        "real_time_factor": 0.18651873147097864
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3261657187514092,
+        "speedup": 1.7487022144055218,
+        "wall_speedup": 1.899824627996122
+      }
+    },
+    {
+      "case": {
+        "id": "ko-0007",
+        "lang": "ko",
+        "tier": "short",
+        "source_row": 7,
+        "text": "\uadf8\ub294 \ubb34\uc120 \ub3c4\uc5b4\ubca8(Wi-Fi doorbell)\uc744 \ub9cc\ub4e4\uc5c8\ub2e4\uace0 \ub9d0\ud588\ub2e4.",
+        "voice": "Minjun_ko_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 167580,
+          "audio_seconds": 3.8,
+          "peak_pcm16": 24860,
+          "terminated": true,
+          "audio_frames": 57,
+          "wall_seconds": 0.7057603999273852,
+          "real_time_factor": 0.1857264210335224,
+          "wav": "audio/43-01.wav",
+          "repeat": 1,
+          "wav_sha256": "3363c402e740dffbefd3a46b3b8f11503a882d565bafe7b3fb2dc27b546ee37e"
+        },
+        {
+          "samples": 167580,
+          "audio_seconds": 3.8,
+          "peak_pcm16": 24860,
+          "terminated": true,
+          "audio_frames": 57,
+          "wall_seconds": 0.6623486999887973,
+          "real_time_factor": 0.17430228947073614,
+          "wav": "audio/43-02.wav",
+          "repeat": 2,
+          "wav_sha256": "3363c402e740dffbefd3a46b3b8f11503a882d565bafe7b3fb2dc27b546ee37e"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6840545499580912,
+        "audio_seconds": 3.8,
+        "real_time_factor": 0.18001435525212928
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3580096071423863,
+        "speedup": 1.9887836536200443,
+        "wall_speedup": 2.198129301369523
+      }
+    },
+    {
+      "case": {
+        "id": "ko-0320",
+        "lang": "ko",
+        "tier": "short",
+        "source_row": 320,
+        "text": "\ub2e4\ub978 \ub3d9\ub8cc \ub808\uc2ac\ub9c1 \uc120\uc218\ub4e4\ub3c4 \ub8e8\ub098\uc5d0\uac8c \uacbd\uc758\ub97c \ud45c\ud588\uc2b5\ub2c8\ub2e4.",
+        "voice": "Minjun_ko_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 194040,
+          "audio_seconds": 4.4,
+          "peak_pcm16": 22132,
+          "terminated": true,
+          "audio_frames": 66,
+          "wall_seconds": 0.7818434000946581,
+          "real_time_factor": 0.17769168183969503,
+          "wav": "audio/44-01.wav",
+          "repeat": 1,
+          "wav_sha256": "0fbf2f23f54e1eaeecebf1b156034b209cc9b4eb2939f17eafaa47fb03098513"
+        },
+        {
+          "samples": 194040,
+          "audio_seconds": 4.4,
+          "peak_pcm16": 22132,
+          "terminated": true,
+          "audio_frames": 66,
+          "wall_seconds": 0.7710903000552207,
+          "real_time_factor": 0.1752477954670956,
+          "wav": "audio/44-02.wav",
+          "repeat": 2,
+          "wav_sha256": "0fbf2f23f54e1eaeecebf1b156034b209cc9b4eb2939f17eafaa47fb03098513"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7764668500749394,
+        "audio_seconds": 4.4,
+        "real_time_factor": 0.17646973865339532
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.374055783089823,
+        "speedup": 2.1196596421809573,
+        "wall_speedup": 2.1838917525500774
+      }
+    },
+    {
+      "case": {
+        "id": "ko-0942",
+        "lang": "ko",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "\ubab0\ub3c4\ubc14\uc758 \uc8fc\uc694 \uc885\uad50\ub294 \ub3d9\ubc29\uc815\uad50\uc785\ub2c8\ub2e4.",
+        "voice": "Minjun_ko_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 149940,
+          "audio_seconds": 3.4,
+          "peak_pcm16": 21815,
+          "terminated": true,
+          "audio_frames": 51,
+          "wall_seconds": 0.6230447000125423,
+          "real_time_factor": 0.1832484411801595,
+          "wav": "audio/45-01.wav",
+          "repeat": 1,
+          "wav_sha256": "6414e9d1c07c4c1b43caa89212ac56f0334b30e868af5aa004af6f0fd0337b21"
+        },
+        {
+          "samples": 149940,
+          "audio_seconds": 3.4,
+          "peak_pcm16": 21815,
+          "terminated": true,
+          "audio_frames": 51,
+          "wall_seconds": 0.6234260000055656,
+          "real_time_factor": 0.18336058823693105,
+          "wav": "audio/45-02.wav",
+          "repeat": 2,
+          "wav_sha256": "6414e9d1c07c4c1b43caa89212ac56f0334b30e868af5aa004af6f0fd0337b21"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.623235350009054,
+        "audio_seconds": 3.4,
+        "real_time_factor": 0.18330451470854528
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.36305498610899023,
+        "speedup": 1.980611261464284,
+        "wall_speedup": 2.0971178062563003
+      }
+    },
+    {
+      "case": {
+        "id": "ko-0030",
+        "lang": "ko",
+        "tier": "medium",
+        "source_row": 30,
+        "text": "\uadf8\ub7ec\ud55c \ubc1c\uacac\uc740 \ub610\ud55c \uc870\ub958\uc5d0 \uc788\uc5b4\uc11c \uae43\ud138\uc758 \uc9c4\ud654\uc5d0 \ub300\ud55c \ud1b5\ucc30\uc744 \uc81c\uacf5\ud55c\ub2e4.",
+        "voice": "Minjun_ko_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 267540,
+          "audio_seconds": 6.066666666666666,
+          "peak_pcm16": 22127,
+          "terminated": true,
+          "audio_frames": 91,
+          "wall_seconds": 1.2556276000104845,
+          "real_time_factor": 0.20697158241931063,
+          "wav": "audio/46-01.wav",
+          "repeat": 1,
+          "wav_sha256": "a8d160995460a3b60fefc5e2692fb58ec19355d7e92863f813b1970c974ac054"
+        },
+        {
+          "samples": 267540,
+          "audio_seconds": 6.066666666666666,
+          "peak_pcm16": 22127,
+          "terminated": true,
+          "audio_frames": 91,
+          "wall_seconds": 1.1119749998906627,
+          "real_time_factor": 0.1832925823995598,
+          "wav": "audio/46-02.wav",
+          "repeat": 2,
+          "wav_sha256": "a8d160995460a3b60fefc5e2692fb58ec19355d7e92863f813b1970c974ac054"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.1838012999505736,
+        "audio_seconds": 6.066666666666666,
+        "real_time_factor": 0.19513208240943522
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.4900954687536796,
+        "speedup": 2.511608868731993,
+        "wall_speedup": 0.6624023390062399
+      }
+    },
+    {
+      "case": {
+        "id": "ko-0082",
+        "lang": "ko",
+        "tier": "long",
+        "source_row": 82,
+        "text": "\ubbf8\uad6d \uad6d\ub9bd \ud5c8\ub9ac\ucf00\uc778 \uc13c\ud130 (NHC)\uc5d0 \uc758\ud558\uba74, \ud0dc\ud48d \uc81c\ub9ac\ub294 \ub354 \uc774\uc0c1 \uc704\ud611\uc774 \ub418\uc9c0 \uc54a\ub294\ub2e4.",
+        "voice": "Minjun_ko_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 279300,
+          "audio_seconds": 6.333333333333333,
+          "peak_pcm16": 20809,
+          "terminated": true,
+          "audio_frames": 95,
+          "wall_seconds": 1.1328847999684513,
+          "real_time_factor": 0.1788765473634397,
+          "wav": "audio/47-01.wav",
+          "repeat": 1,
+          "wav_sha256": "1de7e26863aad2be55cf20fbd37af38a74a5ed48679735c3ea602a8bca389d73"
+        },
+        {
+          "samples": 279300,
+          "audio_seconds": 6.333333333333333,
+          "peak_pcm16": 20809,
+          "terminated": true,
+          "audio_frames": 95,
+          "wall_seconds": 1.110395000083372,
+          "real_time_factor": 0.17532552632895348,
+          "wav": "audio/47-02.wav",
+          "repeat": 2,
+          "wav_sha256": "1de7e26863aad2be55cf20fbd37af38a74a5ed48679735c3ea602a8bca389d73"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.1216399000259116,
+        "audio_seconds": 6.333333333333333,
+        "real_time_factor": 0.1771010368461966
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3323212978718034,
+        "speedup": 1.8764503234411205,
+        "wall_speedup": 1.8566982147733198
+      }
+    },
+    {
+      "case": {
+        "id": "ko-0977",
+        "lang": "ko",
+        "tier": "long",
+        "source_row": 977,
+        "text": "\uc8fc\uc758\ud574\uc57c \ud560 \uc8fc\uc694 \ubb38\uc790\ub294 c\uc640 g\uc778\ub370, \uc774\ub294 \ubc1c\uc74c\uc774 \ub4a4\uc5d0 \uc624\ub294 \ubaa8\uc74c\uc5d0 \ub530\ub77c \ub2e4\uc591\ud558\uac8c \ubcc0\ud558\uae30 \ub54c\ubb38\uc774\ub2e4.",
+        "voice": "Minjun_ko_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 426300,
+          "audio_seconds": 9.666666666666666,
+          "peak_pcm16": 23911,
+          "terminated": true,
+          "audio_frames": 145,
+          "wall_seconds": 1.5313729000044987,
+          "real_time_factor": 0.15841788620736194,
+          "wav": "audio/48-01.wav",
+          "repeat": 1,
+          "wav_sha256": "390ef03f80a7759d0b4389ca8de23fd260920c6140dbfc8a43afb5713541f64c"
+        },
+        {
+          "samples": 426300,
+          "audio_seconds": 9.666666666666666,
+          "peak_pcm16": 23911,
+          "terminated": true,
+          "audio_frames": 145,
+          "wall_seconds": 1.5563505999743938,
+          "real_time_factor": 0.16100178620424765,
+          "wav": "audio/48-02.wav",
+          "repeat": 2,
+          "wav_sha256": "390ef03f80a7759d0b4389ca8de23fd260920c6140dbfc8a43afb5713541f64c"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.5438617499894463,
+        "audio_seconds": 9.666666666666666,
+        "real_time_factor": 0.1597098362058048
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3721727554935509,
+        "speedup": 2.3303057866389816,
+        "wall_speedup": 1.462467769545844
+      }
+    },
+    {
+      "case": {
+        "id": "hi-0007",
+        "lang": "hi",
+        "tier": "short",
+        "source_row": 7,
+        "text": "\u0909\u0928\u094d\u0939\u094b\u0902\u0928\u0947 (\u091c\u0947\u092e\u0940 \u0938\u093f\u092e\u093f\u0928\u0949\u092b\u093c) \u0915\u0939\u093e, \u0915\u093f \u0909\u0928\u094d\u0939\u094b\u0902\u0928\u0947 \u090f\u0915 \u0935\u093e\u0908\u092b\u093c\u093e\u0908 \u0921\u094b\u0930 \u092c\u0947\u0932 \u092c\u0928\u093e\u0908 \u0939\u0948.",
+        "voice": "Ananya_hi_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 246960,
+          "audio_seconds": 5.6,
+          "peak_pcm16": 9854,
+          "terminated": true,
+          "audio_frames": 84,
+          "wall_seconds": 1.13432469998952,
+          "real_time_factor": 0.20255798214098572,
+          "wav": "audio/49-01.wav",
+          "repeat": 1,
+          "wav_sha256": "903e737dad87d6f495d20b254742ac6816a27656bf205ae80075234a97cecf52"
+        },
+        {
+          "samples": 246960,
+          "audio_seconds": 5.6,
+          "peak_pcm16": 9854,
+          "terminated": true,
+          "audio_frames": 84,
+          "wall_seconds": 1.198198400088586,
+          "real_time_factor": 0.21396400001581892,
+          "wav": "audio/49-02.wav",
+          "repeat": 2,
+          "wav_sha256": "903e737dad87d6f495d20b254742ac6816a27656bf205ae80075234a97cecf52"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.166261550039053,
+        "audio_seconds": 5.6,
+        "real_time_factor": 0.20826099107840232
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.35834492647058247,
+        "speedup": 1.7206531315107363,
+        "wall_speedup": 1.7411370973620548
+      }
+    },
+    {
+      "case": {
+        "id": "hi-0320",
+        "lang": "hi",
+        "tier": "short",
+        "source_row": 320,
+        "text": "\u0932\u0942\u0928\u093e \u0915\u094b \u0938\u093e\u0925\u0940 \u092a\u0939\u0932\u0935\u093e\u0928\u094b\u0902 \u0928\u0947 \u092d\u0940 \u0936\u094d\u0930\u0926\u094d\u0927\u093e\u0902\u091c\u0932\u093f \u0926\u0940.",
+        "voice": "Ananya_hi_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 179340,
+          "audio_seconds": 4.066666666666666,
+          "peak_pcm16": 10944,
+          "terminated": true,
+          "audio_frames": 61,
+          "wall_seconds": 0.7334345000563189,
+          "real_time_factor": 0.18035274591548828,
+          "wav": "audio/50-01.wav",
+          "repeat": 1,
+          "wav_sha256": "1bb89e256ccd67c8c72f6dfab30a64d72bcbff8ef36c1ca3b415829b736fd4af"
+        },
+        {
+          "samples": 179340,
+          "audio_seconds": 4.066666666666666,
+          "peak_pcm16": 10944,
+          "terminated": true,
+          "audio_frames": 61,
+          "wall_seconds": 0.7274779999861494,
+          "real_time_factor": 0.17888803278347937,
+          "wav": "audio/50-02.wav",
+          "repeat": 2,
+          "wav_sha256": "1bb89e256ccd67c8c72f6dfab30a64d72bcbff8ef36c1ca3b415829b736fd4af"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7304562500212342,
+        "audio_seconds": 4.066666666666666,
+        "real_time_factor": 0.17962038934948382
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.37114743396193933,
+        "speedup": 2.0662878824953728,
+        "wall_speedup": 1.7952993077418813
+      }
+    },
+    {
+      "case": {
+        "id": "hi-0942",
+        "lang": "hi",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "\u092e\u094b\u0932\u094d\u0926\u094b\u0935\u093e \u092e\u0947\u0902 \u092a\u094d\u0930\u092e\u0941\u0916 \u0927\u0930\u094d\u092e \u0930\u0942\u0922\u093c\u093f\u0935\u093e\u0926\u0940 \u0908\u0938\u093e\u0908 \u0927\u0930\u094d\u092e \u0939\u0948\u0964",
+        "voice": "Ananya_hi_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 155820,
+          "audio_seconds": 3.533333333333333,
+          "peak_pcm16": 14192,
+          "terminated": true,
+          "audio_frames": 53,
+          "wall_seconds": 0.6530306999338791,
+          "real_time_factor": 0.18482000941524881,
+          "wav": "audio/51-01.wav",
+          "repeat": 1,
+          "wav_sha256": "635511ceaf80d3b7d7d8bbecd4cd37f72e088fb0d2755482c866fea89465b5ba"
+        },
+        {
+          "samples": 155820,
+          "audio_seconds": 3.533333333333333,
+          "peak_pcm16": 14192,
+          "terminated": true,
+          "audio_frames": 53,
+          "wall_seconds": 0.6862362999236211,
+          "real_time_factor": 0.19421782073310032,
+          "wav": "audio/51-02.wav",
+          "repeat": 2,
+          "wav_sha256": "635511ceaf80d3b7d7d8bbecd4cd37f72e088fb0d2755482c866fea89465b5ba"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6696334999287501,
+        "audio_seconds": 3.533333333333333,
+        "real_time_factor": 0.18951891507417457
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3511026679666429,
+        "speedup": 1.8525996090112016,
+        "wall_speedup": 2.237101414655036
+      }
+    },
+    {
+      "case": {
+        "id": "hi-0030",
+        "lang": "hi",
+        "tier": "medium",
+        "source_row": 30,
+        "text": "\u092f\u0939 \u0916\u094b\u091c \u092a\u0915\u094d\u0937\u093f\u092f\u094b\u0902 \u092e\u0947\u0902 \u092a\u0902\u0916\u094b\u0902 \u0915\u0947 \u0935\u093f\u0915\u093e\u0938 \u0915\u0940 \u092a\u0942\u0930\u0940 \u091c\u093e\u0928\u0915\u093e\u0930\u0940 \u092d\u0940 \u092a\u094d\u0930\u0926\u093e\u0928 \u0915\u0930\u0924\u0940 \u0939\u0948.",
+        "voice": "Ananya_hi_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 223440,
+          "audio_seconds": 5.066666666666666,
+          "peak_pcm16": 11307,
+          "terminated": true,
+          "audio_frames": 76,
+          "wall_seconds": 0.8826314999023452,
+          "real_time_factor": 0.17420358550704182,
+          "wav": "audio/52-01.wav",
+          "repeat": 1,
+          "wav_sha256": "d2ac9419136a8368aadfd07170b1cc0d7a7cb757f4ce241904b5e2bd2591ab22"
+        },
+        {
+          "samples": 223440,
+          "audio_seconds": 5.066666666666666,
+          "peak_pcm16": 11307,
+          "terminated": true,
+          "audio_frames": 76,
+          "wall_seconds": 0.8472168000880629,
+          "real_time_factor": 0.167213842122644,
+          "wav": "audio/52-02.wav",
+          "repeat": 2,
+          "wav_sha256": "d2ac9419136a8368aadfd07170b1cc0d7a7cb757f4ce241904b5e2bd2591ab22"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.8649241499952041,
+        "audio_seconds": 5.066666666666666,
+        "real_time_factor": 0.17070871381484293
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3532425258627286,
+        "speedup": 2.069270618756279,
+        "wall_speedup": 2.368770313576267
+      }
+    },
+    {
+      "case": {
+        "id": "hi-0082",
+        "lang": "hi",
+        "tier": "long",
+        "source_row": 82,
+        "text": "\u0930\u093e\u0937\u094d\u091f\u094d\u0930\u0940\u092f \u0924\u0942\u095e\u093e\u0928 \u0915\u0947\u0902\u0926\u094d\u0930 (\u090f\u0928\u090f\u091a\u0938\u0940) \u0915\u093e \u0915\u0939\u0928\u093e \u0939\u0948 \u0915\u093f \u0907\u0938 \u0938\u092e\u092f \u091c\u0948\u0930\u0940 \u0915\u093e \u095b\u092e\u0940\u0928 \u0915\u094b \u0915\u094b\u0908 \u0916\u0924\u0930\u093e \u0928\u0939\u0940\u0902 \u0939\u0948\u0964",
+        "voice": "Ananya_hi_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 373380,
+          "audio_seconds": 8.466666666666667,
+          "peak_pcm16": 10586,
+          "terminated": true,
+          "audio_frames": 127,
+          "wall_seconds": 1.4550548000261188,
+          "real_time_factor": 0.17185686614481718,
+          "wav": "audio/53-01.wav",
+          "repeat": 1,
+          "wav_sha256": "dbbe7e6873892c5c5c874377193a7c821b461e69ec38a3012f2d84109af95e35"
+        },
+        {
+          "samples": 373380,
+          "audio_seconds": 8.466666666666667,
+          "peak_pcm16": 10586,
+          "terminated": true,
+          "audio_frames": 127,
+          "wall_seconds": 1.508604699978605,
+          "real_time_factor": 0.17818165747778797,
+          "wav": "audio/53-02.wav",
+          "repeat": 2,
+          "wav_sha256": "dbbe7e6873892c5c5c874377193a7c821b461e69ec38a3012f2d84109af95e35"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.4818297500023618,
+        "audio_seconds": 8.466666666666667,
+        "real_time_factor": 0.17501926181130256
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.34045503989313763,
+        "speedup": 1.9452432627684149,
+        "wall_speedup": 1.439786351970323
+      }
+    },
+    {
+      "case": {
+        "id": "hi-0977",
+        "lang": "hi",
+        "tier": "long",
+        "source_row": 977,
+        "text": "\u0927\u094d\u092f\u093e\u0928 \u0930\u0916\u0928\u0947 \u0935\u093e\u0932\u0947 \u092e\u0941\u0916\u094d\u092f \u0935\u0930\u094d\u0923 c \u0914\u0930 g \u0939\u0948, \u091a\u0942\u0901\u0915\u093f \u0909\u0928\u0915\u093e \u0909\u091a\u094d\u091a\u093e\u0930\u0923 \u0928\u093f\u092e\u094d\u0928 \u0938\u094d\u0935\u0930 \u0915\u0947 \u0906\u0927\u093e\u0930 \u092a\u0930 \u092d\u093f\u0928\u094d\u0928 \u0939\u094b\u0924\u093e \u0939\u0948.",
+        "voice": "Ananya_hi_F_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 346920,
+          "audio_seconds": 7.866666666666666,
+          "peak_pcm16": 10666,
+          "terminated": true,
+          "audio_frames": 118,
+          "wall_seconds": 1.4467920999741182,
+          "real_time_factor": 0.18391424999670994,
+          "wav": "audio/54-01.wav",
+          "repeat": 1,
+          "wav_sha256": "966507bb496f0829e72c23b6874f8755365ada70434ba37b05b18c2c5eb59d1f"
+        },
+        {
+          "samples": 346920,
+          "audio_seconds": 7.866666666666666,
+          "peak_pcm16": 10666,
+          "terminated": true,
+          "audio_frames": 118,
+          "wall_seconds": 1.3389689000323415,
+          "real_time_factor": 0.17020791102106037,
+          "wav": "audio/54-02.wav",
+          "repeat": 2,
+          "wav_sha256": "966507bb496f0829e72c23b6874f8755365ada70434ba37b05b18c2c5eb59d1f"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.3928805000032298,
+        "audio_seconds": 7.866666666666666,
+        "real_time_factor": 0.17706108050888514
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.32634206547559835,
+        "speedup": 1.8431044503832796,
+        "wall_speedup": 1.9680606843075696
+      }
+    },
+    {
+      "case": {
+        "id": "te-0007",
+        "lang": "te",
+        "tier": "short",
+        "source_row": 7,
+        "text": "\u0c05\u0c24\u0c28\u0c41 WiFi \u0c21\u0c4b\u0c30\u0c4d \u0c2c\u0c46\u0c32\u0c4d \u0c28\u0c3f\u0c30\u0c4d\u0c2e\u0c3f\u0c02\u0c1a\u0c3e\u0c21\u0c41. \u0c05\u0c28\u0c3f \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c3e\u0c21\u0c41.",
+        "voice": "Chaitanya_te_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 161700,
+          "audio_seconds": 3.6666666666666665,
+          "peak_pcm16": 17590,
+          "terminated": true,
+          "audio_frames": 55,
+          "wall_seconds": 0.6734146999660879,
+          "real_time_factor": 0.1836585545362058,
+          "wav": "audio/55-01.wav",
+          "repeat": 1,
+          "wav_sha256": "e09cb1c70aab439379f7e4958a4d7fec39e446f3a74591d11cce9ac831c00d01"
+        },
+        {
+          "samples": 161700,
+          "audio_seconds": 3.6666666666666665,
+          "peak_pcm16": 17590,
+          "terminated": true,
+          "audio_frames": 55,
+          "wall_seconds": 0.6736995000392199,
+          "real_time_factor": 0.1837362272834236,
+          "wav": "audio/55-02.wav",
+          "repeat": 2,
+          "wav_sha256": "e09cb1c70aab439379f7e4958a4d7fec39e446f3a74591d11cce9ac831c00d01"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6735571000026539,
+        "audio_seconds": 3.6666666666666665,
+        "real_time_factor": 0.18369739090981468
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.36673741666769877,
+        "speedup": 1.9964214780151486,
+        "wall_speedup": 1.9601229056876006
+      }
+    },
+    {
+      "case": {
+        "id": "te-0320",
+        "lang": "te",
+        "tier": "short",
+        "source_row": 320,
+        "text": "\u0c24\u0c4b\u0c1f\u0c3f \u0c2e\u0c32\u0c4d\u0c32 \u0c2f\u0c41\u0c26\u0c4d\u0c27\u0c15\u0c3e\u0c30\u0c41\u0c32\u0c41 \u0c15\u0c42\u0c21\u0c3e \u0c32\u0c42\u0c28\u0c3e\u0c15\u0c41 \u0c28\u0c3f\u0c35\u0c3e\u0c33\u0c41\u0c32\u0c41 \u0c05\u0c30\u0c4d\u0c2a\u0c3f\u0c02\u0c1a\u0c3e\u0c30\u0c41.",
+        "voice": "Chaitanya_te_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 202860,
+          "audio_seconds": 4.6,
+          "peak_pcm16": 14484,
+          "terminated": true,
+          "audio_frames": 69,
+          "wall_seconds": 0.8427146000321954,
+          "real_time_factor": 0.18319882609395555,
+          "wav": "audio/56-01.wav",
+          "repeat": 1,
+          "wav_sha256": "e65c216b63e14cd263b91066b0b07b2f25f8385d5fc9149f01184c45c3147bf0"
+        },
+        {
+          "samples": 202860,
+          "audio_seconds": 4.6,
+          "peak_pcm16": 14484,
+          "terminated": true,
+          "audio_frames": 69,
+          "wall_seconds": 0.8395994999445975,
+          "real_time_factor": 0.18252163042273858,
+          "wav": "audio/56-02.wav",
+          "repeat": 2,
+          "wav_sha256": "e65c216b63e14cd263b91066b0b07b2f25f8385d5fc9149f01184c45c3147bf0"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.8411570499883965,
+        "audio_seconds": 4.6,
+        "real_time_factor": 0.18286022825834708
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.36819009722118307,
+        "speedup": 2.013505619718465,
+        "wall_speedup": 1.5757870067361899
+      }
+    },
+    {
+      "case": {
+        "id": "te-0942",
+        "lang": "te",
+        "tier": "medium",
+        "source_row": 942,
+        "text": "\u0c06\u0c30\u0c4d\u0c25\u0c4b\u0c21\u0c3e\u0c15\u0c4d\u0c38\u0c4d  \u0c15\u0c4d\u0c30\u0c3f\u0c38\u0c4d\u0c1f\u0c3f\u0c2f\u0c28\u0c4d \u0c2e\u0c4b\u0c32\u0c4d\u0c21\u0c4b\u0c35\u0c3e\u0c32\u0c4b \u0c2a\u0c4d\u0c30\u0c27\u0c3e\u0c28 \u0c2e\u0c24\u0c02\u0c17\u0c3e \u0c09\u0c02\u0c26\u0c3f.",
+        "voice": "Chaitanya_te_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 176400,
+          "audio_seconds": 4.0,
+          "peak_pcm16": 18778,
+          "terminated": true,
+          "audio_frames": 60,
+          "wall_seconds": 0.704432399943471,
+          "real_time_factor": 0.17610809998586774,
+          "wav": "audio/57-01.wav",
+          "repeat": 1,
+          "wav_sha256": "ca9c8981e56b590c9df73233089647549beaa022abc6556b10660e87d74fae33"
+        },
+        {
+          "samples": 176400,
+          "audio_seconds": 4.0,
+          "peak_pcm16": 18778,
+          "terminated": true,
+          "audio_frames": 60,
+          "wall_seconds": 0.7202816000208259,
+          "real_time_factor": 0.18007040000520647,
+          "wav": "audio/57-02.wav",
+          "repeat": 2,
+          "wav_sha256": "ca9c8981e56b590c9df73233089647549beaa022abc6556b10660e87d74fae33"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7123569999821484,
+        "audio_seconds": 4.0,
+        "real_time_factor": 0.1780892499955371
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.36360301415217416,
+        "speedup": 2.041689850236811,
+        "wall_speedup": 1.8034927010425166
+      }
+    },
+    {
+      "case": {
+        "id": "te-0030",
+        "lang": "te",
+        "tier": "medium",
+        "source_row": 30,
+        "text": " \u0c36\u0c4b\u0c27\u0c28 \u0c15\u0c42\u0c21\u0c3e \u0c2a\u0c15\u0c4d\u0c37\u0c41\u0c32\u0c32\u0c4b \u0c08\u0c15\u0c32 \u0c2f\u0c4a\u0c15\u0c4d\u0c15 \u0c2a\u0c30\u0c3f\u0c23\u0c3e\u0c2e\u0c02\u0c2a\u0c48  \u0c32\u0c4b\u0c24\u0c41\u0c17\u0c3e \u0c24\u0c46\u0c32\u0c41\u0c38\u0c41\u0c15\u0c4b\u0c35\u0c21\u0c3e\u0c28\u0c3f\u0c15\u0c3f  \u0c35\u0c40\u0c32\u0c41 \u0c15\u0c32\u0c4d\u0c2a\u0c3f\u0c38\u0c4d\u0c24\u0c41\u0c02\u0c26\u0c3f. ",
+        "voice": "Chaitanya_te_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 246960,
+          "audio_seconds": 5.6,
+          "peak_pcm16": 10578,
+          "terminated": true,
+          "audio_frames": 84,
+          "wall_seconds": 1.0961103000445291,
+          "real_time_factor": 0.19573398215080878,
+          "wav": "audio/58-01.wav",
+          "repeat": 1,
+          "wav_sha256": "aa8b428ca8e77364ba150e24a138eebadf59e226743a69cfc4d1420426488783"
+        },
+        {
+          "samples": 246960,
+          "audio_seconds": 5.6,
+          "peak_pcm16": 10578,
+          "terminated": true,
+          "audio_frames": 84,
+          "wall_seconds": 1.084608200006187,
+          "real_time_factor": 0.19368003571539055,
+          "wav": "audio/58-02.wav",
+          "repeat": 2,
+          "wav_sha256": "aa8b428ca8e77364ba150e24a138eebadf59e226743a69cfc4d1420426488783"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.090359250025358,
+        "audio_seconds": 5.6,
+        "real_time_factor": 0.19470700893309967
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.32320913532128026,
+        "speedup": 1.6599768908798413,
+        "wall_speedup": 2.1540176322131273
+      }
+    },
+    {
+      "case": {
+        "id": "te-0082",
+        "lang": "te",
+        "tier": "long",
+        "source_row": 82,
+        "text": "\u0c08 \u0c38\u0c2e\u0c2f\u0c02\u0c32\u0c4b \u0c1c\u0c46\u0c30\u0c4d\u0c30\u0c40 \u0c35\u0c32\u0c4d\u0c32 \u0c2d\u0c42\u0c2e\u0c3f\u0c15\u0c3f \u0c0e\u0c1f\u0c41\u0c35\u0c02\u0c1f\u0c3f \u0c2e\u0c41\u0c2a\u0c4d\u0c2a\u0c41 \u0c32\u0c47\u0c26\u0c28\u0c3f \u0c28\u0c47\u0c37\u0c28\u0c32\u0c4d \u0c39\u0c30\u0c3f\u0c15\u0c47\u0c28\u0c4d \u0c38\u0c46\u0c02\u0c1f\u0c30\u0c4d (\u0c0e\u0c28\u0c4d\u200c\u0c39\u0c46\u0c1a\u0c4d\u200c\u0c38\u0c3f) \u0c2a\u0c47\u0c30\u0c4d\u0c15\u0c4a\u0c02\u0c26\u0c3f.",
+        "voice": "Chaitanya_te_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 308700,
+          "audio_seconds": 7.0,
+          "peak_pcm16": 15609,
+          "terminated": true,
+          "audio_frames": 105,
+          "wall_seconds": 1.240819099941291,
+          "real_time_factor": 0.17725987142018443,
+          "wav": "audio/59-01.wav",
+          "repeat": 1,
+          "wav_sha256": "853e7f2938927b8af96b3805f452bbf8ce1deb43b6d68b75329e61217d9610d3"
+        },
+        {
+          "samples": 308700,
+          "audio_seconds": 7.0,
+          "peak_pcm16": 15609,
+          "terminated": true,
+          "audio_frames": 105,
+          "wall_seconds": 1.2488184999674559,
+          "real_time_factor": 0.1784026428524937,
+          "wav": "audio/59-02.wav",
+          "repeat": 2,
+          "wav_sha256": "853e7f2938927b8af96b3805f452bbf8ce1deb43b6d68b75329e61217d9610d3"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.2448187999543734,
+        "audio_seconds": 7.0,
+        "real_time_factor": 0.17783125713633907
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.33502868973268307,
+        "speedup": 1.8839696413765123,
+        "wall_speedup": 2.00956761746828
+      }
+    },
+    {
+      "case": {
+        "id": "te-0977",
+        "lang": "te",
+        "tier": "long",
+        "source_row": 977,
+        "text": "\u0c2a\u0c4d\u0c30\u0c27\u0c3e\u0c28\u0c02\u0c17\u0c3e \u0c26\u0c43\u0c37\u0c4d\u0c1f\u0c3f \u0c38\u0c3e\u0c30\u0c3f\u0c02\u0c1a\u0c3e\u0c32\u0c4d\u0c38\u0c3f\u0c28 \u0c05\u0c15\u0c4d\u0c37\u0c30\u0c3e\u0c32\u0c41 c \u0c2e\u0c30\u0c3f\u0c2f\u0c41 g. \u0c0e\u0c02\u0c26\u0c41\u0c15\u0c02\u0c1f\u0c47, \u0c35\u0c3e\u0c1f\u0c3f \u0c2f\u0c4a\u0c15\u0c4d\u0c15 \u0c09\u0c1a\u0c4d\u0c1b\u0c3e\u0c30\u0c23, \u0c24\u0c30\u0c4d\u0c35\u0c3e\u0c24 \u0c35\u0c1a\u0c4d\u0c1a\u0c47 \u0c35\u0c4a\u0c35\u0c46\u0c32\u0c4d \u0c2e\u0c40\u0c26 \u0c06\u0c27\u0c3e\u0c30\u0c2a\u0c21\u0c3f \u0c09\u0c02\u0c1f\u0c41\u0c02\u0c26\u0c3f.",
+        "voice": "Chaitanya_te_M_1"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 485100,
+          "audio_seconds": 11.0,
+          "peak_pcm16": 17807,
+          "terminated": true,
+          "audio_frames": 165,
+          "wall_seconds": 1.8528320000041276,
+          "real_time_factor": 0.16843927272764797,
+          "wav": "audio/60-01.wav",
+          "repeat": 1,
+          "wav_sha256": "a85faa45506b3fd861c23a9a648b4883f89125d8f2246db52ae17bbe0f6affc9"
+        },
+        {
+          "samples": 485100,
+          "audio_seconds": 11.0,
+          "peak_pcm16": 17807,
+          "terminated": true,
+          "audio_frames": 165,
+          "wall_seconds": 2.008938999962993,
+          "real_time_factor": 0.18263081817845392,
+          "wav": "audio/60-02.wav",
+          "repeat": 2,
+          "wav_sha256": "a85faa45506b3fd861c23a9a648b4883f89125d8f2246db52ae17bbe0f6affc9"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.9308854999835603,
+        "audio_seconds": 11.0,
+        "real_time_factor": 0.17553504545305093
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3086353611103766,
+        "speedup": 1.7582549417057862,
+        "wall_speedup": 1.726286670038408
+      }
+    }
+  ]
+}
