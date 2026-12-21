@@ -1,0 +1,16 @@
+{
+  "model_id": "LoopSeg-M",
+  "checkpoint_sha256": "7bea9815e0e911691a6d4e33bff440d9d94f63ff4eb87018613c82814e83c6ed",
+  "image_size": 640,
+  "precision": "float32",
+  "schema": "akas.loopdvr-forward.v1",
+  "provider": "webgpu",
+  "phases": {
+    "predict": {
+      "1": {
+        "path": "phases/84bf2f84e0784fe2a9cb18d3796c488c/predict-1/forward.json",
+        "sha256": "062b18b5f01e29189eb41d299ddf6a68c8858b545ebca9c8af56ce80766de008"
+      }
+    }
+  }
+}
