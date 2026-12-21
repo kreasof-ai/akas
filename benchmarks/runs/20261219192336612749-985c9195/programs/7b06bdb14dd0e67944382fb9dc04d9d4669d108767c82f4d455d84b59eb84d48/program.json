@@ -1,0 +1,270 @@
+{
+  "schema": "akas.program.v1",
+  "provider": "hip",
+  "target": "gfx1031",
+  "config": {
+    "width": 2048,
+    "ff": 7680,
+    "heads": 16,
+    "kv_heads": 4,
+    "head_dim": 128,
+    "layers": [
+      "conv",
+      "conv",
+      "full_attention",
+      "conv",
+      "sliding_attention",
+      "conv",
+      "full_attention",
+      "conv",
+      "sliding_attention",
+      "conv",
+      "full_attention",
+      "conv",
+      "sliding_attention",
+      "conv",
+      "full_attention",
+      "conv",
+      "sliding_attention",
+      "conv",
+      "full_attention",
+      "conv",
+      "sliding_attention",
+      "conv",
+      "full_attention",
+      "conv"
+    ],
+    "vocab": 128000,
+    "conv": 7,
+    "epsilon": 9.999999747378752e-06,
+    "max_context": 262144,
+    "window": 256,
+    "theta": [
+      1000000.0,
+      1000000.0,
+      1000000.0,
+      1000000.0,
+      10000.0,
+      1000000.0,
+      1000000.0,
+      1000000.0,
+      10000.0,
+      1000000.0,
+      1000000.0,
+      1000000.0,
+      10000.0,
+      1000000.0,
+      1000000.0,
+      1000000.0,
+      10000.0,
+      1000000.0,
+      1000000.0,
+      1000000.0,
+      10000.0,
+      1000000.0,
+      1000000.0,
+      1000000.0
+    ],
+    "rotary": [
+      64,
+      64,
+      64,
+      64,
+      128,
+      64,
+      64,
+      64,
+      128,
+      64,
+      64,
+      64,
+      128,
+      64,
+      64,
+      64,
+      128,
+      64,
+      64,
+      64,
+      128,
+      64,
+      64,
+      64
+    ],
+    "sandwich": true,
+    "tied": true
+  },
+  "max_requests": 1,
+  "max_context": 131072,
+  "phases": [
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 32,
+      "path": "programs/82472af279e4424faaccf9afe6cbb4c8/phases/prefill-b1-t32.json",
+      "sha256": "3662e5ebb368cc7d220dddabbcf1b6a2f3baea25c885f567cdba2e81d7d9ecc0",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 32,
+      "path": "programs/82472af279e4424faaccf9afe6cbb4c8/phases/prefill-state-b1-t32.json",
+      "sha256": "4622c4c79bb9832f99e48b53cd4fb5b764b0cd918a93003584672ca2924c4440",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 128,
+      "path": "programs/82472af279e4424faaccf9afe6cbb4c8/phases/prefill-b1-t128.json",
+      "sha256": "4172880664c917284e312dda3c5002a565641c60d3ff019a9d307fb86a79fa0c",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 128,
+      "path": "programs/82472af279e4424faaccf9afe6cbb4c8/phases/prefill-state-b1-t128.json",
+      "sha256": "8bb1e62dad6d41c9be460844caf0196598d89251a244249cb3ab9319ae65b2cc",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 512,
+      "path": "programs/82472af279e4424faaccf9afe6cbb4c8/phases/prefill-b1-t512.json",
+      "sha256": "133846c0e8034795408d219578d0ccc9d5bfc71269a46cda282939c1fe3cfc20",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": false,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 512,
+      "path": "programs/82472af279e4424faaccf9afe6cbb4c8/phases/prefill-state-b1-t512.json",
+      "sha256": "af3dcb024b6d7325ca15bc936c74dc0da3c478ff1906be5d28fd62e3c8f7ecd1",
+      "inputs": {
+        "tokens": "prefill_tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "state_only": true
+    },
+    {
+      "phase": "decode",
+      "rows": 1,
+      "chunk": 1,
+      "path": "programs/ba46f64710b845e0ade2684c5e442101/phases/decode-b1-t1.json",
+      "sha256": "6d57f179c1ca4425bc48a895e910ef75a2a208f31ff6a962be17d3348daefb85",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "features": {
+        "logits": "logits"
+      }
+    },
+    {
+      "phase": "decode_long",
+      "rows": 1,
+      "chunk": 1,
+      "path": "programs/10dbf76eb51c442b968a01625a72dddd/phases/decode-b1-t1.json",
+      "sha256": "dd10bb69d5f0db19017a35866a44486430932a03cecc51e7a69bd441f8126838",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "lengths": "active"
+      },
+      "prediction": "sampled",
+      "feedback": true,
+      "features": {
+        "logits": "logits"
+      }
+    }
+  ],
+  "reset": {
+    "path": "programs/82472af279e4424faaccf9afe6cbb4c8/phases/reset.json",
+    "sha256": "535e33e0b3789bf633c66c73748bdf2755973bef55422a1d73f94e0729b9333d",
+    "mapping": "mapping"
+  },
+  "rounds": [],
+  "upload_options": {
+    "rope_layout": {
+      "stride": 1024,
+      "blocks": 128
+    },
+    "weight_arena": false,
+    "q4_layout": "raw"
+  },
+  "model_options": {
+    "kv_dtype": "float16",
+    "prefill_chunk": 512,
+    "activation_quantization": "mixed",
+    "fused_sandwich": true,
+    "q4_layout": "raw",
+    "decode_splits": 512,
+    "sliding_splits": 4,
+    "ring_power_of_two": true,
+    "fused_rotary_norm": true,
+    "fused_attention_gate": true,
+    "cooperative_decode_attention": true
+  },
+  "policy": {
+    "linear": {
+      "stage_weights": true,
+      "stage_inputs": true
+    },
+    "vocabulary": {
+      "parallel_argmax": true,
+      "block": 1024
+    }
+  },
+  "decode_phases": {
+    "short": "decode",
+    "long": "decode_long",
+    "threshold": 32768
+  }
+}
