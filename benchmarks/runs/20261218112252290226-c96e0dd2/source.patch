@@ -771,7 +771,7 @@ index 118fea3d..a3cc9f5f 100644
              loaded, bundle, adapter, compact_scratch=compact_scratch, cache=cache
          ) as model,
 diff --git a/src/akas/models/voice_isolator/model.py b/src/akas/models/voice_isolator/model.py
-index b09a4bb4..e3c2a0b4 100644
+index b09a4bb4..a70e2f94 100644
 --- a/src/akas/models/voice_isolator/model.py
 +++ b/src/akas/models/voice_isolator/model.py
 @@ -27,6 +27,7 @@ class Enhancement:
@@ -790,6 +790,19 @@ index b09a4bb4..e3c2a0b4 100644
          if provider != "webgpu":
              raise ValueError("offline Voice Isolator requires WebGPU")
          if not chunks or any(
+@@ -135,7 +137,11 @@ class VoiceIsolator:
+     @property
+     def metadata(self):
+         return dict(
+-            device=dict(self.device.info, name=self.device.info["adapter"]["device"]),
++            device=dict(
++                self.device.info,
++                name=self.device.info.get("adapter", {}).get("device")
++                or self.device.info.get("name", ""),
++            ),
+             sample_rate_hz=self.config.sample_rate,
+             weight_dtype=self.checkpoint.weight_dtype,
+             projection_activation_dtype=self.checkpoint.weight_dtype,
 diff --git a/src/akas/models/zonos3/interface.py b/src/akas/models/zonos3/interface.py
 index 100454bd..f4d2ea06 100644
 --- a/src/akas/models/zonos3/interface.py
@@ -2745,10 +2758,10 @@ index f668ae25..b1b01166 100644
 +        return cuda_device()
 +    raise ValueError(f"unsupported provider {provider!r}")
 diff --git a/src/akas/tensor/executor.py b/src/akas/tensor/executor.py
-index 30372435..0b93397a 100644
+index 30372435..31d94a92 100644
 --- a/src/akas/tensor/executor.py
 +++ b/src/akas/tensor/executor.py
-@@ -25,11 +25,41 @@ def submit(device, calls, *, before_launch=None, after_launch=None):
+@@ -25,11 +25,43 @@ def submit(device, calls, *, before_launch=None, after_launch=None):
              after_launch(entry)
  
  
@@ -2787,7 +2800,9 @@ index 30372435..0b93397a 100644
 +    if provider == "webgpu":
          return device.prepare_plan([(entry[0], entry[1]) for entry in calls])
 +    if provider == "hip":
-+        return DirectPlan(device, calls, resources)
++        from tensor.providers.hip.graph import HipGraph
++
++        return HipGraph(device, lambda: submit(device, calls), resources=resources)
      from tensor.providers.cuda.graph import CudaGraph
  
      return CudaGraph(device, lambda: submit(device, calls), resources=resources)
