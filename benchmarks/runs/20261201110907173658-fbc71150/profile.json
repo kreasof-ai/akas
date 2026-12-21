@@ -1,0 +1,1665 @@
+{
+  "metadata": {
+    "model": "LoopDet-S",
+    "runtime": "akas",
+    "provider": "webgpu",
+    "protocol": "prepared-kernel-diagnostic-v1",
+    "weight_format": "f32",
+    "program_sha256": "34e5791d857ad774ea6da377c25a9d763ae1ae0dfb0b57e06d70dd7be6097a6f",
+    "checkpoint_sha256": "67b11c0d6b20096362b6f3e6930bd9748a4083cc3e4affa93c8689bf29c3d307",
+    "scope": "synchronized prepared graph and isolated hot-buffer calls; diagnostic, not additive",
+    "device": {
+      "ordinal": 0,
+      "provider": "webgpu",
+      "arch": "webgpu-portable-v1",
+      "name": "AMD Radeon RX 6700 XT",
+      "adapter": {
+        "vendor": "AMD proprietary driver",
+        "architecture": "",
+        "device": "AMD Radeon RX 6700 XT",
+        "description": "26.6.2 (AMD proprietary shader compiler)",
+        "stackgroup_min_size": 4,
+        "stackgroup_max_size": 128,
+        "vendor_id": 4098,
+        "device_id": 29663,
+        "adapter_type": "DiscreteGPU",
+        "backend_type": "Vulkan"
+      },
+      "features": [
+        "shader-f16",
+        "subgroup"
+      ],
+      "limits": {
+        "max-bind-groups": 8,
+        "max-bind-groups-plus-vertex-buffers": 0,
+        "max-bindings-per-bind-group": 1000,
+        "max-buffer-size": 1073741824,
+        "max-color-attachment-bytes-per-sample": 0,
+        "max-color-attachments": 0,
+        "max-compute-invocations-per-workgroup": 1024,
+        "max-compute-workgroup-size-x": 1024,
+        "max-compute-workgroup-size-y": 1024,
+        "max-compute-workgroup-size-z": 1024,
+        "max-compute-workgroup-storage-size": 32768,
+        "max-compute-workgroups-per-dimension": 65535,
+        "max-dynamic-storage-buffers-per-pipeline-layout": 8,
+        "max-dynamic-uniform-buffers-per-pipeline-layout": 8,
+        "max-inter-stage-shader-variables": 0,
+        "max-non-sampler-bindings": 1000000,
+        "max-push-constant-size": 256,
+        "max-sampled-textures-per-shader-stage": 16,
+        "max-samplers-per-shader-stage": 16,
+        "max-storage-buffer-binding-size": 1073741824,
+        "max-storage-buffers-per-shader-stage": 32,
+        "max-storage-textures-per-shader-stage": 4,
+        "max-texture-array-layers": 8192,
+        "max-texture-dimension-1d": 16384,
+        "max-texture-dimension-2d": 16384,
+        "max-texture-dimension-3d": 8192,
+        "max-uniform-buffer-binding-size": 2147483647,
+        "max-uniform-buffers-per-shader-stage": 12,
+        "max-vertex-attributes": 64,
+        "max-vertex-buffer-array-stride": 16383,
+        "max-vertex-buffers": 16,
+        "min-storage-buffer-offset-alignment": 32,
+        "min-uniform-buffer-offset-alignment": 32
+      },
+      "adapter_storage_buffers_reported": 4294967295,
+      "prepared_encoding": "native",
+      "prepared_submission": "native"
+    }
+  },
+  "kernels": [
+    {
+      "kind": "full_attention",
+      "parameters": {
+        "r": 1601,
+        "h": 3,
+        "d": 64,
+        "chunk": 1601
+      },
+      "count": 12,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.16312449995893985,
+          0.16020439995918423,
+          0.1575845000334084,
+          0.15629339998122305,
+          0.1580060999840498
+        ],
+        "median_completed_seconds": 0.1580060999840498,
+        "median_seconds": 0.1580060999840498,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.11850457498803735
+    },
+    {
+      "kind": "affine_layer_norm",
+      "parameters": {
+        "r": 1601,
+        "c": 192,
+        "eps": 1e-05
+      },
+      "count": 24,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.003934300038963556,
+          0.003886499907821417,
+          0.0038966001011431217,
+          0.003787000081501901,
+          0.0037794000236317515
+        ],
+        "median_completed_seconds": 0.003886499907821417,
+        "median_seconds": 0.003886499907821417,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.005829749861732125
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1601,
+        "k": 768,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 12,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.004153099958784878,
+          0.004459799965843558,
+          0.004125199979171157,
+          0.0040200999937951565,
+          0.004054000019095838
+        ],
+        "median_completed_seconds": 0.004125199979171157,
+        "median_seconds": 0.004125199979171157,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0030938999843783677
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1601,
+        "k": 192,
+        "o": 768,
+        "activation": "gelu"
+      },
+      "count": 12,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.002918899990618229,
+          0.0028740999987348914,
+          0.002835200051777065,
+          0.0028648999286815524,
+          0.0031762999715283513
+        ],
+        "median_completed_seconds": 0.0028740999987348914,
+        "median_seconds": 0.0028740999987348914,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0021555749990511686
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1601,
+        "k": 192,
+        "o": 576,
+        "activation": "identity"
+      },
+      "count": 12,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0024649000260978937,
+          0.002460499992594123,
+          0.0024477000115439296,
+          0.0024502999149262905,
+          0.002456400077790022
+        ],
+        "median_completed_seconds": 0.002456400077790022,
+        "median_seconds": 0.002456400077790022,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0018423000583425164
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1601,
+        "k": 192,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 24,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0012317000655457377,
+          0.001213700044900179,
+          0.0012251000152900815,
+          0.001108399941585958,
+          0.0011171000078320503
+        ],
+        "median_completed_seconds": 0.001213700044900179,
+        "median_seconds": 0.001213700044900179,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0018205500673502684
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 192,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 30,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.001053999993018806,
+          0.0009531999239698052,
+          0.0009495000122115016,
+          0.0009449999779462814,
+          0.0009428000776097178
+        ],
+        "median_completed_seconds": 0.0009495000122115016,
+        "median_seconds": 0.0009495000122115016,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0017803125228965655
+    },
+    {
+      "kind": "affine_layer_norm",
+      "parameters": {
+        "r": 1601,
+        "c": 192,
+        "eps": 1e-06
+      },
+      "count": 12,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0022631000028923154,
+          0.002273599966429174,
+          0.0022902999771758914,
+          0.0025452999398112297,
+          0.0022844000486657023
+        ],
+        "median_completed_seconds": 0.0022844000486657023,
+        "median_seconds": 0.0022844000486657023,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0017133000364992768
+    },
+    {
+      "kind": "full_attention",
+      "parameters": {
+        "r": 300,
+        "h": 8,
+        "d": 24,
+        "chunk": 300
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.005845600040629506,
+          0.005457199993543327,
+          0.005851399968378246,
+          0.00602119998075068,
+          0.006035699974745512
+        ],
+        "median_completed_seconds": 0.005851399968378246,
+        "median_seconds": 0.005851399968378246,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0014628499920945615
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1601,
+        "k": 192,
+        "o": 192,
+        "activation": "gelu"
+      },
+      "count": 12,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0011812999146059155,
+          0.001089500030502677,
+          0.0010849999962374568,
+          0.0011228000512346625,
+          0.0011980000417679548
+        ],
+        "median_completed_seconds": 0.0011228000512346625,
+        "median_seconds": 0.0011228000512346625,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0008421000384259969
+    },
+    {
+      "kind": "affine_layer_norm",
+      "parameters": {
+        "r": 300,
+        "c": 192,
+        "eps": 1e-05
+      },
+      "count": 12,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0009973000269383192,
+          0.0010161999380216002,
+          0.0008862999966368079,
+          0.0008758000330999494,
+          0.0009103999473154545
+        ],
+        "median_completed_seconds": 0.0009103999473154545,
+        "median_seconds": 0.0009103999473154545,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0006827999604865909
+    },
+    {
+      "kind": "full_attention",
+      "parameters": {
+        "r": 400,
+        "h": 8,
+        "d": 24,
+        "chunk": 400
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.010599700035527349,
+          0.010505500016734004,
+          0.01072969997767359,
+          0.010652199969626963,
+          0.010521400021389127
+        ],
+        "median_completed_seconds": 0.010599700035527349,
+        "median_seconds": 0.010599700035527349,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0006624812522204593
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1600,
+        "k": 288,
+        "o": 32,
+        "activation": "identity"
+      },
+      "count": 8,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0011753999860957265,
+          0.0011762999929487705,
+          0.0011717999586835504,
+          0.0010800000745803118,
+          0.0010718000121414661
+        ],
+        "median_completed_seconds": 0.0011717999586835504,
+        "median_seconds": 0.0011717999586835504,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0005858999793417752
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 512,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.002130500040948391,
+          0.002124299993738532,
+          0.0019927999237552285,
+          0.0019830999663099647,
+          0.001987600000575185
+        ],
+        "median_completed_seconds": 0.0019927999237552285,
+        "median_seconds": 0.0019927999237552285,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0004981999809388071
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 384,
+        "o": 384,
+        "activation": "identity"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0017460000235587358,
+          0.0019088999833911657,
+          0.001755799981765449,
+          0.0018328999867662787,
+          0.001763500040397048
+        ],
+        "median_completed_seconds": 0.001763500040397048,
+        "median_seconds": 0.001763500040397048,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.000440875010099262
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 6400,
+        "k": 288,
+        "o": 32,
+        "activation": "identity"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0016484999796375632,
+          0.001460400060750544,
+          0.0017052999464794993,
+          0.0014624999603256583,
+          0.001639000023715198
+        ],
+        "median_completed_seconds": 0.001639000023715198,
+        "median_seconds": 0.001639000023715198,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0004097500059287995
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 6400,
+        "k": 448,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.006244099931791425,
+          0.006147600011900067,
+          0.006137700052931905,
+          0.006218000082299113,
+          0.006262999959290028
+        ],
+        "median_completed_seconds": 0.006218000082299113,
+        "median_seconds": 0.006218000082299113,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0003886250051436946
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1600,
+        "k": 448,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 2,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0028952000429853797,
+          0.0028882999904453754,
+          0.002853599959053099,
+          0.002736399997957051,
+          0.0027193999849259853
+        ],
+        "median_completed_seconds": 0.002853599959053099,
+        "median_seconds": 0.002853599959053099,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0003566999948816374
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 192,
+        "o": 384,
+        "activation": "identity"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0012619000626727939,
+          0.0013553999597206712,
+          0.0013924000086262822,
+          0.0013922000071033835,
+          0.0014264999190345407
+        ],
+        "median_completed_seconds": 0.0013922000071033835,
+        "median_seconds": 0.0013922000071033835,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0003480500017758459
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 192,
+        "o": 132,
+        "activation": "identity"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0013547999551519752,
+          0.0013575999764725566,
+          0.0013525000540539622,
+          0.0010324999457225204,
+          0.0009203000226989388
+        ],
+        "median_completed_seconds": 0.0013525000540539622,
+        "median_seconds": 0.0013525000540539622,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00033812501351349056
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 400,
+        "k": 288,
+        "o": 32,
+        "activation": "identity"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0013139999937266111,
+          0.0013441999908536673,
+          0.0013378000585362315,
+          0.0015308998990803957,
+          0.0014073000056669116
+        ],
+        "median_completed_seconds": 0.0013441999908536673,
+        "median_seconds": 0.0013441999908536673,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0003360499977134168
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 192,
+        "o": 192,
+        "activation": "gelu"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0016552999150007963,
+          0.0011765999952331185,
+          0.0012066001072525978,
+          0.0013257000828161836,
+          0.001331700012087822
+        ],
+        "median_completed_seconds": 0.0013257000828161836,
+        "median_seconds": 0.0013257000828161836,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0003314250207040459
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 192,
+        "o": 96,
+        "activation": "identity"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0013012998970225453,
+          0.0012929000658914447,
+          0.0011641000164672732,
+          0.0012956999707967043,
+          0.0012975999852642417
+        ],
+        "median_completed_seconds": 0.0012956999707967043,
+        "median_seconds": 0.0012956999707967043,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0003239249926991761
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 6400,
+        "k": 192,
+        "o": 384,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.005150199984200299,
+          0.005128400051034987,
+          0.0050879999762400985,
+          0.00515610002912581,
+          0.0051382000092417
+        ],
+        "median_completed_seconds": 0.0051382000092417,
+        "median_seconds": 0.0051382000092417,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00032113750057760626
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 192,
+        "o": 512,
+        "activation": "identity"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0011570000788196921,
+          0.0011990999337285757,
+          0.001182100037112832,
+          0.0011911999899894,
+          0.001074400031939149
+        ],
+        "median_completed_seconds": 0.001182100037112832,
+        "median_seconds": 0.001182100037112832,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.000295525009278208
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1600,
+        "k": 864,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.004695800016634166,
+          0.00448909995611757,
+          0.004773200023919344,
+          0.004463499994017184,
+          0.0044921999797225
+        ],
+        "median_completed_seconds": 0.0044921999797225,
+        "median_seconds": 0.0044921999797225,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00028076249873265624
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 6400,
+        "k": 432,
+        "o": 96,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.004472599946893752,
+          0.0044383000349625945,
+          0.004392400034703314,
+          0.004371399991214275,
+          0.004353599972091615
+        ],
+        "median_completed_seconds": 0.004392400034703314,
+        "median_seconds": 0.004392400034703314,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00027452500216895714
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1600,
+        "k": 192,
+        "o": 384,
+        "activation": "identity"
+      },
+      "count": 2,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0021338999504223466,
+          0.0021086999913677573,
+          0.0021222999785095453,
+          0.002144100028090179,
+          0.002025200054049492
+        ],
+        "median_completed_seconds": 0.0021222999785095453,
+        "median_seconds": 0.0021222999785095453,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00026528749731369317
+    },
+    {
+      "kind": "image_patches",
+      "parameters": {
+        "width": 40,
+        "height": 40,
+        "channels": 32,
+        "kernel": 3,
+        "stride": 1,
+        "padding": 1
+      },
+      "count": 8,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0005295999580994248,
+          0.0005510000046342611,
+          0.0005303999641910195,
+          0.0006452000234276056,
+          0.00042719999328255653
+        ],
+        "median_completed_seconds": 0.0005303999641910195,
+        "median_seconds": 0.0005303999641910195,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00026519998209550977
+    },
+    {
+      "kind": "image_patches",
+      "parameters": {
+        "width": 80,
+        "height": 80,
+        "channels": 32,
+        "kernel": 3,
+        "stride": 1,
+        "padding": 1
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0013047000393271446,
+          0.001169599941931665,
+          0.0009934999980032444,
+          0.0008933000499382615,
+          0.0008844999829307199
+        ],
+        "median_completed_seconds": 0.0009934999980032444,
+        "median_seconds": 0.0009934999980032444,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0002483749995008111
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 25600,
+        "k": 216,
+        "o": 48,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0039703999646008015,
+          0.0040611999575048685,
+          0.003948000026866794,
+          0.0039027000311762094,
+          0.00396330002695322
+        ],
+        "median_completed_seconds": 0.00396330002695322,
+        "median_seconds": 0.00396330002695322,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0002477062516845763
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 400,
+        "k": 192,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.001014700043015182,
+          0.00091409997548908,
+          0.00091559998691082,
+          0.000910300062969327,
+          0.0009037000127136707
+        ],
+        "median_completed_seconds": 0.00091409997548908,
+        "median_seconds": 0.00091409997548908,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00022852499387227
+    },
+    {
+      "kind": "affine_layer_norm",
+      "parameters": {
+        "r": 300,
+        "c": 192,
+        "eps": 1e-06
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0010009000543504953,
+          0.0010197999654337764,
+          0.0008852999890223145,
+          0.0008799999486654997,
+          0.0008793000597506762
+        ],
+        "median_completed_seconds": 0.0008852999890223145,
+        "median_seconds": 0.0008852999890223145,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00022132499725557864
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 6400,
+        "k": 192,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0027909999480471015,
+          0.0028720999835059047,
+          0.0027889000484719872,
+          0.002875500009395182,
+          0.0028427999932318926
+        ],
+        "median_completed_seconds": 0.0028427999932318926,
+        "median_seconds": 0.0028427999932318926,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.0001776749995769933
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 8400,
+        "k": 192,
+        "o": 80,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0028060999466106296,
+          0.0027430999325588346,
+          0.002607900067232549,
+          0.002527599921450019,
+          0.0025377999991178513
+        ],
+        "median_completed_seconds": 0.002607900067232549,
+        "median_seconds": 0.002607900067232549,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00016299375420203432
+    },
+    {
+      "kind": "image_patches",
+      "parameters": {
+        "width": 320,
+        "height": 320,
+        "channels": 24,
+        "kernel": 3,
+        "stride": 2,
+        "padding": 1
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0024172000121325254,
+          0.002395799965597689,
+          0.002447800012305379,
+          0.002465900033712387,
+          0.0023944999556988478
+        ],
+        "median_completed_seconds": 0.0024172000121325254,
+        "median_seconds": 0.0024172000121325254,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00015107500075828284
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1600,
+        "k": 192,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 2,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0012190000852569938,
+          0.0011763999937102199,
+          0.0011688999366015196,
+          0.0011891999747604132,
+          0.0012681999942287803
+        ],
+        "median_completed_seconds": 0.0011891999747604132,
+        "median_seconds": 0.0011891999747604132,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00014864999684505165
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 400,
+        "k": 448,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0020546000450849533,
+          0.002060099970549345,
+          0.001949800061993301,
+          0.002037900034338236,
+          0.0019490000559017062
+        ],
+        "median_completed_seconds": 0.002037900034338236,
+        "median_seconds": 0.002037900034338236,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00012736875214613974
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 400,
+        "k": 512,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0020398000488057733,
+          0.00202369992621243,
+          0.0020332999993115664,
+          0.001893299981020391,
+          0.001937100081704557
+        ],
+        "median_completed_seconds": 0.00202369992621243,
+        "median_seconds": 0.00202369992621243,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00012648124538827688
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 102400,
+        "k": 27,
+        "o": 24,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.001973200007341802,
+          0.001853400026448071,
+          0.0019438999006524682,
+          0.001972900005057454,
+          0.002111000008881092
+        ],
+        "median_completed_seconds": 0.001972900005057454,
+        "median_seconds": 0.001972900005057454,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00012330625031609088
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 192,
+        "o": 4,
+        "activation": "identity"
+      },
+      "count": 2,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0009615999879315495,
+          0.0009856999386101961,
+          0.0009715000633150339,
+          0.0009691999293863773,
+          0.0008500000694766641
+        ],
+        "median_completed_seconds": 0.0009691999293863773,
+        "median_seconds": 0.0009691999293863773,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00012114999117329717
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1600,
+        "k": 192,
+        "o": 64,
+        "activation": "identity"
+      },
+      "count": 2,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0009175000013783574,
+          0.0009883000748232007,
+          0.0009960999013856053,
+          0.0009664000244811177,
+          0.0008848999859765172
+        ],
+        "median_completed_seconds": 0.0009664000244811177,
+        "median_seconds": 0.0009664000244811177,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00012080000306013972
+    },
+    {
+      "kind": "affine_layer_norm",
+      "parameters": {
+        "r": 400,
+        "c": 192,
+        "eps": 1e-05
+      },
+      "count": 2,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0009726999560371041,
+          0.0009928999934345484,
+          0.0009625999955460429,
+          0.0008636000566184521,
+          0.0008601000299677253
+        ],
+        "median_completed_seconds": 0.0009625999955460429,
+        "median_seconds": 0.0009625999955460429,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00012032499944325536
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 400,
+        "k": 192,
+        "o": 384,
+        "activation": "identity"
+      },
+      "count": 2,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0009821000276133418,
+          0.0008758000330999494,
+          0.0010115000186488032,
+          0.0009047000203281641,
+          0.0009301999816671014
+        ],
+        "median_completed_seconds": 0.0009301999816671014,
+        "median_seconds": 0.0009301999816671014,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 0.00011627499770838767
+    },
+    {
+      "kind": "image_patches",
+      "parameters": {
+        "width": 640,
+        "height": 640,
+        "channels": 3,
+        "kernel": 3,
+        "stride": 2,
+        "padding": 1
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.001567999948747456,
+          0.0015090000815689564,
+          0.001513900002464652,
+          0.0015164000215008855,
+          0.001574499998241663
+        ],
+        "median_completed_seconds": 0.0015164000215008855,
+        "median_seconds": 0.0015164000215008855,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 9.477500134380534e-05
+    },
+    {
+      "kind": "image_patches",
+      "parameters": {
+        "width": 160,
+        "height": 160,
+        "channels": 48,
+        "kernel": 3,
+        "stride": 2,
+        "padding": 1
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0013621000107377768,
+          0.0013701999559998512,
+          0.0013790000230073929,
+          0.0013823999324813485,
+          0.001380200032144785
+        ],
+        "median_completed_seconds": 0.0013790000230073929,
+        "median_seconds": 0.0013790000230073929,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 8.618750143796206e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 6400,
+        "k": 192,
+        "o": 64,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0013783000176772475,
+          0.001270200009457767,
+          0.0012830999912694097,
+          0.001406199997290969,
+          0.0012907999334856868
+        ],
+        "median_completed_seconds": 0.0012907999334856868,
+        "median_seconds": 0.0012907999334856868,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 8.067499584285542e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 400,
+        "k": 192,
+        "o": 512,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0010984999826177955,
+          0.0011041000252589583,
+          0.0009744999697431922,
+          0.001119700027629733,
+          0.0011124999728053808
+        ],
+        "median_completed_seconds": 0.0011041000252589583,
+        "median_seconds": 0.0011041000252589583,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 6.90062515786849e-05
+    },
+    {
+      "kind": "image_patches",
+      "parameters": {
+        "width": 20,
+        "height": 20,
+        "channels": 32,
+        "kernel": 3,
+        "stride": 1,
+        "padding": 1
+      },
+      "count": 4,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0005992000224068761,
+          0.00025180005468428135,
+          0.000251700053922832,
+          0.00025100004859268665,
+          0.0002466000150889158
+        ],
+        "median_completed_seconds": 0.000251700053922832,
+        "median_seconds": 0.000251700053922832,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 6.2925013480708e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 1600,
+        "k": 32,
+        "o": 64,
+        "activation": "identity"
+      },
+      "count": 2,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.00047770002856850624,
+          0.00038059998769313097,
+          0.00047670002095401287,
+          0.0004786999197676778,
+          0.0006813000654801726
+        ],
+        "median_completed_seconds": 0.00047770002856850624,
+        "median_seconds": 0.00047770002856850624,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 5.971250357106328e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 400,
+        "k": 192,
+        "o": 64,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0009138999739661813,
+          0.0009342000121250749,
+          0.000936900032684207,
+          0.00094369996804744,
+          0.0009510000236332417
+        ],
+        "median_completed_seconds": 0.000936900032684207,
+        "median_seconds": 0.000936900032684207,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 5.8556252042762935e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 192,
+        "o": 80,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.001233799965120852,
+          0.0009308999869972467,
+          0.0009340000106021762,
+          0.001133300014771521,
+          0.0009328000014647841
+        ],
+        "median_completed_seconds": 0.0009340000106021762,
+        "median_seconds": 0.0009340000106021762,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 5.837500066263601e-05
+    },
+    {
+      "kind": "image_patches",
+      "parameters": {
+        "width": 80,
+        "height": 80,
+        "channels": 96,
+        "kernel": 3,
+        "stride": 2,
+        "padding": 1
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.001116400002501905,
+          0.001115799997933209,
+          0.0008822999661788344,
+          0.0008650999516248703,
+          0.0008565000025555491
+        ],
+        "median_completed_seconds": 0.0008822999661788344,
+        "median_seconds": 0.0008822999661788344,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 5.514374788617715e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 64,
+        "o": 1,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0006435000104829669,
+          0.0005383999086916447,
+          0.0005401000380516052,
+          0.0005384000251069665,
+          0.0005403999239206314
+        ],
+        "median_completed_seconds": 0.0005401000380516052,
+        "median_seconds": 0.0005401000380516052,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 3.3756252378225327e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 6400,
+        "k": 32,
+        "o": 64,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0005187999922782183,
+          0.0005223000189289451,
+          0.0005194999976083636,
+          0.0004048999398946762,
+          0.0004062000662088394
+        ],
+        "median_completed_seconds": 0.0005187999922782183,
+        "median_seconds": 0.0005187999922782183,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 3.242499951738864e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 400,
+        "k": 32,
+        "o": 64,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0005557999247685075,
+          0.00044510001316666603,
+          0.0004365999484434724,
+          0.0004390000831335783,
+          0.00043679994996637106
+        ],
+        "median_completed_seconds": 0.0004390000831335783,
+        "median_seconds": 0.0004390000831335783,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 2.7437505195848644e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 20,
+        "o": 64,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.00035989994648844004,
+          0.0004537999629974365,
+          0.000439500086940825,
+          0.0003841998986899853,
+          0.000377700082026422
+        ],
+        "median_completed_seconds": 0.0003841998986899853,
+        "median_seconds": 0.0003841998986899853,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 2.401249366812408e-05
+    },
+    {
+      "kind": "linear_bias_activation",
+      "parameters": {
+        "r": 300,
+        "k": 4,
+        "o": 192,
+        "activation": "identity"
+      },
+      "count": 1,
+      "timing": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0003928000805899501,
+          0.00028579996433109045,
+          0.000282699940726161,
+          0.00027900002896785736,
+          0.000561599968932569
+        ],
+        "median_completed_seconds": 0.00028579996433109045,
+        "median_seconds": 0.00028579996433109045,
+        "warmup": 2,
+        "samples": 5,
+        "repeats": 1
+      },
+      "dispatches_per_plan": 16,
+      "weighted_seconds": 1.7862497770693153e-05
+    }
+  ],
+  "dispatches": 552,
+  "prepared_forward": {
+    "metric": "completed_seconds",
+    "completed_seconds": [
+      0.14230846667972705,
+      0.14221906665867814,
+      0.14248213334940374,
+      0.14156296666866788,
+      0.1424188333330676
+    ],
+    "median_completed_seconds": 0.14230846667972705,
+    "median_seconds": 0.14230846667972705,
+    "warmup": 2,
+    "samples": 5,
+    "repeats": 3
+  }
+}
