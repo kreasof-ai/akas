@@ -1,8 +1,140 @@
 {
+  "schema": "akas.matrix-campaign.v1",
+  "identity": "30d57b2810859e70701b6e3d11ae3ab04bcb6fd1edf596910123b97d0f0a8824",
+  "specification": {
+    "models": [
+      "loopseg-s",
+      "loopseg-m",
+      "loopseg-x"
+    ],
+    "formats": [
+      "f32"
+    ],
+    "backends": [
+      "hip"
+    ],
+    "caches": [
+      "default"
+    ],
+    "workload": "vision-640-v1",
+    "configuration_budget": "1h",
+    "reference_source": "build/loopdvr-reference",
+    "cache_sources": [
+      "build/hip-loopdvr-cache"
+    ],
+    "operation_search_budget": 4,
+    "forward_options": {
+      "decoder_arithmetic": "reference",
+      "attention_algorithm": "flash_exact",
+      "projection_mode": "f32-fused"
+    }
+  },
+  "models": {
+    "loopseg-s": {
+      "id": "loopseg-s",
+      "model": "LoopSeg-S",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopseg-s.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopseg-s.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopseg-s.pth"
+          },
+          "sha256": "ac0a418dd78d055ad7b9c1b4fc7c08d49b514380058675de3b9f733042714f3d"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "segmentation",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "loopseg-m": {
+      "id": "loopseg-m",
+      "model": "LoopSeg-M",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopseg-m.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopseg-m.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopseg-m.pth"
+          },
+          "sha256": "7bea9815e0e911691a6d4e33bff440d9d94f63ff4eb87018613c82814e83c6ed"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "segmentation",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    },
+    "loopseg-x": {
+      "id": "loopseg-x",
+      "model": "LoopSeg-X",
+      "modes": [
+        "vision"
+      ],
+      "weights": {
+        "f32": {
+          "path": "build/checkpoints/loopdvr/loopseg-x.pth",
+          "source": {
+            "repo": "Siruuui/LoopDVR_Weights",
+            "release": "v1.0",
+            "file": "loopseg-x.pth",
+            "url": "https://github.com/Siruuui/LoopDVR_Weights/releases/download/v1.0/loopseg-x.pth"
+          },
+          "sha256": "7e6c4bef9805e896e386cf9c862aee1ca81962eb7a9e9bbac10882fe2b5a8c4f"
+        }
+      },
+      "runtime_options": {
+        "akas": {
+          "definition": "akas.models.loopdvr:LoopDVR",
+          "vision_factory": "akas.models.loopdvr.interface:service",
+          "profile": "vision",
+          "task": "segmentation",
+          "resolution": [
+            640,
+            640
+          ],
+          "reference_factory": "akas.models.loopdvr.reference:service"
+        }
+      }
+    }
+  },
+  "measurement_limits": {
+    "shape_timeout_seconds": 0.0,
+    "http_timeout_seconds": null
+  },
   "source": {
     "revision": "6f4ee7d1408b93afb0f3b974db60fa6238088cda",
     "dirty": true,
-    "tree_sha256": "2c0d7649c4a7a3461dfa4a9bc14cc57097396197a2ea91a5ca1ca5b19e0700eb",
+    "tree_sha256": "5a2b44a56a56e8b38b1b776e060f6970a32a4704b7fa71d9c197b813cb8e394c",
     "files": {
       "MANIFEST.in": "ab4a5b03a6dd13352c3501c7d01918a693b53c8a12083a2596da688866da30f2",
       "examples/graphs/residual/config.py": "ba3b44d29bba6a673dd7a39987e7da80f509f6b4ed79cf13a8461f85e56e1146",
@@ -113,7 +245,7 @@
       "src/akas/compilation/transforms/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "src/akas/compilation/transforms/projection.py": "573d4f51d5aea9ce9ad76ec9ef36a425453545f8ea99c54a6d34f94a52f7147b",
       "src/akas/compilation/transforms/state.py": "43d1c5fd55ba1eceea1585e8b7e96c66a89dacac194a0647e7faa8e9ae79a4e4",
-      "src/akas/compilation/tuning.py": "6ca023be366ee33fbe738f3b03ba060d4e2333310623c0930c2c0c7192bda08b",
+      "src/akas/compilation/tuning.py": "5dcea5dcb10761b15ccf6440c5017735b81ea266f02b61f74a08602655832d72",
       "src/akas/compilation/upstream.py": "2fe5ff0f330a72c45850756fcc48a465d1bc0cdaa671a3d14c7a14f5df427e18",
       "src/akas/compilation/validate.py": "a1593fa668af1e709349908650256347df38dcf79e8bfb2ceb42542b31899fe0",
       "src/akas/config.py": "35437f63dcd110d49fa72a3bff2cba03034b2cc34120c84083fcd0f0774e9a02",
@@ -200,13 +332,13 @@
       "src/akas/models/loopdvr/_decoder.py": "c8af75e6cb805c9b9efa7f61bf4d1798e3e3a83b65dace08832b9d2c183f1b32",
       "src/akas/models/loopdvr/_detection.py": "45234f6b2af2936a8045ec61a73205a89c5b7bf88838fc1de4be80acd94cabbe",
       "src/akas/models/loopdvr/_encoder.py": "26b0f3a6c1f65e15ec11eacf21b18a4daa18699fad84d38b5f14a1f4a967726c",
-      "src/akas/models/loopdvr/_graph.py": "29e5ed642a3dffa02ec10024808ed8b22c4d7decb485fe624e3a29046c3f62fd",
+      "src/akas/models/loopdvr/_graph.py": "f9662ff7d20f872e67762ca2c6d10d46906fa967747c919901e8a8df843a9285",
       "src/akas/models/loopdvr/_pose.py": "5148a7a543ab3eb6653ee48df71da3e494e65aae87d7354a8b680f051b0fb559",
       "src/akas/models/loopdvr/config.py": "68c514b316c7ad90a4e94d908af798b99b26ef666fbf8dd2e5b36a28a29e2af0",
       "src/akas/models/loopdvr/interface.py": "29b2ff9093ef2cfad43471d7e6b0f5a4b22e04ee1bf947c597f03b405f3bbbab",
-      "src/akas/models/loopdvr/model.py": "d9ad4c0cff066f36a3b92bafa819bc4de62431e186e7811937e88ae06ac729b6",
+      "src/akas/models/loopdvr/model.py": "0461c575ce6260510758985036148f8d02f47d48905a55899e7cf2c55597d7c2",
       "src/akas/models/loopdvr/reference.py": "e65b1ead61736e3453c78612c01cf25af093f40dfccfb764d730e9b18d915e1f",
-      "src/akas/models/loopdvr/weights.py": "700420059fa3b09ba9082b8277894bbad121ed5728e09079d4d3cf8c62a460de",
+      "src/akas/models/loopdvr/weights.py": "b83c7e0b056e1abd9350aed1dd7968df5fb55cf52fc2188e37071e36487ddd9e",
       "src/akas/models/majorana1/README.md": "774ba352de1ff6aa768329bba4edcaf480c3a3dde81d27a1b7e2a2603672a792",
       "src/akas/models/majorana1/__init__.py": "b585fa86d4d5cd5bf235ed469a66c0fa96754163496b49d681407e03eda5f91e",
       "src/akas/models/majorana1/config.py": "743ecf41adcf617eaee0262976bc02b4535117a8c0a191cae9deac2f4165158d",
@@ -288,10 +420,10 @@
       "src/akas/ops/attention/README.md": "c2aee55849cd7c51cfad283dc9da3fe61076937b335d67f19ed95660ab750a2f",
       "src/akas/ops/attention/__init__.py": "a4dc1547e74215e69d3ff8aff20cfd27c70b555efccdc0efbfcb00a4c504faca",
       "src/akas/ops/attention/cuda.py": "1b55c02a08c6af7175e258349dc4217563ff7432be6efad2ec156e354d9fd7f4",
-      "src/akas/ops/attention/definition.py": "20733d143b00a78d7e7c4cdc9e8d6e96178ab9ed5f36ea36aeadcaac73291bff",
+      "src/akas/ops/attention/definition.py": "6a39d85266b4a7bf54bf0501a55809bbe44fdb633796b205169a8cbeca33ec2f",
       "src/akas/ops/attention/hip.py": "d84d7f092936c678fc324cc65ed83691732d32c4518718d2ef4574d6a869c33c",
       "src/akas/ops/attention/kernel.py": "8c394809bf973698f53d7814c6c0c25c83b4b2d141fd71f8b9b99c940844e1dd",
-      "src/akas/ops/attention/validation.py": "43163411dd9c94acf21e5dce9ddcdd1934fde0fef7b1bbcbe0663ce927a8de07",
+      "src/akas/ops/attention/validation.py": "49bfce32d5f5953d38cbc750b3e3d7b8f212302ec5809da959116a4532e92030",
       "src/akas/ops/attention/webgpu.py": "b3c38bcd0e8bf73f797acb40e3cd5c2f415eff7e31f0cae20f8eedd64210c8d7",
       "src/akas/ops/control/README.md": "c15b6a9e842d0fad5e630add3ecf0c2150dd9f1fc8290fa4ab0a118143219739",
       "src/akas/ops/control/__init__.py": "e0624fbbee8e5e96d53596071122a75a3d9a1c07219ee642816925a92cd53f30",
@@ -301,13 +433,13 @@
       "src/akas/ops/control/kernel.py": "ccb67fdaa651776b2f2d4173fe80956100069951d5823765d74e479992a44132",
       "src/akas/ops/control/validation.py": "32d35f1799578cba616f3cf4ff8ff37a79e6c6acb68755e67e9674615a2d96eb",
       "src/akas/ops/control/webgpu.py": "9ab70c407c1d1edd372a228052782636cd971b909d66dd8f4c7bce8cca2a109e",
-      "src/akas/ops/convolution/README.md": "b536451e120e77957da2513f94635b917475eb7d115a330993600fc13c1dcde1",
+      "src/akas/ops/convolution/README.md": "f13dda6e33e240b7ba6791ac5c461294768d0d418ce1f06c4afe7dbaa9499750",
       "src/akas/ops/convolution/__init__.py": "ea4246f48758ee8b8ddb4c19d0f16ba9807c1b732930b4bcc96024e4c241ac09",
       "src/akas/ops/convolution/cuda.py": "12a23908c47ac57936b2fc05186a44fcdf4ec7cf6f8e81bb3f2200bbf17dc793",
       "src/akas/ops/convolution/definition.py": "c910fe12ac67cb08ae595d21486bda4727ca13248cad5a2052064ae88e6abd3d",
       "src/akas/ops/convolution/hip.py": "148cb8d7ab4de7b459d73e8f687f1505a4d1f7871ab6e710014f8c4c4fb285e8",
       "src/akas/ops/convolution/kernel.py": "f68127694e9c178703a137788d9b5a04a764c8d8c3fea294c082b184800e8d47",
-      "src/akas/ops/convolution/validation.py": "d973cb70c1bd484dccd975062ce5d7e2300dd5f1dfe0043799ed1a5aeb39c2ce",
+      "src/akas/ops/convolution/validation.py": "0f9d7f60e64aa33cc7f812a047f082d12e7ebd05a848d1712c51488c9d7f3447",
       "src/akas/ops/convolution/webgpu.py": "d89a25ead241e61af4a5578e7694083882b262acd28520c78779872b8d042a0d",
       "src/akas/ops/diffusion/README.md": "ec2af07b6654b756cef8739134e17ef2de7a0feb6d2e17203e54249c620adf51",
       "src/akas/ops/diffusion/__init__.py": "a5474c8b1e281c8c5c87b0080c458d16a35311cebb07ff10bd01394c1a6d7bf3",
@@ -336,8 +468,8 @@
       "src/akas/ops/linear/README.md": "aa413cf53d7cca4c6a143709ae2e3a263ef1715664f172fd801861b8dd084b71",
       "src/akas/ops/linear/__init__.py": "c392795621a2c65190fd1faf495a2217ce496c30cdef3922043d5066cad64a34",
       "src/akas/ops/linear/cuda.py": "5a58c1bbfab95290db1c4125a07dc1b9e2cdb0c6dc44bde32eb1f6e88d980c69",
-      "src/akas/ops/linear/definition.py": "e97918ced2600a00e22c626be00f51ee3dfcf6d0a7af6036c255f9cc5c72b2b5",
-      "src/akas/ops/linear/hip.py": "ea9668265b9d8db32d9c8f67ee9650b0b88203e27faf872acbd018d5bfcc6be3",
+      "src/akas/ops/linear/definition.py": "9880cba85bf4d1aaf2e167fa00d2cad9ebca05b512ade9d512c30b0e8590703e",
+      "src/akas/ops/linear/hip.py": "c15d81081d8cafc4e280de6977dd37c6acb8b2056683accca9dfa71d6ed009ed",
       "src/akas/ops/linear/kernel.py": "4740cab7a38b2e886784cefe6161d496f361d7641ec2fdc14eaacf976cf93f1c",
       "src/akas/ops/linear/validation.py": "67a8247372c735f574d171a775627775b54536aef78391d88b07c02ec1573434",
       "src/akas/ops/linear/webgpu.py": "339f21b3e158eb941d7897d5f268ef98162276a7867aaddb9972701e60f73046",
@@ -425,17 +557,17 @@
       "src/akas/optimization/README.md": "6e6133a41b512d7f63ae1cf731f25f6a87e391f801f4be46529ddc6b914c1771",
       "src/akas/optimization/__init__.py": "eb2e015ebaefec2a7681fda5a1dc9fb025c7f81470f664afe3024b00545cbd49",
       "src/akas/optimization/cli.py": "f8214c56ea1e45cd1bf792e607ba1499491db76d783564c76ef8c566e84f6fed",
-      "src/akas/optimization/context.py": "ae37ac5c1def1ad14a5bc71426cc4b248e3ff5229dd4e64fcf9baf29fa863bec",
+      "src/akas/optimization/context.py": "462ec736089359b3cf7004a27ae745c068033a24042fcaab663f75108b295910",
       "src/akas/optimization/coverage.py": "da2928b142863108f40ed43fc99e91cc3ea2b1c1062ad7a668e87e2c87c50ef3",
       "src/akas/optimization/deployment.py": "82a6b947ad233b2b281dc7a47f72463f0c8a85be3d91dc6f67b35ce978b03ffe",
       "src/akas/optimization/evaluation.py": "191d61235bcebafe552fc3f3d134321dea5a274b00d65f2b33c7e9a57b1ec622",
-      "src/akas/optimization/forward.py": "4823780c948f3db02245b45b840cd2c4098c37325cf5132e59f49b03d3f916c5",
+      "src/akas/optimization/forward.py": "bfca1d4071c73f65acb9b379510fd7e3203827e7085c98659070b89135c4d2a4",
       "src/akas/optimization/incumbents.py": "60860201700b43e701a95df39a72c7201c3ecfa89e1b61598e65fe884702d2d0",
       "src/akas/optimization/latency.py": "d677f25d68f2c596885b235009e8a387b6589841f87974b2cfbabdb22fcd06db",
       "src/akas/optimization/planning.py": "2ed6c7cd3f97671703f28b43071bee7c83e00fb6a6e1405554f45077bcd492b4",
       "src/akas/optimization/provenance.py": "fee213d2f6063d6807325f3464086a75cadb218c2ab8214ff834a143cca1dcce",
       "src/akas/optimization/supervisor.py": "565aa5d1744f29cbacab573bfc80bfa24e60ae7d1497f6d374a6a06743fd5289",
-      "src/akas/optimization/worker.py": "3c34f43ca5965c82721717ac2e583dbe409f994b688081ae894d0eb2c941baff",
+      "src/akas/optimization/worker.py": "2e987937773f3d8831b284486fb78537a799f79c2b32d6b420d32fe2dc8a3ef8",
       "src/akas/parallel.py": "14f0d5003010bfbd588af86a79510cf4ef6a33736236f8c1ae8b655c5aa30cc0",
       "src/akas/profiling.py": "adf821b0ee82b9742b9e51a50bb2ecddef932a6957324df2c3b78996da69dd9a",
       "src/akas/quantization/README.md": "4565348dd116332e502137a1f6b37f3b14ee2df68a5243cd0f6ce5666fe74188",
@@ -692,6 +824,7 @@
       "tests/test_lfm2_q16_prefill.py": "b49c3332e342aa97d870f916c134ed2bc2f05d8376f166da1f335a3db2e2487a",
       "tests/test_lfm2_reference.py": "c95ef9643328c45b4a10b9cded1eb5e4a92670fd43c982705c46c4188bedba58",
       "tests/test_lfm3.py": "360b1d9d1818f5d1680e3813dee0e67052270223a59eaf23bc8578efd97e58c1",
+      "tests/test_lfm3_hip.py": "95401197b8537c7d50cf8b208509e46b1eafb01eb264963d62713c88ffe3d6cc",
       "tests/test_lfm3_state_cache.py": "07561c7d3e941b44f866bc4780f27c49f2e0284b23ab69a48e692e731249bfc6",
       "tests/test_lfm3_webgpu.py": "04a4c25bb251dba9841728d4629f76657028ac8996abcab3b467713991f37301",
       "tests/test_lfm_moe.py": "3c1b2b4b1ec3b731635b81708975b76551d8cff78d90c390d1a986d03d1f2466",
@@ -699,7 +832,7 @@
       "tests/test_lfm_program.py": "9debd2166d686e0c2ee63e8e15deecd4f256a0942edc40ba9cb94d2a74dba810",
       "tests/test_lfm_verification.py": "f273f04c3031e254a0b10925b516e7660a161d4d6ecd4892204d254ea0e7d67e",
       "tests/test_linear_floating_warp.py": "2061ca87a2d08361f830370abd6074e21030a6caead37e241f6a65c22d9c6029",
-      "tests/test_loopdvr.py": "639679618fbe89e2611660a43f41be31d2bd0fd172e76039a4657bc497f8d27c",
+      "tests/test_loopdvr.py": "668c54835dfe5ab289f848f2c72b0f7ab647e0db9a3bc646290f05ef4747afea",
       "tests/test_loopdvr_optimization.py": "09749f33804d8ef4386e4b701ed7cf7f97bc5353e8d6a02247f38bd1df3c4888",
       "tests/test_loopdvr_reference.py": "02adfa3207145faf3ab219df964918acb748f70d61da0a60ba6acc094e6afbec",
       "tests/test_loopdvr_vision.py": "37f59dbe954165834eb8a7003c3c478ea0b57a8d10ccfd4f75d93fb37cea9da9",
@@ -810,7 +943,7 @@
       "tools/benchmark_archive.py": "44ff42abb9236b99d42d651706456698c989a2b47a646d585090f9715558ba2c",
       "tools/bootstrap_nvrtc.py": "87320067e26aaa09072829e2e4d6f0050b51f02400d1d5e391d33d517cf63470",
       "tools/campaign.py": "12f959c3a5fd50edd093054220c10bcfb74368a22a93d45c95f97ec9aaf78058",
-      "tools/campaign_report.py": "b54d8183f33372dae494c93405487ecc5a90168aeafe00b67910726931ffab74",
+      "tools/campaign_report.py": "71ad006c760f6301ddd6b5c372862451b7fd3c548c66f64c6d4a85545f49515a",
       "tools/communication_profile.py": "3fa20c2c8fc1f7613d19738cb8a1443ac6a7f966159959425488e84757c42e8d",
       "tools/context_sweep.py": "f14dcee64438025af38d13e2507b6409285391f767136584f289bc6717266240",
       "tools/cuda_profile.py": "c24fd6a9534a2bc77cb80925cd50d5c6aac99fd8fc06443b4d760bcd2b207afa",
@@ -819,9 +952,9 @@
       "tools/lfm2_webgpu_benchmark.py": "add6f71c14c715b7e9941160406c9715ddb995ebf64a8d5dec41cfbdd91653bf",
       "tools/lfm3_benchmark.py": "1edf466726c169a02abb2a73372fdb796a97fc63dbf2af585524acb4e3e28355",
       "tools/lfm3_hip_benchmark.py": "269f3851ffb46d3a4e7180a7d6047fb7299e619a17fc7112b8987f7d91763390",
-      "tools/lfm3_long_decode.py": "fedee947973609d1a6d5868bfe416b0cfb81efe10de6d083ff38ff0b2ba34010",
+      "tools/lfm3_long_decode.py": "0b9c966e853c85ebca8604f12104c6cc17bc4c399a2fade4e09385d0a83df95d",
       "tools/lfm3_plot.py": "f689bac400a39a73f35c3efc0c7c08e7c30b35ea2d24b45c604cded92a4db5cb",
-      "tools/lfm3_qualify.py": "aafbfaf381a890c4a7b2f85d76b65263102d7a8696a13cbdb3314141cdfcfedb",
+      "tools/lfm3_qualify.py": "7f48581fe4881901f7cd878783dc7cd261d7003b8704f7bd5c0084961dcb2f6f",
       "tools/lfm3_showcase.py": "8c1b55000b3c836c39d885ddfe7d10755dd9c659ca73ff458cbc9d910ec9a83e",
       "tools/lfm3_state_cache.py": "df14b498aaeb7f9583a979caa46557eeca087b1cb1bdfe73fdc9291d7d295b00",
       "tools/lfm3_vulkan_benchmark.py": "0fe7e3cd0b7a2745ac4e112d835d19163c8124cd63668dc1d5673a24ec0c54e3",
@@ -839,16 +972,215 @@
       "tools/vulkan_quality.py": "9ac4db2694d4b003a182356274e0e7686bf59b9382a847395ebd380a05bbffdb",
       "tools/vulkan_tune.py": "ffb685d3b8727c8a1a8a6db34c2c26586fb20285be6e0a594a7c6bcf2024443c",
       "uv.lock": "51a9a89c63f3ec7021fc50796d2c4e4182cdb436bbe0ccbfb34d1837f997b2d9"
+    }
+  },
+  "created_at": "2026-12-20T21:05:14.245420Z",
+  "budget_seconds": 345600.0,
+  "configuration_budget_seconds": 3600.0,
+  "spent_seconds": 65.71799999999348,
+  "entries": [
+    {
+      "id": "loopseg-s-f32-hip-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopseg-s.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "hip",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-loopdvr-cache"
+        ],
+        "operation_search_budget": 4,
+        "forward_options": {
+          "decoder_arithmetic": "reference",
+          "attention_algorithm": "flash_exact",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-seg-final\\loopseg-s-f32-hip-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-seg-final\\loopseg-s-f32-hip-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "de4cd9587bff9fa0e5fc1927122d0434d79f040b993ede31eabbce58543a3f95",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-loopdvr-campaign-history\\runs\\20261220210517924181-20f59596\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-seg-final\\loopseg-s-f32-hip-default-vision\\candidate\\report.json",
+        "report_sha256": "7ea0c34bbcbbbf9865c1f94518a6457c6fc116416015561762da521573310e09",
+        "run_id": "20261220210517924181-20f59596",
+        "elapsed_seconds": 18.06200000003446,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-20T21:05:33.742380Z"
+      },
+      "spent_seconds": 18.65700000000652,
+      "updated_at": "2026-12-20T21:05:33.749891Z"
     },
-    "captured_at": "2026-12-20T09:56:12.661610Z",
-    "changed_during_run": false
-  },
-  "created_at": "2026-12-20T09:56:12.661610Z",
-  "updated_at": "2026-12-20T09:57:28.736644Z",
-  "status": "passed",
-  "runs": {
-    "20261220095612661610-c76d724c": "a7891425e9b84ecb0ad481fee16b5be40b937d7ba78fcf9b2ed42cb58cc856d8",
-    "20261117054849877205-93674201": "8961166afe90c317e6e84f959ab8b02b24fd3182f4b774c57370393378477bf4"
-  },
-  "identity": "59d2082d91dc2d9ca53e371577a1e86f14973b3a5efb206085a4af1b87e5cc59"
+    {
+      "id": "loopseg-m-f32-hip-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopseg-m.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "hip",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-loopdvr-cache"
+        ],
+        "operation_search_budget": 4,
+        "forward_options": {
+          "decoder_arithmetic": "reference",
+          "attention_algorithm": "flash_exact",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-seg-final\\loopseg-m-f32-hip-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-seg-final\\loopseg-m-f32-hip-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "a00d62603d3f4afe5a551935ace2791c74e69771c21d8113fda13a95751d11af",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-loopdvr-campaign-history\\runs\\20261220210537143530-1c81bf5a\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-seg-final\\loopseg-m-f32-hip-default-vision\\candidate\\report.json",
+        "report_sha256": "8bec9442a62ef81c5eac7f3408c86d1985476a8be86a5e16cef0407f9eec5e0e",
+        "run_id": "20261220210537143530-1c81bf5a",
+        "elapsed_seconds": 15.062999999965541,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-20T21:05:49.959738Z"
+      },
+      "spent_seconds": 15.670999999972992,
+      "updated_at": "2026-12-20T21:05:49.968261Z"
+    },
+    {
+      "id": "loopseg-x-f32-hip-default-vision",
+      "context": {
+        "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\loopdvr\\loopseg-x.pth",
+        "definition": "akas.models.loopdvr:LoopDVR",
+        "workload": {
+          "id": "vision-640-v1",
+          "protocol": "native-image-forward-v1",
+          "batch": 1,
+          "resolution": [
+            640,
+            640
+          ],
+          "cases": [
+            {
+              "id": "image-seed-17",
+              "seed": 17
+            },
+            {
+              "id": "image-seed-29",
+              "seed": 29
+            }
+          ],
+          "warmup": 1,
+          "repeats": 3,
+          "rtol": 0.002,
+          "atol": 0.002,
+          "input": "deterministic normalized RGB fixture",
+          "timing": "synchronized full forward including upload and raw output readback"
+        },
+        "backend": "hip",
+        "device": 0,
+        "memory_bytes": null,
+        "ttft_ms": null,
+        "tpot_ms": null,
+        "kv_dtype": null,
+        "mode": "vision",
+        "reference_factory": "akas.models.loopdvr.reference:service",
+        "reference_source": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\loopdvr-reference",
+        "cache_sources": [
+          "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-loopdvr-cache"
+        ],
+        "operation_search_budget": 4,
+        "forward_options": {
+          "decoder_arithmetic": "reference",
+          "attention_algorithm": "flash_exact",
+          "projection_mode": "f32-fused"
+        }
+      },
+      "status": "complete",
+      "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-seg-final\\loopseg-x-f32-hip-default-vision\\candidate\\program\\vision.json",
+      "winner": {
+        "status": "passed",
+        "deployment": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-seg-final\\loopseg-x-f32-hip-default-vision\\candidate\\program\\vision.json",
+        "deployment_sha256": "c61a97168e5b12591e0ffd25d43dc2ed7a33a78aab549878976d4d8f7bca0669",
+        "history_record": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-loopdvr-campaign-history\\runs\\20261220210553625413-d90ae464\\run.json",
+        "report": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-seg-final\\loopseg-x-f32-hip-default-vision\\candidate\\report.json",
+        "report_sha256": "0bb47932e650dedd2dd83e57665f6d9c51c8edd72db57859931ad622192415cd",
+        "run_id": "20261220210553625413-d90ae464",
+        "elapsed_seconds": 23.905999999959022,
+        "memory_samples": [],
+        "sampled_peak_device_bytes": null,
+        "completed_at": "2026-12-20T21:06:15.072191Z"
+      },
+      "spent_seconds": 24.56299999996554,
+      "updated_at": "2026-12-20T21:06:15.080701Z"
+    }
+  ],
+  "status": "complete",
+  "updated_at": "2026-12-20T21:06:15.644931Z"
 }
