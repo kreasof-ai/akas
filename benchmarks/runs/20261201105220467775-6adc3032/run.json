@@ -1,8 +1,8 @@
 {
   "schema": "akas.benchmark-run.v1",
-  "id": "20261201104949105998-f04315ec",
-  "started_at": "2026-12-01T10:49:49.105998Z",
-  "completed_at": "2026-12-01T10:52:14.190766Z",
+  "id": "20261201105220467775-6adc3032",
+  "started_at": "2026-12-01T10:52:20.467775Z",
+  "completed_at": "2026-12-01T10:54:54.453068Z",
   "status": "failed",
   "source": {
     "revision": "a45502f9d0ae8a204833feb1dec2a336a983f075",
@@ -660,7 +660,7 @@
       "tools/vulkan_tune.py": "ffb685d3b8727c8a1a8a6db34c2c26586fb20285be6e0a594a7c6bcf2024443c",
       "uv.lock": "15355186fdf307b9358424716f03faef061b75ac5d38233ccf8afff768588895"
     },
-    "captured_at": "2026-12-01T10:49:49.105998Z",
+    "captured_at": "2026-12-01T10:52:20.467775Z",
     "changed_during_run": false
   },
   "metadata": {
@@ -696,10 +696,10 @@
     "runtime": "akas",
     "provider": "webgpu",
     "mode": "vision",
-    "model": "LoopSeg-S",
+    "model": "LoopSeg-X",
     "purpose": "forward-optimization",
     "weight_format": "f32",
-    "checkpoint_sha256": "ac0a418dd78d055ad7b9c1b4fc7c08d49b514380058675de3b9f733042714f3d",
+    "checkpoint_sha256": "7e6c4bef9805e896e386cf9c862aee1ca81962eb7a9e9bbac10882fe2b5a8c4f",
     "definition": "akas.models.loopdvr:LoopDVR",
     "reference_sources": {
       "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
@@ -777,7 +777,7 @@
       },
       "adapter_storage_buffers_reported": 4294967295
     },
-    "program_sha256": "adc895bcc1a2b748fba7858d5c10feceef38727960d18d76f1313183c0f8dff4",
+    "program_sha256": "59e77377246d95a2bd652e39a1c7f03a5e2133c30da182d7cf486aad67d8f520",
     "qualified": false,
     "error": "full-model reference parity or repeat check failed"
   },
@@ -915,36 +915,36 @@
       "status": "failed",
       "samples": [
         {
-          "milliseconds": 164.10689998883754
+          "milliseconds": 399.66130000539124
         },
         {
-          "milliseconds": 173.34470001515
+          "milliseconds": 413.0184999667108
         },
         {
-          "milliseconds": 185.7766000321135
+          "milliseconds": 410.429900046438
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.001850128173828125,
-          "rms": 0.0007749893312076962,
+          "max_abs": 0.029738426208496094,
+          "rms": 0.0008177279491542055,
           "deterministic": true,
-          "close": true
+          "close": false
         },
         "pred_boxes": {
-          "max_abs": 0.0004190206527709961,
-          "rms": 3.6934146211938196e-05,
+          "max_abs": 0.0035777390003204346,
+          "rms": 0.00014011715857506629,
           "deterministic": true,
-          "close": true
+          "close": false
         },
         "pred_masks": {
-          "max_abs": 0.11011886596679688,
-          "rms": 0.006384372834641125,
+          "max_abs": 0.8656158447265625,
+          "rms": 0.005824592620746926,
           "deterministic": true,
           "close": false
         }
       },
-      "median_ms": 173.34470001515
+      "median_ms": 410.429900046438
     },
     {
       "case": {
@@ -954,43 +954,43 @@
       "status": "failed",
       "samples": [
         {
-          "milliseconds": 165.92549998313189
+          "milliseconds": 401.8917999928817
         },
         {
-          "milliseconds": 174.3448000634089
+          "milliseconds": 407.1485000895336
         },
         {
-          "milliseconds": 173.40520001016557
+          "milliseconds": 429.658200009726
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.0013980865478515625,
-          "rms": 0.00016068403614843762,
+          "max_abs": 0.02496480941772461,
+          "rms": 0.0008168430265574262,
           "deterministic": true,
-          "close": true
+          "close": false
         },
         "pred_boxes": {
-          "max_abs": 0.0001233518123626709,
-          "rms": 5.031644054961265e-06,
+          "max_abs": 0.002292811870574951,
+          "rms": 7.427083477586558e-05,
           "deterministic": true,
-          "close": true
+          "close": false
         },
         "pred_masks": {
-          "max_abs": 0.0213470458984375,
-          "rms": 0.00047952467288577124,
+          "max_abs": 0.162200927734375,
+          "rms": 0.002886845798804427,
           "deterministic": true,
           "close": false
         }
       },
-      "median_ms": 173.40520001016557
+      "median_ms": 407.1485000895336
     }
   ],
   "search": [],
   "artifacts": [
     {
       "path": "source.tar.gz",
-      "sha256": "4529dfd193b7ac56b02b23ef5567ec764cf49f81ec8c33dfe1689869bb2e3afe",
+      "sha256": "536c3c73344bc106c3e28bfe445b57a37acec6d114c61ae7983731bc525761cb",
       "bytes": 1263064
     },
     {
@@ -1040,28 +1040,28 @@
     },
     {
       "path": "reference.npz",
-      "sha256": "23158c60c0ca26ca64ba7faf4804eb7571e503b8e85a6236d7e56b9a185d15f3",
-      "bytes": 53012360
+      "sha256": "7d3967fc4610b4e38e7899f67ea66326dc9dd0ce6c9eb7bdacddb7ba391522f0",
+      "bytes": 55170375
     },
     {
       "path": "reference.json",
-      "sha256": "df8c6e341091142e9309cc02d5c2b16dda449853c9fcdef7aeef3ef8daf2ae7f",
+      "sha256": "ee2989a2fcc2b5e61f4f5e670aa4bba688cb9fcb85e47606fdcf5cb0f7811e53",
       "bytes": 1689
     },
     {
       "path": "program/vision.json",
-      "sha256": "adc895bcc1a2b748fba7858d5c10feceef38727960d18d76f1313183c0f8dff4",
+      "sha256": "59e77377246d95a2bd652e39a1c7f03a5e2133c30da182d7cf486aad67d8f520",
       "bytes": 515
     },
     {
-      "path": "program/phases/48ed6061afe843b798fbb9a94c643fa8/predict-1/forward.json",
-      "sha256": "5127792bfd6308ac8c80dd17f2be0734cd38e01815b4c9885f955cbe424833a9",
-      "bytes": 2090029
+      "path": "program/phases/99d64cbf125245abbb8604ac02e2d71b/predict-1/forward.json",
+      "sha256": "7214802fb17836871aabc241d7d5645109c849061901595dd1a67469a1b50b93",
+      "bytes": 2183960
     },
     {
       "path": "report.json",
-      "sha256": "d1b0eb6864e7fc6b2dd8deb3c6e0b3d03a6593640dec328ae018467deddb2179",
-      "bytes": 6449
+      "sha256": "de95d6f323d7317a6b7a64bd790122f8bd5fa7179b15ff8cb127b7c47f507c56",
+      "bytes": 6443
     }
   ],
   "dependency_sources": {}

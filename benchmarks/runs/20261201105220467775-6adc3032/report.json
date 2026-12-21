@@ -114,8 +114,88 @@
       },
       "adapter_storage_buffers_reported": 4294967295
     },
+    "program_sha256": "59e77377246d95a2bd652e39a1c7f03a5e2133c30da182d7cf486aad67d8f520",
     "qualified": false,
-    "error": "FileNotFoundError: [Errno 2] No such file or directory: 'D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\loopdvr-segmentation-reference-order\\\\loopseg-x-f32-webgpu-default-vision\\\\candidate\\\\program\\\\search-cache\\\\3c5c60ef2efef66ce334b8d205a10aaf20f92fa58c54931feec8a7f0a95d1019.progress.json.8b20ece0440142ec983a7cc1abe5c635.tmp'"
+    "error": "full-model reference parity or repeat check failed"
   },
-  "results": []
+  "results": [
+    {
+      "case": {
+        "id": "image-seed-17",
+        "seed": 17
+      },
+      "status": "failed",
+      "samples": [
+        {
+          "milliseconds": 399.66130000539124
+        },
+        {
+          "milliseconds": 413.0184999667108
+        },
+        {
+          "milliseconds": 410.429900046438
+        }
+      ],
+      "checks": {
+        "pred_logits": {
+          "max_abs": 0.029738426208496094,
+          "rms": 0.0008177279491542055,
+          "deterministic": true,
+          "close": false
+        },
+        "pred_boxes": {
+          "max_abs": 0.0035777390003204346,
+          "rms": 0.00014011715857506629,
+          "deterministic": true,
+          "close": false
+        },
+        "pred_masks": {
+          "max_abs": 0.8656158447265625,
+          "rms": 0.005824592620746926,
+          "deterministic": true,
+          "close": false
+        }
+      },
+      "median_ms": 410.429900046438
+    },
+    {
+      "case": {
+        "id": "image-seed-29",
+        "seed": 29
+      },
+      "status": "failed",
+      "samples": [
+        {
+          "milliseconds": 401.8917999928817
+        },
+        {
+          "milliseconds": 407.1485000895336
+        },
+        {
+          "milliseconds": 429.658200009726
+        }
+      ],
+      "checks": {
+        "pred_logits": {
+          "max_abs": 0.02496480941772461,
+          "rms": 0.0008168430265574262,
+          "deterministic": true,
+          "close": false
+        },
+        "pred_boxes": {
+          "max_abs": 0.002292811870574951,
+          "rms": 7.427083477586558e-05,
+          "deterministic": true,
+          "close": false
+        },
+        "pred_masks": {
+          "max_abs": 0.162200927734375,
+          "rms": 0.002886845798804427,
+          "deterministic": true,
+          "close": false
+        }
+      },
+      "median_ms": 407.1485000895336
+    }
+  ]
 }
