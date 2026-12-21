@@ -33,10 +33,10 @@
     "runtime": "akas",
     "provider": "webgpu",
     "mode": "vision",
-    "model": "LoopPose-S",
+    "model": "LoopPose-M",
     "purpose": "forward-optimization",
     "weight_format": "f32",
-    "checkpoint_sha256": "a045678a5a2d10e32673270dad520c32ae4c5ca08503a71de3775157b7b71eaa",
+    "checkpoint_sha256": "b83f4188df479756eb56aad9d6a5b3a099cd13c4734a98ac19c3c85600ad5347",
     "definition": "akas.models.loopdvr:LoopDVR",
     "reference_sources": {
       "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
@@ -116,7 +116,7 @@
       "adapter_storage_buffers_reported": 4294967295
     },
     "compute_precision": "float32",
-    "program_sha256": "33f5f92166228f46a8069180c8096693b8b75d157adf9af246c8baa7ec46c664",
+    "program_sha256": "8b78ee81418823abf2e9ede49118416d89eeae8e335059ff266164105fdee051",
     "qualified": true
   },
   "results": [
@@ -128,30 +128,30 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 42.31789999175817
+          "milliseconds": 64.16009995155036
         },
         {
-          "milliseconds": 42.004500050097704
+          "milliseconds": 63.89840005431324
         },
         {
-          "milliseconds": 42.46340005192906
+          "milliseconds": 63.78580001182854
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 5.1021575927734375e-05,
-          "rms": 6.36020010197296e-06,
+          "max_abs": 5.817413330078125e-05,
+          "rms": 1.3899022724408117e-05,
           "deterministic": true,
           "close": true
         },
         "pred_keypoints": {
-          "max_abs": 3.790855407714844e-05,
-          "rms": 1.8104293927108582e-06,
+          "max_abs": 2.300739288330078e-05,
+          "rms": 1.4668407140623208e-06,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 42.31789999175817
+      "median_ms": 63.89840005431324
     },
     {
       "case": {
@@ -161,30 +161,30 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 41.965799988247454
+          "milliseconds": 64.03619993943721
         },
         {
-          "milliseconds": 42.08370007108897
+          "milliseconds": 63.710899907164276
         },
         {
-          "milliseconds": 42.1148999594152
+          "milliseconds": 64.04329999350011
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 1.811981201171875e-05,
-          "rms": 3.948329725665854e-06,
+          "max_abs": 6.723403930664062e-05,
+          "rms": 1.4239149189791663e-05,
           "deterministic": true,
           "close": true
         },
         "pred_keypoints": {
-          "max_abs": 1.6868114471435547e-05,
-          "rms": 1.3082971746168508e-06,
+          "max_abs": 1.1295080184936523e-05,
+          "rms": 9.571674018471375e-07,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 42.08370007108897
+      "median_ms": 64.03619993943721
     }
   ]
 }
