@@ -181,10 +181,10 @@ HIP column beside the fastest retained WebGPU values.
 
 ![LFM2.5-2.6B prefill and decode throughput on the AMD Radeon RX 6700 XT comparing WebGPU and HIP.](../assets/lfm25/hip-webgpu-throughput.svg)
 
-Evidence: [run report](../../benchmarks/runs/20261219185403770189-dc034df6/report.json) ·
-[run record and artifacts](../../benchmarks/runs/20261219185403770189-dc034df6/run.json) ·
-[native qualification campaign winner](../../benchmarks/runs/20261221072456476590-632ae5a7/report.json) ·
-[full-prefix feature diagnostics](../../benchmarks/runs/20261221142339457563-a5da4ad6/report.json).
+Evidence: [run report](https://github.com/kreasof-ai/akas/blob/b586c26f29a578caeadc8a21126dc5061bb2a558/benchmarks/runs/20261219185403770189-dc034df6/report.json) ·
+[run record and artifacts](https://github.com/kreasof-ai/akas/blob/b586c26f29a578caeadc8a21126dc5061bb2a558/benchmarks/runs/20261219185403770189-dc034df6/run.json) ·
+[native qualification campaign winner](https://github.com/kreasof-ai/akas/blob/ee9a0f745517195a52221f9c0f52d16f775d15f2/benchmarks/runs/20261221072456476590-632ae5a7/report.json) ·
+[full-prefix feature diagnostics](https://github.com/kreasof-ai/akas/blob/ee9a0f745517195a52221f9c0f52d16f775d15f2/benchmarks/runs/20261221142339457563-a5da4ad6/report.json).
 
 Regenerate the plot from the archived run:
 

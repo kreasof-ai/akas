@@ -13,10 +13,10 @@ matched 3-second clip, it was **14.3× faster** than upstream FP32 on a
 | 24.73 s | — | 11.521 s | 0.466 | 5.519 s | 0.223 | 2.0877× |
 
 The HIP column is the retained HIP run
-[20261220093945450693-ea1278e6](../../benchmarks/runs/20261220093945450693-ea1278e6/report.json).
+[20261220093945450693-ea1278e6](https://github.com/kreasof-ai/akas/blob/3a0971876be4d24d5f08018300587d9afc355ed6/benchmarks/runs/20261220093945450693-ea1278e6/report.json).
 HIP is faster than WebGPU on all three clips; the separate golden-3s
 qualification run
-[20261220095829161452-2f58e31c](../../benchmarks/runs/20261220095829161452-2f58e31c/report.json)
+[20261220095829161452-2f58e31c](https://github.com/kreasof-ai/akas/blob/414e86843149c1c5abb4c14834d47113755899a2/benchmarks/runs/20261220095829161452-2f58e31c/report.json)
 is 3.1501× the frozen WebGPU reference.
 
 ![Voice Isolator request latency and real-time factor on the RX 6700 XT comparing WebGPU and HIP.](../assets/voice-isolator/hip-webgpu.svg)
@@ -55,9 +55,9 @@ hiss added by Inworld. The AKAS outputs are unedited 48 kHz FP32 WAVs.
 ## Radeon RX 6700 XT: HIP evidence
 
 The retained HIP runs are
-[voice-enhancement-demo-v1](../../benchmarks/runs/20261220093945450693-ea1278e6/report.json)
+[voice-enhancement-demo-v1](https://github.com/kreasof-ai/akas/blob/3a0971876be4d24d5f08018300587d9afc355ed6/benchmarks/runs/20261220093945450693-ea1278e6/report.json)
 and
-[voice-enhancement-golden-3s-v1](../../benchmarks/runs/20261220095829161452-2f58e31c/report.json).
+[voice-enhancement-golden-3s-v1](https://github.com/kreasof-ai/akas/blob/414e86843149c1c5abb4c14834d47113755899a2/benchmarks/runs/20261220095829161452-2f58e31c/report.json).
 They reuse the archived golden waveform and reconstruction checks; no new timing
 or cross-backend claim is made here. Fetch a run to inspect its source snapshot,
 benchmark profile, program manifests, kernel evidence, and output checks:

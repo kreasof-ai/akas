@@ -81,8 +81,8 @@ Each prompt has two measured requests after one warmup.
 
 The retained `speech-language-voices-v1` runs cover 60 prompts across 10
 languages. The table uses tier medians from
-[WebGPU](../../benchmarks/runs/20261117114524389596-212345e0/report.json) and
-[HIP](../../benchmarks/runs/20261220095256485319-a33412f5/report.json);
+[WebGPU](https://github.com/kreasof-ai/akas/blob/de95b36413a35e8f59d96945325fb008c11d18bf/benchmarks/runs/20261117114524389596-212345e0/report.json) and
+[HIP](https://github.com/kreasof-ai/akas/blob/e31e4dbdd81e42b07f4a201369edc5ad06f245c7/benchmarks/runs/20261220095256485319-a33412f5/report.json);
 speed is the ratio of tier-median RTFs.
 
 | Prompt tier | WebGPU wall s | HIP wall s | WebGPU RTF | HIP RTF | HIP speed |
@@ -95,9 +95,9 @@ speed is the ratio of tier-median RTFs.
 Across the individual prompts, the slowest HIP-over-WebGPU ratio is 1.0238× and
 the geometric mean is 1.2470×. The separate English and demo workloads also
 retain HIP runs
-[20261220095612661610-c76d724c](../../benchmarks/runs/20261220095612661610-c76d724c/report.json)
+[20261220095612661610-c76d724c](https://github.com/kreasof-ai/akas/blob/ad0cbb197a4d45d4ef6e01016606f65330ca2872/benchmarks/runs/20261220095612661610-c76d724c/report.json)
 and
-[20261220095732696163-4e6034f6](../../benchmarks/runs/20261220095732696163-4e6034f6/report.json),
+[20261220095732696163-4e6034f6](https://github.com/kreasof-ai/akas/blob/ad0cbb197a4d45d4ef6e01016606f65330ca2872/benchmarks/runs/20261220095732696163-4e6034f6/report.json),
 with worst ratios 1.1564× and 1.0753× respectively.
 
 ![ZONOS3-Mini request latency and real-time factor on the RX 6700 XT comparing WebGPU and HIP.](../assets/zonos3-mini/hip-webgpu.svg)
@@ -163,7 +163,7 @@ Replace `REPORT_DIRECTORY` with the verified directory printed by the fetch comm
 The HIP runs above retain their frozen references, deterministic PCM checks,
 and output checks. The exact codec80 backbone qualification passed 160 checks
 as
-[20261221170430386861-218026ac](../../benchmarks/runs/20261221170430386861-218026ac/report.json).
+[20261221170430386861-218026ac](https://github.com/kreasof-ai/akas/blob/0783c781060bc3e02885e9b5f93b26c42f8afbc8/benchmarks/runs/20261221170430386861-218026ac/report.json).
 Fetch the main run to inspect its source snapshot, benchmark profile, speech
 program, phase manifests, and kernel evidence:
 

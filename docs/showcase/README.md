@@ -1,7 +1,9 @@
 # Benchmark showcases
 
 Each page pairs measurements with the hardware, workload and evidence behind
-them. Run the reproduction commands from the AKAS repository root.
+them. Run the reproduction commands from the AKAS repository root. Run and report
+evidence links target immutable benchmark-archive commits; their payloads are not
+checked out on `main`.
 
 ## Serving and cache
 

@@ -30,12 +30,12 @@ warmup.
 </details>
 
 The WebGPU and HIP values are from retained runs
-[20261120084403565085-66583b4d](../../benchmarks/runs/20261120084403565085-66583b4d/report.json)
+[20261120084403565085-66583b4d](https://github.com/kreasof-ai/akas/blob/29bc2bcf9e670cdd9ddb3f988bdf7626ebbd6cc8/benchmarks/runs/20261120084403565085-66583b4d/report.json)
 and
-[20261220094032543957-4508f978](../../benchmarks/runs/20261220094032543957-4508f978/report.json),
+[20261220094032543957-4508f978](https://github.com/kreasof-ai/akas/blob/9fde97ef82bded371773781efdef583c65021057/benchmarks/runs/20261220094032543957-4508f978/report.json),
 respectively. HIP completes every clip faster; the smallest margin is 1.1071×
 and the geometric mean is 1.3091×. The separate `asr-demo-v1` HIP run
-[20261220095819378608-2b5a2f3c](../../benchmarks/runs/20261220095819378608-2b5a2f3c/report.json)
+[20261220095819378608-2b5a2f3c](https://github.com/kreasof-ai/akas/blob/ad0cbb197a4d45d4ef6e01016606f65330ca2872/benchmarks/runs/20261220095819378608-2b5a2f3c/report.json)
 also exceeds WebGPU on all three clips (minimum 1.1698×).
 
 AKAS WebGPU finished the two shortest clips sooner. The 4.225-second clip was
@@ -62,9 +62,9 @@ uv run --no-sync python -m tools.plot_comparison \
 ## Radeon RX 6700 XT: HIP evidence
 
 The retained HIP runs are
-[asr-length-v1](../../benchmarks/runs/20261220094032543957-4508f978/report.json)
+[asr-length-v1](https://github.com/kreasof-ai/akas/blob/9fde97ef82bded371773781efdef583c65021057/benchmarks/runs/20261220094032543957-4508f978/report.json)
 and
-[asr-demo-v1](../../benchmarks/runs/20261220095819378608-2b5a2f3c/report.json).
+[asr-demo-v1](https://github.com/kreasof-ai/akas/blob/ad0cbb197a4d45d4ef6e01016606f65330ca2872/benchmarks/runs/20261220095819378608-2b5a2f3c/report.json).
 They reuse the archived references and exact transcript checks; no new timing or
 cross-backend claim is made here. Fetch a run to inspect its source snapshot,
 benchmark profile, program manifests, kernel evidence, and raw request samples:

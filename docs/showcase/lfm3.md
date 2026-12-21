@@ -138,16 +138,16 @@ Replace `REPORT_DIRECTORY` with the verified directory printed by the fetch comm
 
 The retained native run is `20261219192336612749-985c9195`. Its completed
 qualification campaign winner is
-[20261221091429720085-0f41baff](../../benchmarks/runs/20261221091429720085-0f41baff/report.json),
+[20261221091429720085-0f41baff](https://github.com/kreasof-ai/akas/blob/ee9a0f745517195a52221f9c0f52d16f775d15f2/benchmarks/runs/20261221091429720085-0f41baff/report.json),
 with separate model qualification record `20261221040708318092-ab827160`.
 
 ![LFM3-1.7B prefill and decode throughput on the AMD Radeon RX 6700 XT comparing WebGPU and HIP.](../assets/lfm3/hip-webgpu-throughput.svg)
 
-Evidence: [main run report](../../benchmarks/runs/20261219192336612749-985c9195/report.json) ·
-[main run record](../../benchmarks/runs/20261219192336612749-985c9195/run.json) ·
-[wall-decode run](../../benchmarks/runs/20261221064740889927-b7665b82/report.json) ·
-[32-token wall run](../../benchmarks/runs/20261221070627479688-2b897577/report.json) ·
-[full-prefix feature diagnostics](../../benchmarks/runs/20261221144719610003-1905f2d0/report.json).
+Evidence: [main run report](https://github.com/kreasof-ai/akas/blob/b586c26f29a578caeadc8a21126dc5061bb2a558/benchmarks/runs/20261219192336612749-985c9195/report.json) ·
+[main run record](https://github.com/kreasof-ai/akas/blob/b586c26f29a578caeadc8a21126dc5061bb2a558/benchmarks/runs/20261219192336612749-985c9195/run.json) ·
+[wall-decode run](https://github.com/kreasof-ai/akas/blob/18dece2beda1e5741649262f5cd72696d2ddc508/benchmarks/runs/20261221064740889927-b7665b82/report.json) ·
+[32-token wall run](https://github.com/kreasof-ai/akas/blob/ee9a0f745517195a52221f9c0f52d16f775d15f2/benchmarks/runs/20261221070627479688-2b897577/report.json) ·
+[full-prefix feature diagnostics](https://github.com/kreasof-ai/akas/blob/ee9a0f745517195a52221f9c0f52d16f775d15f2/benchmarks/runs/20261221144719610003-1905f2d0/report.json).
 
 Regenerate the plot from the archived run:
 
