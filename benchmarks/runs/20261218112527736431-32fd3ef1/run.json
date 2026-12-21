@@ -1,8 +1,8 @@
 {
   "schema": "akas.benchmark-run.v1",
-  "id": "20261218111001001447-92dcf18f",
-  "started_at": "2026-12-18T11:10:01.001447Z",
-  "completed_at": "2026-12-18T11:22:48.091901Z",
+  "id": "20261218112527736431-32fd3ef1",
+  "started_at": "2026-12-18T11:25:27.736431Z",
+  "completed_at": "2026-12-18T11:32:05.421749Z",
   "status": "passed",
   "source": {
     "revision": "6f4ee7d1408b93afb0f3b974db60fa6238088cda",
@@ -845,7 +845,7 @@
       "tools/vulkan_tune.py": "ffb685d3b8727c8a1a8a6db34c2c26586fb20285be6e0a594a7c6bcf2024443c",
       "uv.lock": "51a9a89c63f3ec7021fc50796d2c4e4182cdb436bbe0ccbfb34d1837f997b2d9"
     },
-    "captured_at": "2026-12-18T11:10:01.001447Z",
+    "captured_at": "2026-12-18T11:25:27.736431Z",
     "changed_during_run": false
   },
   "metadata": {
@@ -881,10 +881,10 @@
     "runtime": "akas",
     "provider": "hip",
     "mode": "vision",
-    "model": "LoopDet-S",
+    "model": "LoopPose-S",
     "purpose": "forward-optimization",
     "weight_format": "f32",
-    "checkpoint_sha256": "67b11c0d6b20096362b6f3e6930bd9748a4083cc3e4affa93c8689bf29c3d307",
+    "checkpoint_sha256": "a045678a5a2d10e32673270dad520c32ae4c5ca08503a71de3775157b7b71eaa",
     "definition": "akas.models.loopdvr:LoopDVR",
     "reference_sources": {
       "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
@@ -912,7 +912,7 @@
       "arch": "gfx1031"
     },
     "compute_precision": "float32",
-    "program_sha256": "f6b87670a4da3b5e0c882f4593c20c8d4c7145c5ce4c680b48dfe33cf6d406fa",
+    "program_sha256": "cd7a9456652dfadcdc38a5b9b34ec7ab15e4e852baf27bbb58c1b7bf46563497",
     "qualified": true
   },
   "change": {
@@ -1044,30 +1044,30 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 21.106800064444542
+          "milliseconds": 20.559299970045686
         },
         {
-          "milliseconds": 20.955299958586693
+          "milliseconds": 20.67450003232807
         },
         {
-          "milliseconds": 21.116099902428687
+          "milliseconds": 20.77039994765073
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.0012073516845703125,
-          "rms": 6.404507104819154e-05,
+          "max_abs": 6.175041198730469e-05,
+          "rms": 7.579155007317551e-06,
           "deterministic": true,
           "close": true
         },
-        "pred_boxes": {
-          "max_abs": 7.957220077514648e-05,
-          "rms": 3.1166338768733007e-06,
+        "pred_keypoints": {
+          "max_abs": 5.352497100830078e-05,
+          "rms": 2.3670354903899817e-06,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 21.106800064444542
+      "median_ms": 20.67450003232807
     },
     {
       "case": {
@@ -1077,37 +1077,37 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 21.43570000771433
+          "milliseconds": 20.71140008047223
         },
         {
-          "milliseconds": 21.011000033468008
+          "milliseconds": 20.620299968868494
         },
         {
-          "milliseconds": 21.331500029191375
+          "milliseconds": 20.66410006955266
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.00038814544677734375,
-          "rms": 4.563289440944979e-05,
+          "max_abs": 4.9591064453125e-05,
+          "rms": 5.792516643745053e-06,
           "deterministic": true,
           "close": true
         },
-        "pred_boxes": {
-          "max_abs": 2.2292137145996094e-05,
-          "rms": 1.6471171099402182e-06,
+        "pred_keypoints": {
+          "max_abs": 1.4185905456542969e-05,
+          "rms": 1.0660320231590775e-06,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 21.331500029191375
+      "median_ms": 20.66410006955266
     }
   ],
   "search": [],
   "artifacts": [
     {
       "path": "source.tar.gz",
-      "sha256": "75d94e7b07596fca69a1cdd5a98e1f02bb0366c4bf382033ae39ea8468b8a8e7",
+      "sha256": "85ff69c8a95d6bbb15b55c16f2b44e2c42439f9d885e1466918b1fe4daa9585e",
       "bytes": 1703179
     },
     {
@@ -1157,28 +1157,28 @@
     },
     {
       "path": "reference.npz",
-      "sha256": "72c73cbb20a4dffbb46a1a154170dc9098fe94c05559d4ab6f40630d4c31f863",
-      "bytes": 144202
+      "sha256": "54b342133137cae67a5aee8fd0f3f0e616ff0b0764c867cb159f01e376673e71",
+      "bytes": 16401
     },
     {
       "path": "reference.json",
-      "sha256": "dd2651a35a3e229b31b30f3a3c896b890d0ac440d120f1728554c2fb6b2965df",
+      "sha256": "d40d03ae36580923b3b70f46e7ae52f1ac2275d82cafaa47403e7d357a8de78e",
       "bytes": 1689
     },
     {
       "path": "program/vision.json",
-      "sha256": "f6b87670a4da3b5e0c882f4593c20c8d4c7145c5ce4c680b48dfe33cf6d406fa",
-      "bytes": 580
+      "sha256": "cd7a9456652dfadcdc38a5b9b34ec7ab15e4e852baf27bbb58c1b7bf46563497",
+      "bytes": 581
     },
     {
-      "path": "program/phases/0f37d8957df541e9ab12e5979ece46cf/predict-1/forward.json",
-      "sha256": "a8a9c2746046036f9e74b7d244473a3e0a99c799cd4ad1f80cb0783bd8e70ea2",
-      "bytes": 1932863
+      "path": "program/phases/38dee269acf2482e84bb84be7d20262e/predict-1/forward.json",
+      "sha256": "119c6466b15540f7742785afa3a8e54c84a607258ce104114e932142a318da4b",
+      "bytes": 2313552
     },
     {
       "path": "report.json",
-      "sha256": "ec74bc7243b32f43b0d68cce87441147563cea2318f78a4c7ba490ee9a33efd2",
-      "bytes": 3968
+      "sha256": "ee3ee9fc5a4f4fcc0e437bda8d595468eeaa9ede756eeeba9c703996633d64d3",
+      "bytes": 3969
     }
   ],
   "dependency_sources": {}

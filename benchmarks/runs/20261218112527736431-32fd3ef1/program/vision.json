@@ -1,6 +1,6 @@
 {
-  "model_id": "LoopDet-S",
-  "checkpoint_sha256": "67b11c0d6b20096362b6f3e6930bd9748a4083cc3e4affa93c8689bf29c3d307",
+  "model_id": "LoopPose-S",
+  "checkpoint_sha256": "a045678a5a2d10e32673270dad520c32ae4c5ca08503a71de3775157b7b71eaa",
   "image_size": 640,
   "precision": "float32",
   "decoder_arithmetic": "native",
@@ -11,8 +11,8 @@
   "phases": {
     "predict": {
       "1": {
-        "path": "phases/0f37d8957df541e9ab12e5979ece46cf/predict-1/forward.json",
-        "sha256": "a8a9c2746046036f9e74b7d244473a3e0a99c799cd4ad1f80cb0783bd8e70ea2"
+        "path": "phases/38dee269acf2482e84bb84be7d20262e/predict-1/forward.json",
+        "sha256": "119c6466b15540f7742785afa3a8e54c84a607258ce104114e932142a318da4b"
       }
     }
   }

@@ -33,10 +33,10 @@
     "runtime": "akas",
     "provider": "hip",
     "mode": "vision",
-    "model": "LoopDet-S",
+    "model": "LoopPose-S",
     "purpose": "forward-optimization",
     "weight_format": "f32",
-    "checkpoint_sha256": "67b11c0d6b20096362b6f3e6930bd9748a4083cc3e4affa93c8689bf29c3d307",
+    "checkpoint_sha256": "a045678a5a2d10e32673270dad520c32ae4c5ca08503a71de3775157b7b71eaa",
     "definition": "akas.models.loopdvr:LoopDVR",
     "reference_sources": {
       "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
@@ -64,7 +64,7 @@
       "arch": "gfx1031"
     },
     "compute_precision": "float32",
-    "program_sha256": "f6b87670a4da3b5e0c882f4593c20c8d4c7145c5ce4c680b48dfe33cf6d406fa",
+    "program_sha256": "cd7a9456652dfadcdc38a5b9b34ec7ab15e4e852baf27bbb58c1b7bf46563497",
     "qualified": true
   },
   "results": [
@@ -76,30 +76,30 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 21.106800064444542
+          "milliseconds": 20.559299970045686
         },
         {
-          "milliseconds": 20.955299958586693
+          "milliseconds": 20.67450003232807
         },
         {
-          "milliseconds": 21.116099902428687
+          "milliseconds": 20.77039994765073
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.0012073516845703125,
-          "rms": 6.404507104819154e-05,
+          "max_abs": 6.175041198730469e-05,
+          "rms": 7.579155007317551e-06,
           "deterministic": true,
           "close": true
         },
-        "pred_boxes": {
-          "max_abs": 7.957220077514648e-05,
-          "rms": 3.1166338768733007e-06,
+        "pred_keypoints": {
+          "max_abs": 5.352497100830078e-05,
+          "rms": 2.3670354903899817e-06,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 21.106800064444542
+      "median_ms": 20.67450003232807
     },
     {
       "case": {
@@ -109,30 +109,30 @@
       "status": "ok",
       "samples": [
         {
-          "milliseconds": 21.43570000771433
+          "milliseconds": 20.71140008047223
         },
         {
-          "milliseconds": 21.011000033468008
+          "milliseconds": 20.620299968868494
         },
         {
-          "milliseconds": 21.331500029191375
+          "milliseconds": 20.66410006955266
         }
       ],
       "checks": {
         "pred_logits": {
-          "max_abs": 0.00038814544677734375,
-          "rms": 4.563289440944979e-05,
+          "max_abs": 4.9591064453125e-05,
+          "rms": 5.792516643745053e-06,
           "deterministic": true,
           "close": true
         },
-        "pred_boxes": {
-          "max_abs": 2.2292137145996094e-05,
-          "rms": 1.6471171099402182e-06,
+        "pred_keypoints": {
+          "max_abs": 1.4185905456542969e-05,
+          "rms": 1.0660320231590775e-06,
           "deterministic": true,
           "close": true
         }
       },
-      "median_ms": 21.331500029191375
+      "median_ms": 20.66410006955266
     }
   ]
 }
