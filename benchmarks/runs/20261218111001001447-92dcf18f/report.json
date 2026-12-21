@@ -1,0 +1,138 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "protocol": "native-image-forward-v1",
+    "vision_workload": {
+      "id": "vision-640-v1",
+      "definition": {
+        "id": "vision-640-v1",
+        "protocol": "native-image-forward-v1",
+        "batch": 1,
+        "resolution": [
+          640,
+          640
+        ],
+        "cases": [
+          {
+            "id": "image-seed-17",
+            "seed": 17
+          },
+          {
+            "id": "image-seed-29",
+            "seed": 29
+          }
+        ],
+        "warmup": 1,
+        "repeats": 3,
+        "rtol": 0.002,
+        "atol": 0.002,
+        "input": "deterministic normalized RGB fixture",
+        "timing": "synchronized full forward including upload and raw output readback"
+      }
+    },
+    "runtime": "akas",
+    "provider": "hip",
+    "mode": "vision",
+    "model": "LoopDet-S",
+    "purpose": "forward-optimization",
+    "weight_format": "f32",
+    "checkpoint_sha256": "67b11c0d6b20096362b6f3e6930bd9748a4083cc3e4affa93c8689bf29c3d307",
+    "definition": "akas.models.loopdvr:LoopDVR",
+    "reference_sources": {
+      "loopdvr/models/decoder_common.py": "c86307b46810e82d48ef1b239786d4a9b52546120f8aa880793af26adf73306f",
+      "loopdvr/models/detection.py": "fbb411a7d57bf35c2ce1487b646f5fe7c7a75d9d441055d7ef83c6add7f3dc57",
+      "loopdvr/models/encoder.py": "4efad25870a11e401b4854b894a934fe24bf7d029c7deb34aacfc7c61ecd4079",
+      "loopdvr/models/loop_adapter.py": "e9fb20e1afb34a28f96d82cc7cc0121fe26c37270398812cf961b936302694ab",
+      "loopdvr/models/looped_vit.py": "43c880fc0564c96f902a619e04b219ee14bcbfdc6a8e1ad4501d73bbedf11292",
+      "loopdvr/models/pose.py": "aafc9d80141576ff7a9b0cc632c532ff3544def861d26b68b5aa020da3e6164d",
+      "loopdvr/models/postprocess.py": "fc2e7358b26b36e84d9d62f80de31f615e0cd9f246a471781bc79312a7b1591d",
+      "loopdvr/models/segmentation.py": "c181772083e5b29951882a73e808447dbbe9e767a577f35c4cdbed035aa93673"
+    },
+    "forward_options": {
+      "attention_algorithm": "matrix",
+      "projection_mode": "f32-fused"
+    },
+    "operation_search": {
+      "budget": 2,
+      "samples": 1,
+      "repeats": 3
+    },
+    "device": {
+      "ordinal": 0,
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "compute_precision": "float32",
+    "program_sha256": "f6b87670a4da3b5e0c882f4593c20c8d4c7145c5ce4c680b48dfe33cf6d406fa",
+    "qualified": true
+  },
+  "results": [
+    {
+      "case": {
+        "id": "image-seed-17",
+        "seed": 17
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "milliseconds": 21.106800064444542
+        },
+        {
+          "milliseconds": 20.955299958586693
+        },
+        {
+          "milliseconds": 21.116099902428687
+        }
+      ],
+      "checks": {
+        "pred_logits": {
+          "max_abs": 0.0012073516845703125,
+          "rms": 6.404507104819154e-05,
+          "deterministic": true,
+          "close": true
+        },
+        "pred_boxes": {
+          "max_abs": 7.957220077514648e-05,
+          "rms": 3.1166338768733007e-06,
+          "deterministic": true,
+          "close": true
+        }
+      },
+      "median_ms": 21.106800064444542
+    },
+    {
+      "case": {
+        "id": "image-seed-29",
+        "seed": 29
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "milliseconds": 21.43570000771433
+        },
+        {
+          "milliseconds": 21.011000033468008
+        },
+        {
+          "milliseconds": 21.331500029191375
+        }
+      ],
+      "checks": {
+        "pred_logits": {
+          "max_abs": 0.00038814544677734375,
+          "rms": 4.563289440944979e-05,
+          "deterministic": true,
+          "close": true
+        },
+        "pred_boxes": {
+          "max_abs": 2.2292137145996094e-05,
+          "rms": 1.6471171099402182e-06,
+          "deterministic": true,
+          "close": true
+        }
+      },
+      "median_ms": 21.331500029191375
+    }
+  ]
+}

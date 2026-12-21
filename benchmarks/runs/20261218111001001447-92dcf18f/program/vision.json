@@ -7,12 +7,12 @@
   "attention_algorithm": "matrix",
   "projection_mode": "f32-fused",
   "schema": "akas.loopdvr-forward.v1",
-  "provider": "webgpu",
+  "provider": "hip",
   "phases": {
     "predict": {
       "1": {
-        "path": "phases/db8ceaacbb5e4b469eb18227f17ea602/predict-1/forward.json",
-        "sha256": "d9dcaa81e791b71345538d8f421d1a33c267a5ee5233edfd6668c107679481e2"
+        "path": "phases/0f37d8957df541e9ab12e5979ece46cf/predict-1/forward.json",
+        "sha256": "a8a9c2746046036f9e74b7d244473a3e0a99c799cd4ad1f80cb0783bd8e70ea2"
       }
     }
   }
