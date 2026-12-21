@@ -1,0 +1,312 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "protocol": "warm-asr-request-v1",
+    "speech_workload": {
+      "id": "asr-demo-v1",
+      "definition": {
+        "schema": "akas.asr-workload.v1",
+        "id": "asr-demo-v1",
+        "protocol": "warm-asr-request-v1",
+        "warmup": 1,
+        "repeats": 3,
+        "request": {
+          "temperature": 0,
+          "max_tokens": 128,
+          "stream": false
+        },
+        "source": {
+          "name": "ZONOS3-Mini synthesis of FLORES-200 devtest row 942",
+          "url": "https://github.com/facebookresearch/flores/tree/main/flores200",
+          "license": "CC BY-SA 4.0"
+        },
+        "utterances": [
+          {
+            "id": "en-0942",
+            "language": "en",
+            "metric": "wer",
+            "text": "The major religion in Moldova is Orthodox Christian.",
+            "path": "docs/assets/zonos3-mini/english.wav",
+            "sha256": "d8a392e1db9b24c9f5e3f65bfeb92417b8b2a83ec6415c90a1bf9bb1720f7b43"
+          },
+          {
+            "id": "id-0942",
+            "language": "id",
+            "metric": "wer",
+            "text": "Agama utama di Moldova adalah Kristen Ortodoks.",
+            "path": "docs/assets/zonos3-mini/indonesian-fleurs.wav",
+            "sha256": "0e04715208e4d68ad164abdc1a05ac7cbf8570c02c3c83778f8d5555f249907b"
+          },
+          {
+            "id": "ja-0942",
+            "language": "ja",
+            "metric": "cer",
+            "text": "\u30e2\u30eb\u30c9\u30d0\u306e\u4e3b\u306a\u5b97\u6559\u306f\u6b63\u7d71\u6d3e\u30ad\u30ea\u30b9\u30c8\u6559\u3067\u3059\u3002",
+            "path": "docs/assets/zonos3-mini/japanese-fleurs.wav",
+            "sha256": "a252b98af3fc3ddf62d2c289eb42d4986a777479edc2d67bcf75424e5cf9e52e"
+          }
+        ]
+      }
+    },
+    "runtime": "llama",
+    "provider": "vulkan",
+    "model": "Qwen3 ASR (Rumble-2-Flash)",
+    "mode": "asr",
+    "purpose": "speech-demo",
+    "weight_format": "q8_0",
+    "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\qwen3-asr\\Rumble-2-Flash-Q8_0.gguf",
+    "checkpoint_sha256": "600821d04cd1a7caa42f4622f6ac42b84e6db00f73196ed73493d06c221886bc",
+    "checkpoint_source": {
+      "repo": "AtomicChat/Rumble-2-Flash-GGUF",
+      "revision": "d036f2af3cd5229375714d7f1749792cce3c6a88",
+      "file": "Rumble-2-Flash-Q8_0.gguf"
+    },
+    "projector": {
+      "path": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\qwen3-asr\\mmproj-Rumble-2-Flash-Q8_0.gguf",
+      "sha256": "97116d3656cbe4912ac9aee43eb4a887832121e2a2c07c5ee61617052bdd30f8",
+      "source": {
+        "repo": "AtomicChat/Rumble-2-Flash-GGUF",
+        "revision": "d036f2af3cd5229375714d7f1749792cce3c6a88",
+        "file": "mmproj-Rumble-2-Flash-Q8_0.gguf"
+      }
+    },
+    "model_definition_sha256": "a5302d249efdf1edc6c2907aba2b95be6fd52e0b1e552554c7ffe6a1c2fde1f4",
+    "device": {
+      "name": "AMD Radeon RX 6700 XT (12272 MiB, 11474 MiB free)",
+      "listing": "Available devices:\n  Vulkan0: AMD Radeon RX 6700 XT (12272 MiB, 11474 MiB free)\n"
+    },
+    "sample_rate_hz": 16000,
+    "warmup": 1,
+    "repeats": 3,
+    "configuration": [
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\baselines\\llama-b12521-vulkan\\llama-mtmd-cli.exe",
+      "-m",
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\qwen3-asr\\Rumble-2-Flash-Q8_0.gguf",
+      "-mm",
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\qwen3-asr\\mmproj-Rumble-2-Flash-Q8_0.gguf",
+      "--device",
+      "Vulkan0",
+      "--mmproj-device",
+      "Vulkan0",
+      "-ngl",
+      "all",
+      "--mmproj-offload",
+      "-c",
+      "512",
+      "-t",
+      "6",
+      "-tb",
+      "6",
+      "--offline",
+      "-n",
+      "128",
+      "--temp",
+      "0",
+      "--jinja",
+      "--log-colors",
+      "off"
+    ],
+    "deadline_seconds": 60,
+    "environment": {},
+    "context": 512,
+    "runtime_revision": "6f311d7ad63dce97a3ad1deaafb7cc044bb8c26c",
+    "runtime_version": "version: 1.0.0-dev (build 12521, commit 6f311d7ad)\nbuilt with Clang 20.1.8 for Windows x86_64",
+    "binary_sha256": "a4486ada906f3eb56440117be6b5d91e1e04e8efebc6b4ccbd3f65d2d9717ea2",
+    "runtime_files": {
+      "ggml-base.dll": "9dbccb1ddf3d7515f1ba56e0aba3bb6188c98f7d513bc542bc614c1dd6776aa2",
+      "ggml-cpu-alderlake.dll": "b0cdbbdeac3e6543828b751a98fc3c5f6daa91969858f0773744cf25738ed2f0",
+      "ggml-cpu-cannonlake.dll": "32d68c0970a39f521fd7f4742e9b8cb378e1861c83dba42217180e167b9921ac",
+      "ggml-cpu-cascadelake.dll": "14042cd5d97f00e47dae5b4bd58db556778bf06aff1a7cbea8db8ee3eff0899a",
+      "ggml-cpu-cooperlake.dll": "fca3d9fb6f6a21465ecf86e146a33e278723d3fc676745e5ea84130a95f31f6d",
+      "ggml-cpu-haswell.dll": "9d71cfdaa6e6160f4411e95c89ee1b882a388db724ba5ce9d6424e3a0db7ae1c",
+      "ggml-cpu-icelake.dll": "4379d62bebe32a85205350f71d1726c8e6d26a8203a8bd773ab6940404da7b2a",
+      "ggml-cpu-ivybridge.dll": "7179111e0c94cd66473767c93fe83a2e16e8b09892156c79980ba211a24a2761",
+      "ggml-cpu-piledriver.dll": "defed701023e1c7b0d2d87a93753621cffdb6bf4a18682bf9762e34523b9461e",
+      "ggml-cpu-sandybridge.dll": "3a55d8854cd3c3d95ec598e863379f291fa7836994f24ad42f3609be8a3bd54b",
+      "ggml-cpu-sapphirerapids.dll": "b9a6cfb193083a08fb534077ffc4f04bf637e929ad4129538536690b48d79963",
+      "ggml-cpu-skylakex.dll": "474db6b39169ae2513df6550394c44ca5b61c99b40ad21c61ef8dc8774b191e1",
+      "ggml-cpu-sse42.dll": "fd7dfba5a4e860f04aac1e442c8080a275b38df75adb844a8d5c7e4b81f166c2",
+      "ggml-cpu-x64.dll": "55ab73b0b7df5b93bac70c60fd142601f8d9b8c5e3fe679fc51dbfc126c54701",
+      "ggml-cpu-zen4.dll": "bb1e1ec4c9f6db4db3bcd1418050d1d7aa1f734c4eb7cc4f89aa7257f64132e9",
+      "ggml-rpc.dll": "ddb0027822dd97981760469aff29ced504d9491ba92f1351542c99a393475e6c",
+      "ggml-vulkan.dll": "31d2dfada76d6bed676fdb797670918888181bf5d88dc483d874f28af0db012c",
+      "ggml.dll": "af49b382eca09c774586e9c7a9d017f038cb95ca91488c05ee41a3b43dca3963",
+      "libomp.dll": "a12116ba72d1d6820407cf30be23da04ce79d6bb8a71a5ee71759c5a1faa6f1c",
+      "llama-batched-bench-impl.dll": "7aecff1dfbae9d9aab4d49a325194658ef97165a8a21f01e39c424c04226f1a4",
+      "llama-bench-impl.dll": "4cca6f6f4806c1de3079e25d69d9807e3ac437cc09595a9886faef054086f5e4",
+      "llama-cli-impl.dll": "14d2c6b2dd2f597f6725c6241f8fe4bbb4dec73f296fef058203e73a0410f79b",
+      "llama-common.dll": "0679ede7ce6cc0c3a3e507adadd7050d41b48da50cdaf1f6a365feb8a0410a88",
+      "llama-completion-impl.dll": "276dc8b836ed850903cdb249d4ff890d0feabb6361baca7f490cb3f04efed8a8",
+      "llama-fit-params-impl.dll": "efe77dab15091749ce831e7085b31dc3ec70606482d5fbf4dbc20bb21a9d2de3",
+      "llama-perplexity-impl.dll": "082e15d256daf2a4ddde0143ad68aee06b2377ec47a2e75fc4008400641bfbb7",
+      "llama-quantize-impl.dll": "853e7a48e4e60e53dcf8a7627782b625df80bb650fcdc037c431ad6ad55a1580",
+      "llama-server-impl.dll": "ae031b99b793b2bfc2c24693b182a8daf821eeee0e1dde92cc7575b7c1b55586",
+      "llama.dll": "58637349dee4b7d9a3adf4f0a59235e632177c8e2d96ae8c890317251b3b3f71",
+      "mtmd.dll": "892b4f5fe5ca8b4d538fc739a6393b5e85f4622cfd9edf8d61e84e9e63c96196"
+    }
+  },
+  "results": [
+    {
+      "case": {
+        "id": "en-0942",
+        "language": "en",
+        "metric": "wer",
+        "text": "The major religion in Moldova is Orthodox Christian.",
+        "path": "docs/assets/zonos3-mini/english.wav",
+        "sha256": "d8a392e1db9b24c9f5e3f65bfeb92417b8b2a83ec6415c90a1bf9bb1720f7b43"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "repeat": 1,
+          "transcript": "The major religion in Moldova is Orthodox Christian.",
+          "finish_reason": "stop",
+          "prompt_tokens": null,
+          "wall_seconds": 0.07894520001718774,
+          "audio_seconds": 3.4,
+          "real_time_factor": 0.023219176475643456,
+          "error_rate": 0.0
+        },
+        {
+          "repeat": 2,
+          "transcript": "The major religion in Moldova is Orthodox Christian.",
+          "finish_reason": "stop",
+          "prompt_tokens": null,
+          "wall_seconds": 0.07908939995104447,
+          "audio_seconds": 3.4,
+          "real_time_factor": 0.023261588220895434,
+          "error_rate": 0.0
+        },
+        {
+          "repeat": 3,
+          "transcript": "The major religion in Moldova is Orthodox Christian.",
+          "finish_reason": "stop",
+          "prompt_tokens": null,
+          "wall_seconds": 0.07694400002947077,
+          "audio_seconds": 3.4,
+          "real_time_factor": 0.022630588243961993,
+          "error_rate": 0.0
+        }
+      ],
+      "correctness": {
+        "complete": true,
+        "deterministic": true,
+        "full_model_reference": false
+      },
+      "summary": {
+        "wall_seconds": 0.07894520001718774,
+        "audio_seconds": 3.4,
+        "real_time_factor": 0.023219176475643456,
+        "error_rate": 0.0
+      }
+    },
+    {
+      "case": {
+        "id": "id-0942",
+        "language": "id",
+        "metric": "wer",
+        "text": "Agama utama di Moldova adalah Kristen Ortodoks.",
+        "path": "docs/assets/zonos3-mini/indonesian-fleurs.wav",
+        "sha256": "0e04715208e4d68ad164abdc1a05ac7cbf8570c02c3c83778f8d5555f249907b"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "repeat": 1,
+          "transcript": "Agama utama di Moldova adalah Kristen Ortodoks.",
+          "finish_reason": "stop",
+          "prompt_tokens": null,
+          "wall_seconds": 0.08551319997059181,
+          "audio_seconds": 4.333333333333333,
+          "real_time_factor": 0.01973381537782888,
+          "error_rate": 0.0
+        },
+        {
+          "repeat": 2,
+          "transcript": "Agama utama di Moldova adalah Kristen Ortodoks.",
+          "finish_reason": "stop",
+          "prompt_tokens": null,
+          "wall_seconds": 0.0881770999985747,
+          "audio_seconds": 4.333333333333333,
+          "real_time_factor": 0.020348561538132626,
+          "error_rate": 0.0
+        },
+        {
+          "repeat": 3,
+          "transcript": "Agama utama di Moldova adalah Kristen Ortodoks.",
+          "finish_reason": "stop",
+          "prompt_tokens": null,
+          "wall_seconds": 0.0854479999979958,
+          "audio_seconds": 4.333333333333333,
+          "real_time_factor": 0.019718769230306722,
+          "error_rate": 0.0
+        }
+      ],
+      "correctness": {
+        "complete": true,
+        "deterministic": true,
+        "full_model_reference": false
+      },
+      "summary": {
+        "wall_seconds": 0.08551319997059181,
+        "audio_seconds": 4.333333333333333,
+        "real_time_factor": 0.01973381537782888,
+        "error_rate": 0.0
+      }
+    },
+    {
+      "case": {
+        "id": "ja-0942",
+        "language": "ja",
+        "metric": "cer",
+        "text": "\u30e2\u30eb\u30c9\u30d0\u306e\u4e3b\u306a\u5b97\u6559\u306f\u6b63\u7d71\u6d3e\u30ad\u30ea\u30b9\u30c8\u6559\u3067\u3059\u3002",
+        "path": "docs/assets/zonos3-mini/japanese-fleurs.wav",
+        "sha256": "a252b98af3fc3ddf62d2c289eb42d4986a777479edc2d67bcf75424e5cf9e52e"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "repeat": 1,
+          "transcript": "\u30e2\u30eb\u30c9\u30d0\u306e\u4e3b\u306a\u5b97\u6559\u306f\u8056\u5f92\u6d3e\u30ad\u30ea\u30b9\u30c8\u6559\u3067\u3059\u3002",
+          "finish_reason": "stop",
+          "prompt_tokens": null,
+          "wall_seconds": 0.09194350003963336,
+          "audio_seconds": 4.666666666666667,
+          "real_time_factor": 0.019702178579921435,
+          "error_rate": 0.1
+        },
+        {
+          "repeat": 2,
+          "transcript": "\u30e2\u30eb\u30c9\u30d0\u306e\u4e3b\u306a\u5b97\u6559\u306f\u8056\u5f92\u6d3e\u30ad\u30ea\u30b9\u30c8\u6559\u3067\u3059\u3002",
+          "finish_reason": "stop",
+          "prompt_tokens": null,
+          "wall_seconds": 0.09515919996192679,
+          "audio_seconds": 4.666666666666667,
+          "real_time_factor": 0.020391257134698595,
+          "error_rate": 0.1
+        },
+        {
+          "repeat": 3,
+          "transcript": "\u30e2\u30eb\u30c9\u30d0\u306e\u4e3b\u306a\u5b97\u6559\u306f\u8056\u5f92\u6d3e\u30ad\u30ea\u30b9\u30c8\u6559\u3067\u3059\u3002",
+          "finish_reason": "stop",
+          "prompt_tokens": null,
+          "wall_seconds": 0.09326959995087236,
+          "audio_seconds": 4.666666666666667,
+          "real_time_factor": 0.019986342846615504,
+          "error_rate": 0.1
+        }
+      ],
+      "correctness": {
+        "complete": true,
+        "deterministic": true,
+        "full_model_reference": false
+      },
+      "summary": {
+        "wall_seconds": 0.09326959995087236,
+        "audio_seconds": 4.666666666666667,
+        "real_time_factor": 0.019986342846615504,
+        "error_rate": 0.1
+      }
+    }
+  ]
+}

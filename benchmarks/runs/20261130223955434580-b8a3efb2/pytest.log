@@ -1,0 +1,31 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+______________ test_reduced_segmentation_graph_matches_upstream _______________
+tests\test_loopdvr_reference.py:102: in test_reduced_segmentation_graph_matches_upstream
+    np.testing.assert_allclose(
+E   AssertionError: 
+E   Not equal to tolerance rtol=0.002, atol=0.002
+E   pred_logits
+E   Mismatched elements: 1222 / 1280 (95.5%)
+E   First 5 mismatches are at indices:
+E    [0, 0]: -0.044465888291597366 (ACTUAL), -0.013432696461677551 (DESIRED)
+E    [0, 1]: 0.4309207797050476 (ACTUAL), 0.4503144323825836 (DESIRED)
+E    [0, 2]: -0.07317699491977692 (ACTUAL), -0.11792497336864471 (DESIRED)
+E    [0, 3]: 1.0380662679672241 (ACTUAL), 1.1035548448562622 (DESIRED)
+E    [0, 4]: -1.3845099210739136 (ACTUAL), -1.3695111274719238 (DESIRED)
+E   Max absolute difference among violations: 0.22828431
+E   Max relative difference among violations: 255.09834
+E    ACTUAL: array([[-0.044466,  0.430921, -0.073177, ..., -0.069536, -0.174366,
+E            0.819254],
+E          [-0.046291,  0.427956, -0.067806, ..., -0.066689, -0.179746,...
+E    DESIRED: array([[-0.013433,  0.450314, -0.117925, ..., -0.027712, -0.075609,
+E            0.766487],
+E          [-0.010806,  0.444174, -0.117789, ..., -0.026269, -0.072703,...
+---------------------------- Captured stdout call -----------------------------
+Compiling predict with 1 rows
+2026-12-01 05:41:37  [TileLang:tilelang.language.eager.builder:WARNING] (<akas-kernel-683c12846921aa2153ebf746b4f21093e4db607c41a138a27df6aff11483d664>:21): Immutable value `sx` is re-bound; use T.alloc_var to create a mutable variable.
+2026-12-01 05:41:37  [TileLang:tilelang.language.eager.builder:WARNING] (<akas-kernel-683c12846921aa2153ebf746b4f21093e4db607c41a138a27df6aff11483d664>:22): Immutable value `sy` is re-bound; use T.alloc_var to create a mutable variable.
+2026-12-01 05:41:37  [TileLang:tilelang.language.eager.builder:WARNING] (<akas-kernel-683c12846921aa2153ebf746b4f21093e4db607c41a138a27df6aff11483d664>:26): Immutable value `sx` is re-bound; use T.alloc_var to create a mutable variable.
+2026-12-01 05:41:37  [TileLang:tilelang.language.eager.builder:WARNING] (<akas-kernel-683c12846921aa2153ebf746b4f21093e4db607c41a138a27df6aff11483d664>:27): Immutable value `sy` is re-bound; use T.alloc_var to create a mutable variable.
+=========================== short test summary info ===========================
+FAILED tests/test_loopdvr_reference.py::test_reduced_segmentation_graph_matches_upstream

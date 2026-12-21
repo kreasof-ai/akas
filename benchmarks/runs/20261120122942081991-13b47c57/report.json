@@ -1,0 +1,256 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "protocol": "warm-voice-enhancement-v1",
+    "speech_workload": {
+      "id": "voice-enhancement-golden-3s-v1",
+      "definition": {
+        "schema": "akas.voice-enhancement-workload.v1",
+        "id": "voice-enhancement-golden-3s-v1",
+        "protocol": "warm-voice-enhancement-v1",
+        "warmup": 1,
+        "repeats": 3,
+        "request": {
+          "mode": "offline",
+          "sample_rate": 48000,
+          "chunk_seconds": 8,
+          "overlap_seconds": 2,
+          "passes": 1
+        },
+        "source": {
+          "name": "Inworld Voice Isolator public demo and golden audio (not VIBE)",
+          "revision": "c73b3fab81a870410cbac50d2f05f25edc4d10aa",
+          "license": "CC BY 4.0 for LibriSpeech-derived clips; see upstream fixture notices"
+        },
+        "clips": [
+          {
+            "id": "golden-3s",
+            "path": "build/datasets/voice-isolator-golden/input.wav",
+            "sha256": "ba34cb451867fd3bb5b2c4e18f314d22e8379556d7a9dabb73bbf8ac2c45443b",
+            "golden": "build/datasets/voice-isolator-golden/expected.npy",
+            "source": "https://github.com/inworld-ai/voice-isolator/blob/v1.0.0/tests/fixtures/offline_3s/input.wav"
+          }
+        ]
+      }
+    },
+    "runtime": "akas",
+    "provider": "webgpu",
+    "model": "Inworld Voice Isolator v1 (offline)",
+    "mode": "enhance",
+    "purpose": "speech-demo",
+    "weight_format": "f32",
+    "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\voice-isolator-v1\\denoiser.safetensors",
+    "checkpoint_sha256": "647335a6aeb4dc706b895532c209d51e0e84a4849d17b339f00d4392a050ae53",
+    "checkpoint_source": {
+      "repo": "inworld/voice-isolator",
+      "revision": "9b0285b3fe8403aa8e2f1dbb2165a80a4294c970",
+      "file": "denoiser.safetensors"
+    },
+    "model_definition_sha256": "92654d2a6cad55b5dae14cc32a646a191a02e551520ba407a4141f32a3ff8de9",
+    "device": {
+      "ordinal": 0,
+      "provider": "webgpu",
+      "arch": "webgpu-portable-v1",
+      "name": "AMD Radeon RX 6700 XT",
+      "adapter": {
+        "vendor": "AMD proprietary driver",
+        "architecture": "",
+        "device": "AMD Radeon RX 6700 XT",
+        "description": "26.6.2 (AMD proprietary shader compiler)",
+        "stackgroup_min_size": 4,
+        "stackgroup_max_size": 128,
+        "vendor_id": 4098,
+        "device_id": 29663,
+        "adapter_type": "DiscreteGPU",
+        "backend_type": "Vulkan"
+      },
+      "features": [
+        "shader-f16",
+        "subgroup"
+      ],
+      "limits": {
+        "max-bind-groups": 8,
+        "max-bind-groups-plus-vertex-buffers": 0,
+        "max-bindings-per-bind-group": 1000,
+        "max-buffer-size": 1073741824,
+        "max-color-attachment-bytes-per-sample": 0,
+        "max-color-attachments": 0,
+        "max-compute-invocations-per-workgroup": 1024,
+        "max-compute-workgroup-size-x": 1024,
+        "max-compute-workgroup-size-y": 1024,
+        "max-compute-workgroup-size-z": 1024,
+        "max-compute-workgroup-storage-size": 32768,
+        "max-compute-workgroups-per-dimension": 65535,
+        "max-dynamic-storage-buffers-per-pipeline-layout": 8,
+        "max-dynamic-uniform-buffers-per-pipeline-layout": 8,
+        "max-inter-stage-shader-variables": 0,
+        "max-non-sampler-bindings": 1000000,
+        "max-push-constant-size": 256,
+        "max-sampled-textures-per-shader-stage": 16,
+        "max-samplers-per-shader-stage": 16,
+        "max-storage-buffer-binding-size": 1073741824,
+        "max-storage-buffers-per-shader-stage": 32,
+        "max-storage-textures-per-shader-stage": 4,
+        "max-texture-array-layers": 8192,
+        "max-texture-dimension-1d": 16384,
+        "max-texture-dimension-2d": 16384,
+        "max-texture-dimension-3d": 8192,
+        "max-uniform-buffer-binding-size": 2147483647,
+        "max-uniform-buffers-per-shader-stage": 12,
+        "max-vertex-attributes": 64,
+        "max-vertex-buffer-array-stride": 16383,
+        "max-vertex-buffers": 16,
+        "min-storage-buffer-offset-alignment": 32,
+        "min-uniform-buffer-offset-alignment": 32
+      },
+      "adapter_storage_buffers_reported": 4294967295,
+      "prepared_encoding": "native",
+      "prepared_submission": "native"
+    },
+    "sample_rate_hz": 48000,
+    "warmup": 1,
+    "repeats": 3,
+    "deadline_seconds": 300,
+    "weight_dtype": "float32",
+    "environment": {
+      "WGPU_BACKEND_TYPE": "Vulkan"
+    },
+    "configuration": [
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\.venv\\Scripts\\python.exe",
+      "-u",
+      "-m",
+      "tools.baselines.enhancement",
+      "akas",
+      "{\"factory\": \"akas.models.voice_isolator:service\", \"options\": {\"checkpoint\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\checkpoints\\\\voice-isolator-v1\\\\denoiser.safetensors\", \"bundle\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\voice-isolator\\\\f32-qualification\"}}"
+    ],
+    "compiled_samples": [
+      144000,
+      384000
+    ],
+    "fft_size": 2048,
+    "hop_length": 480,
+    "bands": 46,
+    "width": 512,
+    "program_sha256": "93130c1e8d9a8b8f334322f4d8de6f622019856027837a2605da77b7f6377d1f",
+    "reference": {
+      "run_id": "20261120122845396569-764570f0",
+      "report_sha256": "acd7574878ca43837aa84de132d7ddc3271aecef218c33b6b90f86c54970ed19",
+      "wall_seconds": {
+        "golden-3s": 10.15433769999072
+      },
+      "real_time_factor": {
+        "golden-3s": 3.38477923333024
+      }
+    }
+  },
+  "results": [
+    {
+      "case": {
+        "id": "golden-3s",
+        "path": "build/datasets/voice-isolator-golden/input.wav",
+        "sha256": "ba34cb451867fd3bb5b2c4e18f314d22e8379556d7a9dabb73bbf8ac2c45443b",
+        "golden": "build/datasets/voice-isolator-golden/expected.npy",
+        "source": "https://github.com/inworld-ai/voice-isolator/blob/v1.0.0/tests/fixtures/offline_3s/input.wav"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "repeat": 1,
+          "wall_seconds": 1.290851300000213,
+          "audio_seconds": 3.0,
+          "real_time_factor": 0.4302837666667377,
+          "voice_sha256": "89fa2dd9aaeb51d556b4af1479bace5808bcffe9bec4fe6345b214d3d4dd1daf",
+          "background_sha256": "6acde8bfaf1c8dbeb3667399ef2afc54d9d785cc35b2a481979e9feeecd99f09",
+          "voice_wav": "audio/01-02-voice.wav",
+          "background_wav": "audio/01-02-background.wav",
+          "chunk_count": 1,
+          "upstream_comparison": {
+            "finite": true,
+            "max_abs_error": 2.1606683731079102e-07,
+            "rms_error": 3.480170510042904e-08,
+            "relative_rms_error": 4.551500261440868e-07,
+            "cosine": 0.9999999999999001
+          },
+          "golden": {
+            "finite": true,
+            "max_abs_error": 2.1606683731079102e-07,
+            "rms_error": 3.477474596965799e-08,
+            "relative_rms_error": 4.5479744625772107e-07,
+            "cosine": 0.9999999999999002
+          },
+          "golden_tolerance": 0.0001,
+          "golden_pass": true
+        },
+        {
+          "repeat": 2,
+          "wall_seconds": 1.2911769000347704,
+          "audio_seconds": 3.0,
+          "real_time_factor": 0.4303923000115901,
+          "voice_sha256": "89fa2dd9aaeb51d556b4af1479bace5808bcffe9bec4fe6345b214d3d4dd1daf",
+          "background_sha256": "6acde8bfaf1c8dbeb3667399ef2afc54d9d785cc35b2a481979e9feeecd99f09",
+          "voice_wav": "audio/01-03-voice.wav",
+          "background_wav": "audio/01-03-background.wav",
+          "chunk_count": 1,
+          "upstream_comparison": {
+            "finite": true,
+            "max_abs_error": 2.1606683731079102e-07,
+            "rms_error": 3.480170510042904e-08,
+            "relative_rms_error": 4.551500261440868e-07,
+            "cosine": 0.9999999999999001
+          },
+          "golden": {
+            "finite": true,
+            "max_abs_error": 2.1606683731079102e-07,
+            "rms_error": 3.477474596965799e-08,
+            "relative_rms_error": 4.5479744625772107e-07,
+            "cosine": 0.9999999999999002
+          },
+          "golden_tolerance": 0.0001,
+          "golden_pass": true
+        },
+        {
+          "repeat": 3,
+          "wall_seconds": 1.3046183999977075,
+          "audio_seconds": 3.0,
+          "real_time_factor": 0.43487279999923584,
+          "voice_sha256": "89fa2dd9aaeb51d556b4af1479bace5808bcffe9bec4fe6345b214d3d4dd1daf",
+          "background_sha256": "6acde8bfaf1c8dbeb3667399ef2afc54d9d785cc35b2a481979e9feeecd99f09",
+          "voice_wav": "audio/01-04-voice.wav",
+          "background_wav": "audio/01-04-background.wav",
+          "chunk_count": 1,
+          "upstream_comparison": {
+            "finite": true,
+            "max_abs_error": 2.1606683731079102e-07,
+            "rms_error": 3.480170510042904e-08,
+            "relative_rms_error": 4.551500261440868e-07,
+            "cosine": 0.9999999999999001
+          },
+          "golden": {
+            "finite": true,
+            "max_abs_error": 2.1606683731079102e-07,
+            "rms_error": 3.477474596965799e-08,
+            "relative_rms_error": 4.5479744625772107e-07,
+            "cosine": 0.9999999999999002
+          },
+          "golden_tolerance": 0.0001,
+          "golden_pass": true
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.2911769000347704,
+        "audio_seconds": 3.0,
+        "real_time_factor": 0.4303923000115901
+      },
+      "comparison": {
+        "wall_speedup": 7.864404714580373,
+        "rtf_speedup": 7.864404714580374
+      },
+      "correctness": {
+        "complete": true,
+        "deterministic": true,
+        "reconstruction": true,
+        "full_model_reference": true
+      }
+    }
+  ]
+}

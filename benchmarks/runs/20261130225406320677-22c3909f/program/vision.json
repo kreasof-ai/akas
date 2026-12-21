@@ -1,0 +1,16 @@
+{
+  "model_id": "LoopDet-S",
+  "checkpoint_sha256": "67b11c0d6b20096362b6f3e6930bd9748a4083cc3e4affa93c8689bf29c3d307",
+  "image_size": 640,
+  "precision": "float32",
+  "schema": "akas.loopdvr-forward.v1",
+  "provider": "webgpu",
+  "phases": {
+    "predict": {
+      "1": {
+        "path": "phases/2fc966e893754351a832455988abc673/predict-1/forward.json",
+        "sha256": "935dbf8fc333b9e7ae93d81f5accb6c710a1e8c1914874f023531c6ed911bf5a"
+      }
+    }
+  }
+}

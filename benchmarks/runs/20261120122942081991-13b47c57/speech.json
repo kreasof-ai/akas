@@ -1,0 +1,22 @@
+{
+  "sample_rate": 48000,
+  "weight_dtype": "float32",
+  "chunks": [
+    144000,
+    384000
+  ],
+  "schema": "akas.voice-isolation-program.v1",
+  "provider": "webgpu",
+  "phases": {
+    "enhance": {
+      "144000": {
+        "path": "phases/fe1498ee51b74729839ac805f44c4ead/enhance-144000/forward.json",
+        "sha256": "b34e9dba62a77cbea988688bade5b0c6ba49a7b0cdf8658369533cd3346b3452"
+      },
+      "384000": {
+        "path": "phases/fe1498ee51b74729839ac805f44c4ead/enhance-384000/forward.json",
+        "sha256": "4d1d5f7a518193025dfeb004348b8b4c3342ab8de2604b3697faecbbe404df00"
+      }
+    }
+  }
+}

@@ -1,0 +1,4634 @@
+{
+  "schema": "akas.forward.v1",
+  "target": "webgpu-portable-v1",
+  "provider": "webgpu",
+  "forward": {
+    "contract": "reference",
+    "phase": "forward",
+    "buffers": [
+      {
+        "name": "op0.0",
+        "shape": [
+          24
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op0.1",
+        "shape": [
+          6
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op1.0",
+        "shape": [
+          2,
+          3
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op1.1",
+        "shape": [
+          2,
+          4
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op1.2",
+        "shape": [
+          2,
+          7
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op2.0",
+        "shape": [
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op2.1",
+        "shape": [
+          8
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op3.0",
+        "shape": [
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op3.1",
+        "shape": [
+          8
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op4.0",
+        "shape": [
+          4,
+          4,
+          3
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op4.1",
+        "shape": [
+          8,
+          8,
+          3
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op5.0",
+        "shape": [
+          8,
+          8,
+          3
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op5.1",
+        "shape": [
+          4,
+          4,
+          3
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op6.0",
+        "shape": [
+          4,
+          4,
+          3
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op6.1",
+        "shape": [
+          3,
+          3,
+          3
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op6.2",
+        "shape": [
+          3
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op6.3",
+        "shape": [
+          2,
+          2,
+          3
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op7.0",
+        "shape": [
+          4,
+          2,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op7.1",
+        "shape": [
+          4,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op7.2",
+        "shape": [
+          4,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op7.3",
+        "shape": [
+          4,
+          2,
+          8
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op8.0",
+        "shape": [
+          4,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op8.1",
+        "shape": [
+          4
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op9.0",
+        "shape": [
+          4,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op9.1",
+        "shape": [
+          4
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op10.0",
+        "shape": [
+          4,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op10.1",
+        "shape": [
+          2
+        ],
+        "dtype": "int32",
+        "role": "input"
+      },
+      {
+        "name": "op10.2",
+        "shape": [
+          2,
+          8
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op11.0",
+        "shape": [
+          180
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op11.1",
+        "shape": [
+          12
+        ],
+        "dtype": "int32",
+        "role": "output"
+      },
+      {
+        "name": "op12.0",
+        "shape": [
+          4,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op12.1",
+        "shape": [
+          4,
+          5
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op13.0",
+        "shape": [
+          4,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op13.1",
+        "shape": [
+          4,
+          5
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op14.0",
+        "shape": [
+          4,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op14.1",
+        "shape": [
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op14.2",
+        "shape": [
+          4
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op15.0",
+        "shape": [
+          84,
+          2,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op15.1",
+        "shape": [
+          4,
+          2,
+          6,
+          2
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op15.2",
+        "shape": [
+          4,
+          2,
+          6
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op15.3",
+        "shape": [
+          4,
+          4
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op15.4",
+        "shape": [
+          4,
+          2,
+          8
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op16.0",
+        "shape": [
+          84,
+          2,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op16.1",
+        "shape": [
+          4,
+          2,
+          6,
+          2
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op16.2",
+        "shape": [
+          4,
+          2,
+          6
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op16.3",
+        "shape": [
+          4,
+          2
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op16.4",
+        "shape": [
+          4,
+          2,
+          8
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op17.0",
+        "shape": [
+          8,
+          8,
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op17.1",
+        "shape": [
+          4,
+          2
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op17.2",
+        "shape": [
+          4,
+          8
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op18.0",
+        "shape": [
+          5,
+          2
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op18.1",
+        "shape": [
+          8
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op18.2",
+        "shape": [
+          5,
+          16
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op19.0",
+        "shape": [
+          4,
+          4
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op19.1",
+        "shape": [
+          4,
+          4
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op19.2",
+        "shape": [
+          4,
+          4
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op20.0",
+        "shape": [
+          12
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op20.1",
+        "shape": [
+          4
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op20.2",
+        "shape": [
+          12
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op21.0",
+        "shape": [
+          12
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op21.1",
+        "shape": [
+          12
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op21.2",
+        "shape": [
+          1
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op21.3",
+        "shape": [
+          4
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op21.4",
+        "shape": [
+          12
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op22.0",
+        "shape": [
+          36,
+          48
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op22.1",
+        "shape": [
+          36,
+          48
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op22.2",
+        "shape": [
+          36,
+          48
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op22.3",
+        "shape": [
+          36,
+          48
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op23.0",
+        "shape": [
+          18,
+          64
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op23.1",
+        "shape": [
+          18,
+          64
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op23.2",
+        "shape": [
+          18,
+          64
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op23.3",
+        "shape": [
+          18,
+          64
+        ],
+        "dtype": "float32",
+        "role": "output"
+      },
+      {
+        "name": "op24.0",
+        "shape": [
+          1601,
+          64
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op24.1",
+        "shape": [
+          1601,
+          64
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op24.2",
+        "shape": [
+          1601,
+          64
+        ],
+        "dtype": "float32",
+        "role": "input"
+      },
+      {
+        "name": "op24.3",
+        "shape": [
+          1601,
+          64
+        ],
+        "dtype": "float32",
+        "role": "output"
+      }
+    ],
+    "calls": [
+      {
+        "kind": "vision_reindex",
+        "parameters": {
+          "size": 24,
+          "shape": [
+            2,
+            3
+          ],
+          "strides": [
+            3,
+            1
+          ],
+          "offset": 2
+        },
+        "arguments": [
+          "op0.0",
+          "op0.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_concat",
+        "parameters": {
+          "r": 2,
+          "a": 3,
+          "b": 4
+        },
+        "arguments": [
+          "op1.0",
+          "op1.1",
+          "op1.2"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_unary",
+        "parameters": {
+          "n": 8,
+          "operation": "logit"
+        },
+        "arguments": [
+          "op2.0",
+          "op2.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_unary",
+        "parameters": {
+          "n": 8,
+          "operation": "silu"
+        },
+        "arguments": [
+          "op3.0",
+          "op3.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_resize",
+        "parameters": {
+          "h": 4,
+          "w": 4,
+          "c": 3,
+          "oh": 8,
+          "ow": 8,
+          "nearest": false
+        },
+        "arguments": [
+          "op4.0",
+          "op4.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_resize",
+        "parameters": {
+          "h": 8,
+          "w": 8,
+          "c": 3,
+          "oh": 4,
+          "ow": 4,
+          "nearest": true
+        },
+        "arguments": [
+          "op5.0",
+          "op5.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_depthwise",
+        "parameters": {
+          "h": 4,
+          "w": 4,
+          "c": 3,
+          "stride": 2
+        },
+        "arguments": [
+          "op6.0",
+          "op6.1",
+          "op6.2",
+          "op6.3"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_rotary",
+        "parameters": {
+          "r": 4,
+          "h": 2,
+          "d": 8
+        },
+        "arguments": [
+          "op7.0",
+          "op7.1",
+          "op7.2",
+          "op7.3"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_reduce",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "mean": false
+        },
+        "arguments": [
+          "op8.0",
+          "op8.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_reduce",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "mean": true
+        },
+        "arguments": [
+          "op9.0",
+          "op9.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_gather",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "k": 2
+        },
+        "arguments": [
+          "op10.0",
+          "op10.1",
+          "op10.2"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_topk",
+        "parameters": {
+          "n": 180,
+          "k": 12
+        },
+        "arguments": [
+          "op11.0",
+          "op11.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_topstats",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "softmax": true
+        },
+        "arguments": [
+          "op12.0",
+          "op12.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_topstats",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "softmax": false
+        },
+        "arguments": [
+          "op13.0",
+          "op13.1"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_expectation",
+        "parameters": {
+          "r": 4,
+          "c": 8
+        },
+        "arguments": [
+          "op14.0",
+          "op14.1",
+          "op14.2"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_deformable",
+        "parameters": {
+          "r": 4,
+          "h": 2,
+          "d": 8,
+          "n": 6,
+          "refs": 4,
+          "sizes": [
+            8,
+            4,
+            2
+          ],
+          "points": [
+            2,
+            2,
+            2
+          ]
+        },
+        "arguments": [
+          "op15.0",
+          "op15.1",
+          "op15.2",
+          "op15.3",
+          "op15.4"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_deformable",
+        "parameters": {
+          "r": 4,
+          "h": 2,
+          "d": 8,
+          "n": 6,
+          "refs": 2,
+          "sizes": [
+            8,
+            4,
+            2
+          ],
+          "points": [
+            2,
+            2,
+            2
+          ]
+        },
+        "arguments": [
+          "op16.0",
+          "op16.1",
+          "op16.2",
+          "op16.3",
+          "op16.4"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_sample",
+        "parameters": {
+          "r": 4,
+          "h": 8,
+          "w": 8,
+          "c": 8
+        },
+        "arguments": [
+          "op17.0",
+          "op17.1",
+          "op17.2"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_pose_position",
+        "parameters": {
+          "r": 5,
+          "d": 16
+        },
+        "arguments": [
+          "op18.0",
+          "op18.1",
+          "op18.2"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_refine_boxes",
+        "parameters": {
+          "r": 4,
+          "scale": 4.0
+        },
+        "arguments": [
+          "op19.0",
+          "op19.1",
+          "op19.2"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_broadcast_binary",
+        "parameters": {
+          "shape": [
+            3,
+            4
+          ],
+          "nx": 12,
+          "ny": 4,
+          "xs": [
+            4,
+            1
+          ],
+          "ys": [
+            0,
+            1
+          ],
+          "operation": "add"
+        },
+        "arguments": [
+          "op20.0",
+          "op20.1",
+          "op20.2"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "vision_scaled_residual",
+        "parameters": {
+          "n": 12,
+          "a": 1,
+          "b": 4
+        },
+        "arguments": [
+          "op21.0",
+          "op21.1",
+          "op21.2",
+          "op21.3",
+          "op21.4"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "full_attention",
+        "parameters": {
+          "r": 36,
+          "h": 2,
+          "d": 24,
+          "chunk": 18
+        },
+        "arguments": [
+          "op22.0",
+          "op22.1",
+          "op22.2",
+          "op22.3"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "full_attention",
+        "parameters": {
+          "r": 18,
+          "h": 2,
+          "d": 32,
+          "chunk": 18
+        },
+        "arguments": [
+          "op23.0",
+          "op23.1",
+          "op23.2",
+          "op23.3"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "full_attention",
+        "parameters": {
+          "r": 1601,
+          "h": 1,
+          "d": 64,
+          "chunk": 1601
+        },
+        "arguments": [
+          "op24.0",
+          "op24.1",
+          "op24.2",
+          "op24.3"
+        ],
+        "bindings": {},
+        "label": null
+      }
+    ]
+  },
+  "allocations": [],
+  "tuning": {
+    "identity": "7466dbeac5aeda1a496752d1664eb29df3948bfbbe9b7d2466973681e1cb270d",
+    "context": {
+      "graph": {
+        "contract": "reference",
+        "phase": "forward",
+        "buffers": [
+          {
+            "name": "op0.0",
+            "shape": [
+              24
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op0.1",
+            "shape": [
+              6
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op1.0",
+            "shape": [
+              2,
+              3
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op1.1",
+            "shape": [
+              2,
+              4
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op1.2",
+            "shape": [
+              2,
+              7
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op2.0",
+            "shape": [
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op2.1",
+            "shape": [
+              8
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op3.0",
+            "shape": [
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op3.1",
+            "shape": [
+              8
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op4.0",
+            "shape": [
+              4,
+              4,
+              3
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op4.1",
+            "shape": [
+              8,
+              8,
+              3
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op5.0",
+            "shape": [
+              8,
+              8,
+              3
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op5.1",
+            "shape": [
+              4,
+              4,
+              3
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op6.0",
+            "shape": [
+              4,
+              4,
+              3
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op6.1",
+            "shape": [
+              3,
+              3,
+              3
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op6.2",
+            "shape": [
+              3
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op6.3",
+            "shape": [
+              2,
+              2,
+              3
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op7.0",
+            "shape": [
+              4,
+              2,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op7.1",
+            "shape": [
+              4,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op7.2",
+            "shape": [
+              4,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op7.3",
+            "shape": [
+              4,
+              2,
+              8
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op8.0",
+            "shape": [
+              4,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op8.1",
+            "shape": [
+              4
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op9.0",
+            "shape": [
+              4,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op9.1",
+            "shape": [
+              4
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op10.0",
+            "shape": [
+              4,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op10.1",
+            "shape": [
+              2
+            ],
+            "dtype": "int32",
+            "role": "input"
+          },
+          {
+            "name": "op10.2",
+            "shape": [
+              2,
+              8
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op11.0",
+            "shape": [
+              180
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op11.1",
+            "shape": [
+              12
+            ],
+            "dtype": "int32",
+            "role": "output"
+          },
+          {
+            "name": "op12.0",
+            "shape": [
+              4,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op12.1",
+            "shape": [
+              4,
+              5
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op13.0",
+            "shape": [
+              4,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op13.1",
+            "shape": [
+              4,
+              5
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op14.0",
+            "shape": [
+              4,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op14.1",
+            "shape": [
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op14.2",
+            "shape": [
+              4
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op15.0",
+            "shape": [
+              84,
+              2,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op15.1",
+            "shape": [
+              4,
+              2,
+              6,
+              2
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op15.2",
+            "shape": [
+              4,
+              2,
+              6
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op15.3",
+            "shape": [
+              4,
+              4
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op15.4",
+            "shape": [
+              4,
+              2,
+              8
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op16.0",
+            "shape": [
+              84,
+              2,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op16.1",
+            "shape": [
+              4,
+              2,
+              6,
+              2
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op16.2",
+            "shape": [
+              4,
+              2,
+              6
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op16.3",
+            "shape": [
+              4,
+              2
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op16.4",
+            "shape": [
+              4,
+              2,
+              8
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op17.0",
+            "shape": [
+              8,
+              8,
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op17.1",
+            "shape": [
+              4,
+              2
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op17.2",
+            "shape": [
+              4,
+              8
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op18.0",
+            "shape": [
+              5,
+              2
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op18.1",
+            "shape": [
+              8
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op18.2",
+            "shape": [
+              5,
+              16
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op19.0",
+            "shape": [
+              4,
+              4
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op19.1",
+            "shape": [
+              4,
+              4
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op19.2",
+            "shape": [
+              4,
+              4
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op20.0",
+            "shape": [
+              12
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op20.1",
+            "shape": [
+              4
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op20.2",
+            "shape": [
+              12
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op21.0",
+            "shape": [
+              12
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op21.1",
+            "shape": [
+              12
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op21.2",
+            "shape": [
+              1
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op21.3",
+            "shape": [
+              4
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op21.4",
+            "shape": [
+              12
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op22.0",
+            "shape": [
+              36,
+              48
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op22.1",
+            "shape": [
+              36,
+              48
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op22.2",
+            "shape": [
+              36,
+              48
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op22.3",
+            "shape": [
+              36,
+              48
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op23.0",
+            "shape": [
+              18,
+              64
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op23.1",
+            "shape": [
+              18,
+              64
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op23.2",
+            "shape": [
+              18,
+              64
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op23.3",
+            "shape": [
+              18,
+              64
+            ],
+            "dtype": "float32",
+            "role": "output"
+          },
+          {
+            "name": "op24.0",
+            "shape": [
+              1601,
+              64
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op24.1",
+            "shape": [
+              1601,
+              64
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op24.2",
+            "shape": [
+              1601,
+              64
+            ],
+            "dtype": "float32",
+            "role": "input"
+          },
+          {
+            "name": "op24.3",
+            "shape": [
+              1601,
+              64
+            ],
+            "dtype": "float32",
+            "role": "output"
+          }
+        ],
+        "calls": [
+          {
+            "kind": "vision_reindex",
+            "parameters": {
+              "size": 24,
+              "shape": [
+                2,
+                3
+              ],
+              "strides": [
+                3,
+                1
+              ],
+              "offset": 2
+            },
+            "arguments": [
+              "op0.0",
+              "op0.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_concat",
+            "parameters": {
+              "r": 2,
+              "a": 3,
+              "b": 4
+            },
+            "arguments": [
+              "op1.0",
+              "op1.1",
+              "op1.2"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_unary",
+            "parameters": {
+              "n": 8,
+              "operation": "logit"
+            },
+            "arguments": [
+              "op2.0",
+              "op2.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_unary",
+            "parameters": {
+              "n": 8,
+              "operation": "silu"
+            },
+            "arguments": [
+              "op3.0",
+              "op3.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_resize",
+            "parameters": {
+              "h": 4,
+              "w": 4,
+              "c": 3,
+              "oh": 8,
+              "ow": 8,
+              "nearest": false
+            },
+            "arguments": [
+              "op4.0",
+              "op4.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_resize",
+            "parameters": {
+              "h": 8,
+              "w": 8,
+              "c": 3,
+              "oh": 4,
+              "ow": 4,
+              "nearest": true
+            },
+            "arguments": [
+              "op5.0",
+              "op5.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_depthwise",
+            "parameters": {
+              "h": 4,
+              "w": 4,
+              "c": 3,
+              "stride": 2
+            },
+            "arguments": [
+              "op6.0",
+              "op6.1",
+              "op6.2",
+              "op6.3"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_rotary",
+            "parameters": {
+              "r": 4,
+              "h": 2,
+              "d": 8
+            },
+            "arguments": [
+              "op7.0",
+              "op7.1",
+              "op7.2",
+              "op7.3"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_reduce",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "mean": false
+            },
+            "arguments": [
+              "op8.0",
+              "op8.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_reduce",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "mean": true
+            },
+            "arguments": [
+              "op9.0",
+              "op9.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_gather",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "k": 2
+            },
+            "arguments": [
+              "op10.0",
+              "op10.1",
+              "op10.2"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_topk",
+            "parameters": {
+              "n": 180,
+              "k": 12
+            },
+            "arguments": [
+              "op11.0",
+              "op11.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_topstats",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "softmax": true
+            },
+            "arguments": [
+              "op12.0",
+              "op12.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_topstats",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "softmax": false
+            },
+            "arguments": [
+              "op13.0",
+              "op13.1"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_expectation",
+            "parameters": {
+              "r": 4,
+              "c": 8
+            },
+            "arguments": [
+              "op14.0",
+              "op14.1",
+              "op14.2"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_deformable",
+            "parameters": {
+              "r": 4,
+              "h": 2,
+              "d": 8,
+              "n": 6,
+              "refs": 4,
+              "sizes": [
+                8,
+                4,
+                2
+              ],
+              "points": [
+                2,
+                2,
+                2
+              ]
+            },
+            "arguments": [
+              "op15.0",
+              "op15.1",
+              "op15.2",
+              "op15.3",
+              "op15.4"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_deformable",
+            "parameters": {
+              "r": 4,
+              "h": 2,
+              "d": 8,
+              "n": 6,
+              "refs": 2,
+              "sizes": [
+                8,
+                4,
+                2
+              ],
+              "points": [
+                2,
+                2,
+                2
+              ]
+            },
+            "arguments": [
+              "op16.0",
+              "op16.1",
+              "op16.2",
+              "op16.3",
+              "op16.4"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_sample",
+            "parameters": {
+              "r": 4,
+              "h": 8,
+              "w": 8,
+              "c": 8
+            },
+            "arguments": [
+              "op17.0",
+              "op17.1",
+              "op17.2"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_pose_position",
+            "parameters": {
+              "r": 5,
+              "d": 16
+            },
+            "arguments": [
+              "op18.0",
+              "op18.1",
+              "op18.2"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_refine_boxes",
+            "parameters": {
+              "r": 4,
+              "scale": 4.0
+            },
+            "arguments": [
+              "op19.0",
+              "op19.1",
+              "op19.2"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_broadcast_binary",
+            "parameters": {
+              "shape": [
+                3,
+                4
+              ],
+              "nx": 12,
+              "ny": 4,
+              "xs": [
+                4,
+                1
+              ],
+              "ys": [
+                0,
+                1
+              ],
+              "operation": "add"
+            },
+            "arguments": [
+              "op20.0",
+              "op20.1",
+              "op20.2"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "vision_scaled_residual",
+            "parameters": {
+              "n": 12,
+              "a": 1,
+              "b": 4
+            },
+            "arguments": [
+              "op21.0",
+              "op21.1",
+              "op21.2",
+              "op21.3",
+              "op21.4"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "full_attention",
+            "parameters": {
+              "r": 36,
+              "h": 2,
+              "d": 24,
+              "chunk": 18
+            },
+            "arguments": [
+              "op22.0",
+              "op22.1",
+              "op22.2",
+              "op22.3"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "full_attention",
+            "parameters": {
+              "r": 18,
+              "h": 2,
+              "d": 32,
+              "chunk": 18
+            },
+            "arguments": [
+              "op23.0",
+              "op23.1",
+              "op23.2",
+              "op23.3"
+            ],
+            "bindings": {},
+            "label": null
+          },
+          {
+            "kind": "full_attention",
+            "parameters": {
+              "r": 1601,
+              "h": 1,
+              "d": 64,
+              "chunk": 1601
+            },
+            "arguments": [
+              "op24.0",
+              "op24.1",
+              "op24.2",
+              "op24.3"
+            ],
+            "bindings": {},
+            "label": null
+          }
+        ]
+      },
+      "target": "webgpu-portable-v1",
+      "provider": "webgpu",
+      "device": {
+        "ordinal": "0",
+        "provider": "webgpu",
+        "arch": "webgpu-portable-v1",
+        "name": "AMD Radeon RX 6700 XT",
+        "adapter": "{'vendor': 'AMD proprietary driver', 'architecture': '', 'device': 'AMD Radeon RX 6700 XT', 'description': '26.6.2 (AMD proprietary shader compiler)', 'stackgroup_min_size': 4, 'stackgroup_max_size': 128, 'vendor_id': 4098, 'device_id': 29663, 'adapter_type': 'DiscreteGPU', 'backend_type': 'Vulkan'}",
+        "features": "['shader-f16', 'subgroup']",
+        "limits": "{'max-bind-groups': 8, 'max-bind-groups-plus-vertex-buffers': 0, 'max-bindings-per-bind-group': 1000, 'max-buffer-size': 1073741824, 'max-color-attachment-bytes-per-sample': 0, 'max-color-attachments': 0, 'max-compute-invocations-per-workgroup': 1024, 'max-compute-workgroup-size-x': 1024, 'max-compute-workgroup-size-y': 1024, 'max-compute-workgroup-size-z': 1024, 'max-compute-workgroup-storage-size': 32768, 'max-compute-workgroups-per-dimension': 65535, 'max-dynamic-storage-buffers-per-pipeline-layout': 8, 'max-dynamic-uniform-buffers-per-pipeline-layout': 8, 'max-inter-stage-shader-variables': 0, 'max-non-sampler-bindings': 1000000, 'max-push-constant-size': 256, 'max-sampled-textures-per-shader-stage': 16, 'max-samplers-per-shader-stage': 16, 'max-storage-buffer-binding-size': 1073741824, 'max-storage-buffers-per-shader-stage': 32, 'max-storage-textures-per-shader-stage': 4, 'max-texture-array-layers': 8192, 'max-texture-dimension-1d': 16384, 'max-texture-dimension-2d': 16384, 'max-texture-dimension-3d': 8192, 'max-uniform-buffer-binding-size': 2147483647, 'max-uniform-buffers-per-shader-stage': 12, 'max-vertex-attributes': 64, 'max-vertex-buffer-array-stride': 16383, 'max-vertex-buffers': 16, 'min-storage-buffer-offset-alignment': 32, 'min-uniform-buffer-offset-alignment': 32}",
+        "adapter_storage_buffers_reported": "4294967295"
+      },
+      "settings": {
+        "budget": 2,
+        "width": 4,
+        "warmup": 1,
+        "samples": 1,
+        "repeats": 1,
+        "cache_working_set_bytes": 0
+      },
+      "cache_working_set": null,
+      "sources": {
+        "akas.artifacts.fingerprint": "cd185b41255ae9742e89359f8607ed7d15995737ad8de503a386df4c35bcce0b",
+        "akas.artifacts.read": "4a4fb1cb8f7370903d3fd0dac6409a196640f8a252a2aaf95c67097208ee232d",
+        "akas.artifacts.schema": "01417e81e2b7e44b4ce9c9930a9435627df07ad08cbd2c3bf5d0aaec7a963394",
+        "akas.checkpoints.upload": "8f2e7030967b50722a54ba49b846478f61f221dbe331b13bbc7319a0e3274249",
+        "akas.execution.batch": "51d83c322e6f9e2176717a258f950570a2258a8519933df57ac4f10d32d21a85",
+        "akas.execution.executor": "4d5eb78f097fce34b2c989c73e4975d936c128cf2c411cfc655c85c8fbfbe59f",
+        "akas.execution.forward": "8d13f3945990ef74d87d4e40e347bd0b15308e5823062fd2925b811b69bffad6",
+        "akas.execution.plan": "40ce73e8db04eb5c681ec49938ac54da5587295ca3e4cade833df6e516438384",
+        "akas.execution.replay": "a73ff42f0bc34efde341249654ce07e54a36ca33dcedb7b9be86627cc4acfcd6",
+        "akas.execution.state": "aecaad55ed49e44c0c70bb673812144f04fc3635d6a0eb0a99fcccd1d240c5d9",
+        "akas.execution.workspace": "2804d241c912a5761b46735a7fc5701cf7ae378cfc0c7aa76187eb4dc731a180",
+        "akas.graph": "254131235a81667be230376029fbd2d13769bf8c9a3e77dad27b7bcbb490ee2e",
+        "akas.kernels.definition": "5e9f6912aba53d5d32a6331084f47141a0726d50c4a169763c7da7997d7fd048",
+        "akas.kernels.kernel": "9b523a5b7e6fb1c36259b71179d746800832286bfe7f8624b8fa087280415620",
+        "akas.kernels.reductions": "55acbdffa50842ee1a3a2a09c8da3728888b8f34bcc4a8dd590f2a8645e9980f",
+        "akas.kernels.registry": "e99ae7de3515a8428177d9b63f4040136aba70ace18a9dd03729f850c072cd04",
+        "akas.kernels.spec": "cae8510ac6696f48f123eec570472d5875c07429f81caed10310b47620e50205",
+        "akas.kernels.webgpu": "1a027b1aaf1c9fa8b8915384d87ee21a0fa3a2a28ca07cfd48d89f0bc4a416ae",
+        "akas.memory.arena": "cec14f3bb63c1b202dea8f7fae4a26c6b0746a017d4dbab9dda3344dfeac3a95",
+        "akas.memory.estimates": "d865a3f61dcab01fb96826740813d1e0b3241026f41c8a2297a2474c6e2bb0aa",
+        "akas.memory.layouts": "4124f20706929e06d6a3ffb3071d7d96c4ad64ded212b8498a4a7a5f0fdad26e",
+        "akas.memory.mapped": "ff02b70d9b95498d29b4a7eb9bb28f493c8b7b92b701818d1071d5d2a6aff85c",
+        "akas.memory.state": "51612949bb16c739793d08a368cd8fa557da5a8fa94508a7a33bc9aabacfc42e",
+        "akas.memory.transfer": "2b58111a2757f0ddeb608e327d671cc5498de6054c8ccff2cc75cc9c78ce62c1",
+        "akas.models.blocks": "6c59326e5cda4caff487be21c1b0c7fcdd28ecc7e0697b82cba5fb8f1d2e279a",
+        "akas.ops.activation.cuda": "d89ffedfaec36b2c109975c796271deab5d33ad38e9fa06e843d43c27f392971",
+        "akas.ops.activation.definition": "5ebee3eb35c5812315bad7f93a7d9eaff75bc10d776e1a1aec7d46a5f1530e43",
+        "akas.ops.activation.kernel": "3b6b04b15400c5ae472519ca2be6d48f356247a047d0f5bb7d4ac3132d829b90",
+        "akas.ops.activation.validation": "2406f928ed15e16440b1ceee051f29dd8213251ce7b55f075ce9b08f737c0a04",
+        "akas.ops.activation.webgpu": "6771557d8b405ca923b432d2d63db85886adfaed3150e2913ed8358287eb9a4a",
+        "akas.ops.attention.cuda": "cc0ee0721edeab1b2744fdcd8fb4033ba8b95289f718407e0393896d610a2cde",
+        "akas.ops.attention.definition": "b281b8fa56fa6968287eb256a199e89993fd133a9c81488d954f4920def9055e",
+        "akas.ops.attention.kernel": "9ba1aa78247de826a565fc283442592cfe2ca11bb1eea67877d5567bdee633e7",
+        "akas.ops.attention.validation": "98eaa6631c1a5b79c66880a77dcc4520299b1aadf02e2606c1eb34fab6b32636",
+        "akas.ops.attention.webgpu": "353a10e4b53344d5712b1f588fdc137565a9979292f07c5c1e81cb957176e016",
+        "akas.ops.control.cuda": "8e45be57bbd5102b9bbf29d5693a5f0b689aec2c58dc7671e090efadf699a607",
+        "akas.ops.control.definition": "75cd5d9f62d268f5f63b2c722a5323a937891b7e9dc64e5167bf208d907c570a",
+        "akas.ops.control.kernel": "ccb67fdaa651776b2f2d4173fe80956100069951d5823765d74e479992a44132",
+        "akas.ops.control.validation": "32d35f1799578cba616f3cf4ff8ff37a79e6c6acb68755e67e9674615a2d96eb",
+        "akas.ops.control.webgpu": "9ab70c407c1d1edd372a228052782636cd971b909d66dd8f4c7bce8cca2a109e",
+        "akas.ops.convolution.cuda": "12a23908c47ac57936b2fc05186a44fcdf4ec7cf6f8e81bb3f2200bbf17dc793",
+        "akas.ops.convolution.definition": "4f52c5edffd3cf45711b26571c7a4c5e6eaef9dbb4205bd78714f08e054ea099",
+        "akas.ops.convolution.kernel": "77a03c5d29f8070b6b1aa743c766c8780fa9024550b0669b67772f9caacbac37",
+        "akas.ops.convolution.validation": "f5dbc7440d0c87c9ecf7eb68fadb2be5b91ef030293cf176fc2b5ac1914299b2",
+        "akas.ops.convolution.webgpu": "b7ed286996f98cb73650563c71ffe57d4e8fd5cf2faac47a6f3be9ad4a9368c9",
+        "akas.ops.gdn.cuda": "81856ad070c36eef7afe970eec0d50b268b81ac81b1329284ab3dcb2987ef503",
+        "akas.ops.gdn.definition": "ee91b07e27a3db5466937859fcacc88ae5b2af4c0d8b65f8a65e20cba6645cb0",
+        "akas.ops.gdn.kernel": "996d0521e3a93ba31fb80178f52d761cbbcb7679377298626e72a0727dfb0124",
+        "akas.ops.gdn.validation": "6d810b32197aacabb97e1cd77ad769291cbc76af5310b801aa2e387284bac945",
+        "akas.ops.gdn.webgpu": "a54af6145de816f4570d52bf999db6bf00c3b8fa140d60313bda9accb9f00f80",
+        "akas.ops.indexing.cuda": "0d7bfe1bf607a9f21ca56b2d48f55fbac2f304d1e7dc9ee11bd8d9149613563f",
+        "akas.ops.indexing.definition": "070b3a33400886fde58647fd2817fa68c683f8d0bce43692207f07b474fabde2",
+        "akas.ops.indexing.kernel": "f278044278aee4e5d2f7a0a5a20d5a8415156da6b4dc455c79423c624f1ae1e3",
+        "akas.ops.indexing.validation": "c2d40a6b0abef8ce9ef1735d1018845cfa3315fcf513950f42a72591f5442ed0",
+        "akas.ops.indexing.webgpu": "5f5dc709bdc76ec408116cff3c52b34ad590f22864518b73c857db4743a7d43a",
+        "akas.ops.linear.cuda": "b6e2d66f90b454e7ed6eac8e24ed8acfbd0fd1acb700c661c691b0e1a72dd583",
+        "akas.ops.linear.definition": "b377ccf2c58aa74ce5321f2c9818d16301120fc20d6b248f6c14ea049bfb710c",
+        "akas.ops.linear.kernel": "ef18d5cc2ed51dde77fbcd3f569a2fe2f33610f5a02e0154bcf9b6791fbd12e9",
+        "akas.ops.linear.validation": "626f5b19ee45794551cae2590cff20b9ad6e7d1c0d0036384ae66c74105ffbfa",
+        "akas.ops.linear.webgpu": "d4d3d25b6139afe793b85cc94de7294dca2b215eceab3910b9ffa196bd5e063a",
+        "akas.ops.mamba.cuda": "43635da441bd22dac75a029e9723a4be7babdf0a3b55f0a2964d7c76ae947a11",
+        "akas.ops.mamba.definition": "b02c83f366754690bbcb91cfbf65b7106bf62b489445d23fe8a275254108fc3d",
+        "akas.ops.mamba.kernel": "5700ea90faf8aebfb98b7d757e28a2b75464dd9638b759b53a36aa7ba3402209",
+        "akas.ops.mamba.validation": "616b5174c31744a3cb97ad329c15ac8a0dd41ab507642c2ef0a032d1bac3a880",
+        "akas.ops.mamba.webgpu": "8962fbf1393b677ab327822cd6254394ec447c6754c678706268413521715a4d",
+        "akas.ops.moe.cuda": "ef026a179a1dc0dc178863ffb56a7b62141452a771575d2bcee85805b7a3c02e",
+        "akas.ops.moe.definition": "1e5f1b5bb2d67b5803f45b4021a2ee328c9815f76b6128f6f0995e4a405678be",
+        "akas.ops.moe.kernel": "f5633bc930d4050f83e405583b012034512ea81d125701deb53584a6eda112f0",
+        "akas.ops.moe.validation": "5dec208cd26ffe9c664a6be76b4ce6bd0ca3d6c8877ab335068185fe20aa38f7",
+        "akas.ops.moe.webgpu": "dcfac483fca089d9f6b8f7bb05f53eece2e4bd583d4e4c5b80672b96c4138305",
+        "akas.ops.mtp.cuda": "45d4db33db9a268ac6fdc0a3358b6dd92b1d41f905fe6fd0713f1b1a431fe87c",
+        "akas.ops.mtp.definition": "f7404049822ecfe0648d0d3922030e6a25d419a487bd167cd4e5160a25099c89",
+        "akas.ops.mtp.kernel": "54394cf7b1fc2534bd16256056d03483a1a42873c274e0ac0db756cd9c27b67b",
+        "akas.ops.mtp.validation": "d30beb554599ce057c383abc2f816490d9d1ed95a91e35ca05751c19aa5636cf",
+        "akas.ops.mtp.webgpu": "91c6af5d87c82998b3ee6db8201eb49d6de8e36ed1e8c42042a538f023fc558f",
+        "akas.ops.normalization.cuda": "a41898ecf7dc022e2635d6283bbb2856d96efc561c36dacdde242f4aea3e4a63",
+        "akas.ops.normalization.definition": "812f564f38e2870ded0b2d9a4e36528b3d819c6aebd157112481e9d6c3164874",
+        "akas.ops.normalization.kernel": "6f969ae8eedf6d6d8bf9f32b6a6935154034a2881ddc8ef3a2d90df48b9728b6",
+        "akas.ops.normalization.validation": "07e9abe00dec849654db27abb3d29b99dd405f3e2d8ed6c265983bbacb186b0c",
+        "akas.ops.normalization.webgpu": "343735baea2f10e923078de317df1a4bcb27444cdf98d2c120b3db58a148f37b",
+        "akas.ops.planning": "2a402be9c75445033170441e536718c205db8c499420a8557cb5990bd8b1ff5e",
+        "akas.ops.residual.cuda": "027c4626851bc4020f33146f7fe7dec3281a4a53d0ad6cc56a8402153068303d",
+        "akas.ops.residual.definition": "d996f030d0e2dd053ba48b98c877170882730030a6dd4a2305abff7fe7335e94",
+        "akas.ops.residual.kernel": "5590a43bb7e19568b1fa01b70b4a361b59e645174cb531a4e65365a8fc10089b",
+        "akas.ops.residual.validation": "68b95ee544db7f7c50ed7bd233b8d53e381df75dda38690b424ba7f20738553f",
+        "akas.ops.residual.webgpu": "9bf12aca814e1e9512faaf5a406710e72fc2cba8b8a4a8c30eb529114612ada4",
+        "akas.ops.sequence.cuda": "6e646997068dca69df47d844d3357b16cb3383730b6766248805fccb969c0da9",
+        "akas.ops.sequence.definition": "7c40cd58c053abbc52106b043ff2071575fd4de6b0c784dc274aeb75e79feb7a",
+        "akas.ops.sequence.kernel": "32e8bda727e00e8d5acec4755013d68dff01a1cd8a00ce52c9ecbeb398e8340d",
+        "akas.ops.sequence.validation": "ab70c32594191fe1f949ecc9ffff8e0e2eaf9ffef03c58f43d592b135010e07d",
+        "akas.ops.sequence.webgpu": "a828b03da5170f5c6a26589811292a5658379b67e3663afba49ac7da78ecf52d",
+        "akas.ops.spectral.cuda": "84cbafd865f739fedfd3fd58f886ea780e8e0559d90d3567941b4ad6e76e3c36",
+        "akas.ops.spectral.definition": "f7531bfea9c7a79f70d7c9179e61fe1b6539429ac33897dd675456c728cd0e3c",
+        "akas.ops.spectral.kernel": "9018c45caf0603449116ae3681abbe98a3aad8ad337896d07fcb0b98da4815a4",
+        "akas.ops.spectral.validation": "ada9a9b27f0a98996864a45c2f556ee988cacf72dfbfbb4f5f46e0116b6043fb",
+        "akas.ops.spectral.webgpu": "5bd3c81544b027d57a58b6a0f6e3c9d4aa2bbf21ea6ca0f0b08cfeb5bd302b46",
+        "akas.ops.vision.cuda": "dc8730d24a6c6f69c3fc9b1b050460cbe70285b3d31df9ff88693d626b572f83",
+        "akas.ops.vision.definition": "d8047c1de02b0034689e85bad3ebc90ca648125fe606018b627d5dd7f71374f4",
+        "akas.ops.vision.kernel": "4e16f4f0a304ee4cb0e4ae3fe0532f9af447990ff6be8c9da68869ab7f78f011",
+        "akas.ops.vision.validation": "603c2f63a5094fd98acca6c2caa75122ae638cb14b4731b2edfda55408835462",
+        "akas.ops.vision.webgpu": "12b3c5374659e368878b34f7044e3ff73600f592578b48bcb13344b649649ca2",
+        "akas.ops.vocabulary.cuda": "ca4504b6c40f34904ad073a2bc025dd26b752f6f0ff70e759b2a841d1f3413c9",
+        "akas.ops.vocabulary.definition": "ed6911b20f033be1b0f53c95122a9818cc397cc83a0dab4d321fb7bd2f575713",
+        "akas.ops.vocabulary.kernel": "5f9bcc381635bb5be32394fe9b088420038d850f44cf965f6417fe7fa3c457e7",
+        "akas.ops.vocabulary.validation": "62387c603368ed0dcca4725f20525b483d2c571d051fc33ed2299583fb6ff050",
+        "akas.ops.vocabulary.webgpu": "f5e020ed024106e18f2b582e4f83e405d75950353e7eae49e7857a4bbf0e5a20",
+        "akas.quantization.activations._shared.integer": "5e372ac88c2065d33c422983520da28fbf28a3ab141f36f16d76ada06ca0b2a2",
+        "akas.quantization.activations._shared.packing": "91c783c131afea077cc695d4452ad6817d8638c9357af16bf669b528f40c6421",
+        "akas.quantization.activations.fp8.cuda": "5219f98f996a00a0ceb9e1c83c79b66ea876109e9eb04c700f09070e2fde85ae",
+        "akas.quantization.activations.fp8.definition": "c743e4981b19263ce83b0fbc7df87cbf400ad42dabfa3f8de351d57ed47aeb3b",
+        "akas.quantization.activations.fp8.kernel": "7c2b958dbbb5cebda07de0e495e8250e8b972008c110928bfad2d603d508741a",
+        "akas.quantization.activations.fp8.validation": "6ae02525640ac9ed28a0f6ee9f703078540e266108e6dec0861b3f82798df65a",
+        "akas.quantization.activations.fp8.webgpu": "5c7ed2ac61e7bcd6147a7c8ddcd6edf7a139c4006ee506c979692fd95fd8d4e8",
+        "akas.quantization.activations.q16.cuda": "e0e12f8f2fa37abf8d81aed883ed1cadf69af144912f0b97e508bc4d5fe694ee",
+        "akas.quantization.activations.q16.definition": "53b84e09679dcdfe5cb59dd941fe8e5243645f540f0b41d5e72b166ba634272c",
+        "akas.quantization.activations.q16.kernel": "fafebb86df2a11e2ea5f236b67eba78e48a84ea64538bbe4efe91b39dba86567",
+        "akas.quantization.activations.q16.validation": "3476cfa091287ce45f707d3a81ba1746e3bc5fe15a22284d873db6c6b5a80437",
+        "akas.quantization.activations.q16.webgpu": "c19567e2cb35072678d4e536651bd6ac75146fbfcb9136aae0e10decd1ea7c24",
+        "akas.quantization.activations.q8.cuda": "747ef4fde13ab7aff0cc1454b7fbbd021614efc370fe72c5e02f1ac0aef6acbe",
+        "akas.quantization.activations.q8.definition": "7b73b6c2abf2c5dd6710eac055b6663b67fbe0b7cefd11805e5e823d789e7c71",
+        "akas.quantization.activations.q8.kernel": "02e0c98dab7a3e2625cdd90d55e37dcb1d01492bbb61c3fa807256fbd67f79b5",
+        "akas.quantization.activations.q8.validation": "e8e5204758bd1a6f47282fc15d51355ee501f93bd736032dd4ff9e0a21604f70",
+        "akas.quantization.activations.q8.webgpu": "dac2446a0f01575254a684007af296e61bf5e575e960b0efb98b2177f424a167",
+        "akas.quantization.formats": "15690a1264d12cd6043c71498e4f41e0b072ea582e471537ec1a4406d35e1874",
+        "akas.quantization.host": "11e8ff6511bcdfb595b11a343de605ab205c0c162741368505a1fa7ca03bfff8",
+        "akas.quantization.kv.codec": "60991ffabc9ad5c34ca2b22145adae02f7cc50a9e61a8939df4781ca8f5e02e3",
+        "akas.quantization.kv.fp8.cuda": "349ebde13009a993b24f8acaa88d568ac00ceb196cdb96651a9179fa9871611c",
+        "akas.quantization.kv.fp8.definition": "dfcbc3bc0d1c8ada81bc54beee1c86248d89ff3df764083ff784cdc7afc1cf96",
+        "akas.quantization.kv.fp8.kernel": "f584e70c85ae4a8d9ca3cf77dbf10cc3d0da234f03b7737802eb61514f782614",
+        "akas.quantization.kv.fp8.validation": "a65d9b705e386e67339519b54af6a956ccadc36ed5ac470fd0b8f85dfcda2d5d",
+        "akas.quantization.kv.fp8.webgpu": "2e22265d3dcddc6a42705409523da184a61e48224807f260beb382e9c1bd39c1",
+        "akas.quantization.storage.access": "6d66b6a34fa8f9d2ea22a0872b0724160e603a59359693aba4390abb792cc3bd",
+        "akas.quantization.storage.e4m3": "c69a168abd1dfeacaaa9c7ebe278f4fb5d6802309d37394e2c5b81fe9639d816",
+        "akas.quantization.storage.fp8": "40057788ddeb9b1281d57ae1c09ee120be704ea45eaeb550ee85abbdd90aa955",
+        "akas.quantization.storage.ggml": "f298b4ad6557313bf537273ee45bcef4eac157eb06682477be30e4fd62f46b40",
+        "akas.quantization.storage.packing": "67578c14f2d1a26aea7dbc121fad82afbe301448d3f34c14a00c890c5ed88426",
+        "akas.quantization.storage.rounding": "b842abd1ab0711e38c937c0a45122704f884c241a8a90fb6f2b05ec47d6614b7",
+        "akas.quantization.weights.cuda": "52a2b4708e92ddb8b654342572541763202610aae70d198edbd9a07cac527ddb",
+        "akas.quantization.weights.fp8.cuda": "4ddf03675968f0487e3febfcd6e6bce5de173d5e5ad1ad6caf7db3205cb382c2",
+        "akas.quantization.weights.fp8.definition": "f99a971be58ed1a35c1d1dfb6c5b5e05ab34f23b60e0c27a98984379ae1a24ff",
+        "akas.quantization.weights.fp8.kernel": "9d932ffb407849b0a88f03edd483aad7fe95294676aca64013e42268a9103ab0",
+        "akas.quantization.weights.fp8.validation": "e0c6e4571cdceda12e8118b976ffec35329d19787ad284d9ac3d7bd4f9ae034c",
+        "akas.quantization.weights.fp8.webgpu": "2dfadcc63bc97fe156adc4b2b1379f9f4373584dbdefeb75203e9abf046efb5c",
+        "akas.quantization.weights.ggml.cuda": "e23f2252362aa67476eccf6f0d8cec3b557fc80f715bc469b74641f1c9f937cc",
+        "akas.quantization.weights.ggml.definition": "cf08dda501ec69ee95ed508bb0ec380214cda5a673ecc013f814216e9e36a40b",
+        "akas.quantization.weights.ggml.kernel": "ebd03b835a9b9f3994590ca6486645be5e1645b323746e56b83af8c137e489c4",
+        "akas.quantization.weights.ggml.validation": "2afaaf121f4a3c228098d2786fde67f43035e7b2c5a468788d85d7e6bd4c803c",
+        "akas.quantization.weights.ggml.webgpu": "51f6657e608fb379852194404b08eaa9853a8916075c0dcc1775f096e154e507",
+        "akas.quantization.weights.mxfp8.cuda": "aeb5f6b109523e931e3fbf3945e29cf2689fe3fade3fd0261f4df8971c0d8969",
+        "akas.quantization.weights.mxfp8.definition": "21b3dbf877522567cebec98c6795aa9a7eaaaed408ae1544be6a51bed804e87a",
+        "akas.quantization.weights.mxfp8.kernel": "161636ac19ffd7a6478aaaaad418c5efcf9e6f2fbf9a4cd043436046a07a1183",
+        "akas.quantization.weights.mxfp8.validation": "ede83c42dc4af43a4bff7f6dacfd7c46b762a1cdeb607ab7bfac706cd44c2fdd",
+        "akas.quantization.weights.mxfp8.webgpu": "2b243bd4cae60f60e508d0be294468c3c3330918455269626f8c2fba9c2910ff",
+        "akas.quantization.weights.nvfp4.cuda": "8779ce99245f2d220364f4227cac186b0c64f523f4b0c800cfec05e243b8f2c4",
+        "akas.quantization.weights.nvfp4.definition": "ffc0aac760e0d022fb5ce23ede22d8add65fa1f29148370c9dfebf9a0c687a26",
+        "akas.quantization.weights.nvfp4.kernel": "ea922db9a504d37e138dafaf4f6017e20d0fcd7310ab567b07072f524d25599a",
+        "akas.quantization.weights.nvfp4.validation": "bb1262309afffd8563f698de8ebd625d8e0a620853f5293a34602bbc6b3bafd5",
+        "akas.quantization.weights.nvfp4.webgpu": "2b243bd4cae60f60e508d0be294468c3c3330918455269626f8c2fba9c2910ff",
+        "akas.quantization.weights.reference": "9d85261b20cac0a80733138c96ae004a8f02b255cbdb6e4c6d77cd73e867d9a0",
+        "akas.tensor.device": "45ab7e7dbab1c7b4f207206f2c17181246bd8728f8e10fff4881768b82d231c2",
+        "akas.tensor.executor": "dc1377a01f44c8f9daaef2e7ed65db50853bbbca773196e3d209ab62f63c557e",
+        "akas.tensor.graph": "48df1e4e8e70f53ce11b365dc6de4ce3805d736f007fd4fecc5f72b1efaea3bb",
+        "akas.validation": "301241f9b97464f72c7373d3c9ac952498dd36429c985cd4681183b403036446"
+      },
+      "compiler": {
+        "lowering_sha256": "f25a875498c57187a109188b79dcbce36353f3334491c8f41f48c21fca792078",
+        "producer_sha256": "a54648b7be299f5f5f5d19b22367763fb895ee60754f5db4be56150f7d6cbf55"
+      },
+      "qualification_sources": {
+        "akas.compilation.selection": "020a0b8dbc064b3502c077c6c4e69f769990d9e775ddb48a756e918d6bac6c1e",
+        "akas.compilation.state": "5981b01f521502fe1ce986d3f8651e44db5e7c2f890fe72f7aeb5f59e176281a",
+        "akas.compilation.tuning": "b7ee8f2eb20239a48d91e33b4ed6555b5852340cef59692cd0a272b7e776fd2e",
+        "akas.compilation.validate": "a1593fa668af1e709349908650256347df38dcf79e8bfb2ceb42542b31899fe0"
+      },
+      "tensor_search_sources": {
+        "tensor.compiler.search": "cb8420badaf7255362dac5b8726f20e195ea69f192753173c700ccd6f69ae255",
+        "tensor.compiler.tuning": "8c47ada3a16678ab18a16b4de7e48d4e122b4f861c00c1255b10330448010d49"
+      },
+      "baseline": [
+        {
+          "key": "654a3670bc535dbb807af306",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:reindex"
+          }
+        },
+        {
+          "key": "d69aee6d9f202c5da9cb0853",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:concat"
+          }
+        },
+        {
+          "key": "db13c27de7a626d7de1044fc",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:unary"
+          }
+        },
+        {
+          "key": "6ee9162746d48102213cb607",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:unary"
+          }
+        },
+        {
+          "key": "df5aaa5b513b1ab4ea4a5e17",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:resize"
+          }
+        },
+        {
+          "key": "cf0f8a9df796da81398a048d",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:resize"
+          }
+        },
+        {
+          "key": "c55f5c29292e8aa85fc79abe",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:depthwise"
+          }
+        },
+        {
+          "key": "51e972cea635f92e8b6569ad",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:rotary"
+          }
+        },
+        {
+          "key": "f4a715f4fd6b5e168149eb1a",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:reduce"
+          }
+        },
+        {
+          "key": "519377bc04c62d173a4433d1",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:reduce"
+          }
+        },
+        {
+          "key": "4fb6f5002199eb85437233aa",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:gather"
+          }
+        },
+        {
+          "key": "f3223f62d6ea0c33c26bc46b",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:topk"
+          }
+        },
+        {
+          "key": "4aa6e5c1b69dca471987c753",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:topstats"
+          }
+        },
+        {
+          "key": "f5f29f4e3bafd7a103cbae91",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:topstats"
+          }
+        },
+        {
+          "key": "10aaa846fd57da7f885f27cd",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:expectation"
+          }
+        },
+        {
+          "key": "d10a65a79b187f5918f93e57",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:deformable"
+          }
+        },
+        {
+          "key": "f3b6a1f4271e610dd625de95",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:deformable"
+          }
+        },
+        {
+          "key": "b0f8b9aee09d60dbf8d58ab6",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:sample"
+          }
+        },
+        {
+          "key": "267811c6d01fe1d829ebb12a",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:pose_position"
+          }
+        },
+        {
+          "key": "73462bbf6a8aed60cfb14717",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:refine_boxes"
+          }
+        },
+        {
+          "key": "a0529d3dd937e40e40c98a86",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:broadcast_binary"
+          }
+        },
+        {
+          "key": "73ec005bd68890659a71e4dd",
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:scaled_residual"
+          }
+        },
+        {
+          "key": "4e7322d888ef455f3045b425",
+          "schedule": {
+            "implementation": "attention.webgpu.full_attention_small_heads"
+          }
+        },
+        {
+          "key": "ddad022dcdf22218a6fe4ff5",
+          "schedule": {
+            "implementation": "attention.webgpu.full_attention"
+          }
+        },
+        {
+          "key": "b4fce825c610ab5135645934",
+          "schedule": {
+            "implementation": "attention.webgpu.full_attention"
+          }
+        }
+      ],
+      "catalog": null
+    },
+    "profile": {
+      "schema": "tensor.schedule-profile.v1",
+      "provider": "webgpu",
+      "target": "webgpu-portable-v1",
+      "entries": [
+        {
+          "operation": "vision_reindex",
+          "parameters": {
+            "size": 24,
+            "shape": [
+              2,
+              3
+            ],
+            "strides": [
+              3,
+              1
+            ],
+            "offset": 2
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:reindex"
+          }
+        },
+        {
+          "operation": "vision_concat",
+          "parameters": {
+            "r": 2,
+            "a": 3,
+            "b": 4
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:concat"
+          }
+        },
+        {
+          "operation": "vision_unary",
+          "parameters": {
+            "n": 8,
+            "operation": "logit"
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:unary"
+          }
+        },
+        {
+          "operation": "vision_unary",
+          "parameters": {
+            "n": 8,
+            "operation": "silu"
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:unary"
+          }
+        },
+        {
+          "operation": "vision_resize",
+          "parameters": {
+            "h": 4,
+            "w": 4,
+            "c": 3,
+            "oh": 8,
+            "ow": 8,
+            "nearest": false
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:resize"
+          }
+        },
+        {
+          "operation": "vision_resize",
+          "parameters": {
+            "h": 8,
+            "w": 8,
+            "c": 3,
+            "oh": 4,
+            "ow": 4,
+            "nearest": true
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:resize"
+          }
+        },
+        {
+          "operation": "vision_depthwise",
+          "parameters": {
+            "h": 4,
+            "w": 4,
+            "c": 3,
+            "stride": 2
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:depthwise"
+          }
+        },
+        {
+          "operation": "vision_rotary",
+          "parameters": {
+            "r": 4,
+            "h": 2,
+            "d": 8
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:rotary"
+          }
+        },
+        {
+          "operation": "vision_reduce",
+          "parameters": {
+            "r": 4,
+            "c": 8,
+            "mean": false
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:reduce"
+          }
+        },
+        {
+          "operation": "vision_reduce",
+          "parameters": {
+            "r": 4,
+            "c": 8,
+            "mean": true
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:reduce"
+          }
+        },
+        {
+          "operation": "vision_gather",
+          "parameters": {
+            "r": 4,
+            "c": 8,
+            "k": 2
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:gather"
+          }
+        },
+        {
+          "operation": "vision_topk",
+          "parameters": {
+            "n": 180,
+            "k": 12
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:topk"
+          }
+        },
+        {
+          "operation": "vision_topstats",
+          "parameters": {
+            "r": 4,
+            "c": 8,
+            "softmax": true
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:topstats"
+          }
+        },
+        {
+          "operation": "vision_topstats",
+          "parameters": {
+            "r": 4,
+            "c": 8,
+            "softmax": false
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:topstats"
+          }
+        },
+        {
+          "operation": "vision_expectation",
+          "parameters": {
+            "r": 4,
+            "c": 8
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:expectation"
+          }
+        },
+        {
+          "operation": "vision_deformable",
+          "parameters": {
+            "r": 4,
+            "h": 2,
+            "d": 8,
+            "n": 6,
+            "refs": 4,
+            "sizes": [
+              8,
+              4,
+              2
+            ],
+            "points": [
+              2,
+              2,
+              2
+            ]
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:deformable"
+          }
+        },
+        {
+          "operation": "vision_deformable",
+          "parameters": {
+            "r": 4,
+            "h": 2,
+            "d": 8,
+            "n": 6,
+            "refs": 2,
+            "sizes": [
+              8,
+              4,
+              2
+            ],
+            "points": [
+              2,
+              2,
+              2
+            ]
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:deformable"
+          }
+        },
+        {
+          "operation": "vision_sample",
+          "parameters": {
+            "r": 4,
+            "h": 8,
+            "w": 8,
+            "c": 8
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:sample"
+          }
+        },
+        {
+          "operation": "vision_pose_position",
+          "parameters": {
+            "r": 5,
+            "d": 16
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:pose_position"
+          }
+        },
+        {
+          "operation": "vision_refine_boxes",
+          "parameters": {
+            "r": 4,
+            "scale": 4.0
+          },
+          "schedule": {
+            "implementation": "akas.ops.vision.kernel:refine_boxes"
+          }
+        },
+        {
+          "operation": "vision_broadcast_binary",
+          "parameters": {
+            "shape": [
+              3,
+              4
+            ],
+            "nx": 12,
+            "ny": 4,
+            "xs": [
+              4,
+              1
+            ],
+            "ys": [
+              0,
+              1
+            ],
+            "operation": "add"
+          },
+          "schedule": {
+            "threads": 64,
+            "implementation": "akas.ops.vision.kernel:broadcast_binary"
+          }
+        },
+        {
+          "operation": "vision_scaled_residual",
+          "parameters": {
+            "n": 12,
+            "a": 1,
+            "b": 4
+          },
+          "schedule": {
+            "threads": 64,
+            "implementation": "akas.ops.vision.kernel:scaled_residual"
+          }
+        },
+        {
+          "operation": "full_attention",
+          "parameters": {
+            "r": 36,
+            "h": 2,
+            "d": 24,
+            "chunk": 18
+          },
+          "schedule": {
+            "threads": 64,
+            "implementation": "attention.webgpu.full_attention_small_heads"
+          }
+        },
+        {
+          "operation": "full_attention",
+          "parameters": {
+            "r": 18,
+            "h": 2,
+            "d": 32,
+            "chunk": 18
+          },
+          "schedule": {
+            "implementation": "attention.webgpu.full_attention"
+          }
+        },
+        {
+          "operation": "full_attention",
+          "parameters": {
+            "r": 1601,
+            "h": 1,
+            "d": 64,
+            "chunk": 1601
+          },
+          "schedule": {
+            "implementation": "attention.webgpu.full_attention"
+          }
+        }
+      ]
+    },
+    "operations": [
+      {
+        "key": "654a3670bc535dbb807af306",
+        "kind": "vision_reindex",
+        "parameters": {
+          "size": 24,
+          "shape": [
+            2,
+            3
+          ],
+          "strides": [
+            3,
+            1
+          ],
+          "offset": 2
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:reindex",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00039820000529289246
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "size": 24,
+              "shape": [
+                2,
+                3
+              ],
+              "strides": [
+                3,
+                1
+              ],
+              "offset": 2
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00039820000529289246
+              ],
+              "median_completed_seconds": 0.00039820000529289246,
+              "median_seconds": 0.00039820000529289246,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "d69aee6d9f202c5da9cb0853",
+        "kind": "vision_concat",
+        "parameters": {
+          "r": 2,
+          "a": 3,
+          "b": 4
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:concat",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00023619993589818478
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 2,
+              "a": 3,
+              "b": 4
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00023619993589818478
+              ],
+              "median_completed_seconds": 0.00023619993589818478,
+              "median_seconds": 0.00023619993589818478,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "db13c27de7a626d7de1044fc",
+        "kind": "vision_unary",
+        "parameters": {
+          "n": 8,
+          "operation": "logit"
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:unary",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00024269998539239168
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "n": 8,
+              "operation": "logit"
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00024269998539239168
+              ],
+              "median_completed_seconds": 0.00024269998539239168,
+              "median_seconds": 0.00024269998539239168,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "6ee9162746d48102213cb607",
+        "kind": "vision_unary",
+        "parameters": {
+          "n": 8,
+          "operation": "silu"
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:unary",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0002373000606894493
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "n": 8,
+              "operation": "silu"
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0002373000606894493
+              ],
+              "median_completed_seconds": 0.0002373000606894493,
+              "median_seconds": 0.0002373000606894493,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "df5aaa5b513b1ab4ea4a5e17",
+        "kind": "vision_resize",
+        "parameters": {
+          "h": 4,
+          "w": 4,
+          "c": 3,
+          "oh": 8,
+          "ow": 8,
+          "nearest": false
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:resize",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.000265000038780272
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "h": 4,
+              "w": 4,
+              "c": 3,
+              "oh": 8,
+              "ow": 8,
+              "nearest": false
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.000265000038780272
+              ],
+              "median_completed_seconds": 0.000265000038780272,
+              "median_seconds": 0.000265000038780272,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "cf0f8a9df796da81398a048d",
+        "kind": "vision_resize",
+        "parameters": {
+          "h": 8,
+          "w": 8,
+          "c": 3,
+          "oh": 4,
+          "ow": 4,
+          "nearest": true
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:resize",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0002847999567165971
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "h": 8,
+              "w": 8,
+              "c": 3,
+              "oh": 4,
+              "ow": 4,
+              "nearest": true
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0002847999567165971
+              ],
+              "median_completed_seconds": 0.0002847999567165971,
+              "median_seconds": 0.0002847999567165971,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "c55f5c29292e8aa85fc79abe",
+        "kind": "vision_depthwise",
+        "parameters": {
+          "h": 4,
+          "w": 4,
+          "c": 3,
+          "stride": 2
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:depthwise",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0002471000188961625
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "h": 4,
+              "w": 4,
+              "c": 3,
+              "stride": 2
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0002471000188961625
+              ],
+              "median_completed_seconds": 0.0002471000188961625,
+              "median_seconds": 0.0002471000188961625,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "51e972cea635f92e8b6569ad",
+        "kind": "vision_rotary",
+        "parameters": {
+          "r": 4,
+          "h": 2,
+          "d": 8
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:rotary",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00028689997270703316
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "h": 2,
+              "d": 8
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00028689997270703316
+              ],
+              "median_completed_seconds": 0.00028689997270703316,
+              "median_seconds": 0.00028689997270703316,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "f4a715f4fd6b5e168149eb1a",
+        "kind": "vision_reduce",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "mean": false
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:reduce",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0002770000137388706
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "mean": false
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0002770000137388706
+              ],
+              "median_completed_seconds": 0.0002770000137388706,
+              "median_seconds": 0.0002770000137388706,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "519377bc04c62d173a4433d1",
+        "kind": "vision_reduce",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "mean": true
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:reduce",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0002639000304043293
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "mean": true
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0002639000304043293
+              ],
+              "median_completed_seconds": 0.0002639000304043293,
+              "median_seconds": 0.0002639000304043293,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "4fb6f5002199eb85437233aa",
+        "kind": "vision_gather",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "k": 2
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:gather",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0002885001013055444
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "k": 2
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0002885001013055444
+              ],
+              "median_completed_seconds": 0.0002885001013055444,
+              "median_seconds": 0.0002885001013055444,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "f3223f62d6ea0c33c26bc46b",
+        "kind": "vision_topk",
+        "parameters": {
+          "n": 180,
+          "k": 12
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:topk",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00041790003888309
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "n": 180,
+              "k": 12
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00041790003888309
+              ],
+              "median_completed_seconds": 0.00041790003888309,
+              "median_seconds": 0.00041790003888309,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "4aa6e5c1b69dca471987c753",
+        "kind": "vision_topstats",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "softmax": true
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:topstats",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00037670007441192865
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "softmax": true
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00037670007441192865
+              ],
+              "median_completed_seconds": 0.00037670007441192865,
+              "median_seconds": 0.00037670007441192865,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "f5f29f4e3bafd7a103cbae91",
+        "kind": "vision_topstats",
+        "parameters": {
+          "r": 4,
+          "c": 8,
+          "softmax": false
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:topstats",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0007061000214889646
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "c": 8,
+              "softmax": false
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0007061000214889646
+              ],
+              "median_completed_seconds": 0.0007061000214889646,
+              "median_seconds": 0.0007061000214889646,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "10aaa846fd57da7f885f27cd",
+        "kind": "vision_expectation",
+        "parameters": {
+          "r": 4,
+          "c": 8
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:expectation",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0003005999606102705
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "c": 8
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0003005999606102705
+              ],
+              "median_completed_seconds": 0.0003005999606102705,
+              "median_seconds": 0.0003005999606102705,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "d10a65a79b187f5918f93e57",
+        "kind": "vision_deformable",
+        "parameters": {
+          "r": 4,
+          "h": 2,
+          "d": 8,
+          "n": 6,
+          "refs": 4,
+          "sizes": [
+            8,
+            4,
+            2
+          ],
+          "points": [
+            2,
+            2,
+            2
+          ]
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:deformable",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00035669992212206125
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "h": 2,
+              "d": 8,
+              "n": 6,
+              "refs": 4,
+              "sizes": [
+                8,
+                4,
+                2
+              ],
+              "points": [
+                2,
+                2,
+                2
+              ]
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00035669992212206125
+              ],
+              "median_completed_seconds": 0.00035669992212206125,
+              "median_seconds": 0.00035669992212206125,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "f3b6a1f4271e610dd625de95",
+        "kind": "vision_deformable",
+        "parameters": {
+          "r": 4,
+          "h": 2,
+          "d": 8,
+          "n": 6,
+          "refs": 2,
+          "sizes": [
+            8,
+            4,
+            2
+          ],
+          "points": [
+            2,
+            2,
+            2
+          ]
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:deformable",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00036340008955448866
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "h": 2,
+              "d": 8,
+              "n": 6,
+              "refs": 2,
+              "sizes": [
+                8,
+                4,
+                2
+              ],
+              "points": [
+                2,
+                2,
+                2
+              ]
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00036340008955448866
+              ],
+              "median_completed_seconds": 0.00036340008955448866,
+              "median_seconds": 0.00036340008955448866,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "b0f8b9aee09d60dbf8d58ab6",
+        "kind": "vision_sample",
+        "parameters": {
+          "r": 4,
+          "h": 8,
+          "w": 8,
+          "c": 8
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:sample",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0003056999994441867
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "h": 8,
+              "w": 8,
+              "c": 8
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0003056999994441867
+              ],
+              "median_completed_seconds": 0.0003056999994441867,
+              "median_seconds": 0.0003056999994441867,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "267811c6d01fe1d829ebb12a",
+        "kind": "vision_pose_position",
+        "parameters": {
+          "r": 5,
+          "d": 16
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:pose_position",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0002938000252470374
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 5,
+              "d": 16
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0002938000252470374
+              ],
+              "median_completed_seconds": 0.0002938000252470374,
+              "median_seconds": 0.0002938000252470374,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "73462bbf6a8aed60cfb14717",
+        "kind": "vision_refine_boxes",
+        "parameters": {
+          "r": 4,
+          "scale": 4.0
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:refine_boxes",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.00025779998395591974
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "r": 4,
+              "scale": 4.0
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00025779998395591974
+              ],
+              "median_completed_seconds": 0.00025779998395591974,
+              "median_seconds": 0.00025779998395591974,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "a0529d3dd937e40e40c98a86",
+        "kind": "vision_broadcast_binary",
+        "parameters": {
+          "shape": [
+            3,
+            4
+          ],
+          "nx": 12,
+          "ny": 4,
+          "xs": [
+            4,
+            1
+          ],
+          "ys": [
+            0,
+            1
+          ],
+          "operation": "add"
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:broadcast_binary",
+          "schedule": {
+            "threads": 64
+          },
+          "score": 0.8258954770619719,
+          "measurements": [
+            0.0002812999300658703
+          ],
+          "trials": 2
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "shape": [
+                3,
+                4
+              ],
+              "nx": 12,
+              "ny": 4,
+              "xs": [
+                4,
+                1
+              ],
+              "ys": [
+                0,
+                1
+              ],
+              "operation": "add"
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0003405999159440398
+              ],
+              "median_completed_seconds": 0.0003405999159440398,
+              "median_seconds": 0.0003405999159440398,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          },
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "shape": [
+                3,
+                4
+              ],
+              "nx": 12,
+              "ny": 4,
+              "xs": [
+                4,
+                1
+              ],
+              "ys": [
+                0,
+                1
+              ],
+              "operation": "add",
+              "threads": 64
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0002812999300658703
+              ],
+              "median_completed_seconds": 0.0002812999300658703,
+              "median_seconds": 0.0002812999300658703,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          },
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "shape": [
+                3,
+                4
+              ],
+              "nx": 12,
+              "ny": 4,
+              "xs": [
+                4,
+                1
+              ],
+              "ys": [
+                0,
+                1
+              ],
+              "operation": "add",
+              "threads": 128
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0003341999836266041
+              ],
+              "median_completed_seconds": 0.0003341999836266041,
+              "median_seconds": 0.0003341999836266041,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "73ec005bd68890659a71e4dd",
+        "kind": "vision_scaled_residual",
+        "parameters": {
+          "n": 12,
+          "a": 1,
+          "b": 4
+        },
+        "selected": {
+          "implementation": "akas.ops.vision.kernel:scaled_residual",
+          "schedule": {
+            "threads": 64
+          },
+          "score": 0.9693393941462087,
+          "measurements": [
+            0.00028769997879862785
+          ],
+          "trials": 2
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "n": 12,
+              "a": 1,
+              "b": 4
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0002968000480905175
+              ],
+              "median_completed_seconds": 0.0002968000480905175,
+              "median_seconds": 0.0002968000480905175,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          },
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "n": 12,
+              "a": 1,
+              "b": 4,
+              "threads": 64
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00028769997879862785
+              ],
+              "median_completed_seconds": 0.00028769997879862785,
+              "median_seconds": 0.00028769997879862785,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          },
+          {
+            "implementation": "akas.ops.vision.kernel",
+            "parameters": {
+              "n": 12,
+              "a": 1,
+              "b": 4,
+              "threads": 128
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00030319998040795326
+              ],
+              "median_completed_seconds": 0.00030319998040795326,
+              "median_seconds": 0.00030319998040795326,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "4e7322d888ef455f3045b425",
+        "kind": "full_attention",
+        "parameters": {
+          "r": 36,
+          "h": 2,
+          "d": 24,
+          "chunk": 18
+        },
+        "selected": {
+          "implementation": "attention.webgpu.full_attention_small_heads",
+          "schedule": {
+            "threads": 64
+          },
+          "score": 0.8216162242077593,
+          "measurements": [
+            0.00034359993878751993
+          ],
+          "trials": 2
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.attention.webgpu",
+            "parameters": {
+              "r": 36,
+              "h": 2,
+              "d": 24,
+              "chunk": 18
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00041820004116743803
+              ],
+              "median_completed_seconds": 0.00041820004116743803,
+              "median_seconds": 0.00041820004116743803,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          },
+          {
+            "implementation": "akas.ops.attention.webgpu",
+            "parameters": {
+              "r": 36,
+              "h": 2,
+              "d": 24,
+              "chunk": 18,
+              "threads": 32
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00034689996391534805
+              ],
+              "median_completed_seconds": 0.00034689996391534805,
+              "median_seconds": 0.00034689996391534805,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          },
+          {
+            "implementation": "akas.ops.attention.webgpu",
+            "parameters": {
+              "r": 36,
+              "h": 2,
+              "d": 24,
+              "chunk": 18,
+              "threads": 64
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.00034359993878751993
+              ],
+              "median_completed_seconds": 0.00034359993878751993,
+              "median_seconds": 0.00034359993878751993,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "ddad022dcdf22218a6fe4ff5",
+        "kind": "full_attention",
+        "parameters": {
+          "r": 18,
+          "h": 2,
+          "d": 32,
+          "chunk": 18
+        },
+        "selected": {
+          "implementation": "attention.webgpu.full_attention",
+          "schedule": {},
+          "score": 1.0,
+          "measurements": [
+            0.0003522000042721629
+          ],
+          "trials": 0
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.attention.webgpu",
+            "parameters": {
+              "r": 18,
+              "h": 2,
+              "d": 32,
+              "chunk": 18
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.0003522000042721629
+              ],
+              "median_completed_seconds": 0.0003522000042721629,
+              "median_seconds": 0.0003522000042721629,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      },
+      {
+        "key": "b4fce825c610ab5135645934",
+        "kind": "full_attention",
+        "parameters": {
+          "r": 1601,
+          "h": 1,
+          "d": 64,
+          "chunk": 1601
+        },
+        "selected": {
+          "implementation": "attention.webgpu.full_attention",
+          "schedule": {},
+          "score": 0.9607272066658552,
+          "measurements": [
+            0.004254100029356778
+          ],
+          "trials": 2
+        },
+        "candidates": [
+          {
+            "implementation": "akas.ops.attention.webgpu",
+            "parameters": {
+              "r": 1601,
+              "h": 1,
+              "d": 64,
+              "chunk": 1601
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.004427999956533313
+              ],
+              "median_completed_seconds": 0.004427999956533313,
+              "median_seconds": 0.004427999956533313,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          },
+          {
+            "implementation": "akas.ops.attention.webgpu",
+            "parameters": {
+              "r": 1601,
+              "h": 1,
+              "d": 64,
+              "chunk": 1601
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.004254100029356778
+              ],
+              "median_completed_seconds": 0.004254100029356778,
+              "median_seconds": 0.004254100029356778,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          },
+          {
+            "implementation": "akas.ops.attention.webgpu",
+            "parameters": {
+              "r": 1601,
+              "h": 1,
+              "d": 64,
+              "chunk": 1601,
+              "query_rows": 8
+            },
+            "status": "passed",
+            "timing": {
+              "metric": "completed_seconds",
+              "completed_seconds": [
+                0.005930499988608062
+              ],
+              "median_completed_seconds": 0.005930499988608062,
+              "median_seconds": 0.005930499988608062,
+              "warmup": 1,
+              "samples": 1,
+              "repeats": 1,
+              "execution": "prepared-plan"
+            }
+          }
+        ]
+      }
+    ],
+    "cache_hit": false
+  },
+  "kernels": {
+    "654a3670bc535dbb807af306": {
+      "kind": "vision_reindex",
+      "parameters": {
+        "size": 24,
+        "shape": [
+          2,
+          3
+        ],
+        "strides": [
+          3,
+          1
+        ],
+        "offset": 2
+      },
+      "sha256": "bdb9e41bfc9a0c88a9ab79a987dedf584c6763f2458677bb7b537c040caf4d62",
+      "path": "654a3670bc535dbb807af306.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:reindex"
+      }
+    },
+    "d69aee6d9f202c5da9cb0853": {
+      "kind": "vision_concat",
+      "parameters": {
+        "r": 2,
+        "a": 3,
+        "b": 4
+      },
+      "sha256": "5acd173327491eb6a32e9007ebaa157650f098415d75a52e5bbd4a6494502927",
+      "path": "d69aee6d9f202c5da9cb0853.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:concat"
+      }
+    },
+    "db13c27de7a626d7de1044fc": {
+      "kind": "vision_unary",
+      "parameters": {
+        "n": 8,
+        "operation": "logit"
+      },
+      "sha256": "d2fb360e65794069359bec6065e2dda6750c85e3ef52ba4a85bc743994702ec4",
+      "path": "db13c27de7a626d7de1044fc.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:unary"
+      }
+    },
+    "6ee9162746d48102213cb607": {
+      "kind": "vision_unary",
+      "parameters": {
+        "n": 8,
+        "operation": "silu"
+      },
+      "sha256": "bec887de738ccfdfbe8d48f371406ee5e246c183e98327382c6930303cfb4db1",
+      "path": "6ee9162746d48102213cb607.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:unary"
+      }
+    },
+    "df5aaa5b513b1ab4ea4a5e17": {
+      "kind": "vision_resize",
+      "parameters": {
+        "h": 4,
+        "w": 4,
+        "c": 3,
+        "oh": 8,
+        "ow": 8,
+        "nearest": false
+      },
+      "sha256": "a4c7ca8a650d9aca472f5bf107581f80be4d63effa17dc49b70939133d9ca025",
+      "path": "df5aaa5b513b1ab4ea4a5e17.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:resize"
+      }
+    },
+    "cf0f8a9df796da81398a048d": {
+      "kind": "vision_resize",
+      "parameters": {
+        "h": 8,
+        "w": 8,
+        "c": 3,
+        "oh": 4,
+        "ow": 4,
+        "nearest": true
+      },
+      "sha256": "4b49891e1594e3beac680afaedb0323c53482a05cd030bcf007755ac2bc18336",
+      "path": "cf0f8a9df796da81398a048d.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:resize"
+      }
+    },
+    "c55f5c29292e8aa85fc79abe": {
+      "kind": "vision_depthwise",
+      "parameters": {
+        "h": 4,
+        "w": 4,
+        "c": 3,
+        "stride": 2
+      },
+      "sha256": "615daa5adfef2fef593e9bbac6b25fab95ca3ab895dbfbf9d085d0390b38dc25",
+      "path": "c55f5c29292e8aa85fc79abe.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:depthwise"
+      }
+    },
+    "51e972cea635f92e8b6569ad": {
+      "kind": "vision_rotary",
+      "parameters": {
+        "r": 4,
+        "h": 2,
+        "d": 8
+      },
+      "sha256": "0ac91a83de05dbe5d4bf8b75d40a2d08e464afbbd535fdaa9331b469e8666f70",
+      "path": "51e972cea635f92e8b6569ad.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:rotary"
+      }
+    },
+    "f4a715f4fd6b5e168149eb1a": {
+      "kind": "vision_reduce",
+      "parameters": {
+        "r": 4,
+        "c": 8,
+        "mean": false
+      },
+      "sha256": "27f64bf6c1084d8b7d754faef3e429f6ac6e9d1f82ea7284b19a53f4739deba4",
+      "path": "f4a715f4fd6b5e168149eb1a.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:reduce"
+      }
+    },
+    "519377bc04c62d173a4433d1": {
+      "kind": "vision_reduce",
+      "parameters": {
+        "r": 4,
+        "c": 8,
+        "mean": true
+      },
+      "sha256": "1f43a139082740e21de49c34f92cd3dde9c122377fd82068d851f07de13d3348",
+      "path": "519377bc04c62d173a4433d1.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:reduce"
+      }
+    },
+    "4fb6f5002199eb85437233aa": {
+      "kind": "vision_gather",
+      "parameters": {
+        "r": 4,
+        "c": 8,
+        "k": 2
+      },
+      "sha256": "f6d0e723455a348c10c9ddf5d325199d241429e1f3834804e31b842c0d1d5dfb",
+      "path": "4fb6f5002199eb85437233aa.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:gather"
+      }
+    },
+    "f3223f62d6ea0c33c26bc46b": {
+      "kind": "vision_topk",
+      "parameters": {
+        "n": 180,
+        "k": 12
+      },
+      "sha256": "deb6ec3de244717d912cc331501a9240f247e76a60bdb7767f8c9e15aff791ee",
+      "path": "f3223f62d6ea0c33c26bc46b.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:topk"
+      }
+    },
+    "4aa6e5c1b69dca471987c753": {
+      "kind": "vision_topstats",
+      "parameters": {
+        "r": 4,
+        "c": 8,
+        "softmax": true
+      },
+      "sha256": "200d3b8ea25a6846fec585f573b9d930ff1fd30d7206abab9553dce478556653",
+      "path": "4aa6e5c1b69dca471987c753.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:topstats"
+      }
+    },
+    "f5f29f4e3bafd7a103cbae91": {
+      "kind": "vision_topstats",
+      "parameters": {
+        "r": 4,
+        "c": 8,
+        "softmax": false
+      },
+      "sha256": "dc797ea7e35e664c1fae928231d63ab3ba8ad384342ab33f27d3ebf18f41ab46",
+      "path": "f5f29f4e3bafd7a103cbae91.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:topstats"
+      }
+    },
+    "10aaa846fd57da7f885f27cd": {
+      "kind": "vision_expectation",
+      "parameters": {
+        "r": 4,
+        "c": 8
+      },
+      "sha256": "6f5d605d3b2ffc1cbe930c3c5cc3a051b84363996f51618002cb6dc34f43ae53",
+      "path": "10aaa846fd57da7f885f27cd.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:expectation"
+      }
+    },
+    "d10a65a79b187f5918f93e57": {
+      "kind": "vision_deformable",
+      "parameters": {
+        "r": 4,
+        "h": 2,
+        "d": 8,
+        "n": 6,
+        "refs": 4,
+        "sizes": [
+          8,
+          4,
+          2
+        ],
+        "points": [
+          2,
+          2,
+          2
+        ]
+      },
+      "sha256": "b963c35bce3c93aa7b06f02be1e129fa70d3768120f90695b1f0eb03bf3bcf41",
+      "path": "d10a65a79b187f5918f93e57.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:deformable"
+      }
+    },
+    "f3b6a1f4271e610dd625de95": {
+      "kind": "vision_deformable",
+      "parameters": {
+        "r": 4,
+        "h": 2,
+        "d": 8,
+        "n": 6,
+        "refs": 2,
+        "sizes": [
+          8,
+          4,
+          2
+        ],
+        "points": [
+          2,
+          2,
+          2
+        ]
+      },
+      "sha256": "e9da67b399d007ef835a1bd03c3983591c843447386bf0cf9587abeaa749f9a6",
+      "path": "f3b6a1f4271e610dd625de95.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:deformable"
+      }
+    },
+    "b0f8b9aee09d60dbf8d58ab6": {
+      "kind": "vision_sample",
+      "parameters": {
+        "r": 4,
+        "h": 8,
+        "w": 8,
+        "c": 8
+      },
+      "sha256": "0ce31af1d79f6395191f12f7624c7154a0eaa1cc40709c119d136a260fdd5573",
+      "path": "b0f8b9aee09d60dbf8d58ab6.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:sample"
+      }
+    },
+    "267811c6d01fe1d829ebb12a": {
+      "kind": "vision_pose_position",
+      "parameters": {
+        "r": 5,
+        "d": 16
+      },
+      "sha256": "4a6af2c40ac52081edf8ac00514858b943633270acd70c03cf8a7a2cbafed05e",
+      "path": "267811c6d01fe1d829ebb12a.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:pose_position"
+      }
+    },
+    "73462bbf6a8aed60cfb14717": {
+      "kind": "vision_refine_boxes",
+      "parameters": {
+        "r": 4,
+        "scale": 4.0
+      },
+      "sha256": "fbe72bb2698c3f35e9c1ebef95d69b63c3c969559ca97c864b97480e3f4a70d1",
+      "path": "73462bbf6a8aed60cfb14717.tbin",
+      "schedule": {
+        "implementation": "akas.ops.vision.kernel:refine_boxes"
+      }
+    },
+    "a0529d3dd937e40e40c98a86": {
+      "kind": "vision_broadcast_binary",
+      "parameters": {
+        "shape": [
+          3,
+          4
+        ],
+        "nx": 12,
+        "ny": 4,
+        "xs": [
+          4,
+          1
+        ],
+        "ys": [
+          0,
+          1
+        ],
+        "operation": "add"
+      },
+      "sha256": "79e2e346777e72901684466f8e07ee2cf6e62bb6d0644925cc109d156fcf0630",
+      "path": "a0529d3dd937e40e40c98a86.tbin",
+      "schedule": {
+        "threads": 64,
+        "implementation": "akas.ops.vision.kernel:broadcast_binary"
+      }
+    },
+    "73ec005bd68890659a71e4dd": {
+      "kind": "vision_scaled_residual",
+      "parameters": {
+        "n": 12,
+        "a": 1,
+        "b": 4
+      },
+      "sha256": "e70cfa02040cf34f5236b5bb6ee34c60841d35ad7a215005ce0cd6699b012586",
+      "path": "73ec005bd68890659a71e4dd.tbin",
+      "schedule": {
+        "threads": 64,
+        "implementation": "akas.ops.vision.kernel:scaled_residual"
+      }
+    },
+    "4e7322d888ef455f3045b425": {
+      "kind": "full_attention",
+      "parameters": {
+        "r": 36,
+        "h": 2,
+        "d": 24,
+        "chunk": 18
+      },
+      "sha256": "1ad7f2d5d8615e48a76ff3036b2fcf29533eb03832c4208673c99f146ab11d49",
+      "path": "4e7322d888ef455f3045b425.tbin",
+      "schedule": {
+        "threads": 64,
+        "implementation": "attention.webgpu.full_attention_small_heads"
+      }
+    },
+    "ddad022dcdf22218a6fe4ff5": {
+      "kind": "full_attention",
+      "parameters": {
+        "r": 18,
+        "h": 2,
+        "d": 32,
+        "chunk": 18
+      },
+      "sha256": "94fa6fb5e9d35e9e96cc98c93eda353438876f25be04f48d3ac10ce31160c780",
+      "path": "ddad022dcdf22218a6fe4ff5.tbin",
+      "schedule": {
+        "implementation": "attention.webgpu.full_attention"
+      }
+    },
+    "b4fce825c610ab5135645934": {
+      "kind": "full_attention",
+      "parameters": {
+        "r": 1601,
+        "h": 1,
+        "d": 64,
+        "chunk": 1601
+      },
+      "sha256": "b40993f0aafa697f00414bd5685c07b8efb1b41f11c1baf634cce1ee2db2b918",
+      "path": "b4fce825c610ab5135645934.tbin",
+      "schedule": {
+        "implementation": "attention.webgpu.full_attention"
+      }
+    }
+  }
+}

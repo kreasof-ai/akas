@@ -1,0 +1,1009 @@
+diff --git a/src/akas/benchmarking/history.py b/src/akas/benchmarking/history.py
+index 5c3243e1..2d29afd5 100644
+--- a/src/akas/benchmarking/history.py
++++ b/src/akas/benchmarking/history.py
+@@ -102,8 +102,10 @@ def source_identity(root):
+ 
+ def shapes(report):
+     """Keep total-output and legacy additional-decode accounting distinguishable."""
++    from akas.benchmarking.transcription import PROTOCOL as asr_protocol
++
+     protocol = report["metadata"].get("protocol")
+-    if protocol in ("client-speech-pcm-v1", "client-speech-pcm-stream-v1"):
++    if protocol in ("client-speech-pcm-v1", "client-speech-pcm-stream-v1", asr_protocol):
+         return []
+     result = []
+     for row in report["results"]:
+diff --git a/src/akas/ops/convolution/README.md b/src/akas/ops/convolution/README.md
+index ae6cf5d8..87aadae2 100644
+--- a/src/akas/ops/convolution/README.md
++++ b/src/akas/ops/convolution/README.md
+@@ -64,4 +64,12 @@ tests](../../../../tests/test_lfm2_reference.py).
+ 
+ The causal depthwise FIR uses a zero-padded input prefix and one bias per channel for full-utterance decoding, while `causal_depthwise_state` carries `(taps - 1)` per-channel history across multi-slot prefix-stream chunks. Streaming multi-resolution ZAC synthesis decomposes into `istft_polar` (log-magnitude/phase to real/imaginary spectrum), Fourier-Hann basis projections, `istft_ola` and `istft_mix_commit` (two-branch overlap-add and 127-tap FIR mixer with persistent overlap/mixer state), and `sinc_resample_limit` + `sinc_resample_commit` (44,160 -> 44,100 Hz sinc resampling, headroom gain, soft-knee limiter, and 322-sample resampler tail commit). CUDA and WebGPU share the portable computations.
+ 
++## Strided 2D convolution
++
++`image_patches` extracts zero-padded square patches from contiguous
++`(width, height, channels)` floats. It writes one row per output position in
++`(channel, kernel height, kernel width)` order for the existing tiled linear
++operation. CUDA and WebGPU share the gather. The audio frontend uses stride
++two and 3×3 filters.
++
+ Return to the [operation index](../README.md).
+diff --git a/src/akas/ops/convolution/definition.py b/src/akas/ops/convolution/definition.py
+index a946730f..0d57e687 100644
+--- a/src/akas/ops/convolution/definition.py
++++ b/src/akas/ops/convolution/definition.py
+@@ -149,7 +149,25 @@ def commit_histories(graph, commit):
+         )
+ 
+ 
+-from akas.ops.convolution.validation import causal_depthwise_validation
++from akas.ops.convolution.validation import (
++    causal_depthwise_validation,
++    image_patches_validation,
++)
++
++OUTPUT_ARGUMENTS.setdefault("reference", {})["image_patches"] = OutputABI(
++    (-1,), ("out",)
++)
++VALIDATIONS["image_patches"] = image_patches_validation
++IMPLEMENTATIONS += tuple(
++    Implementation(
++        "image_patches",
++        "akas.ops.convolution.kernel",
++        "reference",
++        provider=provider,
++        factory="image_patches",
++    )
++    for provider in ("cuda", "webgpu")
++)
+ 
+ OUTPUT_ARGUMENTS.setdefault("reference", {})["causal_depthwise"] = OutputABI(
+     (-1,), ("out",)
+diff --git a/src/akas/ops/convolution/kernel.py b/src/akas/ops/convolution/kernel.py
+index 7884cb99..1bfae6ed 100644
+--- a/src/akas/ops/convolution/kernel.py
++++ b/src/akas/ops/convolution/kernel.py
+@@ -5,6 +5,41 @@ from akas.kernels.definition import KernelSpec
+ from akas.kernels.kernel import Tensor, kernel, output
+ 
+ 
++def image_patches(spec, schedule):
++    """Gather strided, zero-padded 2D patches for a matrix projection."""
++    import tilelang.language as T
++
++    p = {**spec.parameters, **schedule}
++    width, height, channels = (p[k] for k in ("width", "height", "channels"))
++    kernel_size, stride, padding = (p[k] for k in ("kernel", "stride", "padding"))
++    ow = (width + 2 * padding - kernel_size) // stride + 1
++    oh = (height + 2 * padding - kernel_size) // stride + 1
++    taps = kernel_size * kernel_size
++    depth = channels * taps
++    size = ow * oh * depth
++
++    @kernel
++    def compute(
++        image: Tensor((width, height, channels), "float32"),
++    ) -> Tensor((ow * oh, depth), "float32"):
++        out = output((ow * oh, depth), "float32")
++        with T.Kernel(T.ceildiv(size, 128), threads=128) as tile:
++            for lane in T.Parallel(128):
++                i = tile * 128 + lane
++                if i < size:
++                    row, col = i // depth, i % depth
++                    x = row // oh * stride + col % kernel_size - padding
++                    y = row % oh * stride + col % taps // kernel_size - padding
++                    out[row, col] = T.if_then_else(
++                        x >= 0 and x < width and y >= 0 and y < height,
++                        image[x, y, col // taps],
++                        0,
++                    )
++        return out
++
++    return compute
++
++
+ def convolution(spec: KernelSpec, schedule: Mapping[str, object]):
+     p = {**spec.parameters, **schedule}
+     import tilelang.language as T
+diff --git a/src/akas/ops/convolution/validation.py b/src/akas/ops/convolution/validation.py
+index 4a84854b..0c7db117 100644
+--- a/src/akas/ops/convolution/validation.py
++++ b/src/akas/ops/convolution/validation.py
+@@ -1,6 +1,21 @@
+ """Independent numerical and state qualification for convolution."""
+ 
+ 
++def image_patches_validation(kind, p, signature):
++    import numpy as np
++    from akas.kernels.contracts import ValidationCase, sample_arguments
++
++    values = sample_arguments(signature)
++    size, stride, padding = (p[k] for k in ("kernel", "stride", "padding"))
++    image = np.pad(values["image"], ((padding, padding), (padding, padding), (0, 0)))
++    patches = np.lib.stride_tricks.sliding_window_view(image, (size, size), axis=(0, 1))
++    # The input is time, frequency, channel, and the weight is channel, frequency, time.
++    expected = patches[::stride, ::stride].swapaxes(-1, -2)
++    return ValidationCase(
++        values, {"out": expected.reshape(values["out"].shape)}, rtol=0, atol=0
++    )
++
++
+ def validation(kind, p, signature):
+     import numpy as np
+     from akas.kernels.contracts import ValidationCase, sample_arguments
+diff --git a/src/akas/serving/speech.py b/src/akas/serving/speech.py
+index 2dae8a62..5c8455c2 100644
+--- a/src/akas/serving/speech.py
++++ b/src/akas/serving/speech.py
+@@ -13,6 +13,12 @@ class SpeechService:
+     languages: tuple[str, ...]
+ 
+ 
++@dataclass(frozen=True)
++class TranscriptionService:
++    transcribe: Callable
++    metadata: dict
++
++
+ def create_app(factory):
+     from aiohttp import web
+     import numpy as np
+@@ -43,7 +49,63 @@ def create_app(factory):
+     async def props(request):
+         return web.json_response(service.metadata)
+ 
++    async def transcribe(request):
++        from base64 import b64decode
++
++        if not isinstance(service, TranscriptionService):
++            raise web.HTTPNotImplemented(text="transcription requires an ASR service")
++        try:
++            payload = await request.clone(client_max_size=16 * 1024**2).json()
++            if (
++                payload.get("stream", False)
++                or payload.get("temperature", 0) != 0
++                or len(payload["messages"]) != 1
++            ):
++                raise ValueError("requires a single non-streaming greedy audio request")
++            message = payload["messages"][0]
++            parts = message["content"]
++            if (
++                message["role"] != "user"
++                or len(parts) != 1
++                or parts[0]["type"] != "input_audio"
++            ):
++                raise ValueError("requires one user input_audio part")
++            audio = parts[0]["input_audio"]
++            if audio["format"] != "wav":
++                raise ValueError("requires WAV audio")
++            wav = b64decode(audio["data"], validate=True)
++            language = payload["chat_template_kwargs"]["language"]
++            limit = payload.get("max_tokens", 128)
++
++            def recognize():
++                return service.transcribe(wav, language=language, limit=limit)
++
++            result = await asyncio.get_running_loop().run_in_executor(
++                executor, recognize
++            )
++        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
++            raise web.HTTPBadRequest(text=str(error)) from error
++        return web.json_response(
++            {
++                "choices": [
++                    {
++                        "index": 0,
++                        "message": {"role": "assistant", "content": result.text},
++                        "finish_reason": "stop" if result.terminated else "length",
++                    }
++                ],
++                "usage": {
++                    "prompt_tokens": result.prompt_tokens,
++                    "completion_tokens": len(result.token_ids),
++                    "total_tokens": result.prompt_tokens + len(result.token_ids),
++                },
++                "token_ids": result.token_ids,
++            }
++        )
++
+     async def tts(request):
++        if isinstance(service, TranscriptionService):
++            raise web.HTTPNotImplemented(text="synthesis requires a TTS service")
+         try:
+             payload = await request.json()
+             if (
+@@ -186,6 +248,7 @@ def create_app(factory):
+             web.get("/props", props),
+             web.post("/tts", tts),
+             web.post("/v1/audio/speech", speech_stream),
++            web.post("/v1/chat/completions", transcribe),
+         ]
+     )
+     return app
+diff --git a/src/akas/text/profiles.json b/src/akas/text/profiles.json
+index 172bb76b..a0b4ccff 100644
+--- a/src/akas/text/profiles.json
++++ b/src/akas/text/profiles.json
+@@ -14,6 +14,11 @@
+       "model": "gpt2",
+       "pattern": "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"
+     },
++    "qwen2": {
++      "model": "gpt2",
++      "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
++      "normalization": "NFC"
++    },
+     "qwen35": {
+       "model": "gpt2",
+       "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?[\\p{L}\\p{M}]+|\\p{N}| ?[^\\s\\p{L}\\p{M}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
+diff --git a/tools/baselines/README.md b/tools/baselines/README.md
+index 04245ba6..08c9e34c 100644
+--- a/tools/baselines/README.md
++++ b/tools/baselines/README.md
+@@ -101,6 +101,35 @@ under `benchmarks/runs/<run-id>/`. The comparison reports both wall latency
+ and the ratio of real-time factors. Seeded sampling can produce different clip
+ durations across runtimes.
+ 
++## Speech transcription demo
++
++[Qwen3 ASR](../../src/akas/models/qwen3_asr/README.md) uses the pinned
++Rumble-2-Flash Q8_0 decoder and Q8_0 audio projector. Extract the
++[llama.cpp b12521 Windows Vulkan release](https://github.com/ggml-org/llama.cpp/releases/tag/b12521)
++under `build/baselines/llama-b12521-vulkan` or pass a binary from that
++revision with `--binary`.
++
++```sh
++uv run --no-sync python -m tools.baselines llama qwen3-asr --provider vulkan
++uv run --no-sync python -m tools.baselines akas qwen3-asr --provider vulkan \
++  --bundle build/qwen3-asr/speech --reference-run LLAMA_RUN_ID
++uv run --no-sync python -m tools.campaign_report --runs AKAS_RUN_ID \
++  --model qwen3-asr --workload asr-demo-v1
++```
++
++Both runtimes read the same WAV, force the clip's language, and decode
++greedily. The launcher uses a persistent AKAS worker and the stock
++`llama-mtmd-cli` over local process pipes. Wall time includes reading each WAV
++through receipt of the complete transcript. It excludes model loading and
++context reset. The
++[`asr-demo-v1` workload](../../src/akas/benchmarking/workloads/asr-demo-v1.json)
++pins English, Indonesian and Japanese clips from the repository's ZONOS3-Mini
++showcase. Each clip gets one warmup and three measurements. The recorder
++retains the input, transcript and request latency, plus word or character
++error against the synthesis script. These three synthetic clips demonstrate
++the end-to-end path. Independent transcription quality requires a broader
++recorded speech workload.
++
+ ## Measure the complete workload
+ 
+ Add `--optimized` to enable graph execution for the native engines, provision the
+diff --git a/tools/baselines/__main__.py b/tools/baselines/__main__.py
+index d949548a..635183f8 100644
+--- a/tools/baselines/__main__.py
++++ b/tools/baselines/__main__.py
+@@ -30,7 +30,7 @@ def select_weight_format(model, runtime, requested=None):
+     """Select declared checkpoint bytes independently from execution dtype."""
+     if requested is not None:
+         selected = requested
+-    elif runtime == "llama" and model.get("modes") == ["tts"]:
++    elif runtime == "llama" and model.get("modes") in (["tts"], ["asr"]):
+         selected = "q8_0"
+     elif runtime == "llama":
+         selected = "q4_k_m"
+diff --git a/tools/baselines/speech.py b/tools/baselines/speech.py
+index 1bb4c369..179cd8dc 100644
+--- a/tools/baselines/speech.py
++++ b/tools/baselines/speech.py
+@@ -1,22 +1,26 @@
+-"""Measure complete text-to-speech requests using the pinned llama.cpp server."""
++"""Measure complete speech requests on AKAS and the pinned llama.cpp server."""
+ 
+ from array import array
++from contextlib import contextmanager
+ from hashlib import sha256
+ import io
+ import json
+ import os
+ from pathlib import Path
+ import platform
++from queue import Empty, Queue
+ from socket import socket
+ from statistics import median
+ import subprocess
+ import sys
++from threading import Thread
+ import time
+ from urllib.error import HTTPError, URLError
+ from urllib.request import Request, urlopen
+ import wave
+ 
+ from akas.benchmarking.history import Recorder, digest
++from akas.benchmarking import transcription
+ from akas.benchmarking.workload import load
+ 
+ 
+@@ -158,6 +162,224 @@ def measure(url, deadline, recorder, report, workload, speech):
+         )
+ 
+ 
++@contextmanager
++def speech_server(command, env, log, url, deadline):
++    process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, env=env)
++    try:
++        wait_for_server(process, url, deadline)
++        yield None
++    finally:
++        if process.poll() is None:
++            process.terminate()
++            try:
++                process.wait(timeout=5)
++            except subprocess.TimeoutExpired:
++                process.kill()
++                process.wait()
++
++
++@contextmanager
++def transcription_process(
++    command, env, log, transcript_log, deadline, *, native, limit
++):
++    with (
++        transcript_log.open("wb") as output,
++        subprocess.Popen(
++            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, env=env
++        ) as process,
++    ):
++        chunks = Queue()
++
++        def read_stdout():
++            try:
++                while data := process.stdout.read1(8192):
++                    output.write(data)
++                    output.flush()
++                    chunks.put(data)
++            finally:
++                chunks.put(None)
++
++        def receive(marker):
++            data = bytearray()
++            while True:
++                remaining = deadline - time.monotonic()
++                if remaining <= 0:
++                    raise TimeoutError("transcription process deadline reached")
++                try:
++                    chunk = chunks.get(timeout=remaining)
++                except Empty as error:
++                    raise TimeoutError(
++                        "transcription process deadline reached"
++                    ) from error
++                if chunk is None:
++                    raise RuntimeError(
++                        f"transcription process closed its output ({process.poll()})"
++                    )
++                data.extend(chunk)
++                normalized = bytes(data).replace(b"\r\n", b"\n")
++                if normalized.endswith(marker):
++                    return normalized
++
++        def send(text):
++            process.stdin.write(text.encode("utf-8"))
++            process.stdin.flush()
++
++        def native_response():
++            for line in reversed(receive(b"\n").splitlines()):
++                if line.startswith(b"ASR "):
++                    return json.loads(line[4:])
++            raise ValueError("invalid native transcription response")
++
++        def invoke(path, language):
++            if native:
++                payload = json.dumps(
++                    dict(path=str(path), language=language, limit=limit)
++                )
++                start = time.perf_counter()
++                send(payload + "\n")
++                response = native_response()
++                return response, time.perf_counter() - start
++            # Start each request with an empty text and audio context.
++            send("/clear\n")
++            receive(b"\n> ")
++            start = time.perf_counter()
++            send(f"/audio {path}\n")
++            if b" loaded\n" not in receive(b"\n> "):
++                raise ValueError("llama.cpp did not load the WAV")
++            send(f"lang:{language}\n")
++            line = receive(b"\n> ")[:-3]
++            elapsed = time.perf_counter() - start
++            # b12521's mtmd CLI emits a newline on EOG, before its next prompt.
++            return dict(
++                text=line.decode("utf-8").strip(),
++                finish_reason="stop" if line.endswith(b"\n") else "length",
++            ), elapsed
++
++        reader = Thread(target=read_stdout, daemon=True)
++        reader.start()
++        try:
++            if native:
++                props = native_response()
++            else:
++                receive(b"\n> ")
++                props = {}
++            yield invoke, props
++        finally:
++            if process.poll() is None:
++                process.stdin.close()
++                try:
++                    process.wait(timeout=5)
++                except subprocess.TimeoutExpired:
++                    process.kill()
++                    process.wait()
++            reader.join()
++
++
++def transcription_worker(factory, configuration):
++    from importlib import import_module
++
++    module, name = factory.split(":")
++    with getattr(import_module(module), name)(**json.loads(configuration)) as service:
++        print("ASR " + json.dumps(service.metadata), flush=True)
++        for line in sys.stdin:
++            payload = json.loads(line)
++            try:
++                result = service.transcribe(
++                    Path(payload["path"]).read_bytes(),
++                    language=payload["language"],
++                    limit=payload["limit"],
++                )
++                response = dict(
++                    text=result.text,
++                    token_ids=result.token_ids,
++                    prompt_tokens=result.prompt_tokens,
++                    finish_reason="stop" if result.terminated else "length",
++                )
++            except (OSError, ValueError) as error:
++                response = dict(error=str(error))
++            print("ASR " + json.dumps(response), flush=True)
++
++
++def measure_transcription(invoke, recorder, report, workload, root):
++    meta = report["metadata"]
++    for index, item in enumerate(workload["utterances"], 1):
++        path = (root / item["path"]).resolve()
++        audio = path.read_bytes()
++        if sha256(audio).hexdigest() != item["sha256"]:
++            raise ValueError(f"ASR input checksum mismatch: {path}")
++        with wave.open(io.BytesIO(audio), "rb") as wav:
++            audio_seconds = wav.getnframes() / wav.getframerate()
++        if audio_seconds <= 0:
++            raise ValueError(f"ASR input is empty: {path}")
++        recorder.artifact(path, f"audio/{index:02d}.wav")
++        row = dict(case=item, status="error", samples=[])
++        report["results"].append(row)
++        print(f"MEASURE {meta['provider']} {item['id']}", flush=True)
++        errors = []
++        for iteration in range(1, meta["warmup"] + meta["repeats"] + 1):
++            try:
++                response, elapsed = invoke(path, item["language"])
++                if "error" in response:
++                    raise ValueError(response["error"])
++                transcript = response["text"].strip()
++                finish = response["finish_reason"]
++                if not transcript or finish != "stop":
++                    raise ValueError(
++                        f"empty or incomplete transcript (finish reason {finish!r})"
++                    )
++            except (AttributeError, IndexError, KeyError, ValueError) as error:
++                errors.append(f"request {iteration}: {error}")
++                continue
++            if iteration <= meta["warmup"]:
++                continue
++            sample = dict(
++                repeat=iteration - meta["warmup"],
++                transcript=transcript,
++                finish_reason=finish,
++                prompt_tokens=response.get("prompt_tokens"),
++                wall_seconds=elapsed,
++                audio_seconds=audio_seconds,
++                real_time_factor=elapsed / audio_seconds,
++                error_rate=transcription.error_rate(
++                    item["text"], transcript, item["metric"]
++                ),
++            )
++            if "token_ids" in response:
++                sample["token_ids"] = response["token_ids"]
++            row["samples"].append(sample)
++        samples = row["samples"]
++        complete = len(samples) == meta["repeats"]
++        deterministic = complete and all(
++            (s["transcript"], s.get("token_ids"))
++            == (samples[0]["transcript"], samples[0].get("token_ids"))
++            for s in samples
++        )
++        row["correctness"] = dict(
++            complete=complete, deterministic=deterministic, full_model_reference=False
++        )
++        if samples:
++            row["summary"] = {
++                key: median(sample[key] for sample in samples)
++                for key in (
++                    "wall_seconds",
++                    "audio_seconds",
++                    "real_time_factor",
++                    "error_rate",
++                )
++            }
++        if errors or not deterministic:
++            row["error"] = " | ".join(
++                errors or ["greedy transcripts differed across repetitions"]
++            )
++        else:
++            row["status"] = "ok"
++        recorder.update(report)
++        print(
++            json.dumps(row.get("error", row.get("summary")), ensure_ascii=True),
++            flush=True,
++        )
++
++
+ def reference_report(args, metadata):
+     from akas.benchmarking.archive import read_file
+     from akas.benchmarking.history import load_record
+@@ -174,11 +396,11 @@ def reference_report(args, metadata):
+         "model",
+         "weight_format",
+         "checkpoint_sha256",
+-        "voice",
+         "sample_rate_hz",
+         "warmup",
+         "repeats",
+     )
++    match += ("context",) if metadata["mode"] == "asr" else ("voice",)
+     if (
+         left["status"] not in ("passed", "failed")
+         or reference["runtime"] != "llama"
+@@ -252,7 +474,11 @@ def llama_runtime(binary, speech, *, vulkan, device):
+ def run(args, definition_path, model, speech, weight_format):
+     root = Path(__file__).resolve().parents[2]
+     workload = load(args.workload or speech["workload"])
+-    if (
++    mode = model["modes"][0]
++    asr = mode == "asr"
++    if asr:
++        transcription.validate(workload)
++    elif (
+         workload["schema"] != "akas.speech-workload.v1"
+         or workload["protocol"] != "client-speech-pcm-v1"
+         or workload["request"]["response_format"] != "pcm16"
+@@ -267,10 +493,11 @@ def run(args, definition_path, model, speech, weight_format):
+     weight = checked_file(root, model["weights"][weight_format])
+     projector = checked_file(root, speech["projector"])
+     native = args.runtime == "akas"
+-    with socket() as listener:
+-        listener.bind(("127.0.0.1", 0))
+-        port = listener.getsockname()[1]
+-    url = f"http://127.0.0.1:{port}"
++    if not asr:
++        with socket() as listener:
++            listener.bind(("127.0.0.1", 0))
++            port = listener.getsockname()[1]
++        url = f"http://127.0.0.1:{port}"
+     vulkan = args.provider == "vulkan"
+     device = "Vulkan0" if vulkan else "none"
+     if native:
+@@ -283,22 +510,33 @@ def run(args, definition_path, model, speech, weight_format):
+                 bundle=str(bundle),
+             )
+         )
+-        command = [
+-            sys.executable,
+-            "-u",
+-            "-m",
+-            "akas.cli",
+-            "serve",
+-            "--speech",
+-            "--factory",
+-            factory,
+-            "--config",
+-            configuration,
+-            "--host",
+-            "127.0.0.1",
+-            "--port",
+-            str(port),
+-        ]
++        command = (
++            [
++                sys.executable,
++                "-u",
++                "-m",
++                "tools.baselines.speech",
++                factory,
++                configuration,
++            ]
++            if asr
++            else [
++                sys.executable,
++                "-u",
++                "-m",
++                "akas.cli",
++                "serve",
++                "--speech",
++                "--factory",
++                factory,
++                "--config",
++                configuration,
++                "--host",
++                "127.0.0.1",
++                "--port",
++                str(port),
++            ]
++        )
+     else:
+         binary = (args.binary or root / speech["binary"]).resolve(strict=True)
+         command = [
+@@ -314,33 +552,50 @@ def run(args, definition_path, model, speech, weight_format):
+             "-ngl",
+             "all" if vulkan else "0",
+             "--mmproj-offload" if vulkan else "--no-mmproj-offload",
+-            "-np",
+-            "1",
+             "-c",
+-            "1024",
++            str(speech.get("context", 1024)),
+             "-t",
+             "6",
+             "-tb",
+             "6",
+-            "--no-cache-prompt",
+-            "--cache-ram",
+-            "0",
+-            "--host",
+-            "127.0.0.1",
+-            "--port",
+-            str(port),
+-            "--no-ui",
+             "--offline",
+-            "--verbosity",
+-            "4",
+         ]
++        if asr:
++            command.extend(
++                (
++                    "-n",
++                    str(workload["request"]["max_tokens"]),
++                    "--temp",
++                    "0",
++                    "--jinja",
++                    "--log-colors",
++                    "off",
++                )
++            )
++        else:
++            command.extend(
++                (
++                    "-np",
++                    "1",
++                    "--no-cache-prompt",
++                    "--cache-ram",
++                    "0",
++                    "--host",
++                    "127.0.0.1",
++                    "--port",
++                    str(port),
++                    "--no-ui",
++                    "--verbosity",
++                    "4",
++                )
++            )
+     metadata = dict(
+         protocol=workload["protocol"],
+         speech_workload=dict(id=workload["id"], definition=workload),
+         runtime=args.runtime,
+         provider="webgpu" if native else args.provider,
+         model=model["model"],
+-        mode="tts",
++        mode=mode,
+         purpose="speech-demo",
+         weight_format=weight_format,
+         checkpoint=weight["path"],
+@@ -349,7 +604,6 @@ def run(args, definition_path, model, speech, weight_format):
+         projector=projector,
+         model_definition_sha256=digest(definition_path),
+         device=dict(name=platform.processor() or platform.machine()),
+-        voice=speech["voice"],
+         sample_rate_hz=speech["sample_rate_hz"],
+         warmup=workload["warmup"],
+         repeats=args.repeats or workload["repeats"],
+@@ -362,19 +616,34 @@ def run(args, definition_path, model, speech, weight_format):
+             and not any(secret in name for secret in ("KEY", "TOKEN", "PASSWORD"))
+         },
+     )
++    if asr:
++        metadata["context"] = speech["context"]
++    else:
++        metadata["voice"] = speech["voice"]
++    dependency_sources = None
++    if native:
++        import tensor
++
++        tensor_source = root.parent / "tensor"
++        if Path(tensor.__file__).resolve().is_relative_to(tensor_source):
++            dependency_sources = {"tensor": tensor_source}
+     recorder = Recorder(
+         args.history,
+         metadata,
+         kind="configuration" if native else "baseline",
+-        change="Measure warm speech synthesis",
++        change="Measure warm speech transcription"
++        if asr
++        else "Measure warm speech synthesis",
++        dependency_sources=dependency_sources,
+     )
+     recorder.artifact(definition_path, "model.json")
+     report = dict(schema="akas.benchmark.v1", metadata=metadata, results=[])
+-    log_path = recorder.directory / "server.log"
++    log_path = recorder.directory / ("runtime.log" if asr else "server.log")
++    transcript_log = recorder.directory / "transcripts.log"
+     deadline = time.monotonic() + args.seconds
+     status = "failed"
+     try:
+-        env = dict(os.environ)
++        env = dict(os.environ, PYTHONUTF8="1")
+         if native:
+             env["WGPU_BACKEND_TYPE"] = "Vulkan"
+             metadata["environment"]["WGPU_BACKEND_TYPE"] = "Vulkan"
+@@ -383,15 +652,28 @@ def run(args, definition_path, model, speech, weight_format):
+         else:
+             metadata.update(llama_runtime(binary, speech, vulkan=vulkan, device=device))
+         with log_path.open("wb") as log:
+-            process = subprocess.Popen(
+-                command, stdout=log, stderr=subprocess.STDOUT, env=env
++            client = (
++                transcription_process(
++                    command,
++                    env,
++                    log,
++                    transcript_log,
++                    deadline,
++                    native=native,
++                    limit=workload["request"]["max_tokens"],
++                )
++                if asr
++                else speech_server(command, env, log, url, deadline)
+             )
+-            try:
+-                wait_for_server(process, url, deadline)
++            with client as session:
+                 reference = None
+                 if native:
+-                    _, props = request(url + "/props", deadline)
+-                    metadata.update(json.loads(props))
++                    props = (
++                        session[1]
++                        if asr
++                        else json.loads(request(url + "/props", deadline)[1])
++                    )
++                    metadata.update(props)
+                     if metadata["program_sha256"] != digest(bundle / "speech.json"):
+                         raise ValueError(
+                             "speech server loaded a different compiled bundle"
+@@ -408,7 +690,10 @@ def run(args, definition_path, model, speech, weight_format):
+                             recorder.artifact(bundle / entry["path"], entry["path"])
+                     if args.reference_run:
+                         reference = reference_report(args, metadata)
+-                measure(url, deadline, recorder, report, workload, speech)
++                if asr:
++                    measure_transcription(session[0], recorder, report, workload, root)
++                else:
++                    measure(url, deadline, recorder, report, workload, speech)
+                 if reference:
+                     for row in report["results"]:
+                         baseline_row = reference[row["case"]["id"]]
+@@ -422,6 +707,11 @@ def run(args, definition_path, model, speech, weight_format):
+                             wall_speedup=baseline["wall_seconds"]
+                             / row["summary"]["wall_seconds"],
+                         )
++                        if asr:
++                            row["comparison"]["transcript_match"] = (
++                                row["samples"][0]["transcript"]
++                                == baseline_row["samples"][0]["transcript"]
++                            )
+                         print(
+                             row["case"]["id"], json.dumps(row["comparison"]), flush=True
+                         )
+@@ -430,14 +720,6 @@ def run(args, definition_path, model, speech, weight_format):
+                     if all(row["status"] == "ok" for row in report["results"])
+                     else "failed"
+                 )
+-            finally:
+-                if process.poll() is None:
+-                    process.terminate()
+-                    try:
+-                        process.wait(timeout=5)
+-                    except subprocess.TimeoutExpired:
+-                        process.kill()
+-                        process.wait()
+     except (TimeoutError, subprocess.TimeoutExpired) as error:
+         metadata["error"] = str(error)
+         status = "budget_exhausted"
+@@ -447,9 +729,14 @@ def run(args, definition_path, model, speech, weight_format):
+     except Exception as error:
+         metadata["error"] = f"{type(error).__name__}: {error}"
+     finally:
+-        if log_path.is_file():
+-            recorder.artifact(log_path, "server.log")
++        for path in (log_path, transcript_log):
++            if path.is_file():
++                recorder.artifact(path, path.name)
+         record = recorder.update(report, final=True, status=status)
+     if metadata.get("error"):
+         print(metadata["error"], file=sys.stderr, flush=True)
+     return record
++
++
++if __name__ == "__main__":
++    transcription_worker(*sys.argv[1:])
+diff --git a/tools/campaign_report.py b/tools/campaign_report.py
+index 83e3a7bb..d31226f3 100644
+--- a/tools/campaign_report.py
++++ b/tools/campaign_report.py
+@@ -16,6 +16,7 @@ import tempfile
+ 
+ from akas.benchmarking.history import digest, write
+ from akas.benchmarking import archive
++from akas.benchmarking import transcription
+ from akas.benchmarking.workload import prompt_digest
+ from akas.optimization.context import workload
+ 
+@@ -835,6 +836,8 @@ def render(data, out, history):
+     if data.get("schema") == NATIVE_STREAM_SCHEMA:
+         return render_native_stream_baseline(data, Path(out).resolve(), Path(history).resolve())
+     if data.get("schema") == SPEECH_SCHEMA:
++        if data["workload"].get("protocol") == transcription.PROTOCOL:
++            return render_transcription(data, Path(out).resolve(), Path(history).resolve())
+         return render_speech(data, Path(out).resolve(), Path(history).resolve())
+     validate(data)
+     out = Path(out).resolve()
+@@ -1788,6 +1791,8 @@ def export_speech(native, model, workload_id, history, out, baseline_lock=None):
+         raise ValueError("the frozen speech baseline is unavailable")
+     cpu = None
+     if baseline_lock is not None:
++        if workload["protocol"] == transcription.PROTOCOL:
++            raise ValueError("ASR export uses the Vulkan reference frozen in the AKAS run")
+         if (
+             not vulkan
+             or baseline_lock.get("schema") != "akas.baseline-lock.v1"
+@@ -1890,6 +1895,121 @@ def export_speech(native, model, workload_id, history, out, baseline_lock=None):
+     return destination
+ 
+ 
++def render_transcription(data, out, history):
++    state, workload, profiles = data["campaign"], data["workload"], data["profiles"]
++    transcription.validate(workload)
++    if [p["kind"] for p in profiles] not in (["akas"], ["akas", "baseline"]):
++        raise ValueError("invalid ASR profiles")
++    cases = {item["id"]: item for item in workload["utterances"]}
++    nav = "[Overview](README.md) · [Comparison](COMPARISON.md) · [AKAS](AKAS.md) · [Baselines](BASELINES.md) · [Measurements](measurements.csv)"
++    notes = (
++        "Warm wall time covers the request through receipt of the complete transcript over local process pipes. "
++        "The timer includes WAV loading, feature extraction and greedy decoding. Model loading and context reset are outside the timer. "
++        "RTF is wall seconds per second of input audio. WER and CER use case-folded NFKC text with punctuation removed. "
++        "The demonstration uses synthesized speech. Both profiles are unqualified for independent full-model accuracy."
++    )
++    overview = [
++        "# Qwen3 ASR benchmark", "", nav, "",
++        f"Workload `{workload['id']}` uses {len(cases)} fixed clips. Protocol `{transcription.PROTOCOL}`.",
++        "", notes, "",
++        "| Runtime | GPU | Complete and deterministic cases | Run |",
++        "| --- | --- | ---: | --- |",
++    ]
++    stats = {}
++    samples = []
++    baseline_page = ["# Baseline transcription measurements", "", nav, ""]
++    for profile in profiles:
++        meta = profile["metadata"]
++        if (
++            meta["speech_workload"]["definition"] != workload
++            or meta["protocol"] != transcription.PROTOCOL
++            or meta["mode"] != "asr"
++        ):
++            raise ValueError("ASR profile metadata differs from the workload")
++        kind = profile["kind"]
++        name = "AKAS" if kind == "akas" else "llama.cpp"
++        link = evidence_link(profile["run_id"], out, history)
++        rows = profile["measurements"]
++        indexed = {row["case"]["id"]: row for row in rows}
++        if len(indexed) != len(rows) or any(cases.get(key) != row["case"] for key, row in indexed.items()):
++            raise ValueError("undeclared or duplicate ASR measurements")
++        stats[kind] = indexed
++        passed = sum(row["status"] == "ok" for row in rows)
++        overview.append(f"| {name} ({meta['provider']}) | {clean(meta['device']['name'])} | {passed}/{len(cases)} | {link} |")
++        lines = [
++            f"# {name} transcription measurements", "", nav, "", notes, "",
++            f"Run {link}. Report SHA-256 `{profile['report_sha256']}`.",
++            f"Model {meta['model']}. Format `{meta['weight_format']}`. Context {meta['context']} tokens.",
++            f"Decoder SHA-256 `{meta['checkpoint_sha256']}`. Projector SHA-256 `{meta['projector']['sha256']}`.",
++            f"Each clip has {meta['warmup']} warmup and {meta['repeats']} measured requests.",
++        ]
++        runtime = meta.get("runtime_version")
++        program = meta.get("program_sha256")
++        if runtime:
++            lines.append(f"Runtime `{clean(runtime)}`.")
++        if program:
++            lines.append(f"Compiled program SHA-256 `{program}`.")
++        lines.extend([
++            "", "| Case | Status | Wall ms | Audio s | RTF | Error rate | Transcript |",
++            "| --- | --- | ---: | ---: | ---: | ---: | --- |",
++        ])
++        for case, item in cases.items():
++            row = indexed.get(case, {})
++            summary = row.get("summary", {})
++            retained = row.get("samples", [])
++            rate = summary.get("error_rate")
++            display_rate = "—" if rate is None else f"{item['metric'].upper()} {100 * rate:.1f}%"
++            display_text = retained[0]["transcript"] if retained else row.get("error", "—")
++            wall = summary.get("wall_seconds")
++            lines.append(
++                f"| {case} | {row.get('status', 'not measured')} | "
++                f"{fmt(wall * 1000 if wall is not None else None)} | {fmt(summary.get('audio_seconds'))} | "
++                f"{fmt(summary.get('real_time_factor'))} | {display_rate} | {clean(display_text)} |"
++            )
++            for sample in retained or ({},):
++                samples.append(dict(
++                    runtime=name, provider=meta["provider"], case=case, language=item["language"],
++                    reference=item["text"], metric=item["metric"], status=row.get("status", "not measured"),
++                    error=row.get("error"), **sample,
++                ))
++        if kind == "akas":
++            text(out / "AKAS.md", "\n".join(lines) + "\n")
++        else:
++            baseline_page = lines
++    comparison = [
++        "# Transcription comparison", "", nav, "", notes, "",
++        "| Case | AKAS wall ms | llama.cpp wall ms | llama.cpp / AKAS | Exact transcript match |",
++        "| --- | ---: | ---: | ---: | --- |",
++    ]
++    ratios = []
++    for case in cases:
++        left, right = (stats.get(kind, {}).get(case, {}) for kind in ("akas", "baseline"))
++        native = left.get("summary", {}).get("wall_seconds")
++        baseline = right.get("summary", {}).get("wall_seconds")
++        ratio, match = None, "—"
++        if left.get("status") == right.get("status") == "ok":
++            ratio = baseline / native
++            ratios.append(ratio)
++            match = "yes" if left["samples"][0]["transcript"] == right["samples"][0]["transcript"] else "no"
++        comparison.append(
++            f"| {case} | {fmt(native * 1000 if native is not None else None)} | "
++            f"{fmt(baseline * 1000 if baseline is not None else None)} | {fmt(ratio)} | {match} |"
++        )
++    if ratios:
++        comparison.extend(["", f"Geometric mean wall-time ratio across {len(ratios)} matched clips is {statistics.geometric_mean(ratios):.3f}×."])
++    text(out / "README.md", "\n".join(overview) + "\n")
++    text(out / "BASELINES.md", "\n".join(baseline_page) + "\n")
++    text(out / "COMPARISON.md", "\n".join(comparison) + "\n")
++    csv_file(out / "measurements.csv", samples, (
++        "runtime", "provider", "case", "language", "reference", "metric", "status", "error",
++        "repeat", "transcript", "wall_seconds", "audio_seconds", "real_time_factor",
++        "error_rate", "finish_reason",
++    ))
++    write(out / "campaign.json", state)
++    write(out / "report.json", data)
++    index(history)
++
++
+ def render_speech(data, out, history):
+     state, workload, profiles = data["campaign"], data["workload"], data["profiles"]
+     protocol = "client-speech-pcm-v1"
+@@ -2220,7 +2340,10 @@ def export_runs(run_ids, *, model_id, workload_id, history="benchmarks", out=Non
+         raise ValueError("retained native runs must exist")
+     if any(data["metadata"].get("runtime") != "akas" for data in runs):
+         raise ValueError("--runs accepts native AKAS records; baselines use normal selection")
+-    if any(run["metadata"].get("protocol") == "client-speech-pcm-v1" for run in runs):
++    if any(
++        run["metadata"].get("protocol") in ("client-speech-pcm-v1", transcription.PROTOCOL)
++        for run in runs
++    ):
+         if len(runs) != 1:
+             raise ValueError("speech export accepts one AKAS run with its frozen reference")
+         lock = read(baseline_lock) if isinstance(baseline_lock, (str, Path)) else baseline_lock

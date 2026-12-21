@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "purpose": "model-parity-smoke",
+    "protocol": "vision-model-parity-smoke-v1",
+    "provider": "webgpu",
+    "model": "LoopSeg-S",
+    "mode": "vision",
+    "checkpoint": "upstream randomly initialized fixture",
+    "resolution": [
+      64,
+      64
+    ],
+    "queries": 16,
+    "upstream_tree": "f2aba1f122029e4db757b69cd37fc5a4909db34e",
+    "qualification": "synthetic reduced geometry; not official release"
+  },
+  "results": []
+}

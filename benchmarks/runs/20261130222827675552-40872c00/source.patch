@@ -1,0 +1,282 @@
+diff --git a/src/akas/cli.py b/src/akas/cli.py
+index 2a83b44b..befc7df4 100644
+--- a/src/akas/cli.py
++++ b/src/akas/cli.py
+@@ -48,6 +48,23 @@ def main():
+     generate.add_argument("--provider", choices=("cuda", "webgpu"), default="cuda")
+     generate.add_argument("--device", type=int, default=0)
+     generate.set_defaults(run=_generate)
++    predict = commands.add_parser(
++        "predict", help="run a compiled image recognition service"
++    )
++    predict.add_argument(
++        "--factory",
++        type=_factory,
++        required=True,
++        help="module:callable yielding an image predictor",
++    )
++    predict.add_argument("--checkpoint", type=Path, required=True)
++    predict.add_argument("--bundle", type=Path, required=True)
++    predict.add_argument("--input", type=Path, required=True)
++    predict.add_argument(
++        "--out", type=Path, required=True, help="save named output arrays as NPZ"
++    )
++    predict.add_argument("--device", type=int, default=0)
++    predict.set_defaults(run=_predict)
+     serve = commands.add_parser("serve", help="serve an Engine supplied by a factory")
+     serving_source = serve.add_mutually_exclusive_group(required=True)
+     serving_source.add_argument(
+@@ -63,7 +80,9 @@ def main():
+     )
+     serve.add_argument("--host", default="127.0.0.1")
+     serve.add_argument("--port", type=int, default=8103)
+-    serve.add_argument("--speech", action="store_true", help="serve complete PCM utterances")
++    serve.add_argument(
++        "--speech", action="store_true", help="serve complete PCM utterances"
++    )
+     serve.set_defaults(run=_serve)
+     from akas.compilation import PROFILES
+ 
+@@ -131,6 +150,20 @@ def _inspect(args):
+     print(json.dumps(dict(config=config, inventory=inventory), indent=2))
+ 
+ 
++def _predict(args):
++    import numpy as np
++
++    with args.factory(args.checkpoint, args.bundle, device=args.device) as model:
++        result = model.predict_image(args.input)
++    with args.out.open("wb") as output:
++        np.savez_compressed(output, **result)
++    print(
++        json.dumps(
++            {name: list(value.shape) for name, value in result.items()}, indent=2
++        )
++    )
++
++
+ def _generate(args):
+     import tensor
+ 
+diff --git a/src/akas/compilation/__init__.py b/src/akas/compilation/__init__.py
+index da7cad54..244db35e 100644
+--- a/src/akas/compilation/__init__.py
++++ b/src/akas/compilation/__init__.py
+@@ -7,6 +7,7 @@ PROFILES = {
+     "reference": ("akas.compilation.compile", "compile_program"),
+     "floating": ("akas.compilation.compile", "compile_program"),
+     "speech": ("akas.compilation.compile", "compile_forwards"),
++    "vision": ("akas.compilation.compile", "compile_forwards"),
+ }
+ 
+ 
+@@ -22,7 +23,7 @@ def compile_checkpoint(
+     """Load with a supplied definition; reusable profiles never name a model family."""
+     module, factory = PROFILES[profile]
+     loaded = definition.checkpoint_type(checkpoint, **(checkpoint_options or {}))
+-    if profile == "speech":
++    if profile in ("speech", "vision"):
+         options["definition"] = definition
+     else:
+         options["definition"] = definition.compose
+diff --git a/src/akas/models/README.md b/src/akas/models/README.md
+index afae6ee9..36ad12ee 100644
+--- a/src/akas/models/README.md
++++ b/src/akas/models/README.md
+@@ -179,6 +179,13 @@ decoder with the official NVFP4/MXFP8 expert weights. The
+ [Inkling 2 Mini guide](inkling2/README.md) covers CUDA compilation, per-pass
+ request state, and the concurrent prefill/decode benchmark.
+ 
++## LoopDVR
++
++`from akas.models.loopdvr import LoopDVR` selects any of the twelve released
++LoopDet, LoopSeg and LoopPose checkpoints (S/M/L/X). The
++[LoopDVR guide](loopdvr/README.md) describes the fixed 640×640 Vision Forward
++graph, grouped weight reuse, checkpoint folding, task outputs and interface.
++
+ ## Inworld Voice Isolator
+ 
+ `from akas.models.voice_isolator import VoiceIsolator` selects the released
+diff --git a/src/akas/ops/attention/definition.py b/src/akas/ops/attention/definition.py
+index b594d378..771dddab 100644
+--- a/src/akas/ops/attention/definition.py
++++ b/src/akas/ops/attention/definition.py
+@@ -1718,6 +1718,17 @@ IMPLEMENTATIONS += (
+         provider="webgpu",
+         factory="full_attention",
+         name="attention.webgpu.full_attention",
++        accepts=lambda p: p["d"] in (32, 64, 128) and 0 < p["chunk"] <= 2048,
++    ),
++    Implementation(
++        "full_attention",
++        "akas.ops.attention.webgpu",
++        "reference",
++        provider="webgpu",
++        factory="full_attention_small_heads",
++        name="attention.webgpu.full_attention_small_heads",
++        accepts=lambda p: 0 < p["d"] < 32 and 0 < p["chunk"] <= 2048,
++        space=(("threads", (32, 64)),),
+     ),
+     Implementation(
+         "full_attention",
+diff --git a/src/akas/ops/attention/webgpu.py b/src/akas/ops/attention/webgpu.py
+index a1e678cc..d248f3fb 100644
+--- a/src/akas/ops/attention/webgpu.py
++++ b/src/akas/ops/attention/webgpu.py
+@@ -130,7 +130,7 @@ def full_attention(spec, schedule):
+ 
+     p = {**spec.parameters, **schedule}
+     rows, heads, d, chunk = (p[n] for n in ("r", "h", "d", "chunk"))
+-    if d not in (64, 128) or not 0 < chunk <= 1024 or rows % chunk:
++    if d not in (32, 64, 128) or not 0 < chunk <= 2048 or rows % chunk:
+         raise ValueError("unsupported full attention geometry")
+     shape = (rows, heads * d)
+     reduce_max, reduce_sum = tree_reduce(d, "max"), tree_reduce(d)
+@@ -189,6 +189,75 @@ def full_attention(spec, schedule):
+     return compute
+ 
+ 
++def full_attention_small_heads(spec, schedule):
++    """Non-power-of-two head sizes use a padded workgroup, not padded weights."""
++    import tilelang.language as T
++    from akas.kernels.reductions import tree_reduce
++
++    p = spec.parameters
++    rows, heads, d, chunk = (p[n] for n in ("r", "h", "d", "chunk"))
++    threads = schedule.get("threads", 32)
++    if not 0 < d <= threads or rows % chunk or not 0 < chunk <= 2048:
++        raise ValueError("unsupported small-head attention geometry")
++    shape = (rows, heads * d)
++    reduce_max, reduce_sum = tree_reduce(threads, "max"), tree_reduce(threads)
++
++    @kernel
++    def compute(
++        q: Tensor(shape, "float32"),
++        k: Tensor(shape, "float32"),
++        v: Tensor(shape, "float32"),
++    ) -> Tensor(shape, "float32"):
++        out = output(shape, "float32")
++        with T.Kernel(heads, rows, threads=threads) as (head, row):
++            lane = T.get_thread_binding()
++            base = row // chunk * chunk
++            query = T.alloc_shared((d,), "float32")
++            scores = T.alloc_shared((chunk,), "float32")
++            scratch = T.alloc_shared((threads,), "float32")
++            peak = T.alloc_var("float32")
++            peak = -1e30
++            if lane < d:
++                query[lane] = q[row, head * d + lane]
++            T.sync_threads()
++            for tile in T.serial(T.ceildiv(chunk, threads)):
++                index = tile * threads + lane
++                if index < chunk:
++                    score = T.alloc_var("float32")
++                    score = 0.0
++                    for channel in T.serial(d):
++                        score += query[channel] * k[base + index, head * d + channel]
++                    scaled = score * d**-0.5
++                    scores[index] = scaled
++                    peak = T.max(peak, scaled)
++            scratch[lane] = peak
++            T.sync_threads()
++            reduce_max(scratch, lane)
++            maximum = T.alloc_var("float32")
++            maximum = scratch[0]
++            T.sync_threads()
++            total = T.alloc_var("float32")
++            total = 0.0
++            for tile in T.serial(T.ceildiv(chunk, threads)):
++                index = tile * threads + lane
++                if index < chunk:
++                    probability = T.exp(scores[index] - maximum)
++                    scores[index] = probability
++                    total += probability
++            scratch[lane] = total
++            T.sync_threads()
++            reduce_sum(scratch, lane)
++            if lane < d:
++                value = T.alloc_var("float32")
++                value = 0.0
++                for index in T.serial(chunk):
++                    value += scores[index] * v[base + index, head * d + lane]
++                out[row, head * d + lane] = value / scratch[0]
++        return out
++
++    return compute
++
++
+ def full_attention_tiled(spec, schedule):
+     """Reuse coalesced F32 key/value loads across nearby offline queries."""
+     import tilelang.language as T
+@@ -198,7 +267,7 @@ def full_attention_tiled(spec, schedule):
+     p = {**spec.parameters, **schedule}
+     rows, heads, d, chunk = (p[n] for n in ("r", "h", "d", "chunk"))
+     bm, bk = p.get("query_rows", 8), 32
+-    if d != 64 or not 0 < chunk <= 1024 or rows % chunk or bm not in (4, 8, 16):
++    if d != 64 or not 0 < chunk <= 2048 or rows % chunk or bm not in (4, 8, 16):
+         raise ValueError("unsupported tiled full attention geometry")
+     shape = (rows, heads * d)
+     query_tiles = (chunk + bm - 1) // bm
+diff --git a/tests/fixtures/kernel-computations.json b/tests/fixtures/kernel-computations.json
+index 1e83b81b..6cd9ecc1 100644
+--- a/tests/fixtures/kernel-computations.json
++++ b/tests/fixtures/kernel-computations.json
+@@ -105,7 +105,9 @@
+             "launch:bbd83f248bd6bc0473cce4535fdce3dd83c88414133b9614bd565d9fa5b95fc1"
+           ],
+           "reason": "Add an occupancy annotation and optional TMA without changing default floating attention.",
+-          "qualification_tests": ["probe.py"],
++          "qualification_tests": [
++            "probe.py"
++          ],
+           "qualification_run": "20261117231458075664-bc9db56b"
+         }
+       ]
+@@ -137,6 +139,7 @@
+         "inline:075700114fa7e6420290909cb3f6486fbe79c38093d9fbaa91cd4a107aaa06ed",
+         "inline:0dbef03cac768cdbdbe0a6793ca2a717aea4cf81a21a7fb5d71e74c6ce446984",
+         "inline:df212e63a767683f3467b062530d9e2e0e63b8948aeb99e767117f9b2d958a15",
++        "launch:11090a9e74debf7319655121f58eb8e3cca33e78fc970e59656f7cb7db653cd6",
+         "launch:866e1f24f604719e390a7bc48c92fa1c41b5862fd4e970df108e58373d21e17b",
+         "launch:d4f5b6c830db48ebf7f44aa4914b6fb90e4ba5abf85a3842e83fefb270a574e6"
+       ]
+@@ -665,7 +668,9 @@
+             "launch:d759335e5cfc2250e08d260ddb51e0ed2cbefca12afb556f6d58229e69b72ec7"
+           ],
+           "reason": "Keep default 64-thread argmax tie and mask handling, and flatten the embedding grid without changing output or invalid-row writes.",
+-          "qualification_tests": ["probe.py"],
++          "qualification_tests": [
++            "probe.py"
++          ],
+           "qualification_run": "20261117231458075664-bc9db56b"
+         }
+       ]
+@@ -762,6 +767,28 @@
+       "related_modules": [
+         "akas.quantization.weights.ggml.cuda"
+       ]
++    },
++    {
++      "module": "akas.ops.vision.kernel",
++      "computations": [
++        "launch:037a87de5c7a7b0f59cdb8c2842c2e17f8a49ee986b66b3c78b10a1c10dc296a",
++        "launch:047b702575baad1aef34b1c415bbc6a3ee5b468da015093db4610db5a5461f54",
++        "launch:25efc0e19624591c74dbaadbaebede19dab1c29cc1e116fc4dd9c2ffdcf449cf",
++        "launch:2991f9a37c68d0db38340a519ce776c91e46e349f5867fc8d68255a16938d7d1",
++        "launch:3e7d94b20a89cfb3ae6a4ea673b18c18564af13af5c117a6a041234df7a9208e",
++        "launch:51fcd5905c5d084a432817a41af7fd6194feb22c377e8916031837d79108c9cb",
++        "launch:5308e50c62a8b6f7479d4caad4fb73be6faae4f3cb74c71fa0327c2f9af6475c",
++        "launch:53464677172f86ec5ac0df68320f3c27889540175a6ecbcacd4bf0f23ea9bcff",
++        "launch:591ff04aa97b77914428704882eada5375da77a56378790ae533dc9c0da940e5",
++        "launch:7a29d1741173805e4513c058233d44775cb54bdb07e1fd38cb8e834519f8707a",
++        "launch:8a4e420bf24c632daf027013491debfd33659cca8762b271200396b98234bccf",
++        "launch:8da6ba60cadcdba96c43456646ee7ccb6662577bd90082ccd9b7e9fc3dd8c8f7",
++        "launch:a1e9210641595d3db1a3bc1260ec99fa9c003e3828abb1482b17b0a34bb2e1d6",
++        "launch:be0c072812a545cc783c253589d1659c5b3ca78a19f6ba631768332e7ea41984",
++        "launch:db87a02bf6ba616b0bd8200f4cfe2d35a577b7db52a0b5161eff98d17799a138",
++        "launch:de5d41f6835faa8f75d4b98b5da3efee0b76b4d09513db0fe8a83690b43e7438",
++        "launch:f44395eb30fb0de50442bde039c00c7c355711e805bbef1852b36915252df922"
++      ]
+     }
+   ]
+ }
