@@ -261,7 +261,7 @@ index a1e678cc..d248f3fb 100644
      shape = (rows, heads * d)
      query_tiles = (chunk + bm - 1) // bm
 diff --git a/src/akas/optimization/cli.py b/src/akas/optimization/cli.py
-index 75725dc5..86fc5123 100644
+index 75725dc5..5396c16a 100644
 --- a/src/akas/optimization/cli.py
 +++ b/src/akas/optimization/cli.py
 @@ -27,7 +27,7 @@ def arguments(parser):
@@ -273,7 +273,7 @@ index 75725dc5..86fc5123 100644
          default="auto",
          help="required generation mode, or evaluate supported modes",
      )
-@@ -38,6 +38,25 @@ def arguments(parser):
+@@ -38,7 +38,32 @@ def arguments(parser):
      )
      parser.add_argument("--out", type=Path, required=True)
      parser.add_argument("--definition", help="optional module:class for a custom model")
@@ -297,10 +297,17 @@ index 75725dc5..86fc5123 100644
 +        help="fixed-forward operation beam candidate budget",
 +    )
      parser.add_argument("--memory-gib", type=float, help="optional GPU memory ceiling")
++    parser.add_argument(
++        "--forward-options",
++        type=json.loads,
++        default={},
++        help="fixed-forward model options as JSON",
++    )
      parser.add_argument("--ttft-ms", type=float, help="optional maximum serving TTFT")
      parser.add_argument(
+         "--tpot-ms",
 diff --git a/src/akas/optimization/context.py b/src/akas/optimization/context.py
-index d6b54e07..93bc6a40 100644
+index d6b54e07..662c08c7 100644
 --- a/src/akas/optimization/context.py
 +++ b/src/akas/optimization/context.py
 @@ -8,7 +8,7 @@ import math
@@ -323,7 +330,7 @@ index d6b54e07..93bc6a40 100644
      for key in ("batches", "prefix_tokens"):
          values = data.get(key)
          if (
-@@ -122,16 +126,39 @@ class Context:
+@@ -122,16 +126,44 @@ class Context:
      tpot_ms: float | None = None
      kv_dtype: str | None = None
      mode: str = "auto"
@@ -331,6 +338,7 @@ index d6b54e07..93bc6a40 100644
 +    reference_source: str | None = None
 +    cache_sources: tuple = ()
 +    operation_search_budget: int = 2
++    forward_options: dict | None = None
  
      def __post_init__(self):
          workload(self.workload)
@@ -359,12 +367,16 @@ index d6b54e07..93bc6a40 100644
 +                raise ValueError(
 +                    "fixed-forward search requires a positive operation budget"
 +                )
++            if self.forward_options is not None and not isinstance(
++                self.forward_options, dict
++            ):
++                raise ValueError("fixed-forward options must be an object")
 +        elif self.workload.get("protocol") == VISION_PROTOCOL:
 +            raise ValueError("image workload requires vision mode")
          if (
              self.backend not in ("auto", "cuda", "webgpu")
              or type(self.device) is not int
-@@ -159,10 +186,24 @@ class Context:
+@@ -159,10 +191,27 @@ class Context:
              args.tpot_ms,
              args.kv_cache,
              args.mode,
@@ -374,6 +386,7 @@ index d6b54e07..93bc6a40 100644
 +            else None,
 +            tuple(str(path.resolve()) for path in getattr(args, "cache_source", ())),
 +            getattr(args, "operation_search_budget", 2),
++            getattr(args, "forward_options", None),
          )
  
      def metadata(self):
@@ -384,8 +397,10 @@ index d6b54e07..93bc6a40 100644
 +            result.pop("reference_source")
 +            result.pop("cache_sources")
 +            result.pop("operation_search_budget")
++            result.pop("forward_options")
 +        else:
 +            result["cache_sources"] = list(self.cache_sources)
++            result["forward_options"] = dict(self.forward_options or {})
 +        return result
  
  
@@ -560,7 +575,7 @@ index 681ef4e4..b40328c7 100644
              result = candidate(job, output)
      except BaseException as error:
 diff --git a/tests/fixtures/kernel-computations.json b/tests/fixtures/kernel-computations.json
-index 1e83b81b..892a826f 100644
+index 1e83b81b..b5de59ac 100644
 --- a/tests/fixtures/kernel-computations.json
 +++ b/tests/fixtures/kernel-computations.json
 @@ -105,7 +105,9 @@
@@ -593,7 +608,7 @@ index 1e83b81b..892a826f 100644
            "qualification_run": "20261117231458075664-bc9db56b"
          }
        ]
-@@ -762,6 +767,29 @@
+@@ -762,6 +767,31 @@
        "related_modules": [
          "akas.quantization.weights.ggml.cuda"
        ]
@@ -605,6 +620,7 @@ index 1e83b81b..892a826f 100644
 +        "launch:047b702575baad1aef34b1c415bbc6a3ee5b468da015093db4610db5a5461f54",
 +        "launch:25efc0e19624591c74dbaadbaebede19dab1c29cc1e116fc4dd9c2ffdcf449cf",
 +        "launch:2991f9a37c68d0db38340a519ce776c91e46e349f5867fc8d68255a16938d7d1",
++        "launch:3a4f8bb009984ac4443d875bbbc401492af68ef209514ad750da264fb93ee05d",
 +        "launch:3e7d94b20a89cfb3ae6a4ea673b18c18564af13af5c117a6a041234df7a9208e",
 +        "launch:51fcd5905c5d084a432817a41af7fd6194feb22c377e8916031837d79108c9cb",
 +        "launch:5308e50c62a8b6f7479d4caad4fb73be6faae4f3cb74c71fa0327c2f9af6475c",
@@ -618,13 +634,14 @@ index 1e83b81b..892a826f 100644
 +        "launch:be0c072812a545cc783c253589d1659c5b3ca78a19f6ba631768332e7ea41984",
 +        "launch:db87a02bf6ba616b0bd8200f4cfe2d35a577b7db52a0b5161eff98d17799a138",
 +        "launch:de5d41f6835faa8f75d4b98b5da3efee0b76b4d09513db0fe8a83690b43e7438",
-+        "launch:f44395eb30fb0de50442bde039c00c7c355711e805bbef1852b36915252df922"
++        "launch:f44395eb30fb0de50442bde039c00c7c355711e805bbef1852b36915252df922",
++        "launch:f7d023546bba578d0c29e4811d02c648722321258a0757bdd74d9c49bee7bd6d"
 +      ]
      }
    ]
  }
 diff --git a/tools/campaign.py b/tools/campaign.py
-index 56cafe39..778cbb3e 100644
+index 56cafe39..bf67c585 100644
 --- a/tools/campaign.py
 +++ b/tools/campaign.py
 @@ -1,12 +1,12 @@
@@ -659,7 +676,7 @@ index 56cafe39..778cbb3e 100644
              except (ValueError, OSError) as failure:
                  definition, error = None, f"{type(failure).__name__}: {failure}"
              for backend in spec["backends"]:
-@@ -55,8 +63,27 @@ def entries(spec, root):
+@@ -55,8 +63,30 @@ def entries(spec, root):
                              backend=backend,
                              kv_dtype=None if cache == "default" else cache,
                              mode=mode,
@@ -682,13 +699,16 @@ index 56cafe39..778cbb3e 100644
 +                            operation_search_budget=spec.get(
 +                                "operation_search_budget", 2
 +                            ),
++                            forward_options=spec.get("forward_options")
++                            if mode == "vision"
++                            else None,
                          )
 -                        result.append(dict(id=key, context=asdict(context)))
 +                        result.append(dict(id=key, context=context.metadata()))
      return result
  
  
-@@ -72,6 +99,10 @@ def run(specification, out, *, budget, slice_seconds, history):
+@@ -72,6 +102,10 @@ def run(specification, out, *, budget, slice_seconds, history):
          measurement_limits=measurement_limits(),
          source=source_identity(root)["tree_sha256"],
      )
@@ -699,7 +719,7 @@ index 56cafe39..778cbb3e 100644
      baseline_lock = None
      if spec.get("baseline_lock"):
          baseline_lock = json.loads((root / spec["baseline_lock"]).read_text())
-@@ -143,6 +174,11 @@ def run(specification, out, *, budget, slice_seconds, history):
+@@ -143,6 +177,11 @@ def run(specification, out, *, budget, slice_seconds, history):
                      or declarations(spec, root) != models
                      or json.loads(Path(specification).read_text()) != spec
                      or workload(spec["workload"]) != frozen["workload"]

@@ -48,8 +48,11 @@
       "loopdvr/models/postprocess.py": "fc2e7358b26b36e84d9d62f80de31f615e0cd9f246a471781bc79312a7b1591d",
       "loopdvr/models/segmentation.py": "c181772083e5b29951882a73e808447dbbe9e767a577f35c4cdbed035aa93673"
     },
+    "forward_options": {
+      "decoder_arithmetic": "reference"
+    },
     "operation_search": {
-      "budget": 1,
+      "budget": 2,
       "samples": 1,
       "repeats": 3
     },
@@ -111,88 +114,8 @@
       },
       "adapter_storage_buffers_reported": 4294967295
     },
-    "program_sha256": "86876c109724aa422f2dba91cb8f6302fdc2af3a767f42727a1e979222af84f6",
     "qualified": false,
-    "error": "full-model reference parity or repeat check failed"
+    "error": "FileNotFoundError: [Errno 2] No such file or directory: 'D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\loopdvr-segmentation-reference-order\\\\loopseg-s-f32-webgpu-default-vision\\\\candidate\\\\program\\\\search-cache\\\\f40471e0ea62a8019584980234a4ed5366e59220e9e900e864f936f1555a48df.progress.json.a37649119a88442581c96b92a7bc8670.tmp'"
   },
-  "results": [
-    {
-      "case": {
-        "id": "image-seed-17",
-        "seed": 17
-      },
-      "status": "failed",
-      "samples": [
-        {
-          "milliseconds": 298.559199902229
-        },
-        {
-          "milliseconds": 310.4538000188768
-        },
-        {
-          "milliseconds": 309.17069991119206
-        }
-      ],
-      "checks": {
-        "pred_logits": {
-          "max_abs": 0.0011682510375976562,
-          "rms": 0.00019216654697580917,
-          "deterministic": true,
-          "close": true
-        },
-        "pred_boxes": {
-          "max_abs": 0.00024059414863586426,
-          "rms": 1.313223771057848e-05,
-          "deterministic": true,
-          "close": true
-        },
-        "pred_masks": {
-          "max_abs": 0.0273590087890625,
-          "rms": 0.0013122625792143308,
-          "deterministic": true,
-          "close": false
-        }
-      },
-      "median_ms": 309.17069991119206
-    },
-    {
-      "case": {
-        "id": "image-seed-29",
-        "seed": 29
-      },
-      "status": "failed",
-      "samples": [
-        {
-          "milliseconds": 300.68410001695156
-        },
-        {
-          "milliseconds": 308.31809993833303
-        },
-        {
-          "milliseconds": 307.52189992927015
-        }
-      ],
-      "checks": {
-        "pred_logits": {
-          "max_abs": 0.001949310302734375,
-          "rms": 0.00017054892284773103,
-          "deterministic": true,
-          "close": true
-        },
-        "pred_boxes": {
-          "max_abs": 8.565187454223633e-05,
-          "rms": 3.742472843533459e-06,
-          "deterministic": true,
-          "close": true
-        },
-        "pred_masks": {
-          "max_abs": 0.0373687744140625,
-          "rms": 0.0005125020555584663,
-          "deterministic": true,
-          "close": false
-        }
-      },
-      "median_ms": 307.52189992927015
-    }
-  ]
+  "results": []
 }
