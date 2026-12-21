@@ -1,0 +1,1297 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "protocol": "client-speech-pcm-v1",
+    "speech_workload": {
+      "id": "speech-english-v1",
+      "definition": {
+        "schema": "akas.speech-workload.v1",
+        "id": "speech-english-v1",
+        "protocol": "client-speech-pcm-v1",
+        "warmup": 1,
+        "repeats": 3,
+        "request": {
+          "lang": "en",
+          "seed": 17,
+          "temperature": 0.75,
+          "n_predict": 384,
+          "stream": false,
+          "response_format": "pcm16"
+        },
+        "utterances": [
+          {
+            "id": "hello",
+            "tier": "short",
+            "text": "Hello world."
+          },
+          {
+            "id": "question",
+            "tier": "short",
+            "text": "Are you ready?"
+          },
+          {
+            "id": "warning",
+            "tier": "short",
+            "text": "Watch your step!"
+          },
+          {
+            "id": "numbers",
+            "tier": "short",
+            "text": "Seven, fourteen, twenty-one."
+          },
+          {
+            "id": "reply",
+            "tier": "short",
+            "text": "Yes, that sounds right."
+          },
+          {
+            "id": "time",
+            "tier": "short",
+            "text": "Please call me at noon."
+          },
+          {
+            "id": "lighthouse",
+            "tier": "medium",
+            "text": "The old lighthouse keeper climbed the spiral stairs every evening."
+          },
+          {
+            "id": "directions",
+            "tier": "medium",
+            "text": "Turn left at the bakery, then cross the bridge and follow the river."
+          },
+          {
+            "id": "announcement",
+            "tier": "medium",
+            "text": "The next train leaves from platform three. Please stand behind the yellow line."
+          },
+          {
+            "id": "names",
+            "tier": "medium",
+            "text": "Maya and Oliver brought warm bread, ripe pears, and a jar of honey."
+          },
+          {
+            "id": "dialogue",
+            "tier": "medium",
+            "text": "Did you hear that knock? Wait, I think it came from the kitchen."
+          },
+          {
+            "id": "technical",
+            "tier": "medium",
+            "text": "The sensor takes five readings and reports the average when the light turns green."
+          },
+          {
+            "id": "story",
+            "tier": "long",
+            "text": "When the rain finally stopped, we opened the windows and listened. Water dripped from the trees, and somewhere beyond the fence a blackbird began to sing."
+          },
+          {
+            "id": "instructions",
+            "tier": "long",
+            "text": "Before you leave, turn off the oven, check that the back door is locked, and put the spare key in the blue bowl beside the telephone."
+          },
+          {
+            "id": "conversation",
+            "tier": "long",
+            "text": "I thought we were meeting on Friday. Did something change? If Thursday works better for everyone, I can move my appointment and meet you after lunch."
+          },
+          {
+            "id": "explanation",
+            "tier": "long",
+            "text": "A compass needle aligns with the local magnetic field. Near a large steel object, that field can bend enough to make the needle point away from north."
+          },
+          {
+            "id": "announcement-long",
+            "tier": "long",
+            "text": "Good afternoon, passengers. Because of road repairs near the central station, this bus will follow a different route. The next stop is the library on Market Street."
+          },
+          {
+            "id": "recipe",
+            "tier": "long",
+            "text": "Stir the chopped apples into the batter, then pour it into a greased pan. Bake until the top is golden and a toothpick comes out clean."
+          }
+        ]
+      }
+    },
+    "runtime": "akas",
+    "provider": "hip",
+    "model": "Zyphra/ZONOS3-Mini",
+    "mode": "tts",
+    "purpose": "speech-demo",
+    "weight_format": "q8_0",
+    "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\zonos3-mini\\ZONOS3-Mini-Q8_0.gguf",
+    "checkpoint_sha256": "60568efc88e2f9231f4f5c061e246421f575986642d72ab9ae68f77d6cf76be4",
+    "checkpoint_source": {
+      "repo": "ggml-org/ZONOS3-Mini-GGUF",
+      "revision": "2e7bc4126a2343787298e1a297a3d1c4a13165aa",
+      "file": "ZONOS3-Mini-Q8_0.gguf"
+    },
+    "projector": {
+      "path": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\zonos3-mini\\mmproj-ZONOS3-Mini-F32.gguf",
+      "sha256": "aeeb92325b4b6927bef656390b78e1246148065f947d8b59c2663557a809414d",
+      "source": {
+        "repo": "ggml-org/ZONOS3-Mini-GGUF",
+        "revision": "2e7bc4126a2343787298e1a297a3d1c4a13165aa",
+        "file": "mmproj-ZONOS3-Mini-F32.gguf"
+      }
+    },
+    "model_definition_sha256": "96410c7ed26fd4b1019ee2b52b9655dec7a111b611401e9f5b19d3c18abcb949",
+    "device": {
+      "ordinal": 0,
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "sample_rate_hz": 44100,
+    "warmup": 1,
+    "repeats": 3,
+    "configuration": [
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\.venv\\Scripts\\python.exe",
+      "-u",
+      "-m",
+      "akas.cli",
+      "serve",
+      "--speech",
+      "--factory",
+      "akas.models.zonos3.interface:service",
+      "--config",
+      "{\"checkpoint\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\checkpoints\\\\zonos3-mini\\\\ZONOS3-Mini-Q8_0.gguf\", \"projector\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\checkpoints\\\\zonos3-mini\\\\mmproj-ZONOS3-Mini-F32.gguf\", \"bundle\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\hip-zonos-comparison\\\\program-f32-codec80\"}",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "64908"
+    ],
+    "deadline_seconds": 5400,
+    "environment": {},
+    "voice": "Savannah_en-American_F_1",
+    "runtime_revision": "6f4ee7d1408b93afb0f3b974db60fa6238088cda",
+    "program_sha256": "e4bfda846ec7597942c9a84d73b73f7d3ac10fe70eaf92db2449f50e28e0d02e",
+    "default_voices": {
+      "en": "Savannah_en-American_F_1",
+      "fr": "Gaspard_fr_M_1",
+      "de": "Liesel_de_F_1",
+      "hi": "Ananya_hi_F_1",
+      "it": "Ginevra_it_F_1",
+      "ko": "Minjun_ko_M_1",
+      "zh": "Haoran_zh-energetic_M_1",
+      "pt": "Leonor_pt_F_1",
+      "es": "Rodrigo_es_M_1",
+      "te": "Chaitanya_te_M_1"
+    },
+    "fallback_voice": "Savannah_en-American_F_1",
+    "compiled_codec_frames": [
+      16,
+      32,
+      64,
+      80,
+      128,
+      160,
+      192,
+      256,
+      384
+    ],
+    "reference": {
+      "run_id": "20261117054849877205-93674201",
+      "report_sha256": "8961166afe90c317e6e84f959ab8b02b24fd3182f4b774c57370393378477bf4"
+    }
+  },
+  "results": [
+    {
+      "case": {
+        "id": "hello",
+        "tier": "short",
+        "text": "Hello world."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 47040,
+          "audio_seconds": 1.0666666666666667,
+          "peak_pcm16": 8087,
+          "terminated": true,
+          "audio_frames": 16,
+          "wall_seconds": 0.34304289997089654,
+          "real_time_factor": 0.3216027187227155,
+          "wav": "audio/01-01.wav",
+          "repeat": 1,
+          "wav_sha256": "228ace90314d15c1f5336ebba35347a7bba000564f1bd6ecd5f2962e108b3f6c"
+        },
+        {
+          "samples": 47040,
+          "audio_seconds": 1.0666666666666667,
+          "peak_pcm16": 8087,
+          "terminated": true,
+          "audio_frames": 16,
+          "wall_seconds": 0.3856093999929726,
+          "real_time_factor": 0.3615088124934118,
+          "wav": "audio/01-02.wav",
+          "repeat": 2,
+          "wav_sha256": "228ace90314d15c1f5336ebba35347a7bba000564f1bd6ecd5f2962e108b3f6c"
+        },
+        {
+          "samples": 47040,
+          "audio_seconds": 1.0666666666666667,
+          "peak_pcm16": 8087,
+          "terminated": true,
+          "audio_frames": 16,
+          "wall_seconds": 0.3093122999416664,
+          "real_time_factor": 0.2899802811953123,
+          "wav": "audio/01-03.wav",
+          "repeat": 3,
+          "wav_sha256": "228ace90314d15c1f5336ebba35347a7bba000564f1bd6ecd5f2962e108b3f6c"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.34304289997089654,
+        "audio_seconds": 1.0666666666666667,
+        "real_time_factor": 0.3216027187227155
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.6463850357041727,
+        "speedup": 2.009886726926221,
+        "wall_speedup": 1.7586508860604433
+      }
+    },
+    {
+      "case": {
+        "id": "question",
+        "tier": "short",
+        "text": "Are you ready?"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 38220,
+          "audio_seconds": 0.8666666666666667,
+          "peak_pcm16": 11030,
+          "terminated": true,
+          "audio_frames": 13,
+          "wall_seconds": 0.32689939998090267,
+          "real_time_factor": 0.37719161536258,
+          "wav": "audio/02-01.wav",
+          "repeat": 1,
+          "wav_sha256": "9c4acbd2f457043bcd7dbcca7927a8d6758962593c16e6c8894b711306f4c81c"
+        },
+        {
+          "samples": 38220,
+          "audio_seconds": 0.8666666666666667,
+          "peak_pcm16": 11030,
+          "terminated": true,
+          "audio_frames": 13,
+          "wall_seconds": 0.24541279999539256,
+          "real_time_factor": 0.2831686153792991,
+          "wav": "audio/02-02.wav",
+          "repeat": 2,
+          "wav_sha256": "9c4acbd2f457043bcd7dbcca7927a8d6758962593c16e6c8894b711306f4c81c"
+        },
+        {
+          "samples": 38220,
+          "audio_seconds": 0.8666666666666667,
+          "peak_pcm16": 11030,
+          "terminated": true,
+          "audio_frames": 13,
+          "wall_seconds": 0.24116819992195815,
+          "real_time_factor": 0.2782709999099517,
+          "wav": "audio/02-03.wav",
+          "repeat": 3,
+          "wav_sha256": "9c4acbd2f457043bcd7dbcca7927a8d6758962593c16e6c8894b711306f4c81c"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.24541279999539256,
+        "audio_seconds": 0.8666666666666667,
+        "real_time_factor": 0.2831686153792991
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.6416903571360828,
+        "speedup": 2.2661069139902756,
+        "wall_speedup": 2.440422830451066
+      }
+    },
+    {
+      "case": {
+        "id": "warning",
+        "tier": "short",
+        "text": "Watch your step!"
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 47040,
+          "audio_seconds": 1.0666666666666667,
+          "peak_pcm16": 5769,
+          "terminated": true,
+          "audio_frames": 16,
+          "wall_seconds": 0.30943979998119175,
+          "real_time_factor": 0.29009981248236727,
+          "wav": "audio/03-01.wav",
+          "repeat": 1,
+          "wav_sha256": "a2dc120b9ea1ac76af6172df28da77b97463704d507e48ac2e4c6dc0b35cfcf9"
+        },
+        {
+          "samples": 47040,
+          "audio_seconds": 1.0666666666666667,
+          "peak_pcm16": 5769,
+          "terminated": true,
+          "audio_frames": 16,
+          "wall_seconds": 0.3333375999936834,
+          "real_time_factor": 0.3125039999940782,
+          "wav": "audio/03-02.wav",
+          "repeat": 2,
+          "wav_sha256": "a2dc120b9ea1ac76af6172df28da77b97463704d507e48ac2e4c6dc0b35cfcf9"
+        },
+        {
+          "samples": 47040,
+          "audio_seconds": 1.0666666666666667,
+          "peak_pcm16": 5769,
+          "terminated": true,
+          "audio_frames": 16,
+          "wall_seconds": 0.3502771999919787,
+          "real_time_factor": 0.32838487499248004,
+          "wav": "audio/03-03.wav",
+          "repeat": 3,
+          "wav_sha256": "a2dc120b9ea1ac76af6172df28da77b97463704d507e48ac2e4c6dc0b35cfcf9"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.3333375999936834,
+        "audio_seconds": 1.0666666666666667,
+        "real_time_factor": 0.3125039999940782
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.6255054375105829,
+        "speedup": 2.001591779697015,
+        "wall_speedup": 2.001591779697015
+      }
+    },
+    {
+      "case": {
+        "id": "numbers",
+        "tier": "short",
+        "text": "Seven, fourteen, twenty-one."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 108780,
+          "audio_seconds": 2.466666666666667,
+          "peak_pcm16": 11289,
+          "terminated": true,
+          "audio_frames": 37,
+          "wall_seconds": 0.5257796000223607,
+          "real_time_factor": 0.21315389190095702,
+          "wav": "audio/04-01.wav",
+          "repeat": 1,
+          "wav_sha256": "146324e7f55f216d6dc5a05ee7e9abff43aaa7ede5ff8c77915e365949c0612f"
+        },
+        {
+          "samples": 108780,
+          "audio_seconds": 2.466666666666667,
+          "peak_pcm16": 11289,
+          "terminated": true,
+          "audio_frames": 37,
+          "wall_seconds": 0.5304180999519303,
+          "real_time_factor": 0.21503436484537716,
+          "wav": "audio/04-02.wav",
+          "repeat": 2,
+          "wav_sha256": "146324e7f55f216d6dc5a05ee7e9abff43aaa7ede5ff8c77915e365949c0612f"
+        },
+        {
+          "samples": 108780,
+          "audio_seconds": 2.466666666666667,
+          "peak_pcm16": 11289,
+          "terminated": true,
+          "audio_frames": 37,
+          "wall_seconds": 0.5275214000139385,
+          "real_time_factor": 0.21386002703267779,
+          "wav": "audio/04-03.wav",
+          "repeat": 3,
+          "wav_sha256": "146324e7f55f216d6dc5a05ee7e9abff43aaa7ede5ff8c77915e365949c0612f"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.5275214000139385,
+        "audio_seconds": 2.466666666666667,
+        "real_time_factor": 0.21386002703267779
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.41121470269776966,
+        "speedup": 1.922821709149677,
+        "wall_speedup": 1.9228217091496773
+      }
+    },
+    {
+      "case": {
+        "id": "reply",
+        "tier": "short",
+        "text": "Yes, that sounds right."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 76440,
+          "audio_seconds": 1.7333333333333334,
+          "peak_pcm16": 9034,
+          "terminated": true,
+          "audio_frames": 26,
+          "wall_seconds": 0.36953760008327663,
+          "real_time_factor": 0.21319476927881342,
+          "wav": "audio/05-01.wav",
+          "repeat": 1,
+          "wav_sha256": "a48864a73c88cfa6af26b5e3bc3e22558ce1c2777863cd6296726da66a6f5ebb"
+        },
+        {
+          "samples": 76440,
+          "audio_seconds": 1.7333333333333334,
+          "peak_pcm16": 9034,
+          "terminated": true,
+          "audio_frames": 26,
+          "wall_seconds": 0.4114781999960542,
+          "real_time_factor": 0.2373912692284928,
+          "wav": "audio/05-02.wav",
+          "repeat": 2,
+          "wav_sha256": "a48864a73c88cfa6af26b5e3bc3e22558ce1c2777863cd6296726da66a6f5ebb"
+        },
+        {
+          "samples": 76440,
+          "audio_seconds": 1.7333333333333334,
+          "peak_pcm16": 9034,
+          "terminated": true,
+          "audio_frames": 26,
+          "wall_seconds": 0.43961290002334863,
+          "real_time_factor": 0.25362282693654725,
+          "wav": "audio/05-03.wav",
+          "repeat": 3,
+          "wav_sha256": "a48864a73c88cfa6af26b5e3bc3e22558ce1c2777863cd6296726da66a6f5ebb"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.4114781999960542,
+        "audio_seconds": 1.7333333333333334,
+        "real_time_factor": 0.2373912692284928
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.4868911956557143,
+        "speedup": 2.0510071715698777,
+        "wall_speedup": 1.8143524979271997
+      }
+    },
+    {
+      "case": {
+        "id": "time",
+        "tier": "short",
+        "text": "Please call me at noon."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 67620,
+          "audio_seconds": 1.5333333333333334,
+          "peak_pcm16": 8825,
+          "terminated": true,
+          "audio_frames": 23,
+          "wall_seconds": 0.416484099929221,
+          "real_time_factor": 0.27162006517123105,
+          "wav": "audio/06-01.wav",
+          "repeat": 1,
+          "wav_sha256": "1939005f7f9d538ee3c7a70f3887a319033b88ce5e10d6ef00b01ddf08034bd7"
+        },
+        {
+          "samples": 67620,
+          "audio_seconds": 1.5333333333333334,
+          "peak_pcm16": 8825,
+          "terminated": true,
+          "audio_frames": 23,
+          "wall_seconds": 0.3623366999672726,
+          "real_time_factor": 0.23630654345691687,
+          "wav": "audio/06-02.wav",
+          "repeat": 2,
+          "wav_sha256": "1939005f7f9d538ee3c7a70f3887a319033b88ce5e10d6ef00b01ddf08034bd7"
+        },
+        {
+          "samples": 67620,
+          "audio_seconds": 1.5333333333333334,
+          "peak_pcm16": 8825,
+          "terminated": true,
+          "audio_frames": 23,
+          "wall_seconds": 0.3863836000673473,
+          "real_time_factor": 0.2519893043917482,
+          "wav": "audio/06-03.wav",
+          "repeat": 3,
+          "wav_sha256": "1939005f7f9d538ee3c7a70f3887a319033b88ce5e10d6ef00b01ddf08034bd7"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.3863836000673473,
+        "audio_seconds": 1.5333333333333334,
+        "real_time_factor": 0.2519893043917482
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.5129937272729215,
+        "speedup": 2.0357757981482023,
+        "wall_speedup": 1.947263806924367
+      }
+    },
+    {
+      "case": {
+        "id": "lighthouse",
+        "tier": "medium",
+        "text": "The old lighthouse keeper climbed the spiral stairs every evening."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 173460,
+          "audio_seconds": 3.933333333333333,
+          "peak_pcm16": 8599,
+          "terminated": true,
+          "audio_frames": 59,
+          "wall_seconds": 0.6713051999686286,
+          "real_time_factor": 0.17067081355134625,
+          "wav": "audio/07-01.wav",
+          "repeat": 1,
+          "wav_sha256": "479eb5d4f097f2a2c3b636fda7fa72c7686f100d9e95877f19b47456e47a433c"
+        },
+        {
+          "samples": 173460,
+          "audio_seconds": 3.933333333333333,
+          "peak_pcm16": 8599,
+          "terminated": true,
+          "audio_frames": 59,
+          "wall_seconds": 0.6981433000182733,
+          "real_time_factor": 0.17749405932667967,
+          "wav": "audio/07-02.wav",
+          "repeat": 2,
+          "wav_sha256": "479eb5d4f097f2a2c3b636fda7fa72c7686f100d9e95877f19b47456e47a433c"
+        },
+        {
+          "samples": 173460,
+          "audio_seconds": 3.933333333333333,
+          "peak_pcm16": 8599,
+          "terminated": true,
+          "audio_frames": 59,
+          "wall_seconds": 0.6730396000202745,
+          "real_time_factor": 0.17111176271701894,
+          "wav": "audio/07-03.wav",
+          "repeat": 3,
+          "wav_sha256": "479eb5d4f097f2a2c3b636fda7fa72c7686f100d9e95877f19b47456e47a433c"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.6730396000202745,
+        "audio_seconds": 3.933333333333333,
+        "real_time_factor": 0.17111176271701894
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.36668161111366415,
+        "speedup": 2.142936320047585,
+        "wall_speedup": 1.9613315471621966
+      }
+    },
+    {
+      "case": {
+        "id": "directions",
+        "tier": "medium",
+        "text": "Turn left at the bakery, then cross the bridge and follow the river."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 170520,
+          "audio_seconds": 3.8666666666666667,
+          "peak_pcm16": 10840,
+          "terminated": true,
+          "audio_frames": 58,
+          "wall_seconds": 0.672398200025782,
+          "real_time_factor": 0.1738960862135643,
+          "wav": "audio/08-01.wav",
+          "repeat": 1,
+          "wav_sha256": "6abf28dd52c773105b772ed9df000b3d18fc3138674a0304985fa7f4828b1611"
+        },
+        {
+          "samples": 170520,
+          "audio_seconds": 3.8666666666666667,
+          "peak_pcm16": 10840,
+          "terminated": true,
+          "audio_frames": 58,
+          "wall_seconds": 0.6661418000003323,
+          "real_time_factor": 0.17227805172422386,
+          "wav": "audio/08-02.wav",
+          "repeat": 2,
+          "wav_sha256": "6abf28dd52c773105b772ed9df000b3d18fc3138674a0304985fa7f4828b1611"
+        },
+        {
+          "samples": 170520,
+          "audio_seconds": 3.8666666666666667,
+          "peak_pcm16": 10840,
+          "terminated": true,
+          "audio_frames": 58,
+          "wall_seconds": 0.669218499911949,
+          "real_time_factor": 0.1730737499772282,
+          "wav": "audio/08-03.wav",
+          "repeat": 3,
+          "wav_sha256": "6abf28dd52c773105b772ed9df000b3d18fc3138674a0304985fa7f4828b1611"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.669218499911949,
+        "audio_seconds": 3.8666666666666667,
+        "real_time_factor": 0.1730737499772282
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3737788055554524,
+        "speedup": 2.159650470418718,
+        "wall_speedup": 2.0107090586657024
+      }
+    },
+    {
+      "case": {
+        "id": "announcement",
+        "tier": "medium",
+        "text": "The next train leaves from platform three. Please stand behind the yellow line."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 217560,
+          "audio_seconds": 4.933333333333334,
+          "peak_pcm16": 9616,
+          "terminated": true,
+          "audio_frames": 74,
+          "wall_seconds": 0.8648170999949798,
+          "real_time_factor": 0.1753007635124959,
+          "wav": "audio/09-01.wav",
+          "repeat": 1,
+          "wav_sha256": "5b32c9ecaf7fa461dd27b95834659df94375fd2a3a6709eafb89fb36a0327b48"
+        },
+        {
+          "samples": 217560,
+          "audio_seconds": 4.933333333333334,
+          "peak_pcm16": 9616,
+          "terminated": true,
+          "audio_frames": 74,
+          "wall_seconds": 0.9355783999199048,
+          "real_time_factor": 0.18964427025403474,
+          "wav": "audio/09-02.wav",
+          "repeat": 2,
+          "wav_sha256": "5b32c9ecaf7fa461dd27b95834659df94375fd2a3a6709eafb89fb36a0327b48"
+        },
+        {
+          "samples": 217560,
+          "audio_seconds": 4.933333333333334,
+          "peak_pcm16": 9616,
+          "terminated": true,
+          "audio_frames": 74,
+          "wall_seconds": 0.8655104000354186,
+          "real_time_factor": 0.17544129730447672,
+          "wav": "audio/09-03.wav",
+          "repeat": 3,
+          "wav_sha256": "5b32c9ecaf7fa461dd27b95834659df94375fd2a3a6709eafb89fb36a0327b48"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.8655104000354186,
+        "audio_seconds": 4.933333333333334,
+        "real_time_factor": 0.17544129730447672
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3650338897055275,
+        "speedup": 2.080661140301617,
+        "wall_speedup": 1.9119588856825667
+      }
+    },
+    {
+      "case": {
+        "id": "names",
+        "tier": "medium",
+        "text": "Maya and Oliver brought warm bread, ripe pears, and a jar of honey."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 223440,
+          "audio_seconds": 5.066666666666666,
+          "peak_pcm16": 8323,
+          "terminated": true,
+          "audio_frames": 76,
+          "wall_seconds": 0.8561082999221981,
+          "real_time_factor": 0.16896874340569698,
+          "wav": "audio/10-01.wav",
+          "repeat": 1,
+          "wav_sha256": "42eefae525e45be1402ddf7791e26891615b527dcae9f737a6b69d2d88769ffa"
+        },
+        {
+          "samples": 223440,
+          "audio_seconds": 5.066666666666666,
+          "peak_pcm16": 8323,
+          "terminated": true,
+          "audio_frames": 76,
+          "wall_seconds": 0.8677201999817044,
+          "real_time_factor": 0.1712605657858627,
+          "wav": "audio/10-02.wav",
+          "repeat": 2,
+          "wav_sha256": "42eefae525e45be1402ddf7791e26891615b527dcae9f737a6b69d2d88769ffa"
+        },
+        {
+          "samples": 223440,
+          "audio_seconds": 5.066666666666666,
+          "peak_pcm16": 8323,
+          "terminated": true,
+          "audio_frames": 76,
+          "wall_seconds": 0.851680799969472,
+          "real_time_factor": 0.16809489473081685,
+          "wav": "audio/10-03.wav",
+          "repeat": 3,
+          "wav_sha256": "42eefae525e45be1402ddf7791e26891615b527dcae9f737a6b69d2d88769ffa"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.8561082999221981,
+        "audio_seconds": 5.066666666666666,
+        "real_time_factor": 0.16896874340569698
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3410718648651586,
+        "speedup": 2.01855004653872,
+        "wall_speedup": 1.9654303084719114
+      }
+    },
+    {
+      "case": {
+        "id": "dialogue",
+        "tier": "medium",
+        "text": "Did you hear that knock? Wait, I think it came from the kitchen."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 185220,
+          "audio_seconds": 4.2,
+          "peak_pcm16": 13856,
+          "terminated": true,
+          "audio_frames": 63,
+          "wall_seconds": 0.7618893999606371,
+          "real_time_factor": 0.18140223808586597,
+          "wav": "audio/11-01.wav",
+          "repeat": 1,
+          "wav_sha256": "7d466335ffd4d6b57c715803f81b5bc981ef3275bfb599d2684e17deb6ca0e37"
+        },
+        {
+          "samples": 185220,
+          "audio_seconds": 4.2,
+          "peak_pcm16": 13856,
+          "terminated": true,
+          "audio_frames": 63,
+          "wall_seconds": 0.7819922999478877,
+          "real_time_factor": 0.18618864284473516,
+          "wav": "audio/11-02.wav",
+          "repeat": 2,
+          "wav_sha256": "7d466335ffd4d6b57c715803f81b5bc981ef3275bfb599d2684e17deb6ca0e37"
+        },
+        {
+          "samples": 185220,
+          "audio_seconds": 4.2,
+          "peak_pcm16": 13856,
+          "terminated": true,
+          "audio_frames": 63,
+          "wall_seconds": 0.7659017000114545,
+          "real_time_factor": 0.1823575476217749,
+          "wav": "audio/11-03.wav",
+          "repeat": 3,
+          "wav_sha256": "7d466335ffd4d6b57c715803f81b5bc981ef3275bfb599d2684e17deb6ca0e37"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7659017000114545,
+        "audio_seconds": 4.2,
+        "real_time_factor": 0.1823575476217749
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3651397777785961,
+        "speedup": 2.0023288453951307,
+        "wall_speedup": 1.7162818674815408
+      }
+    },
+    {
+      "case": {
+        "id": "technical",
+        "tier": "medium",
+        "text": "The sensor takes five readings and reports the average when the light turns green."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 188160,
+          "audio_seconds": 4.266666666666667,
+          "peak_pcm16": 8464,
+          "terminated": true,
+          "audio_frames": 64,
+          "wall_seconds": 0.7753227000357583,
+          "real_time_factor": 0.18171625782088086,
+          "wav": "audio/12-01.wav",
+          "repeat": 1,
+          "wav_sha256": "3dce6feae90d7a66ec2067ab9379b0c3bb5589850dabb3d3526f9fe9fdccb9b6"
+        },
+        {
+          "samples": 188160,
+          "audio_seconds": 4.266666666666667,
+          "peak_pcm16": 8464,
+          "terminated": true,
+          "audio_frames": 64,
+          "wall_seconds": 0.7594372999155894,
+          "real_time_factor": 0.17799311716771626,
+          "wav": "audio/12-02.wav",
+          "repeat": 2,
+          "wav_sha256": "3dce6feae90d7a66ec2067ab9379b0c3bb5589850dabb3d3526f9fe9fdccb9b6"
+        },
+        {
+          "samples": 188160,
+          "audio_seconds": 4.266666666666667,
+          "peak_pcm16": 8464,
+          "terminated": true,
+          "audio_frames": 64,
+          "wall_seconds": 0.7532690999796614,
+          "real_time_factor": 0.17654744530773314,
+          "wav": "audio/12-03.wav",
+          "repeat": 3,
+          "wav_sha256": "3dce6feae90d7a66ec2067ab9379b0c3bb5589850dabb3d3526f9fe9fdccb9b6"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7594372999155894,
+        "audio_seconds": 4.266666666666667,
+        "real_time_factor": 0.17799311716771626
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.35677930147036985,
+        "speedup": 2.0044556056299077,
+        "wall_speedup": 2.1297340809817773
+      }
+    },
+    {
+      "case": {
+        "id": "story",
+        "tier": "long",
+        "text": "When the rain finally stopped, we opened the windows and listened. Water dripped from the trees, and somewhere beyond the fence a blackbird began to sing."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 426300,
+          "audio_seconds": 9.666666666666666,
+          "peak_pcm16": 9727,
+          "terminated": true,
+          "audio_frames": 145,
+          "wall_seconds": 1.53651660005562,
+          "real_time_factor": 0.15894999310920208,
+          "wav": "audio/13-01.wav",
+          "repeat": 1,
+          "wav_sha256": "97159cc2a15ca435a1321fb09f613f472378452242c0fca42493db15dc3804d0"
+        },
+        {
+          "samples": 426300,
+          "audio_seconds": 9.666666666666666,
+          "peak_pcm16": 9727,
+          "terminated": true,
+          "audio_frames": 145,
+          "wall_seconds": 1.5326841999776661,
+          "real_time_factor": 0.1585535379287241,
+          "wav": "audio/13-02.wav",
+          "repeat": 2,
+          "wav_sha256": "97159cc2a15ca435a1321fb09f613f472378452242c0fca42493db15dc3804d0"
+        },
+        {
+          "samples": 426300,
+          "audio_seconds": 9.666666666666666,
+          "peak_pcm16": 9727,
+          "terminated": true,
+          "audio_frames": 145,
+          "wall_seconds": 1.5392591999843717,
+          "real_time_factor": 0.15923371034321088,
+          "wav": "audio/13-03.wav",
+          "repeat": 3,
+          "wav_sha256": "97159cc2a15ca435a1321fb09f613f472378452242c0fca42493db15dc3804d0"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.53651660005562,
+        "audio_seconds": 9.666666666666666,
+        "real_time_factor": 0.15894999310920208
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3199869823952789,
+        "speedup": 2.0131298915844615,
+        "wall_speedup": 1.9714789283103005
+      }
+    },
+    {
+      "case": {
+        "id": "instructions",
+        "tier": "long",
+        "text": "Before you leave, turn off the oven, check that the back door is locked, and put the spare key in the blue bowl beside the telephone."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 352800,
+          "audio_seconds": 8.0,
+          "peak_pcm16": 6933,
+          "terminated": true,
+          "audio_frames": 120,
+          "wall_seconds": 1.2699711000313982,
+          "real_time_factor": 0.15874638750392478,
+          "wav": "audio/14-01.wav",
+          "repeat": 1,
+          "wav_sha256": "98881e0619994dfbe60e18e38b88d4ddf941c759de4489290ad7d84b0e68bd83"
+        },
+        {
+          "samples": 352800,
+          "audio_seconds": 8.0,
+          "peak_pcm16": 6933,
+          "terminated": true,
+          "audio_frames": 120,
+          "wall_seconds": 1.2688548000296578,
+          "real_time_factor": 0.15860685000370722,
+          "wav": "audio/14-02.wav",
+          "repeat": 2,
+          "wav_sha256": "98881e0619994dfbe60e18e38b88d4ddf941c759de4489290ad7d84b0e68bd83"
+        },
+        {
+          "samples": 352800,
+          "audio_seconds": 8.0,
+          "peak_pcm16": 6933,
+          "terminated": true,
+          "audio_frames": 120,
+          "wall_seconds": 1.2836070000194013,
+          "real_time_factor": 0.16045087500242516,
+          "wav": "audio/14-03.wav",
+          "repeat": 3,
+          "wav_sha256": "98881e0619994dfbe60e18e38b88d4ddf941c759de4489290ad7d84b0e68bd83"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.2699711000313982,
+        "audio_seconds": 8.0,
+        "real_time_factor": 0.15874638750392478
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3421656184218591,
+        "speedup": 2.155423022860281,
+        "wall_speedup": 2.047651871717267
+      }
+    },
+    {
+      "case": {
+        "id": "conversation",
+        "tier": "long",
+        "text": "I thought we were meeting on Friday. Did something change? If Thursday works better for everyone, I can move my appointment and meet you after lunch."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 382200,
+          "audio_seconds": 8.666666666666666,
+          "peak_pcm16": 4884,
+          "terminated": true,
+          "audio_frames": 130,
+          "wall_seconds": 1.5626280999276787,
+          "real_time_factor": 0.18030324229934755,
+          "wav": "audio/15-01.wav",
+          "repeat": 1,
+          "wav_sha256": "f0b041481c25a7afca8396ecbd96a984cc113643ad927d89ecc5ddb6dbe80f81"
+        },
+        {
+          "samples": 382200,
+          "audio_seconds": 8.666666666666666,
+          "peak_pcm16": 4884,
+          "terminated": true,
+          "audio_frames": 130,
+          "wall_seconds": 1.4661337999859825,
+          "real_time_factor": 0.1691692846137672,
+          "wav": "audio/15-02.wav",
+          "repeat": 2,
+          "wav_sha256": "f0b041481c25a7afca8396ecbd96a984cc113643ad927d89ecc5ddb6dbe80f81"
+        },
+        {
+          "samples": 382200,
+          "audio_seconds": 8.666666666666666,
+          "peak_pcm16": 4884,
+          "terminated": true,
+          "audio_frames": 130,
+          "wall_seconds": 1.4429198999423534,
+          "real_time_factor": 0.16649075768565616,
+          "wav": "audio/15-03.wav",
+          "repeat": 3,
+          "wav_sha256": "f0b041481c25a7afca8396ecbd96a984cc113643ad927d89ecc5ddb6dbe80f81"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.4661337999859825,
+        "audio_seconds": 8.666666666666666,
+        "real_time_factor": 0.1691692846137672
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3273826991152523,
+        "speedup": 1.9352372380287852,
+        "wall_speedup": 1.6821677530557901
+      }
+    },
+    {
+      "case": {
+        "id": "explanation",
+        "tier": "long",
+        "text": "A compass needle aligns with the local magnetic field. Near a large steel object, that field can bend enough to make the needle point away from north."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 411600,
+          "audio_seconds": 9.333333333333334,
+          "peak_pcm16": 10876,
+          "terminated": true,
+          "audio_frames": 140,
+          "wall_seconds": 1.5131082000443712,
+          "real_time_factor": 0.16211873571903976,
+          "wav": "audio/16-01.wav",
+          "repeat": 1,
+          "wav_sha256": "ac2deafb195e2cc6886d790461fce02efd472f29268804f4cc5399b11bd3d3e3"
+        },
+        {
+          "samples": 411600,
+          "audio_seconds": 9.333333333333334,
+          "peak_pcm16": 10876,
+          "terminated": true,
+          "audio_frames": 140,
+          "wall_seconds": 1.5459906000178307,
+          "real_time_factor": 0.16564185000191042,
+          "wav": "audio/16-02.wav",
+          "repeat": 2,
+          "wav_sha256": "ac2deafb195e2cc6886d790461fce02efd472f29268804f4cc5399b11bd3d3e3"
+        },
+        {
+          "samples": 411600,
+          "audio_seconds": 9.333333333333334,
+          "peak_pcm16": 10876,
+          "terminated": true,
+          "audio_frames": 140,
+          "wall_seconds": 1.6347996999975294,
+          "real_time_factor": 0.17515711071402099,
+          "wav": "audio/16-03.wav",
+          "repeat": 3,
+          "wav_sha256": "ac2deafb195e2cc6886d790461fce02efd472f29268804f4cc5399b11bd3d3e3"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.5459906000178307,
+        "audio_seconds": 9.333333333333334,
+        "real_time_factor": 0.16564185000191042
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3183305300747025,
+        "speedup": 1.9218001372903712,
+        "wall_speedup": 1.8257101304258525
+      }
+    },
+    {
+      "case": {
+        "id": "announcement-long",
+        "tier": "long",
+        "text": "Good afternoon, passengers. Because of road repairs near the central station, this bus will follow a different route. The next stop is the library on Market Street."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 502740,
+          "audio_seconds": 11.4,
+          "peak_pcm16": 7200,
+          "terminated": true,
+          "audio_frames": 171,
+          "wall_seconds": 1.8915465999161825,
+          "real_time_factor": 0.16592514034352476,
+          "wav": "audio/17-01.wav",
+          "repeat": 1,
+          "wav_sha256": "a0efee0a19bae1919eb81558116f81f8a528d7cd86d72f0dc4b311ac63ac5dc0"
+        },
+        {
+          "samples": 502740,
+          "audio_seconds": 11.4,
+          "peak_pcm16": 7200,
+          "terminated": true,
+          "audio_frames": 171,
+          "wall_seconds": 2.0026868999702856,
+          "real_time_factor": 0.1756742894710777,
+          "wav": "audio/17-02.wav",
+          "repeat": 2,
+          "wav_sha256": "a0efee0a19bae1919eb81558116f81f8a528d7cd86d72f0dc4b311ac63ac5dc0"
+        },
+        {
+          "samples": 502740,
+          "audio_seconds": 11.4,
+          "peak_pcm16": 7200,
+          "terminated": true,
+          "audio_frames": 171,
+          "wall_seconds": 1.8815250999759883,
+          "real_time_factor": 0.16504606140140246,
+          "wav": "audio/17-03.wav",
+          "repeat": 3,
+          "wav_sha256": "a0efee0a19bae1919eb81558116f81f8a528d7cd86d72f0dc4b311ac63ac5dc0"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.8915465999161825,
+        "audio_seconds": 11.4,
+        "real_time_factor": 0.16592514034352476
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.31260734905581045,
+        "speedup": 1.884026425462716,
+        "wall_speedup": 1.75181404472849
+      }
+    },
+    {
+      "case": {
+        "id": "recipe",
+        "tier": "long",
+        "text": "Stir the chopped apples into the batter, then pour it into a greased pan. Bake until the top is golden and a toothpick comes out clean."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 367500,
+          "audio_seconds": 8.333333333333334,
+          "peak_pcm16": 6615,
+          "terminated": true,
+          "audio_frames": 125,
+          "wall_seconds": 1.4139671999728307,
+          "real_time_factor": 0.16967606399673968,
+          "wav": "audio/18-01.wav",
+          "repeat": 1,
+          "wav_sha256": "18c405355fa4768ae190438a3e7646da45faa3ff6cce0882fae01ac695694361"
+        },
+        {
+          "samples": 367500,
+          "audio_seconds": 8.333333333333334,
+          "peak_pcm16": 6615,
+          "terminated": true,
+          "audio_frames": 125,
+          "wall_seconds": 1.4366327000316232,
+          "real_time_factor": 0.17239592400379478,
+          "wav": "audio/18-02.wav",
+          "repeat": 2,
+          "wav_sha256": "18c405355fa4768ae190438a3e7646da45faa3ff6cce0882fae01ac695694361"
+        },
+        {
+          "samples": 367500,
+          "audio_seconds": 8.333333333333334,
+          "peak_pcm16": 6615,
+          "terminated": true,
+          "audio_frames": 125,
+          "wall_seconds": 1.3987347000511363,
+          "real_time_factor": 0.16784816400613634,
+          "wav": "audio/18-03.wav",
+          "repeat": 3,
+          "wav_sha256": "18c405355fa4768ae190438a3e7646da45faa3ff6cce0882fae01ac695694361"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 1.4139671999728307,
+        "audio_seconds": 8.333333333333334,
+        "real_time_factor": 0.16967606399673968
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.32102225609755475,
+        "speedup": 1.89197137495907,
+        "wall_speedup": 1.8616998329597247
+      }
+    }
+  ]
+}

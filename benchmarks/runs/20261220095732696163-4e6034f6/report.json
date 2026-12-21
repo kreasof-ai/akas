@@ -1,0 +1,237 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "protocol": "client-speech-pcm-v1",
+    "speech_workload": {
+      "id": "speech-demo-v1",
+      "definition": {
+        "schema": "akas.speech-workload.v1",
+        "id": "speech-demo-v1",
+        "protocol": "client-speech-pcm-v1",
+        "warmup": 1,
+        "repeats": 3,
+        "request": {
+          "lang": "en",
+          "seed": 17,
+          "temperature": 0.75,
+          "n_predict": 384,
+          "stream": false,
+          "response_format": "pcm16"
+        },
+        "utterances": [
+          {
+            "id": "hello",
+            "text": "Hello world."
+          },
+          {
+            "id": "lighthouse",
+            "text": "The old lighthouse keeper climbed the spiral stairs every evening."
+          }
+        ]
+      }
+    },
+    "runtime": "akas",
+    "provider": "hip",
+    "model": "Zyphra/ZONOS3-Mini",
+    "mode": "tts",
+    "purpose": "speech-demo",
+    "weight_format": "q8_0",
+    "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\zonos3-mini\\ZONOS3-Mini-Q8_0.gguf",
+    "checkpoint_sha256": "60568efc88e2f9231f4f5c061e246421f575986642d72ab9ae68f77d6cf76be4",
+    "checkpoint_source": {
+      "repo": "ggml-org/ZONOS3-Mini-GGUF",
+      "revision": "2e7bc4126a2343787298e1a297a3d1c4a13165aa",
+      "file": "ZONOS3-Mini-Q8_0.gguf"
+    },
+    "projector": {
+      "path": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\zonos3-mini\\mmproj-ZONOS3-Mini-F32.gguf",
+      "sha256": "aeeb92325b4b6927bef656390b78e1246148065f947d8b59c2663557a809414d",
+      "source": {
+        "repo": "ggml-org/ZONOS3-Mini-GGUF",
+        "revision": "2e7bc4126a2343787298e1a297a3d1c4a13165aa",
+        "file": "mmproj-ZONOS3-Mini-F32.gguf"
+      }
+    },
+    "model_definition_sha256": "96410c7ed26fd4b1019ee2b52b9655dec7a111b611401e9f5b19d3c18abcb949",
+    "device": {
+      "ordinal": 0,
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "sample_rate_hz": 44100,
+    "warmup": 1,
+    "repeats": 3,
+    "configuration": [
+      "D:\\Workspace\\kreasof-ai\\github\\akas\\.venv\\Scripts\\python.exe",
+      "-u",
+      "-m",
+      "akas.cli",
+      "serve",
+      "--speech",
+      "--factory",
+      "akas.models.zonos3.interface:service",
+      "--config",
+      "{\"checkpoint\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\checkpoints\\\\zonos3-mini\\\\ZONOS3-Mini-Q8_0.gguf\", \"projector\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\checkpoints\\\\zonos3-mini\\\\mmproj-ZONOS3-Mini-F32.gguf\", \"bundle\": \"D:\\\\Workspace\\\\kreasof-ai\\\\github\\\\akas\\\\build\\\\hip-zonos-comparison\\\\program-f32-codec80\"}",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "56525"
+    ],
+    "deadline_seconds": 5400,
+    "environment": {},
+    "voice": "Savannah_en-American_F_1",
+    "runtime_revision": "6f4ee7d1408b93afb0f3b974db60fa6238088cda",
+    "program_sha256": "e4bfda846ec7597942c9a84d73b73f7d3ac10fe70eaf92db2449f50e28e0d02e",
+    "default_voices": {
+      "en": "Savannah_en-American_F_1",
+      "fr": "Gaspard_fr_M_1",
+      "de": "Liesel_de_F_1",
+      "hi": "Ananya_hi_F_1",
+      "it": "Ginevra_it_F_1",
+      "ko": "Minjun_ko_M_1",
+      "zh": "Haoran_zh-energetic_M_1",
+      "pt": "Leonor_pt_F_1",
+      "es": "Rodrigo_es_M_1",
+      "te": "Chaitanya_te_M_1"
+    },
+    "fallback_voice": "Savannah_en-American_F_1",
+    "compiled_codec_frames": [
+      16,
+      32,
+      64,
+      80,
+      128,
+      160,
+      192,
+      256,
+      384
+    ],
+    "reference": {
+      "run_id": "20261117043536429908-97bbd54d",
+      "report_sha256": "f2e4869f153a6a007ccd5f339d348dfbdae929092e678a12c44081848d40864a"
+    }
+  },
+  "results": [
+    {
+      "case": {
+        "id": "hello",
+        "text": "Hello world."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 47040,
+          "audio_seconds": 1.0666666666666667,
+          "peak_pcm16": 8087,
+          "terminated": true,
+          "audio_frames": 16,
+          "wall_seconds": 0.3353508999571204,
+          "real_time_factor": 0.3143914687098004,
+          "wav": "audio/01-01.wav",
+          "repeat": 1,
+          "wav_sha256": "228ace90314d15c1f5336ebba35347a7bba000564f1bd6ecd5f2962e108b3f6c"
+        },
+        {
+          "samples": 47040,
+          "audio_seconds": 1.0666666666666667,
+          "peak_pcm16": 8087,
+          "terminated": true,
+          "audio_frames": 16,
+          "wall_seconds": 0.36649260006379336,
+          "real_time_factor": 0.3435868125598063,
+          "wav": "audio/01-02.wav",
+          "repeat": 2,
+          "wav_sha256": "228ace90314d15c1f5336ebba35347a7bba000564f1bd6ecd5f2962e108b3f6c"
+        },
+        {
+          "samples": 47040,
+          "audio_seconds": 1.0666666666666667,
+          "peak_pcm16": 8087,
+          "terminated": true,
+          "audio_frames": 16,
+          "wall_seconds": 0.3590814999770373,
+          "real_time_factor": 0.3366389062284725,
+          "wav": "audio/01-03.wav",
+          "repeat": 3,
+          "wav_sha256": "228ace90314d15c1f5336ebba35347a7bba000564f1bd6ecd5f2962e108b3f6c"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.3590814999770373,
+        "audio_seconds": 1.0666666666666667,
+        "real_time_factor": 0.3366389062284725
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.5942418214311016,
+        "speedup": 1.7652202714436025,
+        "wall_speedup": 1.5445677375131524
+      }
+    },
+    {
+      "case": {
+        "id": "lighthouse",
+        "text": "The old lighthouse keeper climbed the spiral stairs every evening."
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "samples": 173460,
+          "audio_seconds": 3.933333333333333,
+          "peak_pcm16": 8599,
+          "terminated": true,
+          "audio_frames": 59,
+          "wall_seconds": 0.7671892000362277,
+          "real_time_factor": 0.1950481017041257,
+          "wav": "audio/02-01.wav",
+          "repeat": 1,
+          "wav_sha256": "479eb5d4f097f2a2c3b636fda7fa72c7686f100d9e95877f19b47456e47a433c"
+        },
+        {
+          "samples": 173460,
+          "audio_seconds": 3.933333333333333,
+          "peak_pcm16": 8599,
+          "terminated": true,
+          "audio_frames": 59,
+          "wall_seconds": 0.7377890000352636,
+          "real_time_factor": 0.18757347458523652,
+          "wav": "audio/02-02.wav",
+          "repeat": 2,
+          "wav_sha256": "479eb5d4f097f2a2c3b636fda7fa72c7686f100d9e95877f19b47456e47a433c"
+        },
+        {
+          "samples": 173460,
+          "audio_seconds": 3.933333333333333,
+          "peak_pcm16": 8599,
+          "terminated": true,
+          "audio_frames": 59,
+          "wall_seconds": 0.7703903999645263,
+          "real_time_factor": 0.1958619660926762,
+          "wav": "audio/02-03.wav",
+          "repeat": 3,
+          "wav_sha256": "479eb5d4f097f2a2c3b636fda7fa72c7686f100d9e95877f19b47456e47a433c"
+        }
+      ],
+      "summary": {
+        "wall_seconds": 0.7671892000362277,
+        "audio_seconds": 3.933333333333333,
+        "real_time_factor": 0.1950481017041257
+      },
+      "correctness": {
+        "non_silent_pcm": true,
+        "deterministic_pcm": true,
+        "full_model_reference": false
+      },
+      "comparison": {
+        "llama_vulkan_real_time_factor": 0.3664593055550035,
+        "speedup": 1.878815032565129,
+        "wall_speedup": 1.7195934196358806
+      }
+    }
+  ]
+}
