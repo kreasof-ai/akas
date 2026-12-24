@@ -1,0 +1,625 @@
+{
+  "summary": {
+    "windows": [
+      2,
+      4,
+      8,
+      16
+    ],
+    "window_counts": {
+      "16": 2514,
+      "8": 3086,
+      "2": 26,
+      "4": 117
+    },
+    "window_stats": {
+      "16": {
+        "rounds": 2514,
+        "proposed": 37710,
+        "accepted": 11422
+      },
+      "8": {
+        "rounds": 3086,
+        "proposed": 21602,
+        "accepted": 6782
+      },
+      "2": {
+        "rounds": 26,
+        "proposed": 26,
+        "accepted": 9
+      },
+      "4": {
+        "rounds": 117,
+        "proposed": 351,
+        "accepted": 177
+      }
+    },
+    "dataset_windows": {
+      "MATH-500": {
+        "16": {
+          "rounds": 577,
+          "proposed": 8655,
+          "accepted": 3035
+        },
+        "8": {
+          "rounds": 347,
+          "proposed": 2429,
+          "accepted": 974
+        },
+        "2": {
+          "rounds": 4,
+          "proposed": 4,
+          "accepted": 1
+        },
+        "4": {
+          "rounds": 4,
+          "proposed": 12,
+          "accepted": 8
+        }
+      },
+      "GSM8K": {
+        "8": {
+          "rounds": 304,
+          "proposed": 2128,
+          "accepted": 857
+        },
+        "16": {
+          "rounds": 444,
+          "proposed": 6660,
+          "accepted": 2498
+        },
+        "2": {
+          "rounds": 4,
+          "proposed": 4,
+          "accepted": 2
+        },
+        "4": {
+          "rounds": 6,
+          "proposed": 18,
+          "accepted": 10
+        }
+      },
+      "HumanEval": {
+        "16": {
+          "rounds": 535,
+          "proposed": 8025,
+          "accepted": 2534
+        },
+        "8": {
+          "rounds": 598,
+          "proposed": 4186,
+          "accepted": 1395
+        },
+        "4": {
+          "rounds": 16,
+          "proposed": 48,
+          "accepted": 25
+        },
+        "2": {
+          "rounds": 6,
+          "proposed": 6,
+          "accepted": 1
+        }
+      },
+      "MBPP": {
+        "16": {
+          "rounds": 523,
+          "proposed": 7845,
+          "accepted": 1746
+        },
+        "8": {
+          "rounds": 813,
+          "proposed": 5691,
+          "accepted": 1691
+        },
+        "4": {
+          "rounds": 23,
+          "proposed": 69,
+          "accepted": 33
+        },
+        "2": {
+          "rounds": 5,
+          "proposed": 5,
+          "accepted": 4
+        }
+      },
+      "MT-Bench": {
+        "16": {
+          "rounds": 435,
+          "proposed": 6525,
+          "accepted": 1609
+        },
+        "8": {
+          "rounds": 1024,
+          "proposed": 7168,
+          "accepted": 1865
+        },
+        "4": {
+          "rounds": 68,
+          "proposed": 204,
+          "accepted": 101
+        },
+        "2": {
+          "rounds": 7,
+          "proposed": 7,
+          "accepted": 1
+        }
+      }
+    },
+    "confidence_scale": 1.0,
+    "tokens_per_second": 302.13779258052085,
+    "accepted_per_round": 3.202159150269894,
+    "emitted_per_round": 4.202159150269893,
+    "propose_ms": 3.811600697485478,
+    "verify_ms": 8.741980915603406,
+    "repair_ms": 0.8930385500502704,
+    "decode_ms": 21.028896897266456,
+    "baseline_tokens_per_second": 196.11616554183738,
+    "exact_failures": [
+      [
+        "MATH-500",
+        0,
+        512,
+        425
+      ],
+      [
+        "MATH-500",
+        1,
+        512,
+        512
+      ],
+      [
+        "MATH-500",
+        2,
+        512,
+        512
+      ],
+      [
+        "MATH-500",
+        3,
+        374,
+        289
+      ],
+      [
+        "MATH-500",
+        4,
+        512,
+        512
+      ],
+      [
+        "MATH-500",
+        5,
+        512,
+        512
+      ],
+      [
+        "MATH-500",
+        6,
+        512,
+        512
+      ],
+      [
+        "MATH-500",
+        7,
+        512,
+        512
+      ],
+      [
+        "MATH-500",
+        8,
+        490,
+        367
+      ],
+      [
+        "MATH-500",
+        9,
+        512,
+        512
+      ],
+      [
+        "GSM8K",
+        0,
+        391,
+        504
+      ],
+      [
+        "GSM8K",
+        1,
+        324,
+        218
+      ],
+      [
+        "GSM8K",
+        2,
+        512,
+        512
+      ],
+      [
+        "GSM8K",
+        3,
+        283,
+        197
+      ],
+      [
+        "GSM8K",
+        4,
+        512,
+        512
+      ],
+      [
+        "GSM8K",
+        5,
+        512,
+        512
+      ],
+      [
+        "GSM8K",
+        6,
+        222,
+        205
+      ],
+      [
+        "GSM8K",
+        7,
+        512,
+        512
+      ],
+      [
+        "GSM8K",
+        8,
+        512,
+        512
+      ],
+      [
+        "GSM8K",
+        9,
+        355,
+        411
+      ],
+      [
+        "HumanEval",
+        0,
+        512,
+        512
+      ],
+      [
+        "HumanEval",
+        1,
+        512,
+        512
+      ],
+      [
+        "HumanEval",
+        2,
+        512,
+        512
+      ],
+      [
+        "HumanEval",
+        3,
+        512,
+        512
+      ],
+      [
+        "HumanEval",
+        4,
+        512,
+        512
+      ],
+      [
+        "HumanEval",
+        5,
+        512,
+        512
+      ],
+      [
+        "HumanEval",
+        6,
+        512,
+        512
+      ],
+      [
+        "HumanEval",
+        7,
+        512,
+        512
+      ],
+      [
+        "HumanEval",
+        8,
+        512,
+        512
+      ],
+      [
+        "HumanEval",
+        9,
+        512,
+        512
+      ],
+      [
+        "MBPP",
+        0,
+        512,
+        512
+      ],
+      [
+        "MBPP",
+        1,
+        512,
+        512
+      ],
+      [
+        "MBPP",
+        2,
+        512,
+        512
+      ],
+      [
+        "MBPP",
+        3,
+        512,
+        512
+      ],
+      [
+        "MBPP",
+        4,
+        240,
+        255
+      ],
+      [
+        "MBPP",
+        5,
+        512,
+        512
+      ],
+      [
+        "MBPP",
+        6,
+        512,
+        512
+      ],
+      [
+        "MBPP",
+        7,
+        512,
+        512
+      ],
+      [
+        "MBPP",
+        8,
+        512,
+        512
+      ],
+      [
+        "MBPP",
+        9,
+        512,
+        512
+      ],
+      [
+        "MT-Bench",
+        0,
+        512,
+        512
+      ],
+      [
+        "MT-Bench",
+        1,
+        512,
+        347
+      ],
+      [
+        "MT-Bench",
+        2,
+        512,
+        512
+      ],
+      [
+        "MT-Bench",
+        3,
+        512,
+        512
+      ],
+      [
+        "MT-Bench",
+        4,
+        512,
+        512
+      ],
+      [
+        "MT-Bench",
+        5,
+        512,
+        512
+      ],
+      [
+        "MT-Bench",
+        6,
+        512,
+        512
+      ],
+      [
+        "MT-Bench",
+        7,
+        512,
+        512
+      ],
+      [
+        "MT-Bench",
+        8,
+        512,
+        512
+      ],
+      [
+        "MT-Bench",
+        9,
+        512,
+        512
+      ]
+    ]
+  },
+  "results": [
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "dataset": "MATH-500",
+      "prompts": 10,
+      "rounds": 932,
+      "proposed": 11100,
+      "accepted": 4018,
+      "emitted": 4950,
+      "seconds": 13.6139,
+      "tokens_per_second": 363.59896870110697,
+      "acceptance_rate": 0.361981981981982
+    },
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "dataset": "GSM8K",
+      "prompts": 10,
+      "rounds": 758,
+      "proposed": 8810,
+      "accepted": 3367,
+      "emitted": 4125,
+      "seconds": 10.6627,
+      "tokens_per_second": 386.86261453478016,
+      "acceptance_rate": 0.38217934165720774
+    },
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "dataset": "HumanEval",
+      "prompts": 10,
+      "rounds": 1155,
+      "proposed": 12265,
+      "accepted": 3955,
+      "emitted": 5110,
+      "seconds": 16.557100000000002,
+      "tokens_per_second": 308.6289265632266,
+      "acceptance_rate": 0.32246229107215657
+    },
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "dataset": "MBPP",
+      "prompts": 10,
+      "rounds": 1364,
+      "proposed": 13610,
+      "accepted": 3474,
+      "emitted": 4838,
+      "seconds": 18.4755,
+      "tokens_per_second": 261.8603014803388,
+      "acceptance_rate": 0.25525349008082293
+    },
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "dataset": "MT-Bench",
+      "prompts": 10,
+      "rounds": 1534,
+      "proposed": 13904,
+      "accepted": 3576,
+      "emitted": 5110,
+      "seconds": 20.565,
+      "tokens_per_second": 248.4804279115001,
+      "acceptance_rate": 0.2571921749136939
+    },
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "kind": "acceptance_by_window",
+      "verifier_width": 2,
+      "draft_tokens_per_round": 1,
+      "rounds": 26,
+      "proposed": 26,
+      "accepted": 9,
+      "acceptance_rate": 0.34615384615384615
+    },
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "kind": "acceptance_by_window",
+      "verifier_width": 4,
+      "draft_tokens_per_round": 3,
+      "rounds": 117,
+      "proposed": 351,
+      "accepted": 177,
+      "acceptance_rate": 0.5042735042735043
+    },
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "kind": "acceptance_by_window",
+      "verifier_width": 8,
+      "draft_tokens_per_round": 7,
+      "rounds": 3086,
+      "proposed": 21602,
+      "accepted": 6782,
+      "acceptance_rate": 0.31395241181372097
+    },
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "kind": "acceptance_by_window",
+      "verifier_width": 16,
+      "draft_tokens_per_round": 15,
+      "rounds": 2514,
+      "proposed": 37710,
+      "accepted": 11422,
+      "acceptance_rate": 0.3028904799787855
+    },
+    {
+      "status": "ok",
+      "case": {
+        "batch": 1,
+        "prompt": 0,
+        "generated": 512
+      },
+      "kind": "overall",
+      "prompts": 50,
+      "rounds": 5743,
+      "proposed": 59689,
+      "accepted": 18390,
+      "emitted": 24133,
+      "seconds": 79.8742,
+      "tokens_per_second": 302.1376113939169,
+      "acceptance_rate": 0.3080969692908241
+    }
+  ]
+}

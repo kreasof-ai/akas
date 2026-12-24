@@ -1,0 +1,56 @@
+MATH-500 0 rounds 110 accepted 401 emitted 511 seconds 1.5132 exact False
+MATH-500 1 rounds 89 accepted 422 emitted 511 seconds 1.3118 exact False
+MATH-500 2 rounds 71 accepted 440 emitted 511 seconds 1.0096 exact False
+MATH-500 3 rounds 63 accepted 310 emitted 373 seconds 0.8701 exact False
+MATH-500 4 rounds 118 accepted 393 emitted 511 seconds 1.8658 exact False
+MATH-500 5 rounds 109 accepted 402 emitted 511 seconds 1.5771 exact False
+MATH-500 6 rounds 81 accepted 430 emitted 511 seconds 1.2381 exact False
+MATH-500 7 rounds 98 accepted 413 emitted 511 seconds 1.3945 exact False
+MATH-500 8 rounds 66 accepted 423 emitted 489 seconds 0.9851 exact False
+MATH-500 9 rounds 127 accepted 384 emitted 511 seconds 1.8486 exact False
+RUNNING {'rounds': 932, 'proposed': 11100, 'accepted': 4018, 'emitted': 4950, 'elapsed': 13.613842399790883, 'baseline_elapsed': 23.76740820053965, 'baseline_tokens': 4665} {'propose_tree': 3.614164700033143, 'repair_tree': 0.8958903970196843, 'repair_decode': 0.0, 'verify_tree': 8.643630502279848, 'decode': 23.75416009989567}
+GSM8K 0 rounds 70 accepted 320 emitted 390 seconds 0.9753 exact False
+GSM8K 1 rounds 60 accepted 263 emitted 323 seconds 0.7767 exact False
+GSM8K 2 rounds 110 accepted 401 emitted 511 seconds 1.5514 exact False
+GSM8K 3 rounds 43 accepted 239 emitted 282 seconds 0.5977 exact False
+GSM8K 4 rounds 101 accepted 410 emitted 511 seconds 1.4452 exact False
+GSM8K 5 rounds 101 accepted 410 emitted 511 seconds 1.386 exact False
+GSM8K 6 rounds 21 accepted 200 emitted 221 seconds 0.2761 exact False
+GSM8K 7 rounds 115 accepted 396 emitted 511 seconds 1.6121 exact False
+GSM8K 8 rounds 90 accepted 421 emitted 511 seconds 1.4042 exact False
+GSM8K 9 rounds 47 accepted 307 emitted 354 seconds 0.638 exact False
+RUNNING {'rounds': 1690, 'proposed': 19910, 'accepted': 7385, 'emitted': 9075, 'elapsed': 24.27651570062153, 'baseline_elapsed': 44.64502030052245, 'baseline_tokens': 8760} {'propose_tree': 6.463038200046867, 'repair_tree': 1.5736444958020002, 'repair_decode': 0.0, 'verify_tree': 15.430046398658305, 'decode': 44.620443301973864}
+HumanEval 0 rounds 94 accepted 417 emitted 511 seconds 1.3927 exact False
+HumanEval 1 rounds 146 accepted 365 emitted 511 seconds 2.0587 exact False
+HumanEval 2 rounds 105 accepted 406 emitted 511 seconds 1.4552 exact False
+HumanEval 3 rounds 110 accepted 401 emitted 511 seconds 1.6931 exact False
+HumanEval 4 rounds 106 accepted 405 emitted 511 seconds 1.604 exact False
+HumanEval 5 rounds 131 accepted 380 emitted 511 seconds 1.866 exact False
+HumanEval 6 rounds 153 accepted 358 emitted 511 seconds 2.141 exact False
+HumanEval 7 rounds 128 accepted 383 emitted 511 seconds 1.7854 exact False
+HumanEval 8 rounds 95 accepted 416 emitted 511 seconds 1.305 exact False
+HumanEval 9 rounds 87 accepted 424 emitted 511 seconds 1.256 exact False
+RUNNING {'rounds': 2845, 'proposed': 32175, 'accepted': 11340, 'emitted': 14185, 'elapsed': 40.8336222008802, 'baseline_elapsed': 70.81123730028048, 'baseline_tokens': 13880} {'propose_tree': 10.96250350610353, 'repair_tree': 2.5942955955397338, 'repair_decode': 0.0, 'verify_tree': 25.9342349965591, 'decode': 70.77167090005241}
+MBPP 0 rounds 164 accepted 347 emitted 511 seconds 2.1353 exact False
+MBPP 1 rounds 160 accepted 351 emitted 511 seconds 2.0977 exact False
+MBPP 2 rounds 153 accepted 358 emitted 511 seconds 1.9882 exact False
+MBPP 3 rounds 139 accepted 372 emitted 511 seconds 1.8591 exact False
+MBPP 4 rounds 50 accepted 189 emitted 239 seconds 0.6162 exact False
+MBPP 5 rounds 134 accepted 377 emitted 511 seconds 1.8282 exact False
+MBPP 6 rounds 141 accepted 370 emitted 511 seconds 2.05 exact False
+MBPP 7 rounds 150 accepted 361 emitted 511 seconds 2.0876 exact False
+MBPP 8 rounds 124 accepted 387 emitted 511 seconds 1.6852 exact False
+MBPP 9 rounds 149 accepted 362 emitted 511 seconds 2.128 exact False
+RUNNING {'rounds': 4209, 'proposed': 45785, 'accepted': 14814, 'emitted': 19023, 'elapsed': 59.309077500831336, 'baseline_elapsed': 95.74264680035412, 'baseline_tokens': 18743} {'propose_tree': 16.085854904493317, 'repair_tree': 3.8175347943324596, 'repair_decode': 0.0, 'verify_tree': 37.42562990123406, 'decode': 95.68816839181818}
+MT-Bench 0 rounds 175 accepted 336 emitted 511 seconds 2.3266 exact False
+MT-Bench 1 rounds 123 accepted 388 emitted 511 seconds 1.7861 exact False
+MT-Bench 2 rounds 115 accepted 396 emitted 511 seconds 1.6395 exact False
+MT-Bench 3 rounds 174 accepted 337 emitted 511 seconds 2.3243 exact False
+MT-Bench 4 rounds 177 accepted 334 emitted 511 seconds 2.3414 exact False
+MT-Bench 5 rounds 166 accepted 345 emitted 511 seconds 2.1934 exact False
+MT-Bench 6 rounds 159 accepted 352 emitted 511 seconds 2.1248 exact False
+MT-Bench 7 rounds 189 accepted 322 emitted 511 seconds 2.4204 exact False
+MT-Bench 8 rounds 187 accepted 324 emitted 511 seconds 2.4257 exact False
+MT-Bench 9 rounds 69 accepted 442 emitted 511 seconds 0.9828 exact False
+RUNNING {'rounds': 5743, 'proposed': 59689, 'accepted': 18390, 'emitted': 24133, 'elapsed': 79.87415210087784, 'baseline_elapsed': 120.83654569997452, 'baseline_tokens': 23698} {'propose_tree': 21.8900228056591, 'repair_tree': 5.128720392938703, 'repair_decode': 0.0, 'verify_tree': 50.20519639831036, 'decode': 120.76895488100126}
+SUMMARY {"windows": [2, 4, 8, 16], "window_counts": {"16": 2514, "8": 3086, "2": 26, "4": 117}, "window_stats": {"16": {"rounds": 2514, "proposed": 37710, "accepted": 11422}, "8": {"rounds": 3086, "proposed": 21602, "accepted": 6782}, "2": {"rounds": 26, "proposed": 26, "accepted": 9}, "4": {"rounds": 117, "proposed": 351, "accepted": 177}}, "dataset_windows": {"MATH-500": {"16": {"rounds": 577, "proposed": 8655, "accepted": 3035}, "8": {"rounds": 347, "proposed": 2429, "accepted": 974}, "2": {"rounds": 4, "proposed": 4, "accepted": 1}, "4": {"rounds": 4, "proposed": 12, "accepted": 8}}, "GSM8K": {"8": {"rounds": 304, "proposed": 2128, "accepted": 857}, "16": {"rounds": 444, "proposed": 6660, "accepted": 2498}, "2": {"rounds": 4, "proposed": 4, "accepted": 2}, "4": {"rounds": 6, "proposed": 18, "accepted": 10}}, "HumanEval": {"16": {"rounds": 535, "proposed": 8025, "accepted": 2534}, "8": {"rounds": 598, "proposed": 4186, "accepted": 1395}, "4": {"rounds": 16, "proposed": 48, "accepted": 25}, "2": {"rounds": 6, "proposed": 6, "accepted": 1}}, "MBPP": {"16": {"rounds": 523, "proposed": 7845, "accepted": 1746}, "8": {"rounds": 813, "proposed": 5691, "accepted": 1691}, "4": {"rounds": 23, "proposed": 69, "accepted": 33}, "2": {"rounds": 5, "proposed": 5, "accepted": 4}}, "MT-Bench": {"16": {"rounds": 435, "proposed": 6525, "accepted": 1609}, "8": {"rounds": 1024, "proposed": 7168, "accepted": 1865}, "4": {"rounds": 68, "proposed": 204, "accepted": 101}, "2": {"rounds": 7, "proposed": 7, "accepted": 1}}}, "confidence_scale": 1.0, "tokens_per_second": 302.13779258052085, "accepted_per_round": 3.202159150269894, "emitted_per_round": 4.202159150269893, "propose_ms": 3.811600697485478, "verify_ms": 8.741980915603406, "repair_ms": 0.8930385500502704, "decode_ms": 21.028896897266456, "baseline_tokens_per_second": 196.11616554183738, "exact_failures": [["MATH-500", 0, 512, 425], ["MATH-500", 1, 512, 512], ["MATH-500", 2, 512, 512], ["MATH-500", 3, 374, 289], ["MATH-500", 4, 512, 512], ["MATH-500", 5, 512, 512], ["MATH-500", 6, 512, 512], ["MATH-500", 7, 512, 512], ["MATH-500", 8, 490, 367], ["MATH-500", 9, 512, 512], ["GSM8K", 0, 391, 504], ["GSM8K", 1, 324, 218], ["GSM8K", 2, 512, 512], ["GSM8K", 3, 283, 197], ["GSM8K", 4, 512, 512], ["GSM8K", 5, 512, 512], ["GSM8K", 6, 222, 205], ["GSM8K", 7, 512, 512], ["GSM8K", 8, 512, 512], ["GSM8K", 9, 355, 411], ["HumanEval", 0, 512, 512], ["HumanEval", 1, 512, 512], ["HumanEval", 2, 512, 512], ["HumanEval", 3, 512, 512], ["HumanEval", 4, 512, 512], ["HumanEval", 5, 512, 512], ["HumanEval", 6, 512, 512], ["HumanEval", 7, 512, 512], ["HumanEval", 8, 512, 512], ["HumanEval", 9, 512, 512], ["MBPP", 0, 512, 512], ["MBPP", 1, 512, 512], ["MBPP", 2, 512, 512], ["MBPP", 3, 512, 512], ["MBPP", 4, 240, 255], ["MBPP", 5, 512, 512], ["MBPP", 6, 512, 512], ["MBPP", 7, 512, 512], ["MBPP", 8, 512, 512], ["MBPP", 9, 512, 512], ["MT-Bench", 0, 512, 512], ["MT-Bench", 1, 512, 347], ["MT-Bench", 2, 512, 512], ["MT-Bench", 3, 512, 512], ["MT-Bench", 4, 512, 512], ["MT-Bench", 5, 512, 512], ["MT-Bench", 6, 512, 512], ["MT-Bench", 7, 512, 512], ["MT-Bench", 8, 512, 512], ["MT-Bench", 9, 512, 512]]}
