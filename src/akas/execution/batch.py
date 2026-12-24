@@ -34,6 +34,7 @@ class Batch:
             "head_active",
             "tree_parent",
             "tree_accepted",
+            "certificate_limit",
         }:
             raise ValueError("unknown request input field")
         if "tokens" not in self.inputs or "lengths" not in self.inputs:

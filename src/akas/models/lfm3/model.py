@@ -42,6 +42,10 @@ def compose(
     verify_fp32_accumulation=False,
     verify_fp32_scales=False,
     verify_vocab_ids=None,
+    certificate=None,
+    certificate_seed=0,
+    certificate_top_k=64,
+    certificate_top_p=0.95,
     ffn_tile_m=128,
     ffn_tile_k=64,
 ):
@@ -114,6 +118,25 @@ def compose(
         ):
             raise ValueError("verify_vocab_ids must be distinct valid token ids")
         verify_vocab_ids = tuple(verify_vocab_ids)
+    if certificate not in (None, "ze", "mze"):
+        raise ValueError("certificate must be None, 'ze', or 'mze'")
+    if certificate is not None:
+        if verify_vocab_ids is not None:
+            raise ValueError(
+                "certificate verification requires the full vocabulary head"
+            )
+        if phase == "verify_tree" and chunk < 2:
+            raise ValueError("certificate verification requires a tree chunk")
+        if type(certificate_seed) is not int:
+            raise ValueError("certificate seed must be an integer")
+        if type(certificate_top_k) is not int or not 1 <= certificate_top_k <= c.vocab:
+            raise ValueError("certificate top-k must be within the vocabulary")
+        if (
+            isinstance(certificate_top_p, bool)
+            or not isinstance(certificate_top_p, (int, float))
+            or not 0 < float(certificate_top_p) <= 1
+        ):
+            raise ValueError("certificate top-p must be in (0, 1]")
     if int8_verify and q4_layout not in ("planar8", "planar16"):
         raise ValueError("INT8 verification requires planar8 or planar16 Q4_0 weights")
     if fused_rotary_norm and provider != "webgpu":
@@ -991,6 +1014,59 @@ def compose(
     )
     logits = project("logits", hidden, head, w, head_vocab, head_rows)
     g.buffers["logits"] = replace(logits, role="output")
+    cert_limit = None
+    if certificate and phase == "verify_tree":
+        cert_limit = g.buffer("certificate_limit", (rows,), "int32", role="input")
+        cert_top_ids = g.buffer(
+            "certificate_top_ids", (b * certificate_top_k,), "int32"
+        )
+        cert_top_values = g.buffer(
+            "certificate_top_values", (b * certificate_top_k,), "float32"
+        )
+        cert_top_mass = g.buffer("certificate_top_mass", (b,), "float32")
+        g(
+            "dflash_topk",
+            dict(
+                rows=b,
+                vocab=head_vocab,
+                k=certificate_top_k,
+                topk_algorithm="shortlist",
+                topk_shortlist=min(4, certificate_top_k),
+            ),
+            logits,
+            cert_top_ids,
+            cert_top_values,
+            cert_top_mass,
+        )
+        cert_accepted = g.buffer(
+            "certificate_accepted", (rows,), "int32", role="output"
+        )
+        cert_count = g.buffer("certificate_count", (rows,), "int32", role="output")
+        cert_emitted = g.buffer(
+            "certificate_emitted", (rows * chunk,), "int32", role="output"
+        )
+        g(
+            "dflash_certificate",
+            dict(
+                rows=rows,
+                chunk=chunk,
+                vocab=head_vocab,
+                mode=certificate,
+                seed=certificate_seed,
+                top_k=certificate_top_k,
+                top_p=certificate_top_p,
+            ),
+            logits,
+            source,
+            tree_parent,
+            tree_depth,
+            cert_limit,
+            cert_top_ids,
+            cert_top_values,
+            cert_accepted,
+            cert_count,
+            cert_emitted,
+        )
     sampled = g.buffer("sampled", (head_rows,), "int32", role="output")
     if head_vocab == c.vocab:
         g(
@@ -1032,6 +1108,8 @@ def compose(
     if phase == "verify_tree":
         request_inputs["tree_parent"] = tree_parent.name
         request_inputs["tree_accepted"] = tree_accepted.name
+        if cert_limit is not None:
+            request_inputs["certificate_limit"] = cert_limit.name
     g.bind_requests(
         inputs=request_inputs,
         prediction="sampled",

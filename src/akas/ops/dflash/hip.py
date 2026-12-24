@@ -11,6 +11,8 @@ _BINDINGS = {
     "path_lattice": "_path_lattice",
     "lattice": "_lattice",
     "tree_lattice": "_tree_lattice",
+    "ze_lattice": "_ze_lattice",
+    "certificate": "_certificate",
     "vocab_map": "_vocab_map",
     "context_gather": "_context_gather",
     "conv_verify_tree": "_conv_verify_tree",

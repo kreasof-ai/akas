@@ -26,6 +26,7 @@ class SpeculativeDecoder:
         draft_cost=0.0,
         decode_cost=0.0,
         confidence_scale=1.0,
+        certificate=None,
     ):
         if type(window) is not int or window < 2:
             raise ValueError("speculative window must contain at least two tokens")
@@ -60,6 +61,8 @@ class SpeculativeDecoder:
             for value in (draft_cost, decode_cost, confidence_scale)
         ) or confidence_scale <= 0:
             raise ValueError("adaptive costs and confidence scale must be positive")
+        if certificate not in (None, "ze", "mze"):
+            raise ValueError("certificate must be None, 'ze', or 'mze'")
         self.target, self.proposer = target, proposer
         self.window, self.replay = window, replay
         self.capture, self.rounds = capture, {}
@@ -72,6 +75,7 @@ class SpeculativeDecoder:
         self.draft_cost = float(draft_cost)
         self.decode_cost = float(decode_cost)
         self.confidence_scale = float(confidence_scale)
+        self.certificate = certificate
         self.capacity, self.context, self.config = target.capacity, target.context, target.config
         self.stats = dict(rounds=0, request_rounds=0, proposed=0, accepted=0, emitted=0)
         self._adaptive_emitted = {}
@@ -399,63 +403,93 @@ class SpeculativeDecoder:
             for request, parent_row in zip(requests, parents):
                 tree_state[request.slot] = np.asarray(parent_row, dtype="int32")
         positions = [int(self.target.positions[slot]) for slot in slots]
-        predictions = self.target.verify_tree(
-            slots, tokens, tree_parents, chunk=window
-        )
-        committed = False
-        try:
-            if len(predictions) != len(requests):
-                raise ValueError("tree verifier returned an incomplete batch")
-            accepted_nodes, outputs = [], []
-            for row, (token_row, parent_row, score_row, predicted) in enumerate(
-                zip(tokens, parents, scores, predictions)
-            ):
-                if len(predicted) != window:
-                    raise ValueError("tree verifier returned an incomplete path")
-                children = [[] for _ in range(window)]
-                for node in range(1, window):
-                    parent = parent_row[node]
-                    if not 0 <= parent < node:
-                        raise ValueError("tree parents must precede their children")
-                    children[parent].append(node)
-                node = 0
-                emitted = []
-                while True:
-                    target_token = int(predicted[node])
-                    matches = [
-                        child
-                        for child in children[node]
-                        if token_row[child] == target_token
-                    ]
-                    if not matches:
-                        emitted.append(target_token)
-                        break
-                    child = max(matches, key=lambda index: (score_row[index], -index))
-                    emitted.append(int(token_row[child]))
-                    if len(emitted) >= limits[row]:
-                        node = int(parent_row[child])
-                        break
-                    node = child
-                if len(emitted) > limits[row]:
-                    raise ValueError("tree verification exceeded the request budget")
-                accepted_nodes.append(node)
-                outputs.append(emitted)
-            counts = self.target.commit_tree(slots, accepted_nodes)
-            committed = True
-            if list(counts) != [len(output) for output in outputs]:
-                raise ValueError("tree commit length differs from accepted path")
-            self.proposer.repair_tree(
-                requests,
-                accepted_nodes,
-                outputs,
-                positions,
-                target=self.target,
+        if self.certificate:
+            accepted_nodes, counts, outputs = self.target.verify_tree(
+                slots,
+                tokens,
+                tree_parents,
                 chunk=window,
+                certificate=True,
+                limits=limits,
             )
-        except BaseException:
-            if not committed:
-                self.target.discard(slots)
-            raise
+            committed = False
+            try:
+                if len(outputs) != len(requests):
+                    raise ValueError("tree verifier returned an incomplete batch")
+                counts = self.target.commit_tree(slots, accepted_nodes)
+                committed = True
+                if list(counts) != [len(output) for output in outputs]:
+                    raise ValueError("tree commit length differs from accepted path")
+                self.proposer.repair_tree(
+                    requests,
+                    accepted_nodes,
+                    outputs,
+                    positions,
+                    target=self.target,
+                    chunk=window,
+                )
+            except BaseException:
+                if not committed:
+                    self.target.discard(slots)
+                raise
+        else:
+            predictions = self.target.verify_tree(
+                slots, tokens, tree_parents, chunk=window
+            )
+            committed = False
+            try:
+                if len(predictions) != len(requests):
+                    raise ValueError("tree verifier returned an incomplete batch")
+                accepted_nodes, outputs = [], []
+                for row, (token_row, parent_row, score_row, predicted) in enumerate(
+                    zip(tokens, parents, scores, predictions)
+                ):
+                    if len(predicted) != window:
+                        raise ValueError("tree verifier returned an incomplete path")
+                    children = [[] for _ in range(window)]
+                    for node in range(1, window):
+                        parent = parent_row[node]
+                        if not 0 <= parent < node:
+                            raise ValueError("tree parents must precede their children")
+                        children[parent].append(node)
+                    node = 0
+                    emitted = []
+                    while True:
+                        target_token = int(predicted[node])
+                        matches = [
+                            child
+                            for child in children[node]
+                            if token_row[child] == target_token
+                        ]
+                        if not matches:
+                            emitted.append(target_token)
+                            break
+                        child = max(matches, key=lambda index: (score_row[index], -index))
+                        emitted.append(int(token_row[child]))
+                        if len(emitted) >= limits[row]:
+                            node = int(parent_row[child])
+                            break
+                        node = child
+                    if len(emitted) > limits[row]:
+                        raise ValueError("tree verification exceeded the request budget")
+                    accepted_nodes.append(node)
+                    outputs.append(emitted)
+                counts = self.target.commit_tree(slots, accepted_nodes)
+                committed = True
+                if list(counts) != [len(output) for output in outputs]:
+                    raise ValueError("tree commit length differs from accepted path")
+                self.proposer.repair_tree(
+                    requests,
+                    accepted_nodes,
+                    outputs,
+                    positions,
+                    target=self.target,
+                    chunk=window,
+                )
+            except BaseException:
+                if not committed:
+                    self.target.discard(slots)
+                raise
         self.stats["rounds"] += 1
         self.stats["request_rounds"] += len(slots)
         self.stats["proposed"] += sum(len(row) - 1 for row in tokens)

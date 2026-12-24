@@ -226,3 +226,78 @@ on archive branch `codex/artifacts/2026-12-002`. Retrieve it with:
 ```sh
 uv run --no-sync python -m tools.benchmark_archive fetch runs 20261224093656609412-c0ab148a
 ```
+
+## LFM3 DFlash2 with ZE/MZE fixed-randomness certificates on HIP
+
+**LFM3-1.7B QAD Q4_0 target · DFlash2 Q4_0 drafter · AMD Radeon RX 6700 XT · HIP**
+
+ZE and MZE reuse the DFlash2 draft tree, target tree prefill, commit, and
+repair kernels. Two new device kernels implement the certificate path:
+`dflash_ze_lattice` transforms the draft lattice to normalized
+`log Φβ(q; u)` weights, and `dflash_certificate` performs prescribed-draw
+selection, admissibility checks, longest-path selection, and bonus-token
+emission. The certificate target uses the full-vocabulary Q6 head; the
+existing top-k kernel applies top-k=64 before the nucleus filter, and the
+single-thread selector consumes the resulting candidate list. No host-side
+tree walk is used for ZE/MZE path selection.
+
+The fixed random tape is a counter-based uniform keyed by seed 0, absolute
+output position, and token id. ZE uses β=0.25 and the transformed DFlash2
+lattice. MZE reuses the ordinary `v39/draft` tree. Exactness and monotonicity
+are relative to the configured target sampler, not to the unfiltered
+full-vocabulary distribution. MZE uses the reference top-p=0.95 setting.
+The ZE top-p sweep selected 0.7 for this drafter/target pair; all settings
+remain exact under their own fixed-randomness sampler.
+
+The measurement uses the same ten real prompts per dataset, up to 512
+generated tokens, and EOS stopping as the archived greedy run. MZE uses
+adaptive 2/4/8/16-token verification; ZE uses fixed width 16. Timing is the
+complete decode-many loop, including proposal, full-head verification,
+repair, and target correction. Prefill is excluded.
+
+| Dataset | Greedy adaptive tok/s | MZE adaptive tok/s | ZE fixed-16 tok/s |
+| --- | ---: | ---: | ---: |
+| MATH-500 | 363.60 | 458.88 | 399.48 |
+| GSM8K | 386.86 | 429.33 | 387.21 |
+| HumanEval | 308.63 | 351.65 | 311.61 |
+| MBPP | 261.86 | 338.46 | 272.80 |
+| MT-Bench | 248.48 | 288.63 | 245.58 |
+| **Overall** | **302.14** | **360.14** | **309.09** |
+
+MZE improves overall throughput by 19.20% and every dataset by 11.0–29.3%.
+ZE improves overall throughput by 2.29%; it is ahead on four datasets and
+1.17% behind on MT-Bench. These are separate sampler configurations, not a
+claim that the two modes produce the same distribution.
+
+| Dataset | MZE accepted / proposed | MZE acceptance | ZE accepted / proposed | ZE acceptance |
+| --- | ---: | ---: | ---: | ---: |
+| MATH-500 | 4,042 / 7,930 | 50.97% | 4,025 / 11,655 | 34.53% |
+| GSM8K | 3,399 / 7,146 | 47.57% | 3,410 / 10,485 | 32.52% |
+| HumanEval | 4,128 / 9,662 | 42.72% | 4,080 / 15,450 | 26.41% |
+| MBPP | 3,798 / 9,781 | 38.83% | 3,712 / 18,120 | 20.49% |
+| MT-Bench | 3,752 / 10,641 | 35.26% | 3,685 / 20,280 | 18.17% |
+| **Overall** | **19,119 / 45,160** | **42.34%** | **18,912 / 75,990** | **24.89%** |
+
+The acceptance counts use the same definition as the greedy table: committed
+draft-path tokens divided by proposed tree tokens, excluding the verifier
+root. Adaptive and fixed-width denominators differ, so acceptance rates should
+be read together with the proposed counts.
+
+Independent host-side certificate checks pass for both modes across all four
+verifier widths (2/4/8/16). MZE checked 320 rounds and 1,599 emitted tokens
+with zero monotonicity failures; ZE checked 320 rounds and 1,539 emitted
+tokens with zero exactness failures. The checks reconstruct top-k/top-p,
+fixed-randomness draws, accepted paths, and bonus tokens from the target
+logits.
+
+Archived evidence:
+[MZE report](https://github.com/kreasof-ai/akas/blob/182bc4d6a0e6ddee23ac9711582c7057cd91cdee/benchmarks/runs/20261224120334026875-ea58329b/report.json) ·
+[MZE run](https://github.com/kreasof-ai/akas/blob/182bc4d6a0e6ddee23ac9711582c7057cd91cdee/benchmarks/runs/20261224120334026875-ea58329b/run.json) ·
+[ZE report](https://github.com/kreasof-ai/akas/blob/182bc4d6a0e6ddee23ac9711582c7057cd91cdee/benchmarks/runs/20261224120055333160-927f49b5/report.json) ·
+[ZE run](https://github.com/kreasof-ai/akas/blob/182bc4d6a0e6ddee23ac9711582c7057cd91cdee/benchmarks/runs/20261224120055333160-927f49b5/run.json)
+on archive branch `codex/artifacts/2026-12-002`. Retrieve them with:
+
+```sh
+uv run --no-sync python -m tools.benchmark_archive fetch runs 20261224120334026875-ea58329b
+uv run --no-sync python -m tools.benchmark_archive fetch runs 20261224120055333160-927f49b5
+```

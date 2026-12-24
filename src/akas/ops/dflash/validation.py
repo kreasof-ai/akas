@@ -407,6 +407,237 @@ def vocab_map_validation(kind, p, signature):
     return ValidationCase(values, {**values, "out": ids[indices]})
 
 
+def _entropy_uniform(seed, position, token):
+    x = (
+        (int(seed) & 0xFFFFFFFF)
+        ^ ((int(position) * 0x9E3779B9) & 0xFFFFFFFF)
+        ^ ((int(token) * 0x85EBCA6B) & 0xFFFFFFFF)
+    )
+    x ^= x >> 16
+    x = (x * 0x7FEB352D) & 0xFFFFFFFF
+    x ^= x >> 15
+    x = (x * 0x846CA68B) & 0xFFFFFFFF
+    x ^= x >> 16
+    return ((x & 0xFFFFFF) + 1) / 16777217.0
+
+
+def ze_lattice_validation(kind, p, signature):
+    rows, chunk, k = p["rows"], p["chunk"], p["k"]
+    beta = p.get("beta", 0.25)
+    seed = p.get("seed", 0)
+    rng = np.random.default_rng(19)
+    lattice = rng.normal(-2.0, 1.0, (rows * (chunk - 1) * k * k,)).astype(np.float32)
+    mass = rng.normal(-1.0, 0.2, (rows * chunk,)).astype(np.float32)
+    candidates = rng.integers(0, 1000, (rows * chunk * k,), dtype=np.int32)
+    positions = np.arange(rows, dtype=np.int32)
+    values = dict(
+        lattice=lattice, mass=mass, candidates=candidates, positions=positions
+    )
+    expected = np.empty_like(lattice)
+    for row in range(rows):
+        for position in range(1, chunk):
+            for previous in range(k):
+                scores = np.empty(k, dtype=np.float32)
+                for candidate in range(k):
+                    index = (
+                        (row * (chunk - 1) + position - 1) * k + previous
+                    ) * k + candidate
+                    raw = lattice[index]
+                    if raw < -1.0e30:
+                        scores[candidate] = -3.402823e38
+                        continue
+                    q = np.exp(raw - mass[row * chunk + position])
+                    if q > 0:
+                        token = candidates[(row * chunk + position) * k + candidate]
+                        u = _entropy_uniform(seed, positions[row] + position - 1, token)
+                        scores[candidate] = beta * np.log(u) / q
+                    else:
+                        scores[candidate] = -3.402823e38
+                peak = np.max(scores)
+                norm = (
+                    np.sum(np.exp(scores[scores > -1.0e30] - peak))
+                    if np.any(scores > -1.0e30)
+                    else 0.0
+                )
+                for candidate in range(k):
+                    index = (
+                        (row * (chunk - 1) + position - 1) * k + previous
+                    ) * k + candidate
+                    expected[index] = (
+                        scores[candidate] - peak - np.log(norm)
+                        if norm > 0
+                        else -3.402823e38
+                    )
+    return ValidationCase(
+        {**values, "out": np.zeros_like(lattice)},
+        {**values, "out": expected},
+    )
+
+
+def certificate_validation(kind, p, signature):
+    rows, chunk, vocab = p["rows"], p["chunk"], p["vocab"]
+    mode = p.get("mode", "mze")
+    seed = p.get("seed", 0)
+    eos = p.get("eos", 124900)
+    top_k = p.get("top_k", 64)
+    top_p = p.get("top_p", 0.95)
+    rng = np.random.default_rng(23)
+    logits = rng.normal(0.0, 2.0, (rows, chunk, vocab)).astype(np.float32)
+    tokens = rng.integers(0, vocab, (rows, chunk), dtype=np.int32)
+    parents = np.full((rows, chunk), -1, dtype=np.int32)
+    for row in range(rows):
+        for node in range(1, chunk):
+            parents[row, node] = rng.integers(0, node)
+    positions = np.tile(np.arange(chunk, dtype=np.int32), (rows, 1)) + 7
+    limits = np.full((rows,), chunk, dtype=np.int32)
+    top_ids = np.empty((rows, chunk, top_k), dtype=np.int32)
+    top_values = np.empty((rows, chunk, top_k), dtype=np.float32)
+    for row in range(rows):
+        for node in range(chunk):
+            order = np.lexsort((np.arange(vocab), -logits[row, node]))[:top_k]
+            top_ids[row, node] = order
+            top_values[row, node] = logits[row, node, order]
+    values = dict(
+        logits=logits.reshape(-1),
+        tokens=tokens.reshape(-1),
+        parents=parents.reshape(-1),
+        depth_positions=positions.reshape(-1),
+        limits=limits,
+        top_ids=top_ids.reshape(-1),
+        top_values=top_values.reshape(-1),
+        accepted=np.zeros((rows,), dtype=np.int32),
+        count=np.zeros((rows,), dtype=np.int32),
+        emitted=np.zeros((rows * chunk,), dtype=np.int32),
+    )
+    accepted = np.zeros((rows,), dtype=np.int32)
+    count = np.zeros((rows,), dtype=np.int32)
+    emitted = np.zeros((rows, chunk), dtype=np.int32)
+    for row in range(rows):
+        z_id = np.empty((chunk,), dtype=np.int32)
+        z_logit = np.empty((chunk,), dtype=np.float32)
+        kept_tokens = []
+        for node in range(chunk):
+            values_row = top_values[row, node]
+            peak = values_row[0]
+            norm = np.float32(0.0)
+            for rank in range(top_k):
+                norm = np.float32(norm + np.exp(values_row[rank] - peak))
+            kept = top_k
+            cumulative = np.float32(0.0)
+            for rank in range(top_k):
+                cumulative = np.float32(cumulative + np.exp(values_row[rank] - peak))
+                if cumulative >= np.float32(top_p) * norm:
+                    kept = rank + 1
+                    break
+            ids = top_ids[row, node, :kept]
+            kept_tokens.append(set(int(token) for token in ids))
+            best_score = -np.inf
+            best_id = 0
+            best_raw = 0.0
+            for rank, index in enumerate(ids):
+                u = _entropy_uniform(seed, positions[row, node], index)
+                score = float(values_row[rank]) - np.log(-np.log(u))
+                if score > best_score or (score == best_score and index < best_id):
+                    best_score = score
+                    best_id = int(index)
+                    best_raw = values_row[rank]
+            z_id[node] = best_id
+            z_logit[node] = best_raw
+        if mode == "mze":
+            depth = np.zeros((chunk,), dtype=np.int32)
+            reachable = np.zeros((chunk,), dtype=np.int32)
+            reachable[0] = 1
+            selected = 0
+            best_depth = 0
+            for node in range(1, chunk):
+                parent = parents[row, node]
+                if parent >= 0 and reachable[parent]:
+                    if tokens[row, parent] != eos:
+                        token = tokens[row, node]
+                        if token in kept_tokens[parent]:
+                            if logits[row, parent, token] >= z_logit[parent]:
+                                reachable[node] = 1
+                                depth[node] = depth[parent] + 1
+                                if depth[node] > best_depth:
+                                    best_depth = depth[node]
+                                    selected = node
+            path_nodes = []
+            cursor = selected
+            while cursor > 0:
+                path_nodes.append(cursor)
+                cursor = parents[row, cursor]
+            path_nodes.reverse()
+            path_tokens = [tokens[row, node] for node in path_nodes]
+            length = len(path_tokens)
+            has_bonus = True
+            for step, token in enumerate(path_tokens):
+                if token == eos:
+                    length = step + 1
+                    has_bonus = False
+                    break
+            total = min(length + int(has_bonus), limits[row])
+            if total == 0:
+                accepted[row] = 0
+            elif has_bonus and total == length + 1:
+                accepted[row] = selected
+            elif total == 1:
+                accepted[row] = 0
+            else:
+                accepted[row] = path_nodes[total - 2]
+            count[row] = total
+            for step in range(total):
+                emitted[row, step] = (
+                    path_tokens[step] if step < length else z_id[selected]
+                )
+        else:
+            cursor = 0
+            path_nodes = []
+            path_tokens = []
+            while len(path_tokens) < chunk - 1:
+                z = z_id[cursor]
+                child = -1
+                for other in range(1, chunk):
+                    if parents[row, other] == cursor and tokens[row, other] == z:
+                        child = other
+                if child < 0:
+                    break
+                path_nodes.append(child)
+                path_tokens.append(tokens[row, child])
+                cursor = child
+                if tokens[row, child] == eos:
+                    break
+            length = len(path_tokens)
+            has_bonus = True
+            for step, token in enumerate(path_tokens):
+                if token == eos:
+                    length = step + 1
+                    has_bonus = False
+                    break
+            total = min(length + int(has_bonus), limits[row])
+            if total == 0:
+                accepted[row] = 0
+            elif has_bonus and total == length + 1:
+                accepted[row] = cursor
+            elif total == 1:
+                accepted[row] = 0
+            else:
+                accepted[row] = path_nodes[total - 2]
+            count[row] = total
+            for step in range(total):
+                emitted[row, step] = (
+                    path_tokens[step] if step < length else z_id[cursor]
+                )
+    return ValidationCase(
+        values,
+        {
+            **values,
+            "accepted": accepted,
+            "count": count,
+            "emitted": emitted.reshape(-1),
+        },
+    )
+
+
 VALIDATIONS = {
     "dflash_dynamic_conv": dynamic_conv_validation,
     "dflash_topk": topk_validation,
@@ -414,6 +645,8 @@ VALIDATIONS = {
     "dflash_path_lattice": path_lattice_validation,
     "dflash_lattice": lattice_validation,
     "dflash_tree_lattice": tree_lattice_validation,
+    "dflash_ze_lattice": ze_lattice_validation,
+    "dflash_certificate": certificate_validation,
     "dflash_vocab_map": vocab_map_validation,
     "dflash_context_gather": context_gather_validation,
     "dflash_conv_verify_tree": conv_verify_tree_validation,

@@ -531,6 +531,316 @@ def _tree_lattice(spec, schedule):
     return compute
 
 
+def _entropy_uniform(T, seed, position, token):
+    """Counter-based uniform shared by draft and target fixed randomness."""
+    x = (
+        T.uint32(seed)
+        ^ (T.uint32(position) * T.uint32(0x9E3779B9))
+        ^ (T.uint32(token) * T.uint32(0x85EBCA6B))
+    )
+    x = x ^ (x >> 16)
+    x = x * T.uint32(0x7FEB352D)
+    x = x ^ (x >> 15)
+    x = x * T.uint32(0x846CA68B)
+    x = x ^ (x >> 16)
+    return (T.cast(x & T.uint32(0xFFFFFF), "float32") + 1.0) * (1.0 / 16777217.0)
+
+
+def _ze_lattice(spec, schedule):
+    """Transform DFlash2 log draft weights into ZE fixed-randomness weights."""
+    import tilelang.language as T
+
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, chunk, k = p["rows"], p["chunk"], p["k"]
+    beta = float(p.get("beta", 0.25))
+    seed = int(p.get("seed", 0))
+
+    @kernel
+    def compute(
+        lattice: Tensor((rows * (chunk - 1) * k * k,), "float32"),
+        mass: Tensor((rows * chunk,), "float32"),
+        candidates: Tensor((rows * chunk * k,), "int32"),
+        positions: Tensor((rows,), "int32"),
+    ) -> Tensor((rows * (chunk - 1) * k * k,), "float32"):
+        out = output((rows * (chunk - 1) * k * k,), "float32")
+        with T.Kernel(rows * (chunk - 1) * k, threads=k) as work:
+            candidate = T.get_thread_binding()
+            previous_index = work % k
+            position = (work // k) % (chunk - 1) + 1
+            row = work // ((chunk - 1) * k)
+            index = (
+                (row * (chunk - 1) + position - 1) * k + previous_index
+            ) * k + candidate
+            scores = T.alloc_shared((k,), "float32")
+            stats = T.alloc_shared((2,), "float32")
+            raw = lattice[index]
+            if raw < -1.0e30:
+                scores[candidate] = -3.402823e38
+            else:
+                logq = raw - mass[row * chunk + position]
+                q = T.exp(logq)
+                if q > 0:
+                    token = candidates[(row * chunk + position) * k + candidate]
+                    u = _entropy_uniform(T, seed, positions[row] + position - 1, token)
+                    scores[candidate] = beta * T.log(u) / q
+                else:
+                    scores[candidate] = -3.402823e38
+            T.sync_threads()
+            if candidate == 0:
+                peak = T.alloc_var("float32")
+                peak = -3.402823e38
+                for other in T.serial(k):
+                    peak = T.max(peak, scores[other])
+                norm = T.alloc_var("float32")
+                norm = 0.0
+                for other in T.serial(k):
+                    if scores[other] > -1.0e30:
+                        norm += T.exp(scores[other] - peak)
+                stats[0] = peak
+                stats[1] = norm
+            T.sync_threads()
+            out[index] = (
+                scores[candidate] - stats[0] - T.log(stats[1])
+                if stats[1] > 0
+                else -3.402823e38
+            )
+        return out
+
+    return compute
+
+
+def _certificate(spec, schedule):
+    """ZE/MZE fixed-randomness tree verification with device path selection."""
+    import tilelang.language as T
+
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, chunk, vocab = p["rows"], p["chunk"], p["vocab"]
+    mode = p.get("mode", "mze")
+    seed = int(p.get("seed", 0))
+    eos = int(p.get("eos", 124900))
+    top_k = int(p.get("top_k", 64))
+    top_p = float(p.get("top_p", 0.95))
+    if mode not in ("ze", "mze"):
+        raise ValueError("certificate mode must be ze or mze")
+    if not 1 <= top_k <= vocab:
+        raise ValueError("certificate top-k must be within the vocabulary")
+    if not 0 < top_p <= 1:
+        raise ValueError("certificate top-p must be in (0, 1]")
+
+    @kernel
+    def compute(
+        logits: Tensor((rows * chunk * vocab,), "float32"),
+        tokens: Tensor((rows * chunk,), "int32"),
+        parents: Tensor((rows * chunk,), "int32"),
+        depth_positions: Tensor((rows * chunk,), "int32"),
+        limits: Tensor((rows,), "int32"),
+        top_ids: Tensor((rows * chunk * top_k,), "int32"),
+        top_values: Tensor((rows * chunk * top_k,), "float32"),
+    ) -> tuple[
+        Tensor((rows,), "int32"),
+        Tensor((rows,), "int32"),
+        Tensor((rows * chunk,), "int32"),
+    ]:
+        accepted = output((rows,), "int32")
+        count = output((rows,), "int32")
+        emitted = output((rows * chunk,), "int32")
+        with T.Kernel(rows, threads=1) as row:
+            lane = T.get_thread_binding()
+            z_id = T.alloc_local((chunk,), "int32")
+            z_logit = T.alloc_local((chunk,), "float32")
+            cutoff = T.alloc_local((chunk,), "int32")
+            candidate_ids = T.alloc_local((top_k,), "int32")
+            candidate_values = T.alloc_local((top_k,), "float32")
+            for node in T.serial(chunk):
+                for rank in T.serial(top_k):
+                    candidate_ids[rank] = top_ids[(row * chunk + node) * top_k + rank]
+                    candidate_values[rank] = top_values[
+                        (row * chunk + node) * top_k + rank
+                    ]
+                peak = candidate_values[0]
+                norm = T.alloc_var("float32")
+                norm = 0.0
+                for rank in T.serial(top_k):
+                    norm += T.exp(candidate_values[rank] - peak)
+                kept = T.alloc_var("int32")
+                kept = top_k
+                cumulative = T.alloc_var("float32")
+                cumulative = 0.0
+                found = T.alloc_var("int32")
+                found = 0
+                for rank in T.serial(top_k):
+                    if found == 0:
+                        cumulative += T.exp(candidate_values[rank] - peak)
+                        if cumulative >= top_p * norm:
+                            kept = rank + 1
+                            found = 1
+                cutoff[node] = kept
+                best_score = T.alloc_var("float32")
+                best_score = -3.402823e38
+                best_id = T.alloc_var("int32")
+                best_id = 0
+                best_raw = T.alloc_var("float32")
+                best_raw = 0.0
+                for rank in T.serial(top_k):
+                    if rank < kept:
+                        token = candidate_ids[rank]
+                        u = _entropy_uniform(
+                            T, seed, depth_positions[row * chunk + node], token
+                        )
+                        value = logits[(row * chunk + node) * vocab + token]
+                        score = value - T.log(-T.log(u))
+                        if score > best_score or (
+                            score == best_score and token < best_id
+                        ):
+                            best_score = score
+                            best_id = token
+                            best_raw = value
+                z_id[node] = best_id
+                z_logit[node] = best_raw
+            accepted_value = T.alloc_var("int32")
+            accepted_value = 0
+            count_value = T.alloc_var("int32")
+            count_value = 0
+            emitted_values = T.alloc_local((chunk,), "int32")
+            if mode == "mze":
+                depth = T.alloc_local((chunk,), "int32")
+                reachable = T.alloc_local((chunk,), "int32")
+                node_path = T.alloc_local((chunk,), "int32")
+                token_path = T.alloc_local((chunk,), "int32")
+                depth[0] = 0
+                reachable[0] = 1
+                selected = T.alloc_var("int32")
+                selected = 0
+                best_depth = T.alloc_var("int32")
+                best_depth = 0
+                for node in T.serial(1, chunk):
+                    parent = parents[row * chunk + node]
+                    depth[node] = 0
+                    reachable[node] = 0
+                    if parent >= 0 and reachable[parent] != 0:
+                        if tokens[row * chunk + parent] != eos:
+                            token = tokens[row * chunk + node]
+                            member = T.alloc_var("int32")
+                            member = 0
+                            for rank in T.serial(top_k):
+                                if rank < cutoff[parent]:
+                                    if (
+                                        top_ids[(row * chunk + parent) * top_k + rank]
+                                        == token
+                                    ):
+                                        member = 1
+                            if member != 0:
+                                if (
+                                    logits[(row * chunk + parent) * vocab + token]
+                                    >= z_logit[parent]
+                                ):
+                                    reachable[node] = 1
+                                    depth[node] = depth[parent] + 1
+                                    if depth[node] > best_depth:
+                                        best_depth = depth[node]
+                                        selected = node
+                length = T.alloc_var("int32")
+                length = best_depth
+                cursor = T.alloc_var("int32")
+                cursor = selected
+                for step in T.serial(length):
+                    node_path[length - 1 - step] = cursor
+                    token_path[length - 1 - step] = tokens[row * chunk + cursor]
+                    cursor = parents[row * chunk + cursor]
+                has_bonus = T.alloc_var("int32")
+                has_bonus = 1
+                for step in T.serial(chunk):
+                    if step < length:
+                        if token_path[step] == eos:
+                            length = step + 1
+                            has_bonus = 0
+                total = T.alloc_var("int32")
+                total = length + has_bonus
+                limit = limits[row]
+                if total > limit:
+                    total = limit
+                count_value = total
+                if total == 0:
+                    accepted_value = 0
+                else:
+                    if has_bonus != 0 and total == length + 1:
+                        accepted_value = selected
+                    else:
+                        if total == 1:
+                            accepted_value = 0
+                        else:
+                            accepted_value = node_path[total - 2]
+                for step in T.serial(total):
+                    emitted_values[step] = (
+                        token_path[step] if step < length else z_id[selected]
+                    )
+            else:
+                node_path = T.alloc_local((chunk,), "int32")
+                token_path = T.alloc_local((chunk,), "int32")
+                cursor = T.alloc_var("int32")
+                cursor = 0
+                length = T.alloc_var("int32")
+                length = 0
+                done = T.alloc_var("int32")
+                done = 0
+                while done == 0 and length < chunk - 1:
+                    z = z_id[cursor]
+                    child = T.alloc_var("int32")
+                    child = -1
+                    for other in T.serial(1, chunk):
+                        if parents[row * chunk + other] == cursor:
+                            if tokens[row * chunk + other] == z:
+                                child = other
+                    if child < 0:
+                        done = 1
+                    else:
+                        node_path[length] = child
+                        token_path[length] = tokens[row * chunk + child]
+                        length += 1
+                        cursor = child
+                        if tokens[row * chunk + child] == eos:
+                            done = 1
+                has_bonus = T.alloc_var("int32")
+                has_bonus = 1
+                for step in T.serial(chunk):
+                    if step < length:
+                        if token_path[step] == eos:
+                            length = step + 1
+                            has_bonus = 0
+                total = T.alloc_var("int32")
+                total = length + has_bonus
+                limit = limits[row]
+                if total > limit:
+                    total = limit
+                count_value = total
+                if total == 0:
+                    accepted_value = 0
+                else:
+                    if has_bonus != 0 and total == length + 1:
+                        accepted_value = cursor
+                    else:
+                        if total == 1:
+                            accepted_value = 0
+                        else:
+                            accepted_value = node_path[total - 2]
+                for step in T.serial(total):
+                    emitted_values[step] = (
+                        token_path[step] if step < length else z_id[cursor]
+                    )
+            if lane == 0:
+                accepted[row] = accepted_value
+                count[row] = count_value
+                for step in T.serial(count_value):
+                    emitted[row * chunk + step] = emitted_values[step]
+        return accepted, count, emitted
+
+    return compute
+
+
 def _context_gather(spec, schedule):
     """Gather accepted root-to-node target features into draft context rows."""
     import tilelang.language as T

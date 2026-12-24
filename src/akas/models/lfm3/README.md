@@ -60,6 +60,28 @@ decode over long greedy continuations while retaining INT8 dots and INT32
 accumulation. The default `residual_planes=2` is cheaper but is not exact on
 near-tied logits.
 
+### Fixed-randomness ZE/MZE certificates
+
+DFlash2 can emit a fixed-randomness certificate instead of greedy tree
+predictions. Compile the target with `tree_verify=True`, a full-vocabulary
+head, and `certificate="ze"` or `certificate="mze"`; the compact 48K verifier
+vocabulary is intentionally rejected because the target filter must see the
+full vocabulary. The sampler is defined by `certificate_top_k` (default 64),
+`certificate_top_p` (default 0.95), and `certificate_seed` (default 0). The
+certificate kernel reuses the existing top-k operation, applies the top-p
+nucleus, and uses a counter-based uniform keyed by seed, absolute output
+position, and token id. ZE follows the prescribed target draw exactly; MZE
+selects the longest path whose token is at least as likely as that draw and
+checks the same condition for its bonus token.
+
+The draft-side `zero_entropy=True` option transforms the lattice with
+`zero_entropy_beta` (default 0.25) and `zero_entropy_seed` before the existing
+`dflash_tree_lattice` builder runs. MZE reuses the ordinary untransformed
+DFlash2 draft. Both modes keep path selection, commit, and repair on the
+existing device kernels. `SpeculativeDecoder(certificate="ze")` or
+`certificate="mze"` selects the certificate path; the default remains the
+qualified greedy implementation.
+
 `LFM3` loads the official LiquidAI/LFM3-1.7B BF16 safetensors,
 LFM3-1.7B-FP8 safetensors, or LFM3 GGUF through one declaration:
 

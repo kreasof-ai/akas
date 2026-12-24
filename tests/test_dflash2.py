@@ -867,6 +867,18 @@ def test_hip_multirow_q4_hoists_weight_decode_out_of_the_row_loops():
         ("dflash_path", dict(rows=1, chunk=16, k=16, rank=64)),
         ("dflash_lattice", dict(rows=1, chunk=16, k=16, rank=64)),
         (
+            "dflash_ze_lattice",
+            dict(rows=2, chunk=8, k=8, beta=0.25, seed=0),
+        ),
+        (
+            "dflash_certificate",
+            dict(rows=2, chunk=8, vocab=257, mode="mze", seed=0, top_k=64, top_p=0.95),
+        ),
+        (
+            "dflash_certificate",
+            dict(rows=2, chunk=8, vocab=257, mode="ze", seed=0, top_k=64, top_p=0.95),
+        ),
+        (
             "dflash_conv_verify_tree",
             dict(r=1, c=64, length=7, chunk=16),
         ),
@@ -973,6 +985,34 @@ def test_dflash2_hip_primitives_lower_without_a_hip_toolchain():
         ("dflash_topk", dict(rows=16, vocab=128000, k=16)),
         ("dflash_path", dict(rows=1, chunk=16, k=16, rank=256)),
         ("dflash_lattice", dict(rows=1, chunk=16, k=16, rank=256)),
+        (
+            "dflash_ze_lattice",
+            dict(rows=1, chunk=16, k=16, beta=0.25, seed=0),
+        ),
+        (
+            "dflash_certificate",
+            dict(
+                rows=1,
+                chunk=16,
+                vocab=128000,
+                mode="ze",
+                seed=0,
+                top_k=64,
+                top_p=0.95,
+            ),
+        ),
+        (
+            "dflash_certificate",
+            dict(
+                rows=1,
+                chunk=16,
+                vocab=128000,
+                mode="mze",
+                seed=0,
+                top_k=64,
+                top_p=0.95,
+            ),
+        ),
         (
             "dflash_conv_verify_tree",
             dict(r=1, c=64, length=7, chunk=16),

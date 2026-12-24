@@ -19,6 +19,9 @@ def compose(
     draft_vocab=0,
     draft_vocab_ids=None,
     attention_window=0,
+    zero_entropy=False,
+    zero_entropy_beta=0.25,
+    zero_entropy_seed=0,
 ):
     """Inject target hidden features or propose a DFlash2 candidate chain."""
     from akas.graph import Graph
@@ -34,6 +37,13 @@ def compose(
     attention_window = int(attention_window or 0)
     if attention_window < 0:
         raise ValueError("draft attention window must be non-negative")
+    if type(zero_entropy) is not bool:
+        raise ValueError("zero_entropy must be a boolean")
+    zero_entropy_beta = float(zero_entropy_beta)
+    if not 0 < zero_entropy_beta:
+        raise ValueError("zero entropy beta must be positive")
+    if type(zero_entropy_seed) is not int:
+        raise ValueError("zero entropy seed must be an integer")
     if draft_vocab:
         if draft_vocab_ids is None or len(draft_vocab_ids) != draft_vocab:
             raise ValueError("draft vocabulary requires matching token ids")
@@ -635,11 +645,33 @@ def compose(
             mass,
             lattice,
         )
+        tree_lattice = lattice
+        if zero_entropy:
+            tree_lattice = graph.buffer(
+                "ze_lattice",
+                (rows * (chunk - 1) * config.selector_top_k * config.selector_top_k,),
+                "float32",
+            )
+            graph(
+                "dflash_ze_lattice",
+                dict(
+                    rows=rows,
+                    chunk=chunk,
+                    k=config.selector_top_k,
+                    beta=zero_entropy_beta,
+                    seed=zero_entropy_seed,
+                ),
+                lattice,
+                mass,
+                candidates,
+                positions,
+                tree_lattice,
+            )
         tree_packed = graph.buffer("tree_packed", (3 * count,), "int32")
         graph(
             "dflash_tree_lattice",
             dict(rows=rows, chunk=chunk, k=config.selector_top_k),
-            lattice,
+            tree_lattice,
             candidates,
             anchor,
             tree_packed,

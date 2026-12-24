@@ -575,7 +575,7 @@ class Executor(DeviceOwner):
     def verify(self, slots, sequences, *, chunk):
         return self._verify(slots, sequences, chunk=chunk, phase="verify")
 
-    def verify_tree(self, slots, sequences, parents, *, chunk):
+    def verify_tree(self, slots, sequences, parents, *, chunk, certificate=False, limits=None):
         """Verify a root-plus-tree block with ancestor-masked attention."""
         import numpy as np
 
@@ -599,9 +599,14 @@ class Executor(DeviceOwner):
             chunk=chunk,
             phase="verify_tree",
             tree_parents=parents,
+            certificate=certificate,
+            limits=limits,
         )
 
-    def _verify(self, slots, sequences, *, chunk, phase, tree_parents=None):
+    def _verify(
+        self, slots, sequences, *, chunk, phase, tree_parents=None,
+        certificate=False, limits=None,
+    ):
         self._check()
         slots, sequences = self._validate_batch(slots, sequences, chunk)
         self._materialize(slots)
@@ -623,12 +628,60 @@ class Executor(DeviceOwner):
                 frame.forward.buffers[frame.inputs["tree_parent"]],
                 padded.reshape(-1),
             )
+        if certificate:
+            from akas.memory.transfer import write
+
+            if "certificate_limit" not in frame.inputs:
+                raise ValueError("verification phase has no certificate input")
+            values = np.zeros(frame.rows, dtype="int32")
+            requested = (
+                [len(sequence) for sequence in sequences]
+                if limits is None
+                else limits
+            )
+            if len(requested) != len(slots):
+                raise ValueError("certificate limits must match verification rows")
+            values[: len(slots)] = requested
+            write(
+                self.device,
+                frame.forward.buffers[frame.inputs["certificate_limit"]],
+                values,
+            )
         frame.forward.run()
-        result = (
-            frame.forward.buffers[frame.prediction]
-            .to_numpy()
-            .reshape(frame.rows, chunk)
-        )
+        if certificate:
+            accepted = (
+                frame.forward.buffers["certificate_accepted"]
+                .to_numpy()
+                .reshape(frame.rows)
+            )
+            counts = (
+                frame.forward.buffers["certificate_count"]
+                .to_numpy()
+                .reshape(frame.rows)
+            )
+            emitted = (
+                frame.forward.buffers["certificate_emitted"]
+                .to_numpy()
+                .reshape(frame.rows, chunk)
+            )
+            result = [
+                accepted[: len(slots)].tolist(),
+                counts[: len(slots)].tolist(),
+                [
+                    emitted[row, : int(counts[row])].tolist()
+                    for row in range(len(slots))
+                ],
+            ]
+        else:
+            predictions = (
+                frame.forward.buffers[frame.prediction]
+                .to_numpy()
+                .reshape(frame.rows, chunk)
+            )
+            result = [
+                predictions[row, : len(sequence)].tolist()
+                for row, sequence in enumerate(sequences)
+            ]
         frame.verification = (tuple(slots), tuple(map(len, sequences)))
         frame.tree_parents = (
             None
@@ -637,10 +690,7 @@ class Executor(DeviceOwner):
         )
         for slot in slots:
             self.pending[slot] = frame
-        return [
-            result[row, : len(sequence)].tolist()
-            for row, sequence in enumerate(sequences)
-        ]
+        return result
 
     def commit(self, slots, accepted):
         self._check()
