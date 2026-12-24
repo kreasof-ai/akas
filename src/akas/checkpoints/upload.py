@@ -160,11 +160,26 @@ def upload_packed(device, checkpoint, *, layouts=None, placements=None, arena=Fa
                     )
                     from akas.quantization.weights.ggml.kernel import repack_host
 
-                    validate_layout(
-                        info.shape, encoding=info.type, layout=layouts[name]
-                    )
+                    shape = info.shape
+                    while len(shape) > 2 and shape[0] == 1:
+                        shape = shape[1:]
+                    validate_layout(shape, encoding=info.type, layout=layouts[name])
                     if layouts[name] != "raw":
-                        raw = repack_host(raw, target=layouts[name])
+                        if layouts[name] in ("planar8", "planar16"):
+                            width = int(layouts[name][6:])
+                            raw = (
+                                raw.reshape(
+                                    shape[0] // width,
+                                    width,
+                                    shape[1] // 32,
+                                    18,
+                                )
+                                .swapaxes(1, 2)
+                                .copy()
+                            )
+                            raw = repack_host(raw, target="planar")
+                        else:
+                            raw = repack_host(raw, target=layouts[name])
                 if info.type in (0, 1):
                     raw = raw.view(np.float32 if info.type == 0 else np.float16)
                 elif device.info["provider"] in ("webgpu", "hip"):

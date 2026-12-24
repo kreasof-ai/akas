@@ -573,15 +573,56 @@ class Executor(DeviceOwner):
         return predicted
 
     def verify(self, slots, sequences, *, chunk):
+        return self._verify(slots, sequences, chunk=chunk, phase="verify")
+
+    def verify_tree(self, slots, sequences, parents, *, chunk):
+        """Verify a root-plus-tree block with ancestor-masked attention."""
+        import numpy as np
+
+        if not isinstance(parents, np.ndarray):
+            parents = np.asarray(parents, dtype="int32")
+        if parents.ndim != 2 or parents.shape[1] != chunk:
+            raise ValueError("tree parent geometry differs from verification chunk")
+        if len(slots) != len(sequences) or len(slots) != len(parents):
+            raise ValueError("tree verification requires one parent row per request")
+        if np.any(parents[:, 0] != -1) or np.any(parents[:, 1:] < 0):
+            raise ValueError("tree root must be -1 and every other node needs a parent")
+        if any(
+            int(parents[row, node]) >= node
+            for row in range(len(parents))
+            for node in range(1, chunk)
+        ):
+            raise ValueError("tree parents must precede their children")
+        return self._verify(
+            slots,
+            sequences,
+            chunk=chunk,
+            phase="verify_tree",
+            tree_parents=parents,
+        )
+
+    def _verify(self, slots, sequences, *, chunk, phase, tree_parents=None):
         self._check()
         slots, sequences = self._validate_batch(slots, sequences, chunk)
         self._materialize(slots)
-        frame = self.batches.select(len(slots), chunk, phase="verify")
+        frame = self.batches.select(len(slots), chunk, phase=phase)
         if getattr(frame, "verification", None) is not None:
             raise ValueError("verification workspace already has pending requests")
         if frame.commit_forward is None:
             raise ValueError("program has no verification commit phase")
         frame.prepare(slots, sequences, self.positions)
+        if tree_parents is not None:
+            from akas.memory.transfer import write
+
+            if "tree_parent" not in frame.inputs:
+                raise ValueError("verification phase has no tree parent input")
+            padded = np.full((frame.rows, chunk), -1, dtype="int32")
+            padded[: len(slots)] = tree_parents
+            write(
+                self.device,
+                frame.forward.buffers[frame.inputs["tree_parent"]],
+                padded.reshape(-1),
+            )
         frame.forward.run()
         result = (
             frame.forward.buffers[frame.prediction]
@@ -589,6 +630,11 @@ class Executor(DeviceOwner):
             .reshape(frame.rows, chunk)
         )
         frame.verification = (tuple(slots), tuple(map(len, sequences)))
+        frame.tree_parents = (
+            None
+            if tree_parents is None
+            else np.asarray(tree_parents, dtype="int32").copy()
+        )
         for slot in slots:
             self.pending[slot] = frame
         return [
@@ -622,6 +668,60 @@ class Executor(DeviceOwner):
             self.positions[slot] += count
             del self.pending[slot]
         frame.verification = None
+
+    def commit_tree(self, slots, accepted_nodes):
+        """Commit the accepted root-to-node paths of a tree verification."""
+        self._check()
+        slots, accepted_nodes = tuple(slots), tuple(accepted_nodes)
+        if (
+            not slots
+            or len(slots) != len(accepted_nodes)
+            or slots[0] not in self.pending
+        ):
+            raise ValueError("no matching pending tree verification")
+        frame = self.pending[slots[0]]
+        expected, lengths = frame.verification
+        parents = getattr(frame, "tree_parents", None)
+        if (
+            parents is None
+            or slots != expected
+            or any(self.pending.get(slot) is not frame for slot in slots)
+        ):
+            raise ValueError("commit must cover its complete tree batch")
+        if any(
+            type(node) is not int or not 0 <= node < frame.chunk or node >= lengths[row]
+            for row, node in enumerate(accepted_nodes)
+        ):
+            raise ValueError("invalid accepted tree node")
+        counts = []
+        for row, node in enumerate(accepted_nodes):
+            depth = 0
+            cursor = node
+            while cursor > 0:
+                depth += 1
+                cursor = int(parents[row, cursor])
+                if cursor < 0:
+                    raise ValueError("accepted tree node is not rooted")
+            counts.append(depth + 1)
+        from akas.memory.transfer import write
+
+        values = np.zeros(frame.rows, dtype="int32")
+        values[: len(counts)] = counts
+        write(self.device, frame.forward.buffers[frame.inputs["lengths"]], values)
+        nodes = np.zeros(frame.rows, dtype="int32")
+        nodes[: len(accepted_nodes)] = accepted_nodes
+        write(
+            self.device,
+            frame.forward.buffers[frame.inputs["tree_accepted"]],
+            nodes,
+        )
+        frame.commit_forward.run()
+        for slot, count in zip(slots, counts):
+            self.positions[slot] += count
+            del self.pending[slot]
+        frame.verification = None
+        frame.tree_parents = None
+        return counts
 
     def discard(self, slots):
         self._check()

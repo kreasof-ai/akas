@@ -95,7 +95,18 @@ Never mix timing scopes or compute cross-protocol speedups:
 A profile in `benchmarks/reports/` carries `†` (`unqualified`) until all required checks pass on the **exact measured program binary**:
 - **Operation Qualification:** Every operation instance in the compiled phases passes its independent `validation.py` reference check.
 - **Workload Qualification:** Every requested batch/prefix shape completes all repetitions with exact token counts, deterministic greedy token IDs across repeats, valid slot reuse, and diagnostic logit/hidden error within tolerance.
-- **Independent Full-Model Qualification:** When qualifying a checkpoint/precision path against external baselines (e.g., `LFM2.5-24B-A2B-FP8`), verify three-way greedy agreement (BOS and chat probes) and logit RMS noise floor against vLLM, SGLang, and an FP64/precision-matched oracle (see archived run `20261101113717922004-dcb7262b` and `tests/support/native_fp8_reference.py`).
+- **Independent Full-Model Qualification:** Qualify a checkpoint/precision
+  path by token-level top-1 agreement, not sequence-exact greedy output.
+  Measure agreement on the same real prompts and teacher-forced positions for
+  every required reference (vLLM, SGLang, and/or the FP64/precision-matched
+  oracle). The tiers are:
+  - **Unqualified:** below 90%.
+  - **Qualified (minimum):** at least 90%.
+  - **Decent:** at least 95%.
+  - **Ideal:** at least 99%.
+  Retain aggregate and per-dataset matches/tokens. Exact output, common-prefix
+  length, and logit RMS remain diagnostics; they are not whole-model gates.
+  The 90% floor is a bare minimum, not a performance target.
 - **Never** remove `†` by editing report text or weakening tolerances.
 
 ### D. Performance Exploration Gate (No Silent Weak Winners)

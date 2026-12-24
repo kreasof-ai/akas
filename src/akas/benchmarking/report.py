@@ -1,9 +1,28 @@
 """Machine-readable reports, compact console tables, and matched-case comparisons."""
 
 import json
+import math
 from pathlib import Path
 
 SCHEMA = "akas.benchmark.v1"
+TOP1_MINIMUM = 0.90
+TOP1_DECENT = 0.95
+TOP1_IDEAL = 0.99
+
+
+def top1_tier(agreement):
+    """Classify whole-model top-1 agreement without requiring exact output."""
+    if isinstance(agreement, bool) or not isinstance(agreement, (int, float)):
+        raise TypeError("top-1 agreement must be a number")
+    if not math.isfinite(agreement) or not 0 <= agreement <= 1:
+        raise ValueError("top-1 agreement must be between zero and one")
+    if agreement >= TOP1_IDEAL:
+        return "ideal"
+    if agreement >= TOP1_DECENT:
+        return "decent"
+    if agreement >= TOP1_MINIMUM:
+        return "qualified"
+    return "unqualified"
 
 
 def write_report(path, metadata, results):

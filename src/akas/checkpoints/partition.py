@@ -76,7 +76,9 @@ class Weights:
 class PackedWeights:
     """Preserve each matrix's GGML encoding and share embedding/output storage."""
 
-    def __init__(self, graph, gguf, *, layouts=None, provider="cuda"):
+    def __init__(
+        self, graph, gguf, *, layouts=None, provider="cuda", raw_aliases=False
+    ):
         from math import prod
         from akas.quantization.weights.ggml.definition import weight_storage
 
@@ -88,6 +90,17 @@ class PackedWeights:
                 info.type, prod(info.shape), packed_words=provider in ("webgpu", "hip")
             )
             self.buffers[name] = graph.buffer(name, (count,), dtype, role="weight")
+        if raw_aliases:
+            for name in self.layouts:
+                info = gguf.tensors[name]
+                count, dtype = weight_storage(
+                    info.type,
+                    prod(info.shape),
+                    packed_words=provider in ("webgpu", "hip"),
+                )
+                self.buffers[name + ".raw"] = graph.buffer(
+                    name + ".raw", (count,), dtype, role="weight"
+                )
 
     def __getitem__(self, name):
         return self.buffers[name]
@@ -97,11 +110,16 @@ class PackedWeights:
             (
                 self.buffers[name],
                 0,
-                self.gguf.tensors[name].shape[0],
+                self.gguf.tensors[name.removesuffix(".raw")].shape[0],
             )
         ]
 
     def parameters(self, name):
+        if name.endswith(".raw") and name[:-4] in self.layouts:
+            return {
+                "ggml": True,
+                "type": self.gguf.tensors[name[:-4]].type,
+            }
         return {
             "ggml": True,
             "type": self.gguf.tensors[name].type,

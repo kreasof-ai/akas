@@ -166,3 +166,63 @@ uv run --no-sync python -m tools.lfm3_plot "$run/report.json" \
 
 The archived runs contain the exact source snapshots, benchmark profiles,
 program manifests, and kernel evidence.
+
+## LFM3-1.7B Q4 with DFlash2 Q4: adaptive speculative decoding on HIP
+
+**LFM3-1.7B QAD Q4_0 target · DFlash2 Q4_0 drafter · AMD Radeon RX 6700 XT · HIP**
+
+This December 24, 2026 measurement uses a 12,288-context LFM3 target and a
+1024-token-window DFlash2 draft. The target verifier uses the drafter's
+48K-token compact vocabulary and maps predictions back to full token IDs.
+Adaptive verification chooses from 2/4/8/16 tokens; this is not a fixed-16
+run. Each dataset uses ten real prompts and up to 512 generated tokens with
+EOS stopping.
+
+The archived 1-token HIP reference is prefix-specific: 252.7 tok/s
+(3.957 ms) at P32, 247.2 tok/s at P512, and 231.1 tok/s at P2048, as
+documented above. Those archived measurements are not re-applied to
+individual datasets or used for cross-protocol speedup claims. Adaptive
+throughput below is emitted tokens divided by the complete adaptive decode
+time, including proposal, verification, repair, and any target corrections.
+
+| Dataset | Adaptive tok/s | Accepted / proposed | Acceptance |
+| --- | ---: | ---: | ---: |
+| MATH-500 | 363.60 | 4,018 / 11,100 | 36.20% |
+| GSM8K | 386.86 | 3,367 / 8,810 | 38.22% |
+| HumanEval | 308.63 | 3,955 / 12,265 | 32.25% |
+| MBPP | 261.86 | 3,474 / 13,610 | 25.53% |
+| MT-Bench | 248.48 | 3,576 / 13,904 | 25.72% |
+| **Overall** | **302.14** | **18,390 / 59,689** | **30.81%** |
+
+Adaptive decoding produced 24,133 tokens in 79.874 s. Acceptance is accepted
+draft-path tokens divided by all draft tokens proposed to the verifier. The
+verifier root/anchor is excluded, so a width-8 tree proposes 7 draft tokens
+per round. Tree proposals count every candidate branch in the denominator;
+this is not a chain-acceptance metric.
+
+### Acceptance by proposed length
+
+| Verifier width | Draft tokens proposed per round | Rounds | Accepted / proposed | Acceptance | Accepted draft tokens / round |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 1 | 26 | 9 / 26 | 34.62% | 0.346 |
+| 4 | 3 | 117 | 177 / 351 | 50.43% | 1.513 |
+| 8 | 7 | 3,086 | 6,782 / 21,602 | 31.40% | 2.197 |
+| 16 | 15 | 2,514 | 11,422 / 37,710 | 30.29% | 4.543 |
+| **Overall** | — | **5,743** | **18,390 / 59,689** | **30.81%** | **3.202** |
+
+Width 4 had the highest acceptance rate, while widths 8 and 16 accounted for
+98% of rounds. The 24,133 emitted tokens equal 18,390 accepted draft-path
+tokens plus 5,743 under the harness's accounting (one per round, normally the
+target correction); rounds truncated by the output limit can end on an
+accepted draft token. This is a throughput and acceptance showcase, not a
+sequence-exact claim; the compact verifier's separate teacher-forced top-1
+agreement is approximately 99.2%, which is in the **ideal** tier (at least
+99%).
+
+Archived evidence: [adaptive benchmark report](https://github.com/kreasof-ai/akas/blob/81fac2a54c246da760bb1dda777c3b27649f338b/benchmarks/runs/20261224093656609412-c0ab148a/report.json) ·
+[run record](https://github.com/kreasof-ai/akas/blob/81fac2a54c246da760bb1dda777c3b27649f338b/benchmarks/runs/20261224093656609412-c0ab148a/run.json)
+on archive branch `codex/artifacts/2026-12-002`. Retrieve it with:
+
+```sh
+uv run --no-sync python -m tools.benchmark_archive fetch runs 20261224093656609412-c0ab148a
+```

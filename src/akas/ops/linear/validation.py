@@ -133,6 +133,13 @@ def validation(kind, p, signature):
         name: value.copy() if name == "out" else value for name, value in values.items()
     }
     r, k, o = (p["r"], p["k"], p["o"])
+    exact_rows = (
+        p.get("exact_rows", False)
+        and p.get("type") == 2
+        and 2 <= r <= 16
+        and p["k"] % 256 == 0
+        and p.get("weight_layout", "raw") == "raw"
+    )
     if (
         p.get("ggml", False) or p.get("type", 0) not in (0, 1)
     ) and "scales" not in values:
@@ -140,7 +147,7 @@ def validation(kind, p, signature):
 
         x = values["x"].reshape(r, k)
         sample_weight(values["w"], p["type"], decode=False)
-        if r > 1:
+        if r > 1 and not exact_rows:
             x = x.astype("float16").astype("float32")
         if kind == "ffn":
             sample_weight(values["w2"], p["type"], seed=32, decode=False)
@@ -158,7 +165,7 @@ def validation(kind, p, signature):
         for start in range(0, o, 128):
             stop = min(o, start + 128)
             weight = decode_rows(values["w"], p["type"], k, start, stop)
-            if r > 1:
+            if r > 1 and not exact_rows:
                 weight = weight.astype("float16")
             section = x @ weight.astype("float64").T
             if half:
@@ -390,8 +397,44 @@ def q8_signed_projection_validation(kind, parameters, signature):
     coefficients = rng.integers(-127, 128, size=(rows * depth // 32, 32), dtype="int8")
     scales = rng.uniform(1e-4, 2e-3, size=(rows * depth // 32,)).astype("float32")
     values["packed"][:] = coefficients.view("uint32").reshape(-1)
-    values["scales"][:] = scales
-    activation = (coefficients.astype("float64") * scales[:, None]).reshape(rows, depth)
+    if parameters.get("type") == 2:
+        weights = _sample_projection_weight(values["w"], 2, width, depth, aligned=False)
+        correction = parameters.get("q8_correction", False)
+        if correction:
+            # Q4_0 stores q = nibble - 8. Supply an unsigned-nibble dot
+            # initialised with -8*sum(activation), avoiding per-weight conversion.
+            block_scales = scales.astype("float16")
+            activation = (
+                coefficients.astype("float64") * block_scales[:, None]
+            ).reshape(rows, depth)
+            bias = -8 * coefficients.astype("int32").sum(axis=1)
+            values["scales"][:] = block_scales.view("uint16").astype("uint32") | (
+                (bias.astype("uint32") & 0xFFFF) << 16
+            )
+        else:
+            values["scales"][:] = scales
+            activation = (
+                coefficients.astype("float64") * values["scales"][:, None]
+            ).reshape(rows, depth)
+        result = activation @ weights.astype("float64").T
+        stripe = parameters.get("q8_stripe")
+        if stripe:
+            for name in ("packed", "scales"):
+                data = values[name].reshape(rows, depth // (32 * stripe), stripe, -1)
+                values[name] = data.swapaxes(0, 1).copy().reshape(-1)
+        if parameters.get("weight_layout") in ("planar", "planar8", "planar16"):
+            from akas.quantization.weights.ggml.kernel import repack_host
+
+            raw = values["w"]
+            interleave = parameters.get("q4_interleave")
+            if interleave:
+                raw = (
+                    raw.view("uint8")
+                    .reshape(-1, interleave, depth // 32, 18)
+                    .swapaxes(1, 2)
+                )
+            values["w"][:] = repack_host(raw, target="planar").view("uint32")
+        return ValidationCase(values, {**values, "out": result.reshape(-1)})
     aligned = parameters.get("q8_aligned", False)
     expected = np.empty((rows, width), "float64")
     stride = depth // 32 * (36 if aligned else 34) // 4

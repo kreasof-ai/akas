@@ -214,8 +214,8 @@ class LFM3Checkpoint:
         return bits
 
     def packed_layouts(self, layout):
-        if layout not in ("raw", "planar"):
-            raise ValueError("LFM3 Q4 layout must be raw or planar")
+        if layout not in ("raw", "planar", "planar8", "planar16"):
+            raise ValueError("LFM3 Q4 layout must be raw, planar, planar8 or planar16")
         return (
             {
                 n: layout
@@ -224,6 +224,10 @@ class LFM3Checkpoint:
                 and t.type == 2
                 and len(t.shape) == 2
                 and t.shape[-1] % 256 == 0
+                and (
+                    layout not in ("planar8", "planar16")
+                    or t.shape[0] % int(layout[6:]) == 0
+                )
                 and n not in ("token_embd.weight", "output.weight")
             }
             if self.gguf
@@ -244,6 +248,7 @@ class LFM3Checkpoint:
                 self.gguf,
                 layouts=self.packed_layouts(q4_layout),
                 provider=provider,
+                raw_aliases=q4_layout != "raw",
             )
         return FloatingWeights(graph, self)
 
@@ -260,13 +265,26 @@ class LFM3Checkpoint:
         }
         if len(fine) != 1 or len(coarse) != 1:
             raise ValueError("LFM3 compact rotary tables disagree on geometry")
-        return dict(
+        options = dict(
             rope_layout=dict(stride=fine.pop(), blocks=coarse.pop()),
             weight_arena=model_options.get("weight_arena", False),
             q4_layout=model_options.get("q4_layout", "raw"),
+            q6_head_layout="q6k32" if model_options.get("int8_verify") else None,
         )
+        if model_options.get("verify_vocab_ids") is not None:
+            options["verify_vocab_ids"] = model_options["verify_vocab_ids"]
+        return options
 
-    def upload(self, device, *, rope_layout=None, weight_arena=False, q4_layout="raw"):
+    def upload(
+        self,
+        device,
+        *,
+        rope_layout=None,
+        weight_arena=False,
+        q4_layout="raw",
+        q6_head_layout=None,
+        verify_vocab_ids=None,
+    ):
         import numpy as np
 
         provider = device.info["provider"]
@@ -286,6 +304,65 @@ class LFM3Checkpoint:
             if self.gguf
             else {}
         )
+        layouts = self.packed_layouts(q4_layout)
+        if layouts:
+            raw = upload_packed(device, self.gguf)
+            for name in layouts:
+                result[name + ".raw"] = raw[name]
+            for name, buffer in raw.items():
+                if name not in layouts:
+                    buffer.release()
+        if q6_head_layout is not None:
+            if q6_head_layout != "q6k32" or self.gguf is None:
+                raise ValueError("unsupported Q6_K head layout")
+            import numpy as np
+            from akas.quantization.host import pack_words
+
+            raw = self.gguf.packed("token_embd.weight").reshape(
+                self.config.vocab, self.config.width // 256, 210
+            )
+            if verify_vocab_ids is not None:
+                ids = np.asarray(verify_vocab_ids, dtype=np.int32)
+                if (
+                    ids.ndim != 1
+                    or not len(ids)
+                    or len(ids) % 32
+                    or ids.min() < 0
+                    or ids.max() >= self.config.vocab
+                    or len(set(ids.tolist())) != len(ids)
+                ):
+                    raise ValueError("invalid compact verification vocabulary")
+                raw = raw[ids]
+                padded = np.zeros(raw.shape[:-1] + (212,), dtype=np.uint8)
+                padded[..., :210] = raw
+                result["token_embd.weight.q6k32.compact"] = device.from_numpy(
+                    pack_words(
+                        padded.reshape(
+                            len(ids) // 32,
+                            32,
+                            self.config.width // 256,
+                            212,
+                        )
+                        .transpose(0, 2, 1, 3)
+                        .copy()
+                    )
+                )
+                result["verify_vocab_ids"] = device.from_numpy(ids)
+            else:
+                padded = np.zeros(raw.shape[:-1] + (212,), dtype=np.uint8)
+                padded[..., :210] = raw
+                result["token_embd.weight.q6k32"] = device.from_numpy(
+                    pack_words(
+                        padded.reshape(
+                            self.config.vocab // 32,
+                            32,
+                            self.config.width // 256,
+                            212,
+                        )
+                        .transpose(0, 2, 1, 3)
+                        .copy()
+                    )
+                )
         try:
             if self.gguf is None:
                 for name, shape in tensor_shapes(self.config).items():

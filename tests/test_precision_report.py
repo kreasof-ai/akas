@@ -2,6 +2,12 @@
 
 import pytest
 from akas.benchmarking.provenance import digest, write
+from akas.benchmarking.report import (
+    TOP1_DECENT,
+    TOP1_IDEAL,
+    TOP1_MINIMUM,
+    top1_tier,
+)
 from tools.campaign_report import precision_comparisons
 
 
@@ -79,8 +85,32 @@ def test_precision_report_keeps_text_ids_and_shared_history_metrics(paired):
     assert row["candidate_output_text"] == "changed"
     assert row["common_prefix_tokens"] == 1 and not row["exact"]
     assert row["top1_agreement"] == 0.5
+    assert row["top1_tier"] == "unqualified"
     assert row["mean_kl_f16_to_candidate"] == 0.02
     assert set(evidence) == {"model", "reference", "candidate"}
+
+
+@pytest.mark.parametrize(
+    "agreement,tier",
+    [
+        (0.0, "unqualified"),
+        (0.8999, "unqualified"),
+        (TOP1_MINIMUM, "qualified"),
+        (0.9499, "qualified"),
+        (TOP1_DECENT, "decent"),
+        (0.9899, "decent"),
+        (TOP1_IDEAL, "ideal"),
+        (1.0, "ideal"),
+    ],
+)
+def test_whole_model_top1_qualification_tiers(agreement, tier):
+    assert top1_tier(agreement) == tier
+
+
+@pytest.mark.parametrize("agreement", [-0.01, 1.01, float("nan"), float("inf")])
+def test_whole_model_top1_qualification_rejects_invalid_values(agreement):
+    with pytest.raises(ValueError):
+        top1_tier(agreement)
 
 
 def test_precision_report_rejects_corrupt_output_artifact(paired):

@@ -8,6 +8,24 @@ variants have additional explicit results or effects.
 
 ## Backend choice
 
+On gfx1031, `linear.hip.q4_i8_rows` takes 16 rows of signed INT8 activations
+packed four per word, one FP16 scale per 32 activations, and raw or planar Q4_0 weights.
+Each lane unpacks signed weights once for all 16 rows. The kernel computes
+INT32 block dots and applies scales and reductions in FP16. It requires
+`signed_q8_input=True`, `output_dtype="float16"` and a depth divisible by 512.
+This contract excludes `exact_rows` and does not include activation packing.
+With `q8_stripe=8`, both activation words and scales group eight consecutive
+blocks per row in `[depth / 256, 16, 8, words per block]` order. Adjacent
+output columns share a packed FP16 lane reduction on 8- and 16-lane groups.
+`q4_interleave` of 8 or 16 requires planar weights with each plane ordered by
+output group, depth block, then channel. It pairs with `q8_stripe=1` so consecutive
+threads reuse activation blocks across channels. The group reduces partial
+sums through shared memory. Weight and activation permutations are external.
++`q8_correction=True` packs the FP16 activation scale in the low 16 bits and
++`-8*sum(activation)` in the high 16 bits of each scale word; it uses unsigned
++Q4 nibbles to avoid Q4 bias conversion in the inner loop. Width-16 groups
++pair adjacent output rows in shared memory.
+
 **Recommendation: Share contracts and portable arithmetic; retain accelerated backend algorithms.**
 
 - **Reason to share:** The portable projection and common epilogue mathematics can be

@@ -40,6 +40,28 @@ def quantize(spec, schedule, *, name, provider):
     scale, total = storage.metadata
     encode = packing(p, components=1 if name == "q8" else 2, provider=provider)
 
+    if name == "q8" and p.get("packed_outputs"):
+
+        @kernel
+        def compute(
+            x: Tensor((rows * depth,), "float32"),
+        ) -> tuple[
+            Tensor(storage.values.shape, storage.values.dtype),
+            Tensor(scale.shape, scale.dtype),
+            Tensor(total.shape, total.dtype),
+            Tensor(scale.shape, "uint32"),
+            Tensor(scale.shape, "float16"),
+        ]:
+            out = output(storage.values.shape, storage.values.dtype)
+            scales = output(scale.shape, scale.dtype)
+            sums = output(total.shape, total.dtype)
+            packed_meta = output(scale.shape, "uint32")
+            fp16_scales = output(scale.shape, "float16")
+            encode(x, out, scales, sums, packed_meta, fp16_scales)
+            return out, scales, sums, packed_meta, fp16_scales
+
+        return compute
+
     if name == "q8":
 
         @kernel

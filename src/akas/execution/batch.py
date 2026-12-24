@@ -32,6 +32,8 @@ class Batch:
             "lengths",
             "head_positions",
             "head_active",
+            "tree_parent",
+            "tree_accepted",
         }:
             raise ValueError("unknown request input field")
         if "tokens" not in self.inputs or "lengths" not in self.inputs:
@@ -73,6 +75,8 @@ class Batch:
         )
         updates = []
         for field, name in self.inputs.items():
+            if field not in fields:
+                continue
             buffer = self.forward.buffers[name]
             values = fields[field]
             if self.chunk > 1 and buffer.shape == (self.rows * self.chunk,):

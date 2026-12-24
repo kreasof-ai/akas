@@ -17,6 +17,7 @@ import tempfile
 from akas.benchmarking.provenance import digest, write
 from akas.benchmarking import archive
 from akas.benchmarking import enhancement, transcription
+from akas.benchmarking.report import top1_tier
 from akas.benchmarking.workload import prompt_digest
 from akas.benchmarking.workload import VISION_PROTOCOL
 from akas.optimization.context import workload
@@ -328,6 +329,7 @@ def precision_comparisons(state, history, evidence):
                 min(len(old), len(new)),
             )
             steps = row["teacher_forced"]["steps"]
+            agreement = statistics.mean(int(step["top1_equal"]) for step in steps)
             cases.append(
                 dict(
                     name=row["name"],
@@ -342,9 +344,8 @@ def precision_comparisons(state, history, evidence):
                     reference_tokens=len(old),
                     candidate_tokens=len(new),
                     teacher_forced_steps=len(steps),
-                    top1_agreement=statistics.mean(
-                        int(step["top1_equal"]) for step in steps
-                    ),
+                    top1_agreement=agreement,
+                    top1_tier=top1_tier(agreement),
                     mean_kl_f16_to_candidate=statistics.mean(
                         step["kl_f16_to_fp8"] for step in steps
                     ),
@@ -1225,7 +1226,8 @@ def render(data, out, history):
             "",
             f"Reference: `{comparison['reference_kv_dtype']}`; candidate: `{comparison['candidate_kv_dtype']}`. "
             f"{sum(row['exact'] for row in comparison['cases'])}/{len(comparison['cases'])} greedy outputs match exactly.",
-            f"Across {positions} shared-history positions, top-1 agreement is **{agreement:.2%}** and mean KL divergence is **{divergence:.6f}**.",
+            f"Across {positions} shared-history positions, top-1 agreement is **{agreement:.2%}** "
+            f"({top1_tier(agreement)} tier) and mean KL divergence is **{divergence:.6f}**.",
             "",
             comparison["qualification"],
             "",

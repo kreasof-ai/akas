@@ -38,10 +38,30 @@ OUTPUT_ARGUMENTS = {
     "*": {
         "quantize_q8": OutputABI((1, 2, 3), ("out", "scales", "sums")),
         "dequantize_q8": OutputABI((-1,), ("out",)),
+        "pack_q8_scales": OutputABI((2,), ("out",)),
+        "quantize_q8_packed": OutputABI(
+            (1, 2, 3, 4, 5),
+            ("out", "scales", "sums", "packed_scales", "fp16_scales"),
+        ),
+        "quantize_q8_residual": OutputABI(
+            (1, 2, 3, 4, 5),
+            ("out", "scales", "sums", "packed_scales", "fp16_scales"),
+        ),
+        "quantize_q8_residual2": OutputABI(
+            (5, 6, 7, 8, 9),
+            ("out", "scales", "sums", "packed_scales", "fp16_scales"),
+        ),
     },
 }
 
-VALIDATIONS = {kind: validation for kind in ("quantize_q8", "dequantize_q8")}
+VALIDATIONS = {
+    "quantize_q8": validation,
+    "dequantize_q8": validation,
+    "pack_q8_scales": validation,
+    "quantize_q8_packed": validation,
+    "quantize_q8_residual": validation,
+    "quantize_q8_residual2": validation,
+}
 IMPLEMENTATIONS = (
     (
         Implementation(
@@ -123,3 +143,37 @@ def _hip_implementations():
 
 
 IMPLEMENTATIONS += _hip_implementations()
+IMPLEMENTATIONS += (
+    Implementation(
+        "pack_q8_scales",
+        "akas.quantization.activations.q8.hip",
+        "reference",
+        provider="hip",
+        factory="pack_scales",
+        name="q8.hip.pack_scales",
+    ),
+    Implementation(
+        "quantize_q8_packed",
+        "akas.quantization.activations.q8.hip",
+        "reference",
+        provider="hip",
+        factory="quantize_packed",
+        name="q8.hip.quantize_packed",
+    ),
+    Implementation(
+        "quantize_q8_residual",
+        "akas.quantization.activations.q8.hip",
+        "reference",
+        provider="hip",
+        factory="quantize_residual",
+        name="q8.hip.quantize_residual",
+    ),
+    Implementation(
+        "quantize_q8_residual2",
+        "akas.quantization.activations.q8.hip",
+        "reference",
+        provider="hip",
+        factory="quantize_residual_second",
+        name="q8.hip.quantize_residual_second",
+    ),
+)

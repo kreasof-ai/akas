@@ -651,7 +651,7 @@ def compile_program(
                 name: spec for name, spec in commit.buffers.items() if name in used
             }
             commit.phase = "commit"
-            commit_file = f"{generation}/phases/commit-b{rows}-t{chunk}.json"
+            commit_file = f"{generation}/phases/commit-{phase}-b{rows}-t{chunk}.json"
             commit_bundle = plan(
                 commit,
                 provider=provider,
@@ -660,10 +660,10 @@ def compile_program(
                 catalog=catalog,
             )
             commit_bundle.source_directory = (
-                f"{generation}/phases/commit-b{rows}-t{chunk}/sources"
+                f"{generation}/phases/commit-{phase}-b{rows}-t{chunk}/sources"
             )
             commit_bundle.artifact_directory = (
-                f"{generation}/phases/commit-b{rows}-t{chunk}/kernels"
+                f"{generation}/phases/commit-{phase}-b{rows}-t{chunk}/kernels"
             )
             build(
                 commit_bundle,

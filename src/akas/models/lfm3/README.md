@@ -47,6 +47,19 @@ partial rotary pairing.
 merge and sigmoid gate during decode. It retains the original packed coefficients.
 Safetensors execution remains CUDA-only.
 
+HIP speculative verification uses `exact_multirow=True` together with a
+`verify` geometry. It selects the Q4 multi-row GEMV that shares each packed
+weight tile across up to 16 rows while preserving one-row decode accumulation
+order. The generic multi-row GEMM remains the default for other providers and
+prefill geometries.
+
+For DFlash2, `residual_planes=3` adds a third INT8 activation plane to the
+integer residual projections and vocabulary head. Together with
+`verify_fp32_accumulation=True`, this keeps verifier state aligned with ordinary
+decode over long greedy continuations while retaining INT8 dots and INT32
+accumulation. The default `residual_planes=2` is cheaper but is not exact on
+near-tied logits.
+
 `LFM3` loads the official LiquidAI/LFM3-1.7B BF16 safetensors,
 LFM3-1.7B-FP8 safetensors, or LFM3 GGUF through one declaration:
 

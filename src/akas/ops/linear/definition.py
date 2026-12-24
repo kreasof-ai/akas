@@ -675,6 +675,7 @@ def fuse_projections(plan):
                 and p == up.parameters
                 and p.get("optimized")
                 and (p["r"] > 1 or (p.get("ggml") and p.get("type") not in (0, 1)))
+                and (not p.get("exact_rows", False))
                 and (not p.get("matrix_output"))
                 and (p.get("output_offset", 0) == 0)
                 and (p.get("output_stride", p["o"]) == p["o"])
@@ -2348,7 +2349,380 @@ IMPLEMENTATIONS += (
 )
 
 
+def _q4_i8_rows(p):
+    return (
+        not p.get("q8_residual", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 2
+        and p.get("r") == 16
+        and p["k"] % 512 == 0
+        and p.get("output_dtype") in ("float16", "float32")
+        and p.get("weight_layout", "raw") in ("raw", "planar", "planar8", "planar16")
+        and (
+            (p.get("q8_stripe", 0) in (0, 8) and not p.get("q4_interleave"))
+            or (
+                p.get("q8_stripe") in (0, 1)
+                and p.get("q4_interleave") in (8, 16)
+                and p["o"] % p["q4_interleave"] == 0
+                and p.get("weight_layout") in ("planar", "planar8", "planar16")
+                and (not p.get("q8_correction") or p["q4_interleave"] in (8, 16))
+            )
+        )
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q6_k_i8_rows(p):
+    return (
+        not p.get("q8_residual", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 14
+        and p.get("r") == 16
+        and p["k"] % 256 == 0
+        and p.get("output_dtype") in ("float16", "float32")
+        and p.get("weight_layout", "raw") == "raw"
+        and p.get("q6_interleave", 0) in (0, 32)
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q6_k_i8_rows_residual(p):
+    return (
+        p.get("q8_residual", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 14
+        and p.get("r") == 16
+        and p["k"] % 256 == 0
+        and p.get("output_dtype") == "float32"
+        and p.get("q6_interleave", 0) == 32
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q6_k_i8_rows_residual_fp32(p):
+    return (
+        p.get("q8_residual", False)
+        and p.get("residual_planes", 2) == 2
+        and p.get("fp32_accumulation", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 14
+        and 2 <= p.get("r", 0) <= 16
+        and p["k"] % 256 == 0
+        and p.get("output_dtype") == "float32"
+        and p.get("q6_interleave", 0) == 32
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q6_k_i8_rows_residual3_fp32(p):
+    return (
+        p.get("q8_residual", False)
+        and p.get("residual_planes", 2) == 3
+        and p.get("fp32_accumulation", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 14
+        and 2 <= p.get("r", 0) <= 16
+        and p["k"] % 256 == 0
+        and p.get("output_dtype") == "float32"
+        and p.get("q6_interleave", 0) == 32
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q6_k_i8_rows_adaptive(p):
+    return (
+        not p.get("q8_residual", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 14
+        and 2 <= p.get("r", 0) <= 16
+        and p["k"] % 256 == 0
+        and p.get("output_dtype") in ("float16", "float32")
+        and p.get("weight_layout", "raw") == "raw"
+        and p.get("q6_interleave", 0) in (0, 32)
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q4_i8_rows_residual(p):
+    return (
+        p.get("q8_residual", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 2
+        and p.get("r") == 16
+        and p["k"] % 512 == 0
+        and p.get("output_dtype") == "float32"
+        and p.get("weight_layout") == "planar16"
+        and p.get("q4_interleave") == 16
+        and p["o"] % 16 == 0
+        and p.get("q8_correction", False)
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q4_i8_rows_residual_adaptive(p):
+    return (
+        p.get("q8_residual", False)
+        and p.get("residual_planes", 2) == 2
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 2
+        and 2 <= p.get("r", 0) <= 16
+        and p["k"] % 512 == 0
+        and p.get("output_dtype") == "float32"
+        and p.get("weight_layout") == "planar16"
+        and p.get("q4_interleave") == 16
+        and p["o"] % 16 == 0
+        and p.get("q8_correction", False)
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q4_i8_rows_residual3_adaptive(p):
+    return (
+        p.get("q8_residual", False)
+        and p.get("residual_planes", 2) == 3
+        and p.get("fp32_accumulation", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 2
+        and 2 <= p.get("r", 0) <= 16
+        and p["k"] % 512 == 0
+        and p.get("output_dtype") == "float32"
+        and p.get("weight_layout") == "planar16"
+        and p.get("q4_interleave") == 16
+        and p["o"] % 16 == 0
+        and p.get("q8_correction", False)
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q4_i8_rows_adaptive(p):
+    return (
+        not p.get("q8_residual", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 2
+        and 2 <= p.get("r", 0) <= 16
+        and p["k"] % 32 == 0
+        and p.get("output_dtype") in ("float16", "float32")
+        and p.get("weight_layout") == "planar16"
+        and p.get("q4_interleave") == 16
+        and p["o"] % 16 == 0
+        and p.get("fp32_accumulation", False)
+        and not p.get("serial_reduction", False)
+        and not p.get("exact_rows", False)
+    )
+
+
+def _q4_i8_flat(p):
+    return (
+        p.get("flat_k", False)
+        and p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 2
+        and p.get("r") == 16
+        and p["k"] % 32 == 0
+        and p.get("output_dtype") == "float16"
+        and p.get("weight_layout") == "planar"
+        and p.get("q8_stripe") == 1
+        and p.get("q8_correction", False)
+        and p.get("q4_interleave") in (8, 16, 32, 64, 128, 256)
+        and p["o"] % p["q4_interleave"] == 0
+        and not p.get("exact_rows", False)
+    )
+
+
+def _exact_q4_rows(p):
+    return (
+        2 <= p.get("r", 0) <= 16
+        and not p.get("signed_q8_input", False)
+        and p.get("ggml", False)
+        and p.get("type") == 2
+        and p.get("exact_rows", False)
+        and p["k"] % 256 == 0
+        and p.get("input_dtype", "float32") == "float32"
+        and p.get("weight_layout", "raw") == "raw"
+    )
+
+
 IMPLEMENTATIONS += (
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q4_i8_rows",
+        name="linear.hip.q4_i8_rows",
+        targets=("gfx1031",),
+        priority=51,
+        accepts=lambda p: _q4_i8_rows(p) and not p.get("q4_interleave"),
+        space=(
+            ("wave_columns", (2, 1, 4)),
+            ("wave_threads", (64, 128)),
+            ("block_lanes", (16, 8, 32)),
+        ),
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q4_i8_rows",
+        name="linear.hip.q4_i8_interleaved",
+        targets=("gfx1031",),
+        priority=51,
+        accepts=lambda p: (
+            _q4_i8_rows(p)
+            and p.get("q4_interleave") in (8, 16)
+            and not p.get("q8_correction")
+        ),
+        space=(("wave_columns", (2, 1)), ("block_lanes", (16, 8))),
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q4_i8_rows",
+        name="linear.hip.q4_i8_bias_corrected",
+        targets=("gfx1031",),
+        priority=52,
+        accepts=lambda p: _q4_i8_rows(p) and p.get("q8_correction", False),
+        space=(("wave_columns", (8, 4, 2, 1)), ("block_lanes", (16, 32, 8))),
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q4_i8_rows_adaptive",
+        name="linear.hip.q4_i8_rows_adaptive",
+        targets=("gfx1031",),
+        priority=62,
+        accepts=_q4_i8_rows_adaptive,
+        space=(("wave_columns", (2, 4)), ("block_lanes", (16, 32))),
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q4_i8_rows_residual3_adaptive",
+        name="linear.hip.q4_i8_rows_residual3_adaptive",
+        targets=("gfx1031",),
+        priority=64,
+        accepts=_q4_i8_rows_residual3_adaptive,
+        space=(("wave_columns", (2, 4)), ("block_lanes", (16, 32))),
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q4_i8_rows_residual_adaptive",
+        name="linear.hip.q4_i8_rows_residual_adaptive",
+        targets=("gfx1031",),
+        priority=62,
+        accepts=_q4_i8_rows_residual_adaptive,
+        space=(("wave_columns", (2, 4)), ("block_lanes", (16, 32))),
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q4_i8_rows_residual",
+        name="linear.hip.q4_i8_rows_residual",
+        targets=("gfx1031",),
+        priority=60,
+        accepts=_q4_i8_rows_residual,
+        space=(("wave_columns", (2, 4)), ("block_lanes", (16, 32))),
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q4_i8_flat",
+        name="linear.hip.q4_i8_flat",
+        targets=("gfx1031",),
+        priority=53,
+        accepts=_q4_i8_flat,
+        space=(("block_lanes", (16, 32, 8)), ("split_k", (1, 2, 4, 8, 16))),
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q6_k_i8_rows_residual3_fp32",
+        name="linear.hip.q6_k_i8_rows_residual3_fp32",
+        targets=("gfx1031",),
+        priority=64,
+        accepts=_q6_k_i8_rows_residual3_fp32,
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q6_k_i8_rows_residual_fp32",
+        name="linear.hip.q6_k_i8_rows_residual_fp32",
+        targets=("gfx1031",),
+        priority=63,
+        accepts=_q6_k_i8_rows_residual_fp32,
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q6_k_i8_rows_adaptive",
+        name="linear.hip.q6_k_i8_rows_adaptive",
+        targets=("gfx1031",),
+        priority=62,
+        accepts=_q6_k_i8_rows_adaptive,
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q6_k_i8_rows_residual",
+        name="linear.hip.q6_k_i8_rows_residual",
+        targets=("gfx1031",),
+        priority=61,
+        accepts=_q6_k_i8_rows_residual,
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        factory="q6_k_i8_rows",
+        name="linear.hip.q6_k_i8_rows",
+        targets=("gfx1031",),
+        priority=60,
+        accepts=_q6_k_i8_rows,
+    ),
+    Implementation(
+        "linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        priority=50,
+        factory="_kernel_shfl_gemv_rows",
+        name="linear.hip.shfl_gemv_rows",
+        space=(("columns_per_warp", (4, 2, 1)), ("row_threads", (256, 128, 64))),
+        accepts=_exact_q4_rows,
+    ),
     Implementation(
         "linear",
         "akas.ops.linear.hip",
@@ -2413,6 +2787,14 @@ def _hip_implementations():
             defaults = defaults + (("approximate_gelu", True),)
         if item.factory == "tiled_bias_post_activation":
             defaults = defaults + (("reciprocal_activation", True),)
+        accepts = item.accepts
+        if item.kind == "linear":
+            # Portable prefill rounds operands to FP16, changing greedy verification.
+            def accepts(p, original=item.accepts):
+                if p.get("signed_q8_input") and p.get("type") == 2:
+                    return False
+                return not _exact_q4_rows(p) and (original is None or original(p))
+
         result.append(
             replace(
                 item,
@@ -2421,6 +2803,7 @@ def _hip_implementations():
                 provider="hip",
                 name=item.identifier,
                 defaults=defaults,
+                accepts=accepts,
             )
         )
     return tuple(result)

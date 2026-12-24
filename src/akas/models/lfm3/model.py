@@ -30,6 +30,18 @@ def compose(
     fused_rotary_norm=False,
     fused_attention_gate=False,
     cooperative_decode_attention=False,
+    auxiliary_layers=(),
+    exact_multirow=False,
+    tree_verify=False,
+    int8_verify=False,
+    residual_layers=0,
+    residual_projections=None,
+    residual_output_width=16,
+    residual_head=False,
+    residual_planes=2,
+    verify_fp32_accumulation=False,
+    verify_fp32_scales=False,
+    verify_vocab_ids=None,
     ffn_tile_m=128,
     ffn_tile_k=64,
 ):
@@ -63,14 +75,59 @@ def compose(
         raise ValueError("attention splits must be powers of two up to 512")
     if type(ring_power_of_two) is not bool:
         raise ValueError("ring_power_of_two must be a boolean")
+    if type(exact_multirow) is not bool:
+        raise ValueError("exact_multirow must be a boolean")
+    if type(tree_verify) is not bool:
+        raise ValueError("tree_verify must be a boolean")
+    if type(int8_verify) is not bool:
+        raise ValueError("int8_verify must be a boolean")
+    if type(residual_layers) is not int or residual_layers < 0:
+        raise ValueError("residual_layers must be a non-negative integer")
+    if residual_projections is not None and (
+        not isinstance(residual_projections, (tuple, list))
+        or not all(isinstance(value, str) and value for value in residual_projections)
+    ):
+        raise ValueError("residual_projections must be names or name fragments")
+    if residual_output_width not in (4, 8, 16):
+        raise ValueError("residual_output_width must be 4, 8, or 16")
+    if residual_planes not in (2, 3):
+        raise ValueError("residual_planes must be 2 or 3")
+    if residual_planes == 3 and not verify_fp32_accumulation:
+        raise ValueError("three-plane residuals require FP32 accumulation")
+    if type(residual_head) is not bool:
+        raise ValueError("residual_head must be a boolean")
+    if type(verify_fp32_accumulation) is not bool:
+        raise ValueError("verify_fp32_accumulation must be a boolean")
+    if type(verify_fp32_scales) is not bool:
+        raise ValueError("verify_fp32_scales must be a boolean")
+    if verify_vocab_ids is not None:
+        if not int8_verify:
+            raise ValueError(
+                "compact verification vocabulary requires INT8 verification"
+            )
+        if (
+            not isinstance(verify_vocab_ids, (list, tuple))
+            or not verify_vocab_ids
+            or any(type(i) is not int or not 0 <= i < c.vocab for i in verify_vocab_ids)
+            or len(verify_vocab_ids) % 32
+            or len(set(verify_vocab_ids)) != len(verify_vocab_ids)
+        ):
+            raise ValueError("verify_vocab_ids must be distinct valid token ids")
+        verify_vocab_ids = tuple(verify_vocab_ids)
+    if int8_verify and q4_layout not in ("planar8", "planar16"):
+        raise ValueError("INT8 verification requires planar8 or planar16 Q4_0 weights")
     if fused_rotary_norm and provider != "webgpu":
         raise ValueError("fused rotary normalization requires WebGPU")
     if fused_attention_gate and provider != "webgpu":
         raise ValueError("fused attention gate requires WebGPU")
     if cooperative_decode_attention and provider != "webgpu":
         raise ValueError("cooperative decode attention requires WebGPU")
+    if any(
+        type(i) is not int or not 0 <= i < len(c.layers) for i in auxiliary_layers
+    ) or len(set(auxiliary_layers)) != len(auxiliary_layers):
+        raise ValueError("LFM3 auxiliary layers must be distinct valid layer indices")
     if (
-        phase not in (None, "decode", "prefill")
+        phase not in (None, "decode", "prefill", "verify", "verify_tree")
         or not 1 <= rows <= max_requests
         or not 1 <= chunk <= max_context <= c.max_context
         or chunk > prefill_chunk
@@ -78,9 +135,26 @@ def compose(
         raise ValueError("invalid LFM3 request geometry or phase")
     if ffn_tile_m not in (32, 64, 128, 256) or ffn_tile_k not in (32, 64, 128, 256):
         raise ValueError("invalid LFM3 paired projection tile")
-    g = Graph(contract="reference", phase="forward")
+    g = Graph(
+        contract="reference",
+        phase=phase if phase in ("verify", "verify_tree") else "forward",
+    )
     b, w = rows * chunk, c.width
     weights = checkpoint.graph_weights(g, provider=provider, q4_layout=q4_layout)
+    head_name = "token_embd.weight.q6k32"
+    compact_vocab = c.vocab if verify_vocab_ids is None else len(verify_vocab_ids)
+    if int8_verify:
+        if verify_vocab_ids is not None:
+            head_name += ".compact"
+            weights.buffers["verify_vocab_ids"] = g.buffer(
+                "verify_vocab_ids", (compact_vocab,), "int32", role="weight"
+            )
+        weights.buffers[head_name] = g.buffer(
+            head_name,
+            (compact_vocab * (w // 256) * 53,),
+            "uint32",
+            role="weight",
+        )
     stride = min(1024, max_context)
     blocks = (max_context + stride - 1) // stride
     tables = {}
@@ -93,12 +167,29 @@ def compose(
     pos = g.buffer("positions", (max_requests,), "int32", role="state")
     active = g.buffer("active", (rows,), "int32", role="input")
     mapping = g.buffer("mapping", (rows,), "int32", role="input")
+    tree_parent = tree_accepted = tree_depth = None
+    if phase == "verify_tree":
+        if not tree_verify:
+            raise ValueError("tree verification must be enabled for this phase")
+        if chunk > 16:
+            raise ValueError("DFlash2 tree verification supports at most 16 rows")
+        tree_parent = g.buffer("tree_parent", (rows * chunk,), "int32", role="input")
+        tree_accepted = g.buffer("tree_accepted", (rows,), "int32", role="input")
     source, row_pos, row_active = tokens, pos, active
     if chunk > 1:
         source = g.buffer("prefill_tokens", (b,), "int32", role="input")
         row_pos = g.buffer("row_positions", (b,), "int32")
         row_active = g.buffer("row_active", (b,), "int32")
         g("chunk_controls", dict(r=rows, chunk=chunk), pos, active, row_pos, row_active)
+        if phase == "verify_tree":
+            tree_depth = g.buffer("tree_depth_positions", (b,), "int32")
+            g(
+                "dflash_tree_positions",
+                dict(rows=rows, chunk=chunk),
+                pos,
+                tree_parent,
+                tree_depth,
+            )
 
     narrow = (
         half_activations
@@ -114,29 +205,335 @@ def compose(
     quantized_inputs = {}
     terminal = f"blk.{len(c.layers) - 1}."
 
-    def quantize_input(name, x, depth, count):
+    def quantize_input(
+        name,
+        x,
+        depth,
+        count,
+        *,
+        packed_scale=False,
+        block_major=None,
+        residual=False,
+    ):
         from akas.quantization import get
 
-        if x.name not in quantized_inputs:
+        if block_major is None:
+            block_major = bool(packed_scale) and depth > 2048
+        key = (x.name, bool(packed_scale), block_major, residual)
+        if key not in quantized_inputs:
             storage = get("activations", "q8").storage((count, depth), provider="cuda")
             packed = g.buffer(name + ".q8", storage.values.shape, storage.values.dtype)
             scale, total = [
                 g.buffer(name + suffix, spec.shape, spec.dtype)
                 for suffix, spec in zip((".q8_scales", ".q8_sums"), storage.metadata)
             ]
-            g(
-                "quantize_q8",
-                dict(r=count, k=depth, input_dtype=x.dtype),
-                x,
-                packed,
-                scale,
-                total,
-            )
-            quantized_inputs[x.name] = packed, scale
-        return quantized_inputs[x.name]
+            if packed_scale:
+                packed_meta = g.buffer(
+                    name + ".q8_packed_scales", (count * depth // 32,), "uint32"
+                )
+                fp16_buffer = g.buffer(
+                    name + ".q8_fp16_scales", (count * depth // 32,), "float16"
+                )
+                g(
+                    "quantize_q8_packed",
+                    dict(
+                        r=count,
+                        k=depth,
+                        input_dtype=x.dtype,
+                        packed_outputs=True,
+                        block_major=block_major,
+                        blocks_per_warp=1,
+                        quant_version=2,
+                    ),
+                    x,
+                    packed,
+                    scale,
+                    total,
+                    packed_meta,
+                    fp16_buffer,
+                )
+                if residual:
+                    residual_packed = g.buffer(
+                        name + ".q8_residual",
+                        storage.values.shape,
+                        storage.values.dtype,
+                    )
+                    residual_scale, residual_total = [
+                        g.buffer(name + ".q8_residual" + suffix, spec.shape, spec.dtype)
+                        for suffix, spec in zip(("_scales", "_sums"), storage.metadata)
+                    ]
+                    residual_meta = g.buffer(
+                        name + ".q8_residual_packed_scales",
+                        (count * depth // 32,),
+                        "uint32",
+                    )
+                    residual_fp16 = g.buffer(
+                        name + ".q8_residual_fp16_scales",
+                        (count * depth // 32,),
+                        "float16",
+                    )
+                    g(
+                        "quantize_q8_residual",
+                        dict(
+                            r=count,
+                            k=depth,
+                            block_major=block_major,
+                        ),
+                        x,
+                        packed,
+                        scale,
+                        residual_packed,
+                        residual_scale,
+                        residual_total,
+                        residual_meta,
+                        residual_fp16,
+                    )
+                    if residual_planes == 3:
+                        residual2_packed = g.buffer(
+                            name + ".q8_residual2",
+                            storage.values.shape,
+                            storage.values.dtype,
+                        )
+                        residual2_scale, residual2_total = [
+                            g.buffer(
+                                name + ".q8_residual2" + suffix,
+                                spec.shape,
+                                spec.dtype,
+                            )
+                            for suffix, spec in zip(
+                                ("_scales", "_sums"), storage.metadata
+                            )
+                        ]
+                        residual2_meta = g.buffer(
+                            name + ".q8_residual2_packed_scales",
+                            (count * depth // 32,),
+                            "uint32",
+                        )
+                        residual2_fp16 = g.buffer(
+                            name + ".q8_residual2_fp16_scales",
+                            (count * depth // 32,),
+                            "float16",
+                        )
+                        g(
+                            "quantize_q8_residual2",
+                            dict(
+                                r=count,
+                                k=depth,
+                                block_major=block_major,
+                            ),
+                            x,
+                            packed,
+                            scale,
+                            residual_packed,
+                            residual_scale,
+                            residual2_packed,
+                            residual2_scale,
+                            residual2_total,
+                            residual2_meta,
+                            residual2_fp16,
+                        )
+                        quantized_inputs[key] = (
+                            packed,
+                            packed_meta,
+                            residual_packed,
+                            residual_meta,
+                            residual2_packed,
+                            residual2_meta,
+                            scale,
+                            residual_scale,
+                            residual2_scale,
+                        )
+                    else:
+                        quantized_inputs[key] = (
+                            packed,
+                            packed_meta,
+                            residual_packed,
+                            residual_meta,
+                            scale,
+                            residual_scale,
+                        )
+                else:
+                    quantized_inputs[key] = (packed, packed_meta, fp16_buffer, scale)
+            else:
+                g(
+                    "quantize_q8",
+                    dict(r=count, k=depth, input_dtype=x.dtype),
+                    x,
+                    packed,
+                    scale,
+                    total,
+                )
+                quantized_inputs[key] = packed, scale
+        return quantized_inputs[key]
 
     def project(name, x, weight, k, o, count=b):
+        tail = (
+            c.layers[-1] == "conv"
+            and name.startswith(terminal)
+            and name != terminal + "projection"
+        )
+        use_int8 = (
+            int8_verify
+            and phase in ("verify", "verify_tree")
+            and 2 <= count <= 16
+            and weights.parameters(weight).get("type") in (2, 14)
+        )
         out = scratch(name, o, count)
+        if use_int8:
+            weight_type = weights.parameters(weight).get("type")
+            residual = False
+            if weight_type == 14 and residual_head:
+                residual = True
+            elif weight_type == 2 and residual_layers and name.startswith("blk."):
+                layer_index = int(name.split(".")[1])
+                selected = not residual_projections or any(
+                    fragment in name for fragment in residual_projections
+                )
+                residual = selected and layer_index >= len(c.layers) - residual_layers
+            corrected = residual or (k, o) not in (
+                (2048, 2048),
+                (7680, 2048),
+                (2048, 512),
+            )
+            block_major = (k, o) not in (
+                (2048, 7680),
+                (2048, 6144),
+                (2048, 128000),
+            ) and not (
+                name == "logits" and verify_vocab_ids is not None and o == compact_vocab
+            )
+            if residual:
+                if residual_planes == 3:
+                    (
+                        packed,
+                        packed_meta,
+                        residual_packed,
+                        residual_meta,
+                        residual2_packed,
+                        residual2_meta,
+                        fp32_scales,
+                        residual_fp32_scales,
+                        residual2_fp32_scales,
+                    ) = quantize_input(
+                        name,
+                        x,
+                        k,
+                        count,
+                        packed_scale=True,
+                        block_major=block_major,
+                        residual=True,
+                    )
+                else:
+                    (
+                        packed,
+                        packed_meta,
+                        residual_packed,
+                        residual_meta,
+                        fp32_scales,
+                        residual_fp32_scales,
+                    ) = quantize_input(
+                        name,
+                        x,
+                        k,
+                        count,
+                        packed_scale=True,
+                        block_major=block_major,
+                        residual=True,
+                    )
+                if weight_type in (2, 14) and (
+                    verify_fp32_accumulation or verify_fp32_scales
+                ):
+                    scale = fp32_scales
+                    residual_scale = residual_fp32_scales
+                    if residual_planes == 3:
+                        residual2_scale = residual2_fp32_scales
+                else:
+                    scale = packed_meta
+                    residual_scale = residual_meta
+                    if residual_planes == 3:
+                        residual2_scale = residual2_meta
+            else:
+                packed, packed_meta_value, fp16_scales, fp32_scales = quantize_input(
+                    name,
+                    x,
+                    k,
+                    count,
+                    packed_scale=True,
+                    block_major=block_major,
+                    residual=False,
+                )
+                scale = (
+                    fp32_scales
+                    if verify_fp32_accumulation and weight_type == 2
+                    else packed_meta_value
+                    if corrected
+                    else fp16_scales
+                )
+            parameters = dict(
+                r=count,
+                k=k,
+                o=o,
+                ggml=True,
+                type=weight_type,
+                signed_q8_input=True,
+                output_dtype="float32",
+                accumulation_version=16,
+                fp32_accumulation=verify_fp32_accumulation,
+                fp32_scales=verify_fp32_scales,
+                residual_output_width=residual_output_width,
+                residual_planes=residual_planes,
+                weight_layout=weights.parameters(weight).get("weight_layout", "raw"),
+                q8_correction=corrected,
+            )
+            if weight_type == 2:
+                layout = weights.parameters(weight).get("weight_layout", "raw")
+                width = (
+                    int(layout[6:])
+                    if layout.startswith("planar") and layout[6:].isdigit()
+                    else 8
+                )
+                parameters.update(
+                    q4_interleave=width,
+                    q8_stripe=1 if block_major else 0,
+                    q8_residual=residual,
+                )
+                weight_buffer = weights[weight]
+            else:
+                parameters.update(q6_interleave=32, q8_residual=residual)
+                weight_buffer = weights[head_name]
+            if residual:
+                if residual_planes == 3:
+                    g(
+                        "linear",
+                        parameters,
+                        packed,
+                        scale,
+                        residual_packed,
+                        residual_scale,
+                        residual2_packed,
+                        residual2_scale,
+                        weight_buffer,
+                        out,
+                    )
+                else:
+                    g(
+                        "linear",
+                        parameters,
+                        packed,
+                        scale,
+                        residual_packed,
+                        residual_scale,
+                        weight_buffer,
+                        out,
+                    )
+            else:
+                g("linear", parameters, packed, scale, weight_buffer, out)
+            return out
+        weight_alias = weight
+        weight_parameters = weights.parameters(weight)
+        if weight_parameters.get("weight_layout") in ("planar8", "planar16"):
+            weight_alias = weight + ".raw"
+            weight_parameters = weights.parameters(weight_alias)
         if weight in getattr(weights, "scales", {}):
             lhs = g.view(name + ".input_matrix", x, (count, k))
             matrix = g.view(name + ".output_matrix", out, (count, o))
@@ -175,15 +572,15 @@ def compose(
                 and (
                     weight.endswith("ffn_down.weight") or (q8_projections and o >= 512)
                 )
-                and weights.parameters(weight).get("type") == 2
+                and weight_parameters.get("type") == 2
             ):
                 packed, scale = quantize_input(name, x, k, count)
                 g(
                     "q4_q8_linear",
-                    dict(r=count, k=k, o=o, paired=False, **weights.parameters(weight)),
+                    dict(r=count, k=k, o=o, paired=False, **weight_parameters),
                     packed,
                     scale,
-                    weights[weight],
+                    weights[weight_alias],
                     out,
                 )
                 return out
@@ -191,7 +588,7 @@ def compose(
             if (
                 count > 1
                 and checkpoint.gguf is not None
-                and weights.parameters(weight).get("type") == 2
+                and weight_parameters.get("type") == 2
             ):
                 if weight.endswith(("ffn_gate.weight", "ffn_up.weight")):
                     tiling = dict(
@@ -215,7 +612,7 @@ def compose(
                         prefill_tile_n=64,
                         prefill_tile_k=128,
                     )
-            for wb, start, n in weights.matrix(weight):
+            for wb, start, n in weights.matrix(weight_alias):
                 g(
                     "linear",
                     dict(
@@ -226,8 +623,15 @@ def compose(
                         short_packed=True,
                         tiled_packed=True,
                         vector_q8=True,
+                        **(
+                            {"exact_rows": True}
+                            if exact_multirow
+                            and phase in ("verify", "verify_tree")
+                            and count > 1
+                            else {}
+                        ),
                         **({"input_dtype": "float16"} if x.dtype == "float16" else {}),
-                        **weights.parameters(weight),
+                        **weight_parameters,
                         **tiling,
                     ),
                     x,
@@ -313,15 +717,45 @@ def compose(
             )
             resets.append(state.name)
             mixed = scratch(p + "mixed", w)
-            g(
-                "conv",
-                dict(r=rows, c=w, length=c.conv, chunk=chunk),
-                projection,
-                weights[p + "shortconv.conv.weight"],
-                state,
-                mixed,
-                active,
-            )
+            if phase in ("verify", "verify_tree"):
+                journal = g.buffer(
+                    p + "conv_journal",
+                    (rows, chunk, c.conv - 1, w),
+                    "float32",
+                    role="journal",
+                )
+                if phase == "verify_tree":
+                    g(
+                        "dflash_conv_verify_tree",
+                        dict(r=rows, c=w, length=c.conv, chunk=chunk),
+                        x=projection,
+                        w=weights[p + "shortconv.conv.weight"],
+                        state=state,
+                        journal=journal,
+                        out=mixed,
+                        parent=tree_parent,
+                    )
+                else:
+                    g(
+                        "conv_verify",
+                        dict(r=rows, c=w, length=c.conv, chunk=chunk),
+                        x=projection,
+                        w=weights[p + "shortconv.conv.weight"],
+                        state=state,
+                        journal=journal,
+                        out=mixed,
+                        enabled=active,
+                    )
+            else:
+                g(
+                    "conv",
+                    dict(r=rows, c=w, length=c.conv, chunk=chunk),
+                    projection,
+                    weights[p + "shortconv.conv.weight"],
+                    state,
+                    mixed,
+                    active,
+                )
             mixed = project(
                 p + "operator_output", mixed, p + "shortconv.out_proj.weight", w, w
             )
@@ -353,7 +787,7 @@ def compose(
                     ),
                     x,
                     out,
-                    row_pos,
+                    tree_depth if tree_depth is not None else row_pos,
                     *tables[c.theta[i], c.rotary[i]],
                 )
             window = c.window if kind == "sliding_attention" else 0
@@ -406,7 +840,29 @@ def compose(
                 ap.update(query_rows=64, key_rows=32, contiguous=not window)
             parts = scratch(p + "attention_parts", h * splits * (d + 2))
             attended = scratch(p + "attended", h * d)
-            if cooperative_decode_attention and chunk == 1 and not window:
+            if phase == "verify_tree":
+                g(
+                    "dflash_tree_attention",
+                    dict(
+                        rows=rows,
+                        chunk=chunk,
+                        h=h,
+                        kh=kh,
+                        d=d,
+                        capacity=capacity,
+                        window=window,
+                        max_context=max_context,
+                        tile_k=16,
+                    ),
+                    q=qr,
+                    kc=kc,
+                    vc=vc,
+                    positions=row_pos,
+                    depth_positions=tree_depth,
+                    parent=tree_parent,
+                    out=attended,
+                )
+            elif cooperative_decode_attention and chunk == 1 and not window:
                 ap["key_rows"] = 64
                 scores = scratch(p + "attention_scores", h * capacity)
                 g("cooperative_scores", ap, qr, kc, row_pos, row_active, scores)
@@ -439,7 +895,14 @@ def compose(
                 )
             gated = scratch(p + "gated", h * d)
             gate_parameters = weights.parameters(p + "attn_gate.weight")
-            if fused_attention_gate and chunk == 1 and gate_parameters.get("type") == 2:
+            if phase == "verify_tree":
+                gate = project(
+                    p + "attention_gate", normal, p + "attn_gate.weight", w, h
+                )
+                g("head_gate", dict(r=b, h=h, d=d), attended, gate, gated)
+            elif (
+                fused_attention_gate and chunk == 1 and gate_parameters.get("type") == 2
+            ):
                 g(
                     "projected_gate_merge",
                     {**ap, "k": w, **gate_parameters},
@@ -512,22 +975,71 @@ def compose(
         if c.sandwich:
             mixed = norm(p + "post_ffn", mixed, p + "post_ffw_norm.weight")
         hidden = add(p + "output", hidden, mixed)
-    if chunk > 1:
+    if i in auxiliary_layers:
+        hidden = g.replace_buffer(hidden.name, role="output")
+    if chunk > 1 and phase not in ("verify", "verify_tree"):
         last = scratch("last_hidden", w, rows)
         g("chunk_last", dict(r=rows, c=w, chunk=chunk), hidden, last, active)
         hidden = last
-    hidden = norm("normalized_output", hidden, "output_norm.weight", rows)
+    head_rows = b if phase in ("verify", "verify_tree") else rows
+    hidden = norm("normalized_output", hidden, "output_norm.weight", head_rows)
     head = "token_embd.weight" if c.tied else "output.weight"
-    logits = project("logits", hidden, head, w, c.vocab, rows)
+    head_vocab = (
+        compact_vocab
+        if verify_vocab_ids is not None and phase in ("verify", "verify_tree")
+        else c.vocab
+    )
+    logits = project("logits", hidden, head, w, head_vocab, head_rows)
     g.buffers["logits"] = replace(logits, role="output")
-    sampled = g.buffer("sampled", (rows,), "int32", role="output")
-    g("argmax", dict(r=rows, c=c.vocab), logits, sampled, active)
-    g("next_tokens", dict(r=rows), sampled, tokens)
-    g("advance", dict(r=rows, **({"chunk": chunk} if chunk > 1 else {})), pos, active)
+    sampled = g.buffer("sampled", (head_rows,), "int32", role="output")
+    if head_vocab == c.vocab:
+        g(
+            "argmax",
+            dict(r=head_rows, c=head_vocab),
+            logits,
+            sampled,
+            row_active if phase in ("verify", "verify_tree") else active,
+        )
+    else:
+        compact_sampled = g.buffer("compact_sampled", (head_rows,), "int32")
+        g(
+            "argmax",
+            dict(r=head_rows, c=head_vocab),
+            logits,
+            compact_sampled,
+            row_active,
+        )
+        g(
+            "dflash_vocab_map",
+            dict(rows=head_rows, vocab=head_vocab),
+            compact_sampled,
+            weights.buffers["verify_vocab_ids"],
+            sampled,
+        )
+    if phase not in ("verify", "verify_tree"):
+        g("next_tokens", dict(r=rows), sampled, tokens)
+        g(
+            "advance",
+            dict(r=rows, **({"chunk": chunk} if chunk > 1 else {})),
+            pos,
+            active,
+        )
+    request_inputs = {
+        "tokens": source.name,
+        "mapping": mapping.name,
+        "lengths": active.name,
+    }
+    if phase == "verify_tree":
+        request_inputs["tree_parent"] = tree_parent.name
+        request_inputs["tree_accepted"] = tree_accepted.name
     g.bind_requests(
-        inputs={"tokens": source.name, "mapping": mapping.name, "lengths": active.name},
+        inputs=request_inputs,
         prediction="sampled",
-        features={"logits": "logits"},
+        features={
+            "logits": "logits",
+            **{f"layer.{i}": f"blk.{i}.output" for i in auxiliary_layers},
+        },
+        prefill_features=tuple(f"layer.{i}" for i in auxiliary_layers),
         reset=resets,
     )
     from akas.compilation.rewrites import optimize
@@ -569,7 +1081,29 @@ def compose(
             calls.append(call)
             i += 1
         g.calls = calls
-    return Composition(g)
+    for i in auxiliary_layers:
+        g.replace_buffer(f"blk.{i}.output", role="output")
+    commit = None
+    if phase in ("verify", "verify_tree"):
+        from akas.graph import Graph
+
+        commit = Graph.from_metadata(g.metadata())
+        commit.calls, commit.request = [], None
+        if phase == "verify_tree":
+            from akas.ops.dflash.definition import tree_commit
+
+            tree_commit(g, commit, accepted="tree_accepted")
+        else:
+            from akas.ops.convolution.definition import commit_histories
+
+            commit_histories(g, commit)
+        commit(
+            "advance",
+            dict(r=rows, chunk=chunk),
+            commit.buffers["positions"],
+            commit.buffers["active"],
+        )
+    return Composition(g, commit)
 
 
 class LFM3(Definition):

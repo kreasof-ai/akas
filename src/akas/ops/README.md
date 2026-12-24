@@ -41,6 +41,7 @@ one public semantic contract, with explicit masks, precision and state effects.
 | [attention](attention/README.md) | Shared semantics/portable bodies; accelerated backend algorithms. |
 | [control](control/README.md) | Shared copy, feedback and speculative bookkeeping. |
 | [convolution](convolution/README.md) | Shared short convolution. |
+| [dflash](dflash/README.md) | HIP DFlash2 dynamic convolution, lattice, tree attention and path commit. |
 | [gdn](gdn/README.md) | Shared preparation, recurrence and state helpers; explicit execution policy. |
 | [indexing](indexing/README.md) | Shared mapped row operations. |
 | [linear](linear/README.md) | Shared portable projection; specialized accelerated GEMV/GEMM. |

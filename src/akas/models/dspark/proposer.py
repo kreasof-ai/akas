@@ -144,6 +144,9 @@ class DSparkProposer:
                 "target and draft feature rows must have matching geometry"
             )
         count, width = teacher.rows * geometry, self.config.width
+        forward = getattr(frame, "forward", None)
+        if forward is not None and "context_paths" in getattr(forward, "buffers", {}):
+            frame.write("context_paths", np.full((count,), -2, dtype=np.int32))
         destination = self._matrix(
             frame.feature("hidden_input"), (count, self.config.feature_width)
         )

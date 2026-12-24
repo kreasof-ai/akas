@@ -70,8 +70,12 @@ def validate_layout(shape, *, encoding, layout="raw"):
         raise ValueError(
             "GGML NVFP4 must be unpacked before binding the native NVFP4 codec"
         )
-    if layout not in ("raw", "planar"):
-        raise ValueError("GGML weight layout must be raw or planar")
+    if layout not in ("raw", "planar", "planar8", "planar16"):
+        raise ValueError("GGML weight layout must be raw, planar, planar8 or planar16")
+    if layout in ("planar8", "planar16") and not (
+        encoding == 2 and shape[-1] % 256 == 0 and shape[0] % int(layout[6:]) == 0
+    ):
+        raise ValueError("planar8/16 storage requires aligned Q4_0 output groups")
     if layout == "planar" and not (
         (encoding == 2 and shape[-1] % 256 == 0)
         or (encoding == 8 and shape[-1] % 32 == 0)
