@@ -1,0 +1,30 @@
+{
+  "metadata": {
+    "protocol": "hip-q4-single-shape",
+    "shape": [
+      7680,
+      2048
+    ],
+    "schedule": {
+      "wave_columns": 2,
+      "block_lanes": 32
+    },
+    "implementation": "linear.hip.q4_i8_bias_corrected",
+    "model_throughput_qualified": false,
+    "comparator_run_id": null,
+    "samples": {},
+    "provider": "hip",
+    "device": {
+      "ordinal": "0",
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "isa": {
+      "dot4": 256,
+      "f32": 0
+    },
+    "error": "ValueError('matmul: Input operand 1 has a mismatch in its core dimension 0, with gufunc signature (n?,k),(k,m?)->(n?,m?) (size 2048 is different from 7680)')"
+  },
+  "results": []
+}

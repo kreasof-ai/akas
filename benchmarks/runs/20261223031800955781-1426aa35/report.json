@@ -1,0 +1,37 @@
+{
+  "metadata": {
+    "protocol": "hip-q8-fused-direct",
+    "shape": [
+      16,
+      2048
+    ],
+    "block_major": false,
+    "samples": {
+      "q8_subgroups": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.00044094000477343796,
+          0.0004171599866822362,
+          0.00042836000211536883,
+          0.00041376000735908746,
+          0.00040728000458329917,
+          0.00040778000839054586,
+          0.0004062799969688058,
+          0.0004087399924173951,
+          0.00040712000336498024,
+          0.0004116800148040056,
+          0.0004141000099480152
+        ],
+        "median_completed_seconds": 0.0004116800148040056,
+        "median_seconds": 0.0004116800148040056,
+        "warmup": 4,
+        "samples": 11,
+        "repeats": 5
+      }
+    },
+    "model_throughput_qualified": false,
+    "comparator_run_id": null,
+    "provider": "hip"
+  },
+  "results": []
+}

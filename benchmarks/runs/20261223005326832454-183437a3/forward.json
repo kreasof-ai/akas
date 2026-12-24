@@ -1,0 +1,493 @@
+{
+  "schema": "akas.forward.v1",
+  "target": "gfx1031",
+  "provider": "hip",
+  "forward": {
+    "contract": "reference",
+    "phase": "forward",
+    "buffers": [
+      {
+        "name": "k2048_o6144_x",
+        "shape": [
+          8192
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o6144_scales",
+        "shape": [
+          1024
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o6144_w",
+        "shape": [
+          1769472
+        ],
+        "dtype": "uint32",
+        "role": "weight"
+      },
+      {
+        "name": "k2048_o6144_out",
+        "shape": [
+          98304
+        ],
+        "dtype": "float16",
+        "role": "output"
+      },
+      {
+        "name": "k2048_o2048_x",
+        "shape": [
+          8192
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o2048_scales",
+        "shape": [
+          1024
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o2048_w",
+        "shape": [
+          589824
+        ],
+        "dtype": "uint32",
+        "role": "weight"
+      },
+      {
+        "name": "k2048_o2048_out",
+        "shape": [
+          32768
+        ],
+        "dtype": "float16",
+        "role": "output"
+      },
+      {
+        "name": "k2048_o7680_x",
+        "shape": [
+          8192
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o7680_scales",
+        "shape": [
+          1024
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o7680_w",
+        "shape": [
+          2211840
+        ],
+        "dtype": "uint32",
+        "role": "weight"
+      },
+      {
+        "name": "k2048_o7680_out",
+        "shape": [
+          122880
+        ],
+        "dtype": "float16",
+        "role": "output"
+      },
+      {
+        "name": "k7680_o2048_x",
+        "shape": [
+          30720
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k7680_o2048_scales",
+        "shape": [
+          3840
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k7680_o2048_w",
+        "shape": [
+          2211840
+        ],
+        "dtype": "uint32",
+        "role": "weight"
+      },
+      {
+        "name": "k7680_o2048_out",
+        "shape": [
+          32768
+        ],
+        "dtype": "float16",
+        "role": "output"
+      },
+      {
+        "name": "k2048_o512_x",
+        "shape": [
+          8192
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o512_scales",
+        "shape": [
+          1024
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o512_w",
+        "shape": [
+          147456
+        ],
+        "dtype": "uint32",
+        "role": "weight"
+      },
+      {
+        "name": "k2048_o512_out",
+        "shape": [
+          8192
+        ],
+        "dtype": "float16",
+        "role": "output"
+      },
+      {
+        "name": "k2048_o16_x",
+        "shape": [
+          8192
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o16_scales",
+        "shape": [
+          1024
+        ],
+        "dtype": "uint32",
+        "role": "input"
+      },
+      {
+        "name": "k2048_o16_w",
+        "shape": [
+          4608
+        ],
+        "dtype": "uint32",
+        "role": "weight"
+      },
+      {
+        "name": "k2048_o16_out",
+        "shape": [
+          256
+        ],
+        "dtype": "float16",
+        "role": "output"
+      }
+    ],
+    "calls": [
+      {
+        "kind": "linear",
+        "parameters": {
+          "r": 16,
+          "k": 2048,
+          "o": 6144,
+          "type": 2,
+          "ggml": true,
+          "signed_q8_input": true,
+          "output_dtype": "float16",
+          "weight_layout": "planar",
+          "q8_stripe": 1,
+          "q4_interleave": 64,
+          "q8_correction": true,
+          "flat_k": true
+        },
+        "arguments": [
+          "k2048_o6144_x",
+          "k2048_o6144_scales",
+          "k2048_o6144_w",
+          "k2048_o6144_out"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "linear",
+        "parameters": {
+          "r": 16,
+          "k": 2048,
+          "o": 2048,
+          "type": 2,
+          "ggml": true,
+          "signed_q8_input": true,
+          "output_dtype": "float16",
+          "weight_layout": "planar",
+          "q8_stripe": 1,
+          "q4_interleave": 64,
+          "q8_correction": true,
+          "flat_k": true
+        },
+        "arguments": [
+          "k2048_o2048_x",
+          "k2048_o2048_scales",
+          "k2048_o2048_w",
+          "k2048_o2048_out"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "linear",
+        "parameters": {
+          "r": 16,
+          "k": 2048,
+          "o": 7680,
+          "type": 2,
+          "ggml": true,
+          "signed_q8_input": true,
+          "output_dtype": "float16",
+          "weight_layout": "planar",
+          "q8_stripe": 1,
+          "q4_interleave": 64,
+          "q8_correction": true,
+          "flat_k": true
+        },
+        "arguments": [
+          "k2048_o7680_x",
+          "k2048_o7680_scales",
+          "k2048_o7680_w",
+          "k2048_o7680_out"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "linear",
+        "parameters": {
+          "r": 16,
+          "k": 7680,
+          "o": 2048,
+          "type": 2,
+          "ggml": true,
+          "signed_q8_input": true,
+          "output_dtype": "float16",
+          "weight_layout": "planar",
+          "q8_stripe": 1,
+          "q4_interleave": 64,
+          "q8_correction": true,
+          "flat_k": true
+        },
+        "arguments": [
+          "k7680_o2048_x",
+          "k7680_o2048_scales",
+          "k7680_o2048_w",
+          "k7680_o2048_out"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "linear",
+        "parameters": {
+          "r": 16,
+          "k": 2048,
+          "o": 512,
+          "type": 2,
+          "ggml": true,
+          "signed_q8_input": true,
+          "output_dtype": "float16",
+          "weight_layout": "planar",
+          "q8_stripe": 1,
+          "q4_interleave": 64,
+          "q8_correction": true,
+          "flat_k": true
+        },
+        "arguments": [
+          "k2048_o512_x",
+          "k2048_o512_scales",
+          "k2048_o512_w",
+          "k2048_o512_out"
+        ],
+        "bindings": {},
+        "label": null
+      },
+      {
+        "kind": "linear",
+        "parameters": {
+          "r": 16,
+          "k": 2048,
+          "o": 16,
+          "type": 2,
+          "ggml": true,
+          "signed_q8_input": true,
+          "output_dtype": "float16",
+          "weight_layout": "planar",
+          "q8_stripe": 1,
+          "q4_interleave": 8,
+          "q8_correction": true,
+          "flat_k": true
+        },
+        "arguments": [
+          "k2048_o16_x",
+          "k2048_o16_scales",
+          "k2048_o16_w",
+          "k2048_o16_out"
+        ],
+        "bindings": {},
+        "label": null
+      }
+    ]
+  },
+  "allocations": [],
+  "tuning": {
+    "status": "explicitly disabled"
+  },
+  "kernels": {
+    "60c9132ed80756ea3026c330": {
+      "kind": "linear",
+      "parameters": {
+        "r": 16,
+        "k": 2048,
+        "o": 6144,
+        "type": 2,
+        "ggml": true,
+        "signed_q8_input": true,
+        "output_dtype": "float16",
+        "weight_layout": "planar",
+        "q8_stripe": 1,
+        "q4_interleave": 64,
+        "q8_correction": true,
+        "flat_k": true
+      },
+      "sha256": "c0f5210a801e6a7e4256c62c341421d8af753e75533d58a07466dcde89306a59",
+      "path": "60c9132ed80756ea3026c330.tbin",
+      "schedule": {
+        "implementation": "linear.hip.q4_i8_flat"
+      }
+    },
+    "c12e5b4813df51a6d130619b": {
+      "kind": "linear",
+      "parameters": {
+        "r": 16,
+        "k": 2048,
+        "o": 2048,
+        "type": 2,
+        "ggml": true,
+        "signed_q8_input": true,
+        "output_dtype": "float16",
+        "weight_layout": "planar",
+        "q8_stripe": 1,
+        "q4_interleave": 64,
+        "q8_correction": true,
+        "flat_k": true
+      },
+      "sha256": "99b95d39e343ff93dc578c3f561e0d9d41d012f6ac0416bcf50e82a94ce4894b",
+      "path": "c12e5b4813df51a6d130619b.tbin",
+      "schedule": {
+        "implementation": "linear.hip.q4_i8_flat"
+      }
+    },
+    "18bc7b0daf84bdd5095ff2ce": {
+      "kind": "linear",
+      "parameters": {
+        "r": 16,
+        "k": 2048,
+        "o": 7680,
+        "type": 2,
+        "ggml": true,
+        "signed_q8_input": true,
+        "output_dtype": "float16",
+        "weight_layout": "planar",
+        "q8_stripe": 1,
+        "q4_interleave": 64,
+        "q8_correction": true,
+        "flat_k": true
+      },
+      "sha256": "49fe3617a4f85d860a3d727aa347d58bf0acd902b0dbe4e0354756154d4c024d",
+      "path": "18bc7b0daf84bdd5095ff2ce.tbin",
+      "schedule": {
+        "implementation": "linear.hip.q4_i8_flat"
+      }
+    },
+    "3ed9afed52caf77074443600": {
+      "kind": "linear",
+      "parameters": {
+        "r": 16,
+        "k": 7680,
+        "o": 2048,
+        "type": 2,
+        "ggml": true,
+        "signed_q8_input": true,
+        "output_dtype": "float16",
+        "weight_layout": "planar",
+        "q8_stripe": 1,
+        "q4_interleave": 64,
+        "q8_correction": true,
+        "flat_k": true
+      },
+      "sha256": "06cfddf30c4ca264c4235ed27d353df4128bac13efd3bd78287cf33fdc6e80be",
+      "path": "3ed9afed52caf77074443600.tbin",
+      "schedule": {
+        "implementation": "linear.hip.q4_i8_flat"
+      }
+    },
+    "6d6e1556db5f07e826ffca86": {
+      "kind": "linear",
+      "parameters": {
+        "r": 16,
+        "k": 2048,
+        "o": 512,
+        "type": 2,
+        "ggml": true,
+        "signed_q8_input": true,
+        "output_dtype": "float16",
+        "weight_layout": "planar",
+        "q8_stripe": 1,
+        "q4_interleave": 64,
+        "q8_correction": true,
+        "flat_k": true
+      },
+      "sha256": "ef72ca77d83c620a0af660d5c72669f65db28028591d491567b264daad74cda0",
+      "path": "6d6e1556db5f07e826ffca86.tbin",
+      "schedule": {
+        "implementation": "linear.hip.q4_i8_flat"
+      }
+    },
+    "4d65c6035a1803353e71ed4b": {
+      "kind": "linear",
+      "parameters": {
+        "r": 16,
+        "k": 2048,
+        "o": 16,
+        "type": 2,
+        "ggml": true,
+        "signed_q8_input": true,
+        "output_dtype": "float16",
+        "weight_layout": "planar",
+        "q8_stripe": 1,
+        "q4_interleave": 8,
+        "q8_correction": true,
+        "flat_k": true
+      },
+      "sha256": "05bb8a3703c97f78f0ae86da751cd9a832e975d756ac437bf1c2f81c6cdcb1cc",
+      "path": "4d65c6035a1803353e71ed4b.tbin",
+      "schedule": {
+        "implementation": "linear.hip.q4_i8_flat"
+      }
+    }
+  }
+}

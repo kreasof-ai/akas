@@ -1,0 +1,60 @@
+{
+  "metadata": {
+    "protocol": "hip-q4-single-shape",
+    "shape": [
+      2048,
+      512
+    ],
+    "schedule": {
+      "wave_columns": 4,
+      "block_lanes": 32
+    },
+    "implementation": "linear.hip.q4_i8_interleaved",
+    "model_throughput_qualified": false,
+    "comparator_run_id": null,
+    "samples": {
+      "small512_w16c4": {
+        "timing": {
+          "metric": "completed_seconds",
+          "completed_seconds": [
+            0.001361460005864501,
+            0.0013522799825295805,
+            0.0013488800032064319,
+            0.0013490000041201712,
+            0.0013477199943736195,
+            0.0013473399914801121,
+            0.0013586800079792738,
+            0.001348560000769794,
+            0.0013502799905836583,
+            0.0013487400021404028,
+            0.0013486200012266635
+          ],
+          "median_completed_seconds": 0.0013488800032064319,
+          "median_seconds": 0.0013488800032064319,
+          "warmup": 4,
+          "samples": 11,
+          "repeats": 5
+        },
+        "packed_bytes": 134479872,
+        "launches": 228,
+        "GB_s": 99.6974317065469,
+        "checked": {
+          "blk.8.attn_k.weight": 0.0009412771888530719,
+          "blk.8.attn_v.weight": 0.0009546404863036692
+        }
+      }
+    },
+    "provider": "hip",
+    "device": {
+      "ordinal": "0",
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "isa": {
+      "dot4": 512,
+      "f32": 0
+    }
+  },
+  "results": []
+}

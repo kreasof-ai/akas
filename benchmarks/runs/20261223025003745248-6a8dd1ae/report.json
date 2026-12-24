@@ -1,0 +1,30 @@
+{
+  "metadata": {
+    "protocol": "hip-q4-model-abi-direct",
+    "shape": [
+      2048,
+      7680
+    ],
+    "schedule": {
+      "wave_columns": 4,
+      "block_lanes": 32
+    },
+    "implementation": "linear.hip.q4_i8_bias_corrected",
+    "model_throughput_qualified": false,
+    "comparator_run_id": null,
+    "samples": {},
+    "provider": "hip",
+    "device": {
+      "ordinal": "0",
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "isa": {
+      "dot4": 512,
+      "f32": 2
+    },
+    "error": "AssertionError()"
+  },
+  "results": []
+}

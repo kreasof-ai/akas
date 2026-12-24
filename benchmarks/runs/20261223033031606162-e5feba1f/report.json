@@ -1,0 +1,34 @@
+{
+  "metadata": {
+    "protocol": "hip-dflash-tree-attention-direct",
+    "queries": 1,
+    "tile_k": 16,
+    "samples": {
+      "attn_q1_t16": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.00015801999252289533,
+          0.00015721998643130063,
+          0.00015676000621169805,
+          0.000156620005145669,
+          0.00015725998673588037,
+          0.00016054001171141862,
+          0.00015719998627901078,
+          0.00015702000819146634,
+          0.00015853999648243188,
+          0.00018152000848203897,
+          0.00015904000028967857
+        ],
+        "median_completed_seconds": 0.00015725998673588037,
+        "median_seconds": 0.00015725998673588037,
+        "warmup": 4,
+        "samples": 11,
+        "repeats": 5
+      }
+    },
+    "model_throughput_qualified": false,
+    "comparator_run_id": null,
+    "provider": "hip"
+  },
+  "results": []
+}
