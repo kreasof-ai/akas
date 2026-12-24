@@ -611,6 +611,155 @@ def _ze_lattice(spec, schedule):
     return compute
 
 
+def _sampler(spec, schedule):
+    """Temperature and repetition-adjusted logits for tree verification."""
+    import tilelang.language as T
+
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, chunk, vocab = p["rows"], p["chunk"], p["vocab"]
+    window = p["window"]
+    temperature = float(p["temperature"])
+    penalty = float(p["penalty"])
+    tree = bool(p.get("tree", True))
+    if not 1 <= window <= 1024:
+        raise ValueError("sampler history window must be within 1024")
+    if temperature < 0:
+        raise ValueError("sampler temperature must be non-negative")
+    if penalty <= 0:
+        raise ValueError("sampler repetition penalty must be positive")
+
+    @kernel
+    def compute(
+        logits: Tensor((rows * chunk * vocab,), "float32"),
+        tokens: Tensor((rows * chunk,), "int32"),
+        parents: Tensor((rows * chunk,), "int32"),
+        history: Tensor((rows, window), "int32"),
+    ) -> Tensor((rows * chunk * vocab,), "float32"):
+        adjusted = output((rows * chunk * vocab,), "float32")
+        with T.Kernel(rows * chunk, threads=128) as node:
+            tx = T.get_thread_binding()
+            row = node // chunk
+            seen = T.alloc_var("int32")
+            cursor = T.alloc_var("int32")
+            next_cursor = T.alloc_var("int32")
+            value = T.alloc_var("float32")
+            for tile in T.serial(T.ceildiv(vocab, 128)):
+                column = tile * 128 + tx
+                if column < vocab:
+                    seen = 0
+                    for index in T.serial(window):
+                        if history[row, index] == column:
+                            seen = 1
+                    if tree:
+                        cursor = node - row * chunk
+                        while cursor > 0:
+                            if tokens[row * chunk + cursor] == column:
+                                seen = 1
+                            next_cursor = parents[row * chunk + cursor]
+                            if (next_cursor < 0) | (next_cursor >= cursor):
+                                cursor = 0
+                            else:
+                                cursor = next_cursor
+                    value = logits[node * vocab + column]
+                    if seen != 0:
+                        value = T.if_then_else(
+                            value > 0.0,
+                            value / T.float32(penalty),
+                            value * T.float32(penalty),
+                        )
+                    if temperature > 0:
+                        value = value / T.float32(temperature)
+                    adjusted[node * vocab + column] = value
+        return adjusted
+
+    return compute
+
+
+def _gumbel_sample(spec, schedule):
+    """Sample one token per row from top-k logits with fixed randomness."""
+    import tilelang.language as T
+
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, k = p["rows"], p["k"]
+    seed = int(p["seed"])
+    temperature = float(p["temperature"])
+    position_rows = p.get("position_rows", rows)
+    stateful = bool(p.get("stateful", False))
+    window = p.get("window", 64)
+
+    if stateful:
+
+        @kernel
+        def compute(
+            ids: Tensor((rows * k,), "int32"),
+            values: Tensor((rows * k,), "float32"),
+            positions: Tensor((position_rows,), "int32"),
+            history: Tensor((rows, window), "int32"),
+        ) -> tuple[
+            Tensor((rows,), "int32"),
+            Tensor((rows, window), "int32"),
+        ]:
+            sampled = output((rows,), "int32")
+            with T.Kernel(rows, threads=1) as row:
+                if temperature <= 0:
+                    sampled[row] = ids[row * k]
+                else:
+                    best_score = T.alloc_var("float32")
+                    chosen = T.alloc_var("int32")
+                    best_score = -T.infinity("float32")
+                    chosen = ids[row * k]
+                    for rank in T.serial(k):
+                        uniform = _entropy_uniform(
+                            T, seed, positions[row], ids[row * k + rank]
+                        )
+                        score = values[row * k + rank] - T.log(-T.log(uniform))
+                        if score > best_score:
+                            best_score = score
+                            chosen = ids[row * k + rank]
+                    sampled[row] = chosen
+                for index in T.serial(window - 1):
+                    history[row, index] = history[row, index + 1]
+                history[row, window - 1] = sampled[row]
+            return sampled, history
+    else:
+
+        @kernel
+        def compute(
+            ids: Tensor((rows * k,), "int32"),
+            values: Tensor((rows * k,), "float32"),
+            positions: Tensor((position_rows,), "int32"),
+        ) -> Tensor((rows,), "int32"):
+            sampled = output((rows,), "int32")
+            with T.Kernel(rows, threads=1) as row:
+                if temperature <= 0:
+                    sampled[row] = ids[row * k]
+                else:
+                    best_score = T.alloc_var("float32")
+                    chosen = T.alloc_var("int32")
+                    best_score = -T.infinity("float32")
+                    chosen = ids[row * k]
+                    for rank in T.serial(k):
+                        uniform = _entropy_uniform(
+                            T, seed, positions[row], ids[row * k + rank]
+                        )
+                        score = values[row * k + rank] - T.log(-T.log(uniform))
+                        if score > best_score:
+                            best_score = score
+                            chosen = ids[row * k + rank]
+                    sampled[row] = chosen
+            return sampled
+
+    return compute
+
+
+def _gumbel_stateful(spec, schedule):
+    return _gumbel_sample(spec, {**schedule, "stateful": True})
+
+
 def _certificate(spec, schedule):
     """ZE/MZE fixed-randomness tree verification with device path selection."""
     import tilelang.language as T

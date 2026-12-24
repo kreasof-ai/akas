@@ -1,5 +1,7 @@
 """LFM3 composition over shared operations and the common request executor."""
 
+import math
+
 from akas.models.definition import Composition, Definition
 from akas.models.lfm3.weights import LFM3Checkpoint, rotary_parameters
 
@@ -46,6 +48,12 @@ def compose(
     certificate_seed=0,
     certificate_top_k=64,
     certificate_top_p=0.95,
+    sampler=False,
+    sampler_temperature=0.1,
+    sampler_top_k=50,
+    sampler_penalty=1.1,
+    sampler_seed=0,
+    sampler_history=64,
     ffn_tile_m=128,
     ffn_tile_k=64,
 ):
@@ -137,6 +145,33 @@ def compose(
             or not 0 < float(certificate_top_p) <= 1
         ):
             raise ValueError("certificate top-p must be in (0, 1]")
+    if type(sampler) is not bool:
+        raise ValueError("sampler must be a boolean")
+    if sampler:
+        if phase not in (None, "decode", "prefill", "verify", "verify_tree"):
+            raise ValueError("the sampler is only valid for token phases")
+        if (
+            isinstance(sampler_temperature, bool)
+            or not isinstance(sampler_temperature, (int, float))
+            or not math.isfinite(sampler_temperature)
+            or sampler_temperature < 0
+        ):
+            raise ValueError("sampler temperature must be finite and non-negative")
+        if type(sampler_top_k) is not int or not 1 <= sampler_top_k <= 128:
+            raise ValueError("sampler top-k must be within 128")
+        if (
+            isinstance(sampler_penalty, bool)
+            or not isinstance(sampler_penalty, (int, float))
+            or not math.isfinite(sampler_penalty)
+            or sampler_penalty <= 0
+        ):
+            raise ValueError("sampler repetition penalty must be finite and positive")
+        if type(sampler_seed) is not int:
+            raise ValueError("sampler seed must be an integer")
+        if type(sampler_history) is not int or not 1 <= sampler_history <= 1024:
+            raise ValueError("sampler history must be within 1024")
+        if certificate is not None and sampler_top_k != certificate_top_k:
+            raise ValueError("certificate top-k must match the tree sampler")
     if int8_verify and q4_layout not in ("planar8", "planar16"):
         raise ValueError("INT8 verification requires planar8 or planar16 Q4_0 weights")
     if fused_rotary_norm and provider != "webgpu":
@@ -1014,6 +1049,133 @@ def compose(
     )
     logits = project("logits", hidden, head, w, head_vocab, head_rows)
     g.buffers["logits"] = replace(logits, role="output")
+    head_logits = logits
+    sampled = g.buffer("sampled", (head_rows,), "int32", role="output")
+    sampler_tokens = None
+    history_input = None
+    history_state = None
+    if sampler and phase == "verify_tree":
+        history_input = g.buffer(
+            "history", (rows, sampler_history), "int32", role="input"
+        )
+        adjusted = g.buffer("sampler_adjusted", (b * head_vocab,), "float32")
+        sampler_tokens = (
+            sampled
+            if head_vocab == c.vocab
+            else g.buffer("sampler_tokens", (head_rows,), "int32")
+        )
+        g(
+            "dflash_sampler",
+            dict(
+                rows=rows,
+                chunk=chunk,
+                vocab=head_vocab,
+                window=sampler_history,
+                temperature=sampler_temperature,
+                penalty=sampler_penalty,
+                tree=True,
+            ),
+            logits,
+            source,
+            tree_parent,
+            history_input,
+            adjusted,
+        )
+        head_logits = adjusted
+        if not certificate:
+            sampler_top_ids = g.buffer("sampler_top_ids", (b * sampler_top_k,), "int32")
+            sampler_top_values = g.buffer(
+                "sampler_top_values", (b * sampler_top_k,), "float32"
+            )
+            sampler_top_mass = g.buffer("sampler_top_mass", (b,), "float32")
+            g(
+                "dflash_topk",
+                dict(
+                    rows=b,
+                    vocab=head_vocab,
+                    k=sampler_top_k,
+                    topk_algorithm="shortlist",
+                    topk_shortlist=4,
+                    topk_threads=512,
+                ),
+                head_logits,
+                sampler_top_ids,
+                sampler_top_values,
+                sampler_top_mass,
+            )
+            g(
+                "dflash_gumbel",
+                dict(
+                    rows=b,
+                    k=sampler_top_k,
+                    seed=sampler_seed,
+                    temperature=sampler_temperature,
+                ),
+                sampler_top_ids,
+                sampler_top_values,
+                tree_depth,
+                sampler_tokens,
+            )
+    if sampler and phase == "decode":
+        history_state = g.buffer(
+            "history", (rows, sampler_history), "int32", role="state"
+        )
+        adjusted = g.buffer("sampler_adjusted", (b * head_vocab,), "float32")
+        sampler_parents = g.buffer("sampler_parents", (rows,), "int32")
+        g(
+            "dflash_sampler",
+            dict(
+                rows=rows,
+                chunk=1,
+                vocab=head_vocab,
+                window=sampler_history,
+                temperature=sampler_temperature,
+                penalty=sampler_penalty,
+                tree=True,
+            ),
+            logits,
+            tokens,
+            sampler_parents,
+            history_state,
+            adjusted,
+        )
+        head_logits = adjusted
+        sampler_top_ids = g.buffer("sampler_top_ids", (b * sampler_top_k,), "int32")
+        sampler_top_values = g.buffer(
+            "sampler_top_values", (b * sampler_top_k,), "float32"
+        )
+        sampler_top_mass = g.buffer("sampler_top_mass", (b,), "float32")
+        g(
+            "dflash_topk",
+            dict(
+                rows=b,
+                vocab=head_vocab,
+                k=sampler_top_k,
+                topk_algorithm="shortlist",
+                topk_shortlist=4,
+                topk_threads=512,
+            ),
+            head_logits,
+            sampler_top_ids,
+            sampler_top_values,
+            sampler_top_mass,
+        )
+        g(
+            "dflash_gumbel_stateful",
+            dict(
+                rows=rows,
+                k=sampler_top_k,
+                seed=sampler_seed,
+                temperature=sampler_temperature,
+                position_rows=max_requests,
+                window=sampler_history,
+            ),
+            sampler_top_ids,
+            sampler_top_values,
+            pos,
+            history_state,
+            sampled,
+        )
     cert_limit = None
     if certificate and phase == "verify_tree":
         cert_limit = g.buffer("certificate_limit", (rows,), "int32", role="input")
@@ -1031,9 +1193,10 @@ def compose(
                 vocab=head_vocab,
                 k=certificate_top_k,
                 topk_algorithm="shortlist",
-                topk_shortlist=min(4, certificate_top_k),
+                topk_shortlist=4,
+                topk_threads=512,
             ),
-            logits,
+            head_logits,
             cert_top_ids,
             cert_top_values,
             cert_top_mass,
@@ -1056,7 +1219,7 @@ def compose(
                 top_k=certificate_top_k,
                 top_p=certificate_top_p,
             ),
-            logits,
+            head_logits,
             source,
             tree_parent,
             tree_depth,
@@ -1067,12 +1230,20 @@ def compose(
             cert_count,
             cert_emitted,
         )
-    sampled = g.buffer("sampled", (head_rows,), "int32", role="output")
-    if head_vocab == c.vocab:
+    if sampler and phase in ("verify_tree", "decode"):
+        if phase == "verify_tree" and head_vocab != c.vocab:
+            g(
+                "dflash_vocab_map",
+                dict(rows=head_rows, vocab=head_vocab),
+                sampler_tokens,
+                weights.buffers["verify_vocab_ids"],
+                sampled,
+            )
+    elif head_vocab == c.vocab:
         g(
             "argmax",
             dict(r=head_rows, c=head_vocab),
-            logits,
+            head_logits,
             sampled,
             row_active if phase in ("verify", "verify_tree") else active,
         )
@@ -1081,7 +1252,7 @@ def compose(
         g(
             "argmax",
             dict(r=head_rows, c=head_vocab),
-            logits,
+            head_logits,
             compact_sampled,
             row_active,
         )
@@ -1110,6 +1281,10 @@ def compose(
         request_inputs["tree_accepted"] = tree_accepted.name
         if cert_limit is not None:
             request_inputs["certificate_limit"] = cert_limit.name
+        if history_input is not None:
+            request_inputs["history"] = history_input.name
+    elif history_input is not None:
+        request_inputs["history"] = history_input.name
     g.bind_requests(
         inputs=request_inputs,
         prediction="sampled",
@@ -1118,7 +1293,7 @@ def compose(
             **{f"layer.{i}": f"blk.{i}.output" for i in auxiliary_layers},
         },
         prefill_features=tuple(f"layer.{i}" for i in auxiliary_layers),
-        reset=resets,
+        reset=resets + ([history_state.name] if history_state is not None else []),
     )
     from akas.compilation.rewrites import optimize
 

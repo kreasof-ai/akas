@@ -27,6 +27,12 @@ class SpeculativeDecoder:
         decode_cost=0.0,
         confidence_scale=1.0,
         certificate=None,
+        accept_all=False,
+        repetition_penalty=1.0,
+        repetition_window=64,
+        sampling_temperature=1.0,
+        sampling_top_k=0,
+        sampling_seed=0,
     ):
         if type(window) is not int or window < 2:
             raise ValueError("speculative window must contain at least two tokens")
@@ -63,6 +69,34 @@ class SpeculativeDecoder:
             raise ValueError("adaptive costs and confidence scale must be positive")
         if certificate not in (None, "ze", "mze"):
             raise ValueError("certificate must be None, 'ze', or 'mze'")
+        if type(accept_all) is not bool:
+            raise ValueError("accept_all must be a boolean")
+        if accept_all and (capture or replay is not None or deferred):
+            raise ValueError("accept-all mode cannot use captured or replayed rounds")
+        if (
+            not isinstance(repetition_penalty, (int, float))
+            or not math.isfinite(repetition_penalty)
+            or repetition_penalty <= 0
+        ):
+            raise ValueError("repetition penalty must be finite and positive")
+        if type(repetition_window) is not int or repetition_window < 1:
+            raise ValueError("repetition window must be a positive integer")
+        if repetition_penalty != 1.0 and not accept_all:
+            raise ValueError("repetition penalty requires lossy accept-all sampling")
+        if (
+            not isinstance(sampling_temperature, (int, float))
+            or not math.isfinite(sampling_temperature)
+            or sampling_temperature < 0
+        ):
+            raise ValueError("sampling temperature must be finite and non-negative")
+        if type(sampling_top_k) is not int or sampling_top_k < 0:
+            raise ValueError("sampling top-k must be a non-negative integer")
+        if type(sampling_seed) is not int:
+            raise ValueError("sampling seed must be an integer")
+        if not accept_all and (
+            sampling_temperature not in (0, 1) or sampling_top_k
+        ):
+            raise ValueError("temperature/top-k sampling requires accept-all mode")
         self.target, self.proposer = target, proposer
         self.window, self.replay = window, replay
         self.capture, self.rounds = capture, {}
@@ -76,12 +110,19 @@ class SpeculativeDecoder:
         self.decode_cost = float(decode_cost)
         self.confidence_scale = float(confidence_scale)
         self.certificate = certificate
+        self.accept_all = accept_all
+        self.repetition_penalty = float(repetition_penalty)
+        self.repetition_window = repetition_window
+        self.sampling_temperature = float(sampling_temperature)
+        self.sampling_top_k = sampling_top_k
+        self.sampling_seed = sampling_seed
         self.capacity, self.context, self.config = target.capacity, target.context, target.config
         self.stats = dict(rounds=0, request_rounds=0, proposed=0, accepted=0, emitted=0)
         self._adaptive_emitted = {}
         self._adaptive_window_choice = {}
         self._adaptive_skips = {}
         self._adaptive_disabled = {}
+        self._sampling_rngs = {}
 
     def admit(self):
         slot = self.target.admit()
@@ -94,7 +135,19 @@ class SpeculativeDecoder:
         self._adaptive_window_choice.pop(slot, None)
         self._adaptive_skips[slot] = 0
         self._adaptive_disabled[slot] = False
+        self._sampling_rngs[slot] = np.random.default_rng(
+            self.sampling_seed + int(slot)
+        )
         return slot
+
+    def set_sampling_seed(self, seed):
+        if type(seed) is not int:
+            raise ValueError("sampling seed must be an integer")
+        self.sampling_seed = seed
+        for slot in self._sampling_rngs:
+            self._sampling_rngs[slot] = np.random.default_rng(
+                seed + int(slot)
+            )
 
     def release(self, slot):
         self.target.release(slot)
@@ -103,6 +156,7 @@ class SpeculativeDecoder:
         self._adaptive_window_choice.pop(slot, None)
         self._adaptive_skips.pop(slot, None)
         self._adaptive_disabled.pop(slot, None)
+        self._sampling_rngs.pop(slot, None)
 
     def retain(self, slot):
         """Retain verifier state and drop disposable proposal state."""
@@ -161,7 +215,7 @@ class SpeculativeDecoder:
             result.extend(predictions)
         return result
 
-    def _adaptive_window(self, scores, limit):
+    def _adaptive_window(self, scores, limit, *, allow_skip=True):
         """Choose the verifier shape with the best expected tokens per cost."""
         max_window = min(self.window, int(limit) + 1, len(scores))
         windows = [
@@ -181,7 +235,7 @@ class SpeculativeDecoder:
             rate = expected / cost if cost > 0 else float("inf")
             if rate > best_rate:
                 best_window, best_rate = window, rate
-        if self.decode_cost > 0:
+        if allow_skip and self.decode_cost > 0:
             skip_cost = self.draft_cost + self.decode_cost
             if skip_cost > 0 and 1.0 / skip_cost > best_rate:
                 return 0
@@ -219,10 +273,28 @@ class SpeculativeDecoder:
         self._adaptive_window_choice[slot] = int(window)
         self._adaptive_skips[slot] = 0
 
+    def _write_sampler_history(self, requests, *, chunk, phase):
+        options = getattr(self.target, "program", {}).get("model_options", {})
+        if not options.get("sampler"):
+            return
+        window = int(options.get("sampler_history", 64))
+        frame = self.target.batches.select(len(requests), chunk, phase=phase)
+        history = np.full((len(requests), window), -1, dtype=np.int32)
+        for row, request in enumerate(requests):
+            tail = request.output[-window:]
+            history[row, : len(tail)] = tail
+        frame.write("history", history)
+
     def _decode_skip(self, requests, limits, *, repair=True):
         """Run one ordinary target step when speculation is not worthwhile."""
         slots = [request.slot for request in requests]
         positions = [int(self.target.positions[slot]) for slot in slots]
+        phase = (
+            self.target.decode_phase(slots)
+            if hasattr(self.target, "decode_phase")
+            else None
+        )
+        self._write_sampler_history(requests, chunk=1, phase=phase)
         tokens = [
             int(token)
             for token in self.target.decode(
@@ -259,7 +331,10 @@ class SpeculativeDecoder:
             not self.capture
             and self.replay is None
             and getattr(self.proposer, "propose_tree", None) is not None
-            and getattr(self.proposer, "repair_tree", None) is not None
+            and (
+                self.accept_all
+                or getattr(self.proposer, "repair_tree", None) is not None
+            )
             and (
                 (
                     self.adaptive
@@ -309,9 +384,13 @@ class SpeculativeDecoder:
             not self.capture
             and self.replay is None
             and getattr(self.proposer, "propose_tree", None) is not None
-            and getattr(self.proposer, "repair_tree", None) is not None
             and (
-                all(limit >= window for limit in limits)
+                self.accept_all
+                or getattr(self.proposer, "repair_tree", None) is not None
+            )
+            and (
+                self.accept_all
+                or all(limit >= window for limit in limits)
                 or getattr(self.proposer, "tree_partial", False)
             )
             and (
@@ -327,13 +406,20 @@ class SpeculativeDecoder:
                 )
             )
         ):
-            if self.adaptive and len(requests) == 1 and self._skip_proposal(requests[0]):
+            if (
+                self.adaptive
+                and not self.accept_all
+                and len(requests) == 1
+                and self._skip_proposal(requests[0])
+            ):
                 return self._decode_skip(
                     requests,
                     limits,
                     repair=not self._adaptive_disabled.get(requests[0].slot, False),
                 )
             return self._decode_tree(requests, limits, window=window)
+        if self.accept_all:
+            raise ValueError("accept-all mode requires a tree proposer")
         proposals = self.proposer.propose(requests, [limit-1 for limit in limits], target=self.target)
         if len(proposals) != len(requests) or any(len(row) > limit-1 for row, limit in zip(proposals, limits)):
             raise ValueError("proposer exceeded the verification budget")
@@ -371,6 +457,163 @@ class SpeculativeDecoder:
         self.stats["emitted"] += int(np.sum(counts))
         return outputs
 
+    def _sampling_active(self):
+        return self.sampling_temperature > 0 and (
+            self.sampling_temperature != 1.0 or self.sampling_top_k > 0
+        )
+
+    def _sample_tree_path(self, request, token_row, score_row, paths):
+        """Sample one complete root-to-leaf path from the proposed tree."""
+        rng = self._sampling_rngs.get(request.slot)
+        if rng is None:
+            rng = np.random.default_rng(self.sampling_seed + int(request.slot))
+            self._sampling_rngs[request.slot] = rng
+        seen = {
+            int(token) for token in request.output[-self.repetition_window:]
+        }
+        penalty = math.log(self.repetition_penalty)
+        indices = list(paths)
+        scores = []
+        for index in indices:
+            repeated = 0
+            path_seen = set(seen)
+            for node in paths[index]:
+                token = int(token_row[node])
+                if token in path_seen:
+                    repeated += 1
+                path_seen.add(token)
+            scores.append(float(score_row[index]) - penalty * repeated)
+        scaled = [score / self.sampling_temperature for score in scores]
+        keep = list(range(len(indices)))
+        if 0 < self.sampling_top_k < len(keep):
+            keep = sorted(
+                keep,
+                key=lambda index: (-scaled[index], indices[index]),
+            )[: self.sampling_top_k]
+        peak = max(scaled[index] for index in keep)
+        weights = [
+            math.exp(max(-700.0, scaled[index] - peak)) for index in keep
+        ]
+        total = sum(weights)
+        if not math.isfinite(total) or total <= 0:
+            chosen = keep[0]
+        else:
+            draw = float(rng.random()) * total
+            cumulative = 0.0
+            chosen = keep[-1]
+            for index, weight in zip(keep, weights):
+                cumulative += weight
+                if draw <= cumulative:
+                    chosen = index
+                    break
+        return paths[indices[chosen]]
+
+    def _accept_all_tree(self, requests, limits, proposals, window):
+        """Lossy mode: accept the best proposed tree path without verification."""
+        if len(proposals) != len(requests):
+            raise ValueError("tree proposer returned an incomplete batch")
+        sequences, outputs = [], []
+        for request, proposal, limit in zip(requests, proposals, limits):
+            if len(proposal) != 3:
+                raise ValueError("invalid tree proposal")
+            token_row, parent_row, score_row = proposal
+            width = min(
+                window,
+                len(token_row),
+                len(parent_row),
+                len(score_row),
+            )
+            if width < 2:
+                raise ValueError("accept-all requires at least one proposed token")
+            depths = [0] * width
+            for node in range(1, width):
+                parent = int(parent_row[node])
+                if not 0 <= parent < node:
+                    raise ValueError("tree parents must precede their children")
+                depths[node] = depths[parent] + 1
+            target_depth = min(window - 1, int(limit), width - 1)
+            if target_depth < 1:
+                raise ValueError("accept-all requires a positive proposal length")
+            candidates = [
+                node for node in range(1, width) if depths[node] == target_depth
+            ]
+            if not candidates:
+                deepest = max(depths[1:], default=0)
+                if deepest < 1:
+                    raise ValueError("accept-all tree has no proposed path")
+                target_depth = deepest
+                candidates = [
+                    node for node in range(1, width) if depths[node] == deepest
+                ]
+            paths = {}
+            for candidate in candidates:
+                path = []
+                node = candidate
+                while node > 0:
+                    path.append(node)
+                    node = int(parent_row[node])
+                path.reverse()
+                paths[candidate] = path
+            if self._sampling_active():
+                path = self._sample_tree_path(
+                    request, token_row, score_row, paths
+                )
+                node = path[-1]
+            elif self.repetition_penalty == 1.0:
+                node = max(
+                    candidates,
+                    key=lambda index: (float(score_row[index]), -index),
+                )
+                path = paths[node]
+            else:
+                seen = {
+                    int(token)
+                    for token in request.output[-self.repetition_window:]
+                }
+                penalty = math.log(self.repetition_penalty)
+
+                def adjusted(index):
+                    path = paths[index]
+                    repeated = 0
+                    path_seen = set(seen)
+                    for node in path:
+                        token = int(token_row[node])
+                        if token in path_seen:
+                            repeated += 1
+                        path_seen.add(token)
+                    return float(score_row[index]) - penalty * repeated
+
+                node = max(
+                    candidates,
+                    key=lambda index: (
+                        adjusted(index),
+                        float(score_row[index]),
+                        -index,
+                    ),
+                )
+                path = paths[node]
+            if len(path) != target_depth:
+                raise ValueError("accepted tree path has an invalid depth")
+            accepted = [int(token_row[index]) for index in path]
+            outputs.append(accepted)
+            # The final accepted token remains the next round's unconsumed anchor.
+            sequences.append([int(request.output[-1]), *accepted[:-1]])
+        if any(not sequence for sequence in sequences):
+            raise ValueError("accept-all needs a target anchor")
+        self.prefill_batch(
+            requests,
+            sequences,
+            max(len(sequence) for sequence in sequences),
+        )
+        self.stats["rounds"] += 1
+        self.stats["request_rounds"] += len(requests)
+        self.stats["proposed"] += sum(len(output) for output in outputs)
+        self.stats["accepted"] += sum(len(output) for output in outputs)
+        self.stats["emitted"] += sum(len(output) for output in outputs)
+        if len(requests) == 1:
+            self._note_speculative(requests[0].slot, window, len(outputs[0]))
+        return outputs
+
     def _decode_tree(self, requests, limits, *, window):
         """Verify one DFlash2 candidate tree per request and commit its best path."""
         slots = [request.slot for request in requests]
@@ -380,9 +623,15 @@ class SpeculativeDecoder:
         if len(proposals) != len(requests):
             raise ValueError("tree proposer returned an incomplete batch")
         if self.adaptive and len(requests) == 1:
-            window = self._adaptive_window(proposals[0][2], limits[0])
+            window = self._adaptive_window(
+                proposals[0][2], limits[0], allow_skip=not self.accept_all
+            )
             if window == 0:
-                return self._decode_skip(requests, limits)
+                if not self.accept_all:
+                    return self._decode_skip(requests, limits)
+                window = min(self.window, len(proposals[0][2]))
+        if self.accept_all:
+            return self._accept_all_tree(requests, limits, proposals, window)
         tokens, parents, scores = [], [], []
         for row in proposals:
             if len(row) != 3:
@@ -403,6 +652,7 @@ class SpeculativeDecoder:
             for request, parent_row in zip(requests, parents):
                 tree_state[request.slot] = np.asarray(parent_row, dtype="int32")
         positions = [int(self.target.positions[slot]) for slot in slots]
+        self._write_sampler_history(requests, chunk=window, phase="verify_tree")
         if self.certificate:
             accepted_nodes, counts, outputs = self.target.verify_tree(
                 slots,

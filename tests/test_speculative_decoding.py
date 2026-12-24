@@ -127,6 +127,188 @@ def test_filtered_verification_keeps_shared_head_geometry_constraints():
     assert SpeculativeDecoder(target, head).decode_many(requests()) == [[4], [9]]
 
 
+class AcceptAllTarget:
+    capacity, context = 2, 32
+
+    def __init__(self):
+        self.config = SimpleNamespace(vocab=100)
+        self.positions = np.zeros(2, dtype=np.int32)
+        self.batches = SimpleNamespace(
+            records=[dict(phase="verify_tree", rows=1, chunk=16)]
+        )
+        self.prefills = []
+
+    def prefill_batch(self, requests, sequences, chunk, *, on_chunk=None):
+        self.prefills.append((list(requests), [list(sequence) for sequence in sequences], chunk))
+        if on_chunk is not None:
+            on_chunk(
+                [request.slot for request in requests],
+                sequences,
+                SimpleNamespace(chunk=max(map(len, sequences))),
+            )
+        for request, sequence in zip(requests, sequences):
+            self.positions[request.slot] += len(sequence)
+        return [0 for _ in requests]
+
+    def close(self):
+        pass
+
+
+class AcceptAllProposer:
+    stream_prefill = True
+
+    def __init__(self, proposal):
+        self.proposal = proposal
+        self.prefills = []
+
+    def admit(self, slot):
+        pass
+
+    def release(self, slot):
+        pass
+
+    def close(self):
+        pass
+
+    def prefill(self, requests, sequences, predictions, *, target, chunk):
+        self.prefills.append([list(sequence) for sequence in sequences])
+
+    def propose_tree(self, requests, limits, *, target):
+        return [self.proposal]
+
+    def repair_tree(self, *args, **kwargs):
+        raise AssertionError("accept-all mode must not verify or repair")
+
+
+def accept_all_proposal():
+    tokens = [5, 7, 9, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    parents = [-1, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    scores = [0.0, -0.01, -0.02, -0.03, 0.0, 0.0, 0.0, 0.0,
+              0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    return tokens, parents, scores
+
+
+def test_accept_all_uses_adaptive_proposal_without_verification():
+    target = AcceptAllTarget()
+    proposer = AcceptAllProposer(accept_all_proposal())
+    decoder = SpeculativeDecoder(
+        target,
+        proposer,
+        window=16,
+        adaptive=True,
+        verify_windows=(4,),
+        verify_costs={4: 100.0},
+        draft_cost=1.0,
+        decode_cost=1.0,
+        accept_all=True,
+    )
+    request = SimpleNamespace(slot=0, output=[5], limit=32)
+    assert decoder.decode_many([request]) == [[7, 9, 11]]
+    assert target.prefills[0][1] == [[5, 7, 9]]
+    assert proposer.prefills == [[[5, 7, 9]]]
+    assert target.positions[0] == 3
+    request.output.extend([7, 9, 11])
+    assert target.positions[0] == len(request.output) - 1
+    assert decoder.stats == dict(
+        rounds=1, request_rounds=1, proposed=3, accepted=3, emitted=3
+    )
+    decoder.close()
+
+
+def test_accept_all_short_request_budget_never_falls_back_to_target_decode():
+    target = AcceptAllTarget()
+    proposer = AcceptAllProposer(accept_all_proposal())
+    decoder = SpeculativeDecoder(
+        target,
+        proposer,
+        window=16,
+        adaptive=True,
+        verify_windows=(4,),
+        verify_costs={4: 100.0},
+        draft_cost=1.0,
+        decode_cost=1.0,
+        accept_all=True,
+    )
+    request = SimpleNamespace(slot=0, output=[5], limit=3)
+    assert decoder.decode_many([request]) == [[7, 9]]
+    assert target.prefills[0][1] == [[5, 7]]
+    assert target.positions[0] == 2
+    decoder.close()
+
+
+def test_accept_all_repetition_penalty_reranks_repeated_paths():
+    proposal = (
+        [5, 6, 7, 8, 10, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [-1, 0, 1, 2, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0.0, -0.1, -0.2, -0.3, -0.2, -0.4, -0.5, 0.0,
+         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    )
+    request = SimpleNamespace(slot=0, output=[5, 6, 7, 8, 6, 7, 8], limit=32)
+
+    plain = SpeculativeDecoder(
+        AcceptAllTarget(), AcceptAllProposer(proposal), window=8, accept_all=True
+    )
+    assert plain._accept_all_tree([request], [3], [proposal], 8) == [[6, 7, 8]]
+
+    penalized = SpeculativeDecoder(
+        AcceptAllTarget(),
+        AcceptAllProposer(proposal),
+        window=8,
+        accept_all=True,
+        repetition_penalty=2.0,
+        repetition_window=64,
+    )
+    assert penalized._accept_all_tree([request], [3], [proposal], 8) == [[10, 11, 12]]
+
+
+def test_accept_all_sampling_is_seeded_and_uses_repetition_penalty():
+    proposal = (
+        [5, 6, 7, 8, 10, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [-1, 0, 1, 2, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0.0, -0.1, -0.2, -0.3, -0.2, -0.4, -0.5, 0.0,
+         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    )
+    outputs = []
+    for _ in range(2):
+        decoder = SpeculativeDecoder(
+            AcceptAllTarget(),
+            AcceptAllProposer(proposal),
+            window=8,
+            accept_all=True,
+            repetition_penalty=1.1,
+            repetition_window=64,
+            sampling_temperature=0.1,
+            sampling_top_k=50,
+            sampling_seed=7,
+        )
+        request = SimpleNamespace(slot=0, output=[5, 6, 7, 8], limit=32)
+        outputs.append(decoder._accept_all_tree([request], [3], [proposal], 8))
+    assert outputs[0] == outputs[1]
+    assert len(outputs[0][0]) == 3
+    with pytest.raises(ValueError, match="requires accept-all"):
+        SpeculativeDecoder(
+            AcceptAllTarget(),
+            AcceptAllProposer(proposal),
+            sampling_temperature=0.1,
+        )
+
+
+def test_accept_all_rejects_capture_and_verified_repetition_penalty():
+    with pytest.raises(ValueError, match="captured or replayed"):
+        SpeculativeDecoder(
+            AcceptAllTarget(), AcceptAllProposer(accept_all_proposal()),
+            capture=True, accept_all=True,
+        )
+    with pytest.raises(ValueError, match="requires lossy accept-all"):
+        SpeculativeDecoder(
+            AcceptAllTarget(), AcceptAllProposer(accept_all_proposal()),
+            repetition_penalty=1.1,
+        )
+    with pytest.raises(ValueError, match="requires a tree proposer"):
+        decoder = SpeculativeDecoder(Target(), FixtureHead([[4]]), accept_all=True)
+        decoder.decode_many([SimpleNamespace(slot=0, output=[3], limit=12)])
+
+
 def test_captured_round_materializes_incompatible_windows_and_preserves_same_window_journals(monkeypatch):
     from akas.execution import replay as replay_module
     from akas.execution.executor import Executor

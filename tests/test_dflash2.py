@@ -920,6 +920,21 @@ def test_hip_multirow_q4_hoists_weight_decode_out_of_the_row_loops():
             "dflash_tree_positions",
             dict(rows=1, chunk=16),
         ),
+        (
+            "dflash_sampler",
+            dict(
+                rows=1, chunk=16, vocab=1024, window=64,
+                temperature=0.1, penalty=1.1, tree=True,
+            ),
+        ),
+        (
+            "dflash_gumbel",
+            dict(rows=16, k=50, seed=0, temperature=0.1),
+        ),
+        (
+            "dflash_gumbel_stateful",
+            dict(rows=1, k=50, seed=0, temperature=0.1, window=64),
+        ),
     ],
 )
 def test_hip_dflash_primitives_match_independent_reference(tmp_path, kind, parameters):

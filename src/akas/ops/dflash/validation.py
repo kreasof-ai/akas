@@ -638,6 +638,97 @@ def certificate_validation(kind, p, signature):
     )
 
 
+def sampler_validation(kind, p, signature):
+    rows, chunk, vocab = p["rows"], p["chunk"], p["vocab"]
+    window = p["window"]
+    temperature = p["temperature"]
+    penalty = p["penalty"]
+    tree = p.get("tree", True)
+    values = sample_arguments(signature)
+    logits = values["logits"].reshape(rows * chunk, vocab)
+    tokens = values["tokens"].reshape(rows * chunk)
+    parents = values["parents"].reshape(rows * chunk)
+    for row in range(rows):
+        for node in range(1, chunk):
+            parents[row * chunk + node] = (node - 1) // 2
+    history = values["history"].reshape(rows, window)
+    adjusted = np.zeros_like(logits)
+    for node in range(rows * chunk):
+        row = node // chunk
+        seen = set(int(value) for value in history[row])
+        if tree:
+            cursor = node - row * chunk
+            while cursor > 0:
+                seen.add(int(tokens[row * chunk + cursor]))
+                cursor = int(parents[row * chunk + cursor])
+        row_values = np.array(logits[node], dtype=np.float32, copy=True)
+        for column in seen:
+            if 0 <= column < vocab:
+                value = float(row_values[column])
+                row_values[column] = value / penalty if value > 0 else value * penalty
+        if temperature > 0:
+            row_values /= temperature
+        adjusted[node] = row_values
+    return ValidationCase(values, {**values, "adjusted": adjusted.reshape(-1)})
+
+
+def gumbel_validation(kind, p, signature):
+    rows, k = p["rows"], p["k"]
+    seed = p["seed"]
+    temperature = p["temperature"]
+    values = sample_arguments(signature)
+    ids = values["ids"].reshape(rows, k)
+    logits = values["values"].reshape(rows, k)
+    positions = values["positions"].reshape(rows)
+    sampled = np.zeros((rows,), dtype=np.int32)
+    for row in range(rows):
+        if temperature <= 0:
+            sampled[row] = ids[row, 0]
+            continue
+        best_score = -np.inf
+        chosen = int(ids[row, 0])
+        for rank in range(k):
+            uniform = _entropy_uniform(seed, positions[row], ids[row, rank])
+            score = logits[row, rank] - np.log(-np.log(uniform))
+            if score > best_score:
+                best_score = score
+                chosen = int(ids[row, rank])
+        sampled[row] = chosen
+    return ValidationCase(values, {**values, "sampled": sampled})
+
+
+def gumbel_stateful_validation(kind, p, signature):
+    rows, k = p["rows"], p["k"]
+    seed = p["seed"]
+    temperature = p["temperature"]
+    window = p["window"]
+    values = sample_arguments(signature)
+    ids = values["ids"].reshape(rows, k)
+    logits = values["values"].reshape(rows, k)
+    positions = values["positions"].reshape(rows)
+    history = values["history"].reshape(rows, window).copy()
+    sampled = np.zeros((rows,), dtype=np.int32)
+    for row in range(rows):
+        if temperature <= 0:
+            sampled[row] = ids[row, 0]
+        else:
+            best_score = -np.inf
+            chosen = int(ids[row, 0])
+            for rank in range(k):
+                uniform = _entropy_uniform(seed, positions[row], ids[row, rank])
+                score = logits[row, rank] - np.log(-np.log(uniform))
+                if score > best_score:
+                    best_score = score
+                    chosen = int(ids[row, rank])
+            sampled[row] = chosen
+        history[row, :-1] = history[row, 1:]
+        history[row, -1] = sampled[row]
+    return ValidationCase(
+        values,
+        {**values, "sampled": sampled, "history": history.reshape(-1)},
+    )
+
+
 VALIDATIONS = {
     "dflash_dynamic_conv": dynamic_conv_validation,
     "dflash_topk": topk_validation,
@@ -647,6 +738,9 @@ VALIDATIONS = {
     "dflash_tree_lattice": tree_lattice_validation,
     "dflash_ze_lattice": ze_lattice_validation,
     "dflash_certificate": certificate_validation,
+    "dflash_sampler": sampler_validation,
+    "dflash_gumbel": gumbel_validation,
+    "dflash_gumbel_stateful": gumbel_stateful_validation,
     "dflash_vocab_map": vocab_map_validation,
     "dflash_context_gather": context_gather_validation,
     "dflash_conv_verify_tree": conv_verify_tree_validation,
