@@ -1,0 +1,33 @@
+{
+  "metadata": {
+    "protocol": "hip-dflash-topk-direct",
+    "threads": 128,
+    "samples": {
+      "topk_t128": {
+        "metric": "completed_seconds",
+        "completed_seconds": [
+          0.0010654199868440628,
+          0.0010688799899071454,
+          0.0010620200075209141,
+          0.0010620199842378496,
+          0.0010631200158968568,
+          0.00106347999535501,
+          0.00106347999535501,
+          0.001073420001193881,
+          0.0010660999920219182,
+          0.0010661599924787879,
+          0.0010656400118023157
+        ],
+        "median_completed_seconds": 0.0010654199868440628,
+        "median_seconds": 0.0010654199868440628,
+        "warmup": 3,
+        "samples": 11,
+        "repeats": 5
+      }
+    },
+    "model_throughput_qualified": false,
+    "comparator_run_id": null,
+    "provider": "hip"
+  },
+  "results": []
+}

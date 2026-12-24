@@ -1,0 +1,44 @@
+{
+  "metadata": {
+    "protocol": "hip-q4-residual-direct",
+    "shape": [
+      7680,
+      2048
+    ],
+    "schedule": {
+      "wave_columns": 2,
+      "block_lanes": 16
+    },
+    "samples": {
+      "down_res_c2l16": {
+        "timing": {
+          "metric": "completed_seconds",
+          "completed_seconds": [
+            0.0027410400100052355,
+            0.002744379988871515,
+            0.0027359799947589635,
+            0.0027336200000718236,
+            0.0027506599901244043,
+            0.002732359990477562,
+            0.002744000009261072,
+            0.0027478399919345976,
+            0.002738619991578162,
+            0.002743100002408028,
+            0.002794719999656081
+          ],
+          "median_completed_seconds": 0.002743100002408028,
+          "median_seconds": 0.002743100002408028,
+          "warmup": 4,
+          "samples": 11,
+          "repeats": 5
+        },
+        "packed_bytes": 212336640,
+        "GB_s": 77.40754613889412
+      }
+    },
+    "model_throughput_qualified": false,
+    "comparator_run_id": null,
+    "provider": "hip"
+  },
+  "results": []
+}
