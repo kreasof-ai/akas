@@ -301,3 +301,75 @@ on archive branch `codex/artifacts/2026-12-002`. Retrieve them with:
 uv run --no-sync python -m tools.benchmark_archive fetch runs 20261224120334026875-ea58329b
 uv run --no-sync python -m tools.benchmark_archive fetch runs 20261224120055333160-927f49b5
 ```
+
+## AIME 2026 answer accuracy: lossy accept-all versus verification
+
+**LFM3-1.7B QAD Q4_0 target · DFlash2 Q4_0 draft · AMD Radeon RX 6700 XT · HIP**
+
+This experiment measures **answer accuracy**, not teacher-forced top-1 agreement.
+Each configuration runs all 30 English AIME 2026 prompts and 30 prompts in each
+of German, French, Italian, and Spanish from `ellamind/aime26-multilingual`
+(150 prompts). Generation has no fixed output-token limit. It stops at EOS, a
+completed boxed/final answer, the model context ceiling, or a detected
+repetition stall. Stalled and truncated runs count as incorrect and are
+reported separately.
+
+The requested sampler is **temperature 0.1, top-k 50, and repetition penalty
+1.1**. AR and lossy accept-all use it directly; the verified targets are
+recompiled with the same sampler in their decode and verify_tree graphs. ZE
+and MZE retain their certificate acceptance rules with top-k 50 and their
+existing top-p values (0.7 and 0.95). The sampler is on device, including a
+stateful AR history, rather than a host logits readback per token. The
+AR-greedy control uses the original retained program with argmax decoding.
+
+Lossy accept-all selects a root-to-leaf path from the adaptive draft tree and
+advances target state through the existing prefill path. It performs **no
+verify_tree call**, no certificate, and no target correction. Greedy and MZE
+lossy share the `v39/draft` tree; ZE lossy uses `v50ze/draft`.
+
+| Configuration | Correct | Accuracy | Completed | Stalled | Truncated | tok/s | vs sampled AR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [AR sampled](https://github.com/kreasof-ai/akas/blob/4c68da9b3e827db4a893b96d34f92b0bf37289b4/benchmarks/runs/20261224152146638194-8d48e081/report.json) | 72/150 | 48.00% | 99 | 51 | 0 | 176.13 | 1.000× |
+| [AR greedy control](https://github.com/kreasof-ai/akas/blob/4c68da9b3e827db4a893b96d34f92b0bf37289b4/benchmarks/runs/20261224171337730376-4a2cd728/report.json) | 45/150 | 30.00% | 65 | 85 | 0 | 162.10 | 0.920× |
+| [Greedy verified](https://github.com/kreasof-ai/akas/blob/4c68da9b3e827db4a893b96d34f92b0bf37289b4/benchmarks/runs/20261224183948878399-2fe9e190/report.json) | 22/150 | 14.67% | 30 | 93 | 27 | 122.93 | 0.698× |
+| [Greedy lossy](https://github.com/kreasof-ai/akas/blob/4c68da9b3e827db4a893b96d34f92b0bf37289b4/benchmarks/runs/20261224203052613346-5fb061ff/report.json) | 0/150 | 0.00% | 15 | 127 | 8 | 72.30 | 0.410× |
+| [ZE verified](https://github.com/kreasof-ai/akas/blob/4c68da9b3e827db4a893b96d34f92b0bf37289b4/benchmarks/runs/20261224225939446699-a4cf5262/report.json) | 62/150 | 41.33% | 72 | 40 | 38 | 140.21 | 0.796× |
+| [ZE lossy](https://github.com/kreasof-ai/akas/blob/4c68da9b3e827db4a893b96d34f92b0bf37289b4/benchmarks/runs/20261225005905071983-1ee146e6/report.json) | 0/150 | 0.00% | 77 | 41 | 32 | 71.75 | 0.407× |
+| [MZE verified](https://github.com/kreasof-ai/akas/blob/4c68da9b3e827db4a893b96d34f92b0bf37289b4/benchmarks/runs/20261225051502534486-6d96b2da/report.json) | 51/150 | 34.00% | 66 | 55 | 29 | 134.90 | 0.766× |
+| [MZE lossy](https://github.com/kreasof-ai/akas/blob/4c68da9b3e827db4a893b96d34f92b0bf37289b4/benchmarks/runs/20261225070705937734-8ecf3a86/report.json) | 1/150 | 0.67% | 17 | 115 | 18 | 67.53 | 0.383× |
+
+| Configuration | English | German | French | Italian | Spanish |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| AR sampled | 15/30 (50.0%) | 12/30 (40.0%) | 13/30 (43.3%) | 16/30 (53.3%) | 16/30 (53.3%) |
+| AR greedy control | 11/30 (36.7%) | 7/30 (23.3%) | 9/30 (30.0%) | 9/30 (30.0%) | 9/30 (30.0%) |
+| Greedy verified | 3/30 (10.0%) | 4/30 (13.3%) | 5/30 (16.7%) | 3/30 (10.0%) | 7/30 (23.3%) |
+| Greedy lossy | 0/30 (0.0%) | 0/30 (0.0%) | 0/30 (0.0%) | 0/30 (0.0%) | 0/30 (0.0%) |
+| ZE verified | 12/30 (40.0%) | 12/30 (40.0%) | 13/30 (43.3%) | 13/30 (43.3%) | 12/30 (40.0%) |
+| ZE lossy | 0/30 (0.0%) | 0/30 (0.0%) | 0/30 (0.0%) | 0/30 (0.0%) | 0/30 (0.0%) |
+| MZE verified | 10/30 (33.3%) | 11/30 (36.7%) | 12/30 (40.0%) | 10/30 (33.3%) | 8/30 (26.7%) |
+| MZE lossy | 0/30 (0.0%) | 0/30 (0.0%) | 1/30 (3.3%) | 0/30 (0.0%) | 0/30 (0.0%) |
+
+The result is unambiguous: **lossy accept-all is not a speedup here**. It is
+slower than sampled AR in every configuration because the accepted path is
+replayed through the target prefill graph, and uncorrected draft errors cause
+long stalls or context-length truncation. ZE and MZE verification preserve far
+more answer accuracy than their lossy counterparts. One ZE-verified answer was
+recovered by the bounded integer fallback; every other correct answer was an
+explicit boxed or final-answer phrase.
+
+The AR rate difference is not a different transformer kernel. A 128-step
+GPU-feedback probe of the retained `d7de74bf…` program measures **252.789
+tok/s**, while the same program with the on-device sampler measures **197.511
+tok/s**. The end-to-end AIME rates above also include answer detection and
+readback, so they are not the native-protocol decode figures. The sampled-AR
+run uses a recompiled program with the sampler; the greedy control uses the
+original archived program.
+
+All eight run records and their `answer_accuracy.json`, `report.json`, and
+`run.json` artifacts are on archive branch `codex/artifacts/2026-12-002` at
+commit `4c68da9b3e827db4a893b96d34f92b0bf37289b4`. For example:
+
+```sh
+uv run --no-sync python -m tools.benchmark_archive fetch runs 20261224152146638194-8d48e081
+uv run --no-sync python -m tools.benchmark_archive fetch runs 20261225005905071983-1ee146e6
+```
