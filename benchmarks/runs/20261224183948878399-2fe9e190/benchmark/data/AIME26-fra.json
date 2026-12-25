@@ -1,0 +1,242 @@
+[
+  {
+    "id": "aime26_0",
+    "original_id": "1",
+    "problem": "Patrice a commencé à marcher à vitesse constante le long d'une route rectiligne allant de l'école au parc. Une heure après le départ de Patrice, Tania a commencé à courir sur la même route, de l'école au parc. Une heure après le départ de Tania, Joseph a commencé à faire du vélo sur la même route, de l'école au parc. Tania courait à une vitesse constante supérieure de $2$ miles par heure à la vitesse de marche de Patrice, Joseph faisait du vélo à une vitesse constante supérieure de $7$ miles par heure à la vitesse de course de Tania, et tous les trois sont arrivés au parc en même temps. La distance de l'école au parc est de $\\frac{m}{n}$ miles, où $m$ et $n$ sont des entiers strictement positifs premiers entre eux. Trouvez $m + n$.",
+    "answer": "277",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_1",
+    "original_id": "2",
+    "problem": "Trouvez le nombre d'entiers palindromes strictement positifs écrits en base $10$, ne comportant aucun chiffre nul, et dont la somme des chiffres vaut $13$. Par exemple, $42124$ vérifie ces propriétés. Rappelons qu'un palindrome est un nombre dont la représentation se lit de la même façon de gauche à droite et de droite à gauche.",
+    "answer": "62",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_10",
+    "original_id": "11",
+    "problem": "Les entiers de $1$ à $64$ sont placés dans un certain ordre dans les cases d'une grille $8 \\times 8$, avec un nombre dans chaque case. Soit $a_{i,j}$ le nombre placé dans la case de la ligne $i$ et de la colonne $j,$ et soit $M$ la somme des valeurs absolues des différences entre cases adjacentes. Autrement dit,\n\\[\nM = \\sum^8_{i=1} \\sum^7_{j=1} (|a_{i,j+1} - a_{i,j}| + |a_{j+1,i} - a_{j,i}|).\n\\]\nDéterminez le reste de la division par $1000$ de la valeur maximale possible de $M.$",
+    "answer": "896",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_11",
+    "original_id": "12",
+    "problem": "Le triangle $\\triangle ABC$ se trouve dans le plan $\\mathcal P$ avec $AB = 6, AC = 4,$ et $\\angle BAC = 90^\\circ.$ Soit $D$ le symétrique par rapport à $\\overline{BC}$ du centre de gravité de $\\triangle ABC. {}$ Quatre sphères, toutes situées du même côté de $\\mathcal P,$ ont pour rayons $1, 2, 3,$ et $r$ et sont tangentes à $\\mathcal P$ aux points $A, B, C,$ et $D,$ respectivement. Les quatre sphères sont également chacune tangentes à un second plan $\\mathcal T$ et se trouvent toutes du même côté de $\\mathcal T.$ La valeur de $r$ peut s'écrire sous la forme $\\tfrac mn,$ où $m$ et $n$ sont des entiers strictement positifs premiers entre eux. Trouver $m+n.$",
+    "answer": "161",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_12",
+    "original_id": "13",
+    "problem": "Pour tout entier positif $r$ strictement inférieur à $502,$ on définit\n\\[\nS_r=\\sum_{m\\ge 0}\\dbinom{10000}{502n+r},\n\\]\noù $\\binom{10000}{n}$ est défini comme valant $0$ lorsque $n>10000.$ C'est-à-dire que $S_r$ est la somme de tous les coefficients binomiaux de la forme $\\binom{10000}{k}$ pour lesquels $0\\le k\\le 10000$ et $k-r$ est un multiple de $502.$ Déterminer le nombre d'entiers dans la liste $S_0,S_1,\\dots,S_{501}$ qui sont des multiples du nombre premier $503.$",
+    "answer": "39",
+    "language": "French",
+    "flag_for_review": true
+  },
+  {
+    "id": "aime26_13",
+    "original_id": "14",
+    "problem": "Dans un pentagone équiangle, la somme des carrés des longueurs des côtés est égale à $308,$ et la somme des carrés des longueurs des diagonales est égale à $800.$ Le carré du périmètre du pentagone peut s'exprimer sous la forme $m \\sqrt n,$ où $m$ et $n$ sont des entiers strictement positifs et $n$ n'est divisible par le carré d'aucun nombre premier. Calculez $m + n.$",
+    "answer": "681",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_14",
+    "original_id": "15",
+    "problem": "Soient $a, b,$ et $n$ des entiers strictement positifs tels que $a$ et $b$ soient tous deux supérieurs ou égaux à $2$ et inférieurs ou égaux à $2n$. On définit une boucle de cellules $a \\times b$ dans une grille de cellules $2n \\times 2n$ comme étant les $2a + 2b - 4$ cellules qui entourent un rectangle de cellules $(a - 2) \\times (b - 2)$ (éventuellement vide) dans la grille. Par exemple, le schéma suivant montre une façon de partitionner une grille de cellules $6 \\times 6$ en $4$ boucles de cellules.\n\n| P   P P   P | Y   Y |\n| P | R R | P | Y | Y |\n| P | R R | P | Y | Y |\n| P   P P   P | Y | Y |\n| G   G G   G | Y | Y |\n| G   G G   G | Y   Y |\n\nDéterminez le nombre de façons de partitionner une grille de cellules $10 \\times 10$ en $5$ boucles de cellules de telle sorte que chaque cellule de la grille appartienne à exactement une boucle de cellules.",
+    "answer": "83",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_15",
+    "original_id": "16",
+    "problem": "Trouvez la somme des $10$e termes de toutes les suites arithmétiques d'entiers dont le premier terme est égal à $4$ et qui incluent à la fois $24$ et $34$ comme termes.",
+    "answer": "178",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_16",
+    "original_id": "17",
+    "problem": "La figure ci-dessous montre une grille de $10$ carrés alignés. Chaque carré possède une diagonale reliant son sommet inférieur gauche à son sommet supérieur droit. Un insecte se déplace le long des segments de droite de sommet en sommet, sans jamais parcourir le même segment deux fois et sans jamais se déplacer de droite à gauche le long d'un segment horizontal ou diagonal. Soit $N$ le nombre de chemins que l'insecte peut emprunter du coin inférieur gauche ($A$) au coin supérieur droit ($B$). Un tel chemin de $A$ à $B$ est illustré par les segments épais sur la figure. Déterminez $\\sqrt{N}$.\n\n[asy]\nsize(12cm);\ndraw((0, 0)--(0, 1));\nfor (int i = 0; i <= 9; i += 1)\n{\ndraw((i, 1)--(i + 1, 1)--(i + 1, 0)--(i, 0)--(i + 1, 1));\n}\ndraw((0, 0)--(0, 1)--(2, 1)--(2, 0)--(3, 1)--(3, 0)--(4, 1)--(4, 0)--(5, 0)--(5, 1)--(6, 1)--(6, 0)--(7, 1)--(8, 1)--(8, 0)--(10, 0)--(10, 1), red + linewidth(2));\nlabel(\"$A$\", (0, 0), dir(180));\nlabel(\"$B$\", (10, 1), dir(0));\n[/asy]",
+    "answer": "243",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_17",
+    "original_id": "18",
+    "problem": "Soit $ABCDE$ un pentagone non convexe dont les angles internes sont $\\angle A = \\angle E = 90^\\circ$ et $\\angle B = \\angle D = 45^\\circ.$ Supposons que $DE < AB, AE = 20, BC = 14\\sqrt2,$ et que les points $B,C,$ et $D$ se trouvent du même côté de la droite $AE.$ Supposons de plus que $AB$ est un entier tel que $AB < 2026$ et que l'aire du pentagone $ABCDE$ est un multiple entier de $16.$ Déterminer le nombre de valeurs possibles de $AB.$",
+    "answer": "503",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_18",
+    "original_id": "19",
+    "problem": "Pour chaque entier strictement positif $n$, soit $f(n)$ la valeur de l'écriture en base dix de $n$ interprétée en base $b$, où $b$ est le plus petit entier strictement supérieur au plus grand chiffre de $n$. Par exemple, si $n=72$, alors $b=8$, et l'écriture $72$ considérée en base $8$ est égale à $7\\cdot 8+2=58$ ; par conséquent, $f(72)=58$. Déterminer le nombre d'entiers strictement positifs $n$ strictement inférieurs à $1000$ tels que $f(n)=n$.",
+    "answer": "279",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_19",
+    "original_id": "20",
+    "problem": "Une urne contient $n$ boules. Chaque boule est soit rouge, soit bleue, et il y a au moins $7$ boules de chaque couleur. Lorsque $7$ boules sont tirées au hasard de l'urne sans remise, la probabilité qu'exactement $4$ d'entre elles soient rouges est égale à la probabilité qu'exactement $5$ d'entre elles soient rouges. Trouvez la somme des cinq plus petites valeurs de $n$ pour lesquelles cela est possible.",
+    "answer": "190",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_2",
+    "original_id": "3",
+    "problem": "Une demi-sphère de rayon $200$ repose sur un disque circulaire horizontal de rayon $200,$ et la demi-sphère et le disque ont le même centre. Soit $\\mathcal T$ la région des points P du disque tels qu'une sphère de rayon $42$ puisse être placée sur le disque en $P$ et se trouver entièrement à l'intérieur de la demi-sphère. L'aire de $\\mathcal T$ divisée par l'aire du disque est $\\tfrac pq,$ où $p$ et $q$ sont des entiers strictement positifs premiers entre eux. Trouver $p+q.$",
+    "answer": "79",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_20",
+    "original_id": "21",
+    "problem": "Déterminez la somme de tous les nombres réels $r$ tels qu'il existe au moins un point où le cercle de rayon $r$ centré en $(4, 39)$ est tangent à la parabole d'équation $2y = x^2 - 8x + 12.$",
+    "answer": "50",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_21",
+    "original_id": "22",
+    "problem": "Un dé standard équilibré à six faces est lancé à plusieurs reprises. Chaque fois que le dé affiche 1 ou 2, Alice reçoit une pièce ; chaque fois qu'il affiche 3 ou 4, Bob reçoit une pièce ; et chaque fois qu'il affiche 5 ou 6, Carole reçoit une pièce. La probabilité qu'Alice et Bob reçoivent chacun au moins deux pièces avant que Carole ne reçoive la moindre pièce peut s'écrire sous la forme $\\tfrac{m}{n},$ où $m$ et $n$ sont des entiers strictement positifs premiers entre eux. Calculez $100m+n.$",
+    "answer": "754",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_22",
+    "original_id": "23",
+    "problem": "Le triangle isocèle $\\triangle ABC$ vérifie $AB = BC.$ Soit $I$ le centre du cercle inscrit de $\\triangle ABC.$ Les périmètres de $\\triangle ABC$ et $\\triangle AIC$ sont dans le rapport $125:6,$ et tous les côtés des deux triangles ont des longueurs entières. Déterminez la valeur minimale possible de $AB.$",
+    "answer": "245",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_23",
+    "original_id": "24",
+    "problem": "Soit $S$ la valeur de la somme infinie\n\\[\n\\frac{1}{9} + \\frac{1}{99} + \\frac{1}{999} + \\frac{1}{9999}  + \\cdots\n\\]\nDéterminez le reste de la division du plus grand entier inférieur ou égal à $10^{100} S$ par $1000.$",
+    "answer": "669",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_24",
+    "original_id": "25",
+    "problem": "Soit $\\triangle ABC$ un triangle avec $D$ sur $\\overline{BC}$ tel que $\\overline{AD}$ soit la bissectrice de $\\angle BAC.$ Soit $\\omega$ le cercle qui passe par $A$ et qui est tangent au segment $\\overline{BC}$ en $D.$ Soient $E \\neq A$ et $F \\neq A$ les intersections de $\\omega$ avec les segments $\\overline{AB}$ et $\\overline{AC},$ respectivement. Supposons que $AB = 200, AC = 225,$ et que $AE, AF, BD,$ et $CD$ soient tous des entiers strictement positifs. Trouvez la somme de toutes les valeurs possibles de $BC.$",
+    "answer": "850",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_25",
+    "original_id": "26",
+    "problem": "Trouvez le plus grand entier $n$ tel que le polynôme cubique\n\\[\nx^{3} - \\displaystyle\\frac{n}{6}x^{2} + (n - 11)x - 400\n\\]\nadmette pour racines $\\alpha^{2}$, $\\beta^{2}$ et $\\gamma^{2}$, où $\\alpha$, $\\beta$ et $\\gamma$ sont des nombres complexes, et qu'il existe exactement sept valeurs différentes possibles pour $\\alpha + \\beta + \\gamma$.",
+    "answer": "132",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_26",
+    "original_id": "27",
+    "problem": "On considère un tétraèdre dont deux faces sont des triangles isocèles de côtés $5\\sqrt{10}, 5\\sqrt{10},$ et $10$ et dont les deux autres faces sont des triangles isocèles de côtés $5\\sqrt{10}, 5\\sqrt{10},$ et $18.$ Les quatre sommets du tétraèdre se trouvent sur une sphère de centre $S,$ et les quatre faces du tétraèdre sont tangentes à une sphère de centre $R.$ La distance $RS$ peut s'écrire sous la forme $\\tfrac{m}{n},$ où $m$ et $n$ sont des entiers strictement positifs premiers entre eux. Calculer $m + n.$",
+    "answer": "223",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_27",
+    "original_id": "28",
+    "problem": "On appelle cousins deux ensembles finis d'entiers $S$ et $T$ si\n- $S$ et $T$ ont le même nombre d'éléments,\n- $S$ et $T$ sont disjoints, et\n- les éléments de $S$ peuvent être associés par paires avec les éléments de $T$ de sorte que les éléments de chaque paire diffèrent exactement de $1$.\nPar exemple, $\\{1,2,5\\}$ et $\\{0,3,4\\}$ sont cousins. Supposons que l'ensemble $S$ possède exactement $4040$ cousins. Déterminez le plus petit nombre d'éléments que l'ensemble $S$ peut avoir.",
+    "answer": "107",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_28",
+    "original_id": "29",
+    "problem": "Pour des entiers $a$ et $b,$ posons $a \\circ b = a - b$ si $a$ est impair et $b$ est pair, et $a+b$ sinon. Déterminez le nombre de suites $a_1, a_2, a_3, \\ldots, a_n$ d'entiers strictement positifs telles que\n\\[\na_1 + a_2 + a_3 + \\cdots + a_n = 12 \\quad \\text{and} \\quad a_1 \\circ a_2 \\circ a_3 \\circ \\cdots \\circ a_n = 0\n\\]\noù les opérations sont effectuées de gauche à droite ; c'est-à-dire que $a_1 \\circ a_2 \\circ a_3$ signifie $(a_1 \\circ a_2) \\circ a_3.$",
+    "answer": "157",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_29",
+    "original_id": "30",
+    "problem": "Trouver le nombre de 7-uplets ordonnés $(a_1, a_2, a_3, \\ldots, a_7)$ vérifiant les propriétés suivantes :\n- $a_k \\in \\{1,2,3\\}$ pour tout $k.$\n- $a_1+a_2+a_3+a_4+a_5+a_6+a_7$ est un multiple de $3.$\n- $a_1a_2 a_4 + a_2a_3a_5 + a_3a_4 a_6 + a_4 a_5 a_7 + a_5 a_6 a_1 + a_6 a_7 a_2 + a_7 a_1 a_3$ est un multiple de $3.$",
+    "answer": "393",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_3",
+    "original_id": "4",
+    "problem": "Trouvez le nombre d'entiers inférieurs ou égaux à 100 qui sont égaux à $a+b+ab$ pour un certain choix d'entiers strictement positifs distincts a et b.",
+    "answer": "70",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_4",
+    "original_id": "5",
+    "problem": "Un plan contient les points $A$ et $B$ tels que $AB = 1$. Le point $A$ subit une rotation dans le plan, dans le sens antihoraire d'un angle aigu $\\theta$ autour du point $B$, pour obtenir le point $A^\\prime$. Ensuite, le point $B$ subit une rotation dans le plan, dans le sens horaire d'un angle $\\theta$ autour du point $A^\\prime$, pour obtenir le point $B^\\prime$. On suppose que $AB^\\prime = \\frac{4}{3}$. La valeur de $\\cos \\theta$ peut s'écrire sous la forme $\\frac{m}{n}$, où $m$ et $n$ sont des entiers strictement positifs premiers entre eux. Calculez $m + n$.",
+    "answer": "65",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_5",
+    "original_id": "6",
+    "problem": "Un nombre réel $x$ vérifie l'équation $\\sqrt[20]{x^{\\log_{2026}x}}=26x$. Quel est le nombre de diviseurs positifs du produit de toutes les valeurs positives possibles de $x$ ?",
+    "answer": "441",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_6",
+    "original_id": "7",
+    "problem": "Trouver le nombre de fonctions $\\pi$ surjectives de l'ensemble $A =\\{1,2,3,4,5,6\\}$ dans $A$ telles que pour tout $a \\in A,$\n\\[\n\\pi(\\pi(\\pi(\\pi(\\pi(\\pi(a)))))) = a.\n\\]",
+    "answer": "396",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_7",
+    "original_id": "8",
+    "problem": "Soit $N$ le nombre de diviseurs entiers strictement positifs de $17017^{17}$ qui laissent un reste de $5$ lors de la division par $12$. Trouver le reste de la division de $N$ par $1000$.",
+    "answer": "244",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_8",
+    "original_id": "9",
+    "problem": "Jeanne possède un dé vierge équilibré à six faces et six autocollants affichant chacun un entier différent de 1 à 6. Jeanne lance le dé puis place l'autocollant numéroté 1 sur la face supérieure du dé. Elle lance ensuite le dé à nouveau, place l'autocollant numéroté 2 sur la face supérieure, et continue ce processus pour placer le reste des autocollants dans l'ordre. Si le dé s'arrête avec un autocollant déjà présent sur sa face supérieure, le nouvel autocollant est placé de manière à recouvrir l'ancien. Soit $p$ la probabilité conditionnelle qu'à la fin du processus, exactement une face soit restée vierge, sachant que tous les autocollants portant un numéro pair sont visibles sur les faces du dé. Alors $p$ peut s'écrire sous la forme $\\tfrac mn,$ où $m$ et $n$ sont des entiers strictement positifs premiers entre eux. Déterminer $m + n.$",
+    "answer": "29",
+    "language": "French",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_9",
+    "original_id": "10",
+    "problem": "Soit $\\triangle ABC$ un triangle dont les côtés ont pour longueurs $AB = 13, BC = 14,$ et $CA = 15.$ Le triangle $\\triangle A'B'C'$ est obtenu par rotation de $\\triangle ABC$ autour du centre de son cercle circonscrit de sorte que ${}\\overline{AC}$ soit perpendiculaire à $\\overline{BC},$ $A'$ et $B$ n'étant pas situés du même côté de la droite $B'C'.$ Trouvez l'entier le plus proche de l'aire de l'hexagone $AA'CC'BB'.$",
+    "answer": "156",
+    "language": "French",
+    "flag_for_review": true
+  }
+]

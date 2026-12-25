@@ -1,0 +1,242 @@
+[
+  {
+    "id": "aime26_0",
+    "original_id": "1",
+    "problem": "Patrick begann, mit konstanter Geschwindigkeit auf einer geraden Straße von der Schule zum Park zu gehen. Eine Stunde nachdem Patrick aufgebrochen war, begann Tanja, auf derselben Straße von der Schule zum Park zu laufen. Eine Stunde nachdem Tanja aufgebrochen war, begann Josef, auf derselben Straße mit dem Fahrrad von der Schule zum Park zu fahren. Tanja lief mit einer konstanten Geschwindigkeit, die um $2$ Meilen pro Stunde höher war als Patricks Gehgeschwindigkeit, Josef fuhr mit dem Fahrrad mit einer konstanten Geschwindigkeit, die um $7$ Meilen pro Stunde höher war als Tanjas Laufgeschwindigkeit, und alle drei kamen zur gleichen Zeit am Park an. Die Entfernung von der Schule zum Park beträgt $\\frac{m}{n}$ Meilen, wobei $m$ und $n$ teilerfremde positive ganze Zahlen sind. Bestimme $m + n$.",
+    "answer": "277",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_1",
+    "original_id": "2",
+    "problem": "Bestimme die Anzahl der positiven ganzzahligen Palindrome zur Basis $10$, die keine Null als Ziffer enthalten und deren Ziffern die Summe $13$ ergeben. Zum Beispiel hat $42124$ diese Eigenschaften. Zur Erinnerung: Ein Palindrom ist eine Zahl, deren Darstellung von links nach rechts genauso gelesen wird wie von rechts nach links.",
+    "answer": "62",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_10",
+    "original_id": "11",
+    "problem": "Die ganzen Zahlen von $1$ bis $64$ werden in beliebiger Reihenfolge in ein $8 \\times 8$-Gitter aus Feldern eingetragen, wobei in jedem Feld genau eine Zahl steht. Sei $a_{i,j}$ die Zahl im Feld in Zeile $i$ und Spalte $j,$ und sei $M$ die Summe der absoluten Differenzen zwischen benachbarten Feldern. Das heißt,\n\\[\nM = \\sum^8_{i=1} \\sum^7_{j=1} (|a_{i,j+1} - a_{i,j}| + |a_{j+1,i} - a_{j,i}|).\n\\]\nBestimme den Rest bei Division des maximal möglichen Wertes von $M$ durch $1000.$",
+    "answer": "896",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_11",
+    "original_id": "12",
+    "problem": "Das Dreieck $\\triangle ABC$ liegt in der Ebene $\\mathcal P$ mit $AB = 6, AC = 4,$ und $\\angle BAC = 90^\\circ.$ Sei $D$ die Spiegelung des Schwerpunkts von $\\triangle ABC$ an $\\overline{BC}. {}$ Vier Kugeln, die alle auf derselben Seite von $\\mathcal P$ liegen, haben die Radien $1, 2, 3,$ und $r$ und berühren $\\mathcal P$ in den Punkten $A, B, C,$ bzw. $D.$ Die vier Kugeln berühren zudem jeweils eine zweite Ebene $\\mathcal T$ und liegen alle auf derselben Seite von $\\mathcal T.$ Der Wert von $r$ kann als $\\tfrac mn$ geschrieben werden, wobei $m$ und $n$ teilerfremde positive ganze Zahlen sind. Bestimme $m+n.$",
+    "answer": "161",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_12",
+    "original_id": "13",
+    "problem": "Für jede positive ganze Zahl $r$ kleiner als $502,$ sei\n\\[\nS_r=\\sum_{m\\ge 0}\\dbinom{10000}{502n+r},\n\\]\nwobei $\\binom{10000}{n}$ als $0$ definiert ist, wenn $n>10000.$ Das heißt, $S_r$ ist die Summe aller Binomialkoeffizienten der Form $\\binom{10000}{k}$, für die Folgendes gilt: $0\\le k\\le 10000$ und $k-r$ ist ein Vielfaches von $502.$ Von den ganzen Zahlen in der Liste $S_0,S_1,\\dots,S_{501}$ bestimme die Anzahl der Vielfachen der Primzahl $503.$",
+    "answer": "39",
+    "language": "German",
+    "flag_for_review": true
+  },
+  {
+    "id": "aime26_13",
+    "original_id": "14",
+    "problem": "In einem gleichwinkligen Fünfeck beträgt die Summe der Quadrate der Seitenlängen $308,$ und die Summe der Quadrate der Diagonallängen $800.$ Das Quadrat des Umfangs des Fünfecks kann in der Form $m \\sqrt n,$ geschrieben werden, wobei $m$ und $n$ positive ganze Zahlen sind und $n$ nicht durch das Quadrat einer Primzahl teilbar ist. Bestimme $m + n.$",
+    "answer": "681",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_14",
+    "original_id": "15",
+    "problem": "Seien $a, b,$ und $n$ positive ganze Zahlen, wobei sowohl $a$ als auch $b$ größer oder gleich $2$ und kleiner oder gleich $2n$ sind. Definiere eine $a \\times b$-Zellenschleife in einem $2n \\times 2n$-Zellengitter als die $2a + 2b - 4$ Zellen, die ein (möglicherweise leeres) $(a - 2) \\times (b - 2)$-Rechteck aus Zellen im Gitter umgeben. Zum Beispiel zeigt das folgende Diagramm eine Möglichkeit, ein $6 \\times 6$-Zellengitter in $4$ Zellenschleifen zu zerlegen.\n\n| P   P P   P | Y   Y |\n| P | R R | P | Y | Y |\n| P | R R | P | Y | Y |\n| P   P P   P | Y | Y |\n| G   G G   G | Y | Y |\n| G   G G   G | Y   Y |\n\nBestimme die Anzahl der Möglichkeiten, ein $10 \\times 10$-Zellengitter so in $5$ Zellenschleifen zu zerlegen, dass jede Zelle des Gitters zu genau einer Zellenschleife gehört.",
+    "answer": "83",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_15",
+    "original_id": "16",
+    "problem": "Bestimme die Summe der $10$-ten Glieder aller arithmetischen Folgen ganzer Zahlen, deren erstes Glied gleich $4$ ist und die sowohl $24$ als auch $34$ als Glieder enthalten.",
+    "answer": "178",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_16",
+    "original_id": "17",
+    "problem": "Die Abbildung unten zeigt ein Gitter aus $10$ Quadraten in einer Reihe. Jedes Quadrat hat eine Diagonale, die seinen unteren linken Eckpunkt mit seinem oberen rechten Eckpunkt verbindet. Ein Käfer bewegt sich entlang der Strecken von Eckpunkt zu Eckpunkt, wobei er niemals dieselbe Strecke zweimal durchläuft und sich auf einer horizontalen oder diagonalen Strecke niemals von rechts nach links bewegt. Sei $N$ die Anzahl der Wege, die der Käfer von der unteren linken Ecke ($A$) zur oberen rechten Ecke ($B$) nehmen kann. Ein solcher Weg von $A$ nach $B$ wird in der Abbildung durch die dicken Strecken dargestellt. Bestimme $\\sqrt{N}$.\n\n[asy]\nsize(12cm);\ndraw((0, 0)--(0, 1));\nfor (int i = 0; i <= 9; i += 1)\n{\ndraw((i, 1)--(i + 1, 1)--(i + 1, 0)--(i, 0)--(i + 1, 1));\n}\ndraw((0, 0)--(0, 1)--(2, 1)--(2, 0)--(3, 1)--(3, 0)--(4, 1)--(4, 0)--(5, 0)--(5, 1)--(6, 1)--(6, 0)--(7, 1)--(8, 1)--(8, 0)--(10, 0)--(10, 1), red + linewidth(2));\nlabel(\"$A$\", (0, 0), dir(180));\nlabel(\"$B$\", (10, 1), dir(0));\n[/asy]",
+    "answer": "243",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_17",
+    "original_id": "18",
+    "problem": "Sei $ABCDE$ ein nicht-konvexes Fünfeck mit den Innenwinkeln $\\angle A = \\angle E = 90^\\circ$ und $\\angle B = \\angle D = 45^\\circ.$ Es gelte $DE < AB, AE = 20, BC = 14\\sqrt2,$ und die Punkte $B,C,$ und $D$ liegen auf derselben Seite der Geraden $AE.$ Weiterhin sei $AB$ eine ganze Zahl mit $AB < 2026$ und der Flächeninhalt des Fünfecks $ABCDE$ ein ganzzahliges Vielfaches von $16.$ Bestimme die Anzahl der möglichen Werte von $AB.$",
+    "answer": "503",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_18",
+    "original_id": "19",
+    "problem": "Für jede positive ganze Zahl $n$ sei $f(n)$ der Wert der Dezimaldarstellung von $n$, wenn diese als Zahldarstellung zur Basis $b$ aufgefasst wird, wobei $b$ die kleinste ganze Zahl größer als die größte Ziffer in $n$ ist. Ist zum Beispiel $n=72$, so ist $b=8$, und $72$ als Zahldarstellung zur Basis $8$ ist gleich $7\\cdot 8+2=58$; daher ist $f(72)=58$. Bestimme die Anzahl der positiven ganzen Zahlen $n$ kleiner als $1000$, für die $f(n)=n$ gilt.",
+    "answer": "279",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_19",
+    "original_id": "20",
+    "problem": "Eine Urne enthält $n$ Murmeln. Jede Murmel ist entweder rot oder blau, und es gibt mindestens $7$ Murmeln jeder Farbe. Wenn $7$ Murmeln zufällig und ohne Zurücklegen aus der Urne gezogen werden, ist die Wahrscheinlichkeit, dass genau $4$ davon rot sind, gleich der Wahrscheinlichkeit, dass genau $5$ davon rot sind. Bestimme die Summe der fünf kleinsten Werte von $n$, für die dies möglich ist.",
+    "answer": "190",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_2",
+    "original_id": "3",
+    "problem": "Eine Halbkugel mit Radius $200$ liegt auf einer horizontalen Kreisscheibe mit Radius $200,$ und die Halbkugel und die Scheibe haben denselben Mittelpunkt. Sei $\\mathcal T$ der Bereich der Punkte P in der Scheibe, sodass eine Kugel mit Radius $42$ im Punkt $P$ auf die Scheibe gelegt werden kann und vollständig innerhalb der Halbkugel liegt. Der Flächeninhalt von $\\mathcal T$ geteilt durch den Flächeninhalt der Scheibe ist $\\tfrac pq,$ wobei $p$ und $q$ teilerfremde positive ganze Zahlen sind. Bestimme $p+q.$",
+    "answer": "79",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_20",
+    "original_id": "21",
+    "problem": "Bestimme die Summe aller reellen Zahlen $r$, für die der Kreis mit Radius $r$ und Mittelpunkt $(4, 39)$ die Parabel mit der Gleichung $2y = x^2 - 8x + 12.$ in mindestens einem Punkt tangiert.",
+    "answer": "50",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_21",
+    "original_id": "22",
+    "problem": "Ein fairer, sechsseitiger Standardwürfel wird wiederholt geworfen. Jedes Mal, wenn der Würfel eine 1 oder 2 zeigt, erhält Anna eine Münze; jedes Mal, wenn er eine 3 oder 4 zeigt, erhält Bernd eine Münze; und jedes Mal, wenn er eine 5 oder 6 zeigt, erhält Clara eine Münze. Die Wahrscheinlichkeit, dass Anna und Bernd jeweils mindestens zwei Münzen erhalten, bevor Clara eine Münze erhält, kann als $\\tfrac{m}{n}$ geschrieben werden, wobei $m$ und $n$ teilerfremde positive ganze Zahlen sind. Bestimme $100m+n.$",
+    "answer": "754",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_22",
+    "original_id": "23",
+    "problem": "Das gleichschenklige Dreieck $\\triangle ABC$ hat $AB = BC.$ Sei $I$ der Inkreismittelpunkt von $\\triangle ABC.$ Die Umfänge von $\\triangle ABC$ und $\\triangle AIC$ stehen im Verhältnis $125:6,$ und alle Seiten beider Dreiecke haben ganzzahlige Längen. Bestimme den kleinstmöglichen Wert von $AB.$",
+    "answer": "245",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_23",
+    "original_id": "24",
+    "problem": "Sei $S$ der Wert der unendlichen Summe\n\\[\n\\frac{1}{9} + \\frac{1}{99} + \\frac{1}{999} + \\frac{1}{9999}  + \\cdots\n\\]\nBestimme den Rest, wenn die größte ganze Zahl kleiner oder gleich $10^{100} S$ durch $1000$ geteilt wird.",
+    "answer": "669",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_24",
+    "original_id": "25",
+    "problem": "Sei $\\triangle ABC$ ein Dreieck mit $D$ auf $\\overline{BC}$, sodass $\\overline{AD}$ die Winkelhalbierende ist von $\\angle BAC.$ Sei $\\omega$ der Kreis, der durch $A$ verläuft und die Strecke $\\overline{BC}$ berührt im Punkt $D.$ Seien $E \\neq A$ und $F \\neq A$ die jeweiligen Schnittpunkte von $\\omega$ mit den Strecken $\\overline{AB}$ und $\\overline{AC},$ in dieser Reihenfolge. Angenommen, es gilt $AB = 200, AC = 225,$ und die Längen $AE, AF, BD,$ und $CD$ sind allesamt positive ganze Zahlen. Bestimme die Summe aller möglichen Werte von $BC.$",
+    "answer": "850",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_25",
+    "original_id": "26",
+    "problem": "Bestimme die größte ganze Zahl $n$, sodass das kubische Polynom\n\\[\nx^{3} - \\displaystyle\\frac{n}{6}x^{2} + (n - 11)x - 400\n\\]\ndie Nullstellen $\\alpha^{2}$, $\\beta^{2}$ und $\\gamma^{2}$ hat, wobei $\\alpha$, $\\beta$ und $\\gamma$ komplexe Zahlen sind und es genau sieben verschiedene mögliche Werte für $\\alpha + \\beta + \\gamma$ gibt.",
+    "answer": "132",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_26",
+    "original_id": "27",
+    "problem": "Betrachte ein Tetraeder mit zwei gleichschenkligen dreieckigen Seitenflächen mit den Seitenlängen $5\\sqrt{10}, 5\\sqrt{10},$ und $10$ sowie zwei gleichschenkligen dreieckigen Seitenflächen mit den Seitenlängen $5\\sqrt{10}, 5\\sqrt{10},$ und $18.$ Die vier Eckpunkte des Tetraeders liegen auf einer Kugel mit Mittelpunkt $S,$ und die vier Seitenflächen des Tetraeders berühren eine Kugel mit Mittelpunkt $R.$ Der Abstand $RS$ lässt sich schreiben als $\\tfrac{m}{n},$ wobei $m$ und $n$ teilerfremde positive ganze Zahlen sind. Bestimme $m + n.$",
+    "answer": "223",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_27",
+    "original_id": "28",
+    "problem": "Zwei endliche Mengen ganzer Zahlen $S$ und $T$ heißen Cousins, wenn\n- $S$ und $T$ gleich viele Elemente haben,\n- $S$ und $T$ disjunkt sind und\n- die Elemente von $S$ so mit den Elementen von $T$ gepaart werden können, dass sich die Elemente in jedem Paar um genau $1$ unterscheiden.\nZum Beispiel sind $\\{1,2,5\\}$ und $\\{0,3,4\\}$ Cousins. Angenommen, die Menge $S$ hat genau $4040$ Cousins. Bestimme die kleinstmögliche Anzahl an Elementen, die die Menge $S$ haben kann.",
+    "answer": "107",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_28",
+    "original_id": "29",
+    "problem": "Für ganze Zahlen $a$ und $b$ sei $a \\circ b = a - b$, wenn $a$ ungerade und $b$ gerade ist, und ansonsten $a+b$. Bestimme die Anzahl der Folgen $a_1, a_2, a_3, \\ldots, a_n$ positiver ganzer Zahlen, für die\n\\[\na_1 + a_2 + a_3 + \\cdots + a_n = 12 \\quad \\text{und} \\quad a_1 \\circ a_2 \\circ a_3 \\circ \\cdots \\circ a_n = 0\n\\]\ngilt, wobei die Operationen von links nach rechts ausgeführt werden; das heißt, $a_1 \\circ a_2 \\circ a_3$ bedeutet $(a_1 \\circ a_2) \\circ a_3.$",
+    "answer": "157",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_29",
+    "original_id": "30",
+    "problem": "Bestimme die Anzahl der geordneten 7-Tupel $(a_1, a_2, a_3, \\ldots, a_7)$ mit den folgenden Eigenschaften:\n- $a_k \\in \\{1,2,3\\}$ für alle $k.$\n- $a_1+a_2+a_3+a_4+a_5+a_6+a_7$ ist ein Vielfaches von $3.$\n- $a_1a_2 a_4 + a_2a_3a_5 + a_3a_4 a_6 + a_4 a_5 a_7 + a_5 a_6 a_1 + a_6 a_7 a_2 + a_7 a_1 a_3$ ist ein Vielfaches von $3.$",
+    "answer": "393",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_3",
+    "original_id": "4",
+    "problem": "Bestimme die Anzahl der ganzen Zahlen kleiner oder gleich 100, die für eine Wahl verschiedener positiver ganzer Zahlen a und b gleich $a+b+ab$ sind.",
+    "answer": "70",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_4",
+    "original_id": "5",
+    "problem": "Eine Ebene enthält die Punkte $A$ und $B$ mit $AB = 1$. Der Punkt $A$ wird in der Ebene gegen den Uhrzeigersinn um einen spitzen Winkel $\\theta$ um den Punkt $B$ auf den Punkt $A^\\prime$ gedreht. Dann wird $B$ in der Ebene im Uhrzeigersinn um den Winkel $\\theta$ um den Punkt $A^\\prime$ auf den Punkt $B^\\prime$ gedreht. Angenommen, es gilt $AB^\\prime = \\frac{4}{3}$. Der Wert von $\\cos \\theta$ kann als $\\frac{m}{n}$ geschrieben werden, wobei $m$ und $n$ teilerfremde positive ganze Zahlen sind. Bestimme $m + n$.",
+    "answer": "65",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_5",
+    "original_id": "6",
+    "problem": "Eine reelle Zahl $x$ erfüllt $\\sqrt[20]{x^{\\log_{2026}x}}=26x$. Wie viele positive Teiler hat das Produkt aller möglichen positiven Werte von $x$?",
+    "answer": "441",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_6",
+    "original_id": "7",
+    "problem": "Bestimme die Anzahl der Funktionen $\\pi$, die die Menge $A =\\{1,2,3,4,5,6\\}$ auf $A$ abbilden, sodass für jedes $a \\in A$ gilt:\n\\[\n\\pi(\\pi(\\pi(\\pi(\\pi(\\pi(a)))))) = a.\n\\]",
+    "answer": "396",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_7",
+    "original_id": "8",
+    "problem": "Sei $N$ die Anzahl der positiven ganzzahligen Teiler von $17017^{17}$, die bei der Division durch $12$ den Rest $5$ lassen. Bestimme den Rest bei der Division von $N$ durch $1000$.",
+    "answer": "244",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_8",
+    "original_id": "9",
+    "problem": "Johanna hat einen unbeschrifteten, fairen, sechsseitigen Würfel und sechs Aufkleber, die jeweils eine andere ganze Zahl von 1 bis 6 zeigen. Johanna wirft den Würfel und klebt dann den Aufkleber mit der 1 auf die obere Seite des Würfels. Danach wirft sie den Würfel erneut, klebt den Aufkleber mit der 2 auf die obere Seite und setzt diesen Prozess fort, um die restlichen Aufkleber der Reihe nach anzubringen. Falls der Würfel jemals so landet, dass sich bereits ein Aufkleber auf der Oberseite befindet, wird der neue Aufkleber so platziert, dass er den alten Aufkleber verdeckt. Sei $p$ die bedingte Wahrscheinlichkeit, dass am Ende des Prozesses genau eine Seite unbeschriftet geblieben ist, unter der Bedingung, dass alle geradzahligen Aufkleber auf den Seiten des Würfels sichtbar sind. Dann kann $p$ als $\\tfrac mn$ geschrieben werden, wobei $m$ und $n$ teilerfremde positive ganze Zahlen sind. Bestimme $m + n.$",
+    "answer": "29",
+    "language": "German",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_9",
+    "original_id": "10",
+    "problem": "Sei $\\triangle ABC$ ein Dreieck mit den Seitenlängen $AB = 13, BC = 14,$ und $CA = 15.$ Das Dreieck $\\triangle A'B'C'$ entsteht durch Drehung von $\\triangle ABC$ um seinen Umkreismittelpunkt, sodass gilt: ${}\\overline{AC}$ ist senkrecht zu $\\overline{BC},$ wobei $A'$ und $B$ nicht auf derselben Seite der Geraden $B'C'$ liegen. Bestimme die ganze Zahl, die dem Flächeninhalt des Sechsecks $AA'CC'BB'$ am nächsten liegt.",
+    "answer": "156",
+    "language": "German",
+    "flag_for_review": true
+  }
+]

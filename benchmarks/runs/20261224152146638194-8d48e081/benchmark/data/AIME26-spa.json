@@ -1,0 +1,242 @@
+[
+  {
+    "id": "aime26_0",
+    "original_id": "1",
+    "problem": "Patricio empezó a caminar a una velocidad constante por un camino recto desde la escuela hasta el parque. Una hora después de que Patricio saliera, Tania empezó a correr por el mismo camino desde la escuela hasta el parque. Una hora después de que Tania saliera, José empezó a ir en bicicleta por el mismo camino desde la escuela hasta el parque. Tania corría a una velocidad constante de $2$ millas por hora más rápido de lo que caminaba Patricio, José iba en bicicleta a una velocidad constante de $7$ millas por hora más rápido de lo que corría Tania, y los tres llegaron al parque al mismo tiempo. La distancia de la escuela al parque es de $\\frac{m}{n}$ millas, donde $m$ y $n$ son enteros positivos primos entre sí. Halla $m + n$.",
+    "answer": "277",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_1",
+    "original_id": "2",
+    "problem": "Halla la cantidad de enteros positivos palíndromos escritos en base $10$ que no tienen dígitos cero y cuyos dígitos suman $13$. Por ejemplo, $42124$ tiene estas propiedades. Recuerda que un palíndromo es un número cuya representación se lee igual de izquierda a derecha que de derecha a izquierda.",
+    "answer": "62",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_10",
+    "original_id": "11",
+    "problem": "Los enteros del $1$ al $64$ se colocan en algún orden en una cuadrícula de $8 \\times 8$ casillas con un número en cada casilla. Sea $a_{i,j}$ el número colocado en la casilla de la fila $i$ y la columna $j,$ y sea $M$ la suma de las diferencias absolutas entre casillas adyacentes. Es decir,\n\\[\nM = \\sum^8_{i=1} \\sum^7_{j=1} (|a_{i,j+1} - a_{i,j}| + |a_{j+1,i} - a_{j,i}|).\n\\]\nHalla el residuo al dividir el valor máximo posible de $M$ entre $1000.$",
+    "answer": "896",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_11",
+    "original_id": "12",
+    "problem": "El triángulo $\\triangle ABC$ se encuentra en el plano $\\mathcal P$ con $AB = 6, AC = 4,$ y $\\angle BAC = 90^\\circ.$ Sea $D$ la reflexión respecto a $\\overline{BC}$ del baricentro del $\\triangle ABC. {}$ Cuatro esferas, todas del mismo lado de $\\mathcal P,$ tienen radios $1, 2, 3,$ y $r$ y son tangentes a $\\mathcal P$ en los puntos $A, B, C,$ y $D,$ respectivamente. Además, cada una de las cuatro esferas es tangente a un segundo plano $\\mathcal T$ y todas están del mismo lado de $\\mathcal T.$ El valor de $r$ puede escribirse como $\\tfrac mn,$ donde $m$ y $n$ son enteros positivos coprimos. Halla $m+n.$",
+    "answer": "161",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_12",
+    "original_id": "13",
+    "problem": "Para cada entero positivo $r$ menor que $502,$ se define\n\\[\nS_r=\\sum_{m\\ge 0}\\dbinom{10000}{502n+r},\n\\]\ndonde $\\binom{10000}{n}$ se define como $0$ cuando $n>10000.$ Es decir, $S_r$ es la suma de todos los coeficientes binomiales de la forma $\\binom{10000}{k}$ para los cuales $0\\le k\\le 10000$ y $k-r$ es un múltiplo de $502.$ Halla el número de enteros en la lista $S_0,S_1,\\dots,S_{501}$ que son múltiplos del número primo $503.$",
+    "answer": "39",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_13",
+    "original_id": "14",
+    "problem": "En un pentágono equiángulo, la suma de los cuadrados de las longitudes de los lados es igual a $308,$ y la suma de los cuadrados de las longitudes de las diagonales es igual a $800.$ El cuadrado del perímetro del pentágono se puede expresar como $m \\sqrt n,$ donde $m$ y $n$ son enteros positivos y $n$ no es divisible por el cuadrado de ningún número primo. Halla $m + n.$",
+    "answer": "681",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_14",
+    "original_id": "15",
+    "problem": "Sean $a, b,$ y $n$ enteros positivos donde tanto $a$ como $b$ son mayores o iguales a $2$ y menores o iguales a $2n$. Se define un bucle de celdas de $a \\times b$ en una cuadrícula de celdas de $2n \\times 2n$ como las $2a + 2b - 4$ celdas que rodean a un rectángulo de celdas de $(a - 2) \\times (b - 2)$ (posiblemente vacío) en la cuadrícula. Por ejemplo, el siguiente diagrama muestra una manera de particionar una cuadrícula de celdas de $6 \\times 6$ en $4$ bucles de celdas.\n\n| P   P P   P | Y   Y |\n| P | R R | P | Y | Y |\n| P | R R | P | Y | Y |\n| P   P P   P | Y | Y |\n| G   G G   G | Y | Y |\n| G   G G   G | Y   Y |\n\nHalla el número de maneras de particionar una cuadrícula de celdas de $10 \\times 10$ en $5$ bucles de celdas de modo que cada celda de la cuadrícula pertenezca a exactamente un bucle de celdas.",
+    "answer": "83",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_15",
+    "original_id": "16",
+    "problem": "Halla la suma de los $10$.º términos de todas las sucesiones aritméticas de números enteros cuyo primer término es igual a $4$ y que incluyen tanto al $24$ como al $34$ como términos.",
+    "answer": "178",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_16",
+    "original_id": "17",
+    "problem": "La figura a continuación muestra una cuadrícula de $10$ cuadrados en fila. Cada cuadrado tiene una diagonal que conecta su vértice inferior izquierdo con su vértice superior derecho. Un insecto se mueve a lo largo de los segmentos de línea de vértice en vértice, sin recorrer nunca el mismo segmento dos veces y sin moverse nunca de derecha a izquierda a lo largo de un segmento horizontal o diagonal. Sea $N$ el número de caminos que el insecto puede tomar desde la esquina inferior izquierda ($A$) hasta la esquina superior derecha ($B$). Uno de estos caminos desde $A$ hasta $B$ se muestra mediante los segmentos de línea gruesos en la figura. Halla $\\sqrt{N}$.\n\n[asy]\nsize(12cm);\ndraw((0, 0)--(0, 1));\nfor (int i = 0; i <= 9; i += 1)\n{\ndraw((i, 1)--(i + 1, 1)--(i + 1, 0)--(i, 0)--(i + 1, 1));\n}\ndraw((0, 0)--(0, 1)--(2, 1)--(2, 0)--(3, 1)--(3, 0)--(4, 1)--(4, 0)--(5, 0)--(5, 1)--(6, 1)--(6, 0)--(7, 1)--(8, 1)--(8, 0)--(10, 0)--(10, 1), red + linewidth(2));\nlabel(\"$A$\", (0, 0), dir(180));\nlabel(\"$B$\", (10, 1), dir(0));\n[/asy]",
+    "answer": "243",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_17",
+    "original_id": "18",
+    "problem": "Sea $ABCDE$ un pentágono no convexo con ángulos internos $\\angle A = \\angle E = 90^\\circ$ y $\\angle B = \\angle D = 45^\\circ.$ Supongamos que $DE < AB, AE = 20, BC = 14\\sqrt2,$ y que los puntos $B,C,$ y $D$ se encuentran del mismo lado de la recta $AE.$ Supongamos además que $AB$ es un número entero con $AB < 2026$ y que el área del pentágono $ABCDE$ es un múltiplo entero de $16.$ Halle el número de valores posibles de $AB.$",
+    "answer": "503",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_18",
+    "original_id": "19",
+    "problem": "Para cada entero positivo $n$, sea $f(n)$ el valor del numeral en base diez $n$ interpretado en base $b$, donde $b$ es el menor entero mayor que el mayor dígito de $n$. Por ejemplo, si $n=72$, entonces $b=8$, y $72$ como numeral en base $8$ es igual a $7\\cdot 8+2=58$; por lo tanto, $f(72)=58$. Halla la cantidad de enteros positivos $n$ menores que $1000$ tales que $f(n)=n$.",
+    "answer": "279",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_19",
+    "original_id": "20",
+    "problem": "Una urna contiene $n$ canicas. Cada canica es roja o azul, y hay al menos $7$ canicas de cada color. Cuando se extraen $7$ canicas al azar de la urna sin reemplazo, la probabilidad de que exactamente $4$ de ellas sean rojas es igual a la probabilidad de que exactamente $5$ de ellas sean rojas. Halla la suma de los cinco menores valores de $n$ para los cuales esto es posible.",
+    "answer": "190",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_2",
+    "original_id": "3",
+    "problem": "Una semiesfera de radio $200$ descansa sobre un disco circular horizontal de radio $200,$ y la semiesfera y el disco tienen el mismo centro. Sea $\\mathcal T$ la región de los puntos P en el disco tales que una esfera de radio $42$ se puede colocar sobre el disco en $P$ y quedar completamente dentro de la semiesfera. El área de $\\mathcal T$ dividida por el área del disco es $\\tfrac pq,$ donde $p$ y $q$ son enteros positivos coprimos. Halla $p+q.$",
+    "answer": "79",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_20",
+    "original_id": "21",
+    "problem": "Calcula la suma de todos los números reales $r$ tales que existe al menos un punto donde la circunferencia de radio $r$ centrada en $(4, 39)$ es tangente a la parábola con ecuación $2y = x^2 - 8x + 12.$",
+    "answer": "50",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_21",
+    "original_id": "22",
+    "problem": "Un dado estándar equilibrado de seis caras se lanza repetidamente. Cada vez que sale 1 o 2, Alicia recibe una moneda; cada vez que sale 3 o 4, Roberto recibe una moneda; y cada vez que sale 5 o 6, Carolina recibe una moneda. La probabilidad de que Alicia y Roberto reciban cada uno al menos dos monedas antes de que Carolina reciba alguna moneda se puede expresar como $\\tfrac{m}{n},$ donde $m$ y $n$ son enteros positivos primos entre sí. Halla $100m+n.$",
+    "answer": "754",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_22",
+    "original_id": "23",
+    "problem": "El triángulo isósceles $\\triangle ABC$ tiene $AB = BC.$ Sea $I$ el incentro del $\\triangle ABC.$ Los perímetros del $\\triangle ABC$ y del $\\triangle AIC$ están en la razón $125:6,$ y todos los lados de ambos triángulos tienen longitudes enteras. Encuentra el valor mínimo posible de $AB.$",
+    "answer": "245",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_23",
+    "original_id": "24",
+    "problem": "Sea $S$ el valor de la suma infinita\n\\[\n\\frac{1}{9} + \\frac{1}{99} + \\frac{1}{999} + \\frac{1}{9999}  + \\cdots\n\\]\nHalla el residuo al dividir el mayor entero menor o igual a $10^{100} S$ entre $1000.$",
+    "answer": "669",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_24",
+    "original_id": "25",
+    "problem": "Sea $\\triangle ABC$ un triángulo con $D$ en $\\overline{BC}$ tal que $\\overline{AD}$ biseca $\\angle BAC.$ Sea $\\omega$ la circunferencia que pasa por $A$ y es tangente al segmento $\\overline{BC}$ en $D.$ Sean $E \\neq A$ y $F \\neq A$ las intersecciones de $\\omega$ con los segmentos $\\overline{AB}$ y $\\overline{AC},$ respectivamente. Suponga que $AB = 200, AC = 225,$ y que $AE, AF, BD,$ y $CD$ son todos enteros positivos. Halle la suma de todos los valores posibles de $BC.$",
+    "answer": "850",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_25",
+    "original_id": "26",
+    "problem": "Halla el mayor entero $n$ tal que el polinomio cúbico\n\\[\nx^{3} - \\displaystyle\\frac{n}{6}x^{2} + (n - 11)x - 400\n\\]\ntenga como raíces $\\alpha^{2}$, $\\beta^{2}$ y $\\gamma^{2}$, donde $\\alpha$, $\\beta$ y $\\gamma$ son números complejos, y existan exactamente siete posibles valores diferentes para $\\alpha + \\beta + \\gamma$.",
+    "answer": "132",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_26",
+    "original_id": "27",
+    "problem": "Considera un tetraedro con dos caras triangulares isósceles de lados $5\\sqrt{10}, 5\\sqrt{10},$ y $10$, y dos caras triangulares isósceles de lados $5\\sqrt{10}, 5\\sqrt{10},$ y $18.$ Los cuatro vértices del tetraedro están sobre una esfera con centro $S,$ y las cuatro caras del tetraedro son tangentes a una esfera con centro $R.$ La distancia $RS$ se puede escribir como $\\tfrac{m}{n},$ donde $m$ y $n$ son enteros positivos coprimos. Halla $m + n.$",
+    "answer": "223",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_27",
+    "original_id": "28",
+    "problem": "Llamaremos «primos» a los conjuntos finitos de enteros $S$ y $T$ si\n- $S$ y $T$ tienen el mismo número de elementos,\n- $S$ y $T$ son disjuntos, y\n- los elementos de $S$ se pueden emparejar con los elementos de $T$ de manera que los elementos de cada par difieran en exactamente $1$.\nPor ejemplo, $\\{1,2,5\\}$ y $\\{0,3,4\\}$ son «primos». Supongamos que el conjunto $S$ tiene exactamente $4040$ «primos». Halla el menor número de elementos que puede tener el conjunto $S$.",
+    "answer": "107",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_28",
+    "original_id": "29",
+    "problem": "Para los enteros $a$ y $b,$ sea $a \\circ b = a - b$ si $a$ es impar y $b$ es par, y $a+b$ en caso contrario. Halla el número de sucesiones $a_1, a_2, a_3, \\ldots, a_n$ de enteros positivos tales que\n\\[\na_1 + a_2 + a_3 + \\cdots + a_n = 12 \\quad \\text{and} \\quad a_1 \\circ a_2 \\circ a_3 \\circ \\cdots \\circ a_n = 0\n\\]\ndonde las operaciones se realizan de izquierda a derecha; es decir, $a_1 \\circ a_2 \\circ a_3$ significa $(a_1 \\circ a_2) \\circ a_3.$",
+    "answer": "157",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_29",
+    "original_id": "30",
+    "problem": "Halla el número de 7-tuplas ordenadas $(a_1, a_2, a_3, \\ldots, a_7)$ que cumplen las siguientes propiedades:\n- $a_k \\in \\{1,2,3\\}$ para todo $k.$\n- $a_1+a_2+a_3+a_4+a_5+a_6+a_7$ es un múltiplo de $3.$\n- $a_1a_2 a_4 + a_2a_3a_5 + a_3a_4 a_6 + a_4 a_5 a_7 + a_5 a_6 a_1 + a_6 a_7 a_2 + a_7 a_1 a_3$ es un múltiplo de $3.$",
+    "answer": "393",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_3",
+    "original_id": "4",
+    "problem": "Halla el número de enteros menores o iguales a 100 que son iguales a $a+b+ab$ para alguna elección de enteros positivos distintos a y b.",
+    "answer": "70",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_4",
+    "original_id": "5",
+    "problem": "Un plano contiene los puntos $A$ y $B$ con $AB = 1$. El punto $A$ se rota en el plano en sentido antihorario un ángulo agudo $\\theta$ alrededor del punto $B$ hasta el punto $A^\\prime$. Luego, $B$ se rota en el plano en sentido horario un ángulo $\\theta$ alrededor del punto $A^\\prime$ hasta el punto $B^\\prime$. Suponga que $AB^\\prime = \\frac{4}{3}$. El valor de $\\cos \\theta$ puede escribirse como $\\frac{m}{n}$, donde $m$ y $n$ son enteros positivos coprimos. Halle $m + n$.",
+    "answer": "65",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_5",
+    "original_id": "6",
+    "problem": "Un número real $x$ satisface $\\sqrt[20]{x^{\\log_{2026}x}}=26x$. ¿Cuál es el número de divisores positivos del producto de todos los posibles valores positivos de $x$?",
+    "answer": "441",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_6",
+    "original_id": "7",
+    "problem": "Halla el número de funciones $\\pi$ que mapean el conjunto $A =\\{1,2,3,4,5,6\\}$ sobre $A$ tales que para todo $a \\in A,$\n\\[\n\\pi(\\pi(\\pi(\\pi(\\pi(\\pi(a)))))) = a.\n\\]",
+    "answer": "396",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_7",
+    "original_id": "8",
+    "problem": "Sea $N$ el número de divisores enteros positivos de $17017^{17}$ que dejan un resto de $5$ al dividirlos entre $12$. Halle el resto de dividir $N$ entre $1000$.",
+    "answer": "244",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_8",
+    "original_id": "9",
+    "problem": "Juana tiene un dado equilibrado de seis caras en blanco y seis pegatinas, cada una con un número entero diferente del 1 al 6. Juana lanza el dado y luego coloca la pegatina con el número 1 en la cara superior del dado. Luego lanza el dado de nuevo, coloca la pegatina con el número 2 en la cara superior y continúa este proceso para colocar el resto de las pegatinas en orden. Si alguna vez el dado cae con una pegatina ya en su cara superior, la nueva pegatina se coloca cubriendo la anterior. Sea $p$ la probabilidad condicional de que al final del proceso exactamente una cara haya quedado en blanco, dado que todas las pegatinas con números pares son visibles en las caras del dado. Entonces $p$ se puede escribir como $\\tfrac mn,$ donde $m$ y $n$ son enteros positivos coprimos. Halla $m + n.$",
+    "answer": "29",
+    "language": "Spanish",
+    "flag_for_review": false
+  },
+  {
+    "id": "aime26_9",
+    "original_id": "10",
+    "problem": "Sea el $\\triangle ABC$ con longitudes de lado $AB = 13, BC = 14,$ y $CA = 15.$ El triángulo $\\triangle A'B'C'$ se obtiene al rotar el $\\triangle ABC$ alrededor de su circuncentro de manera que ${}\\overline{AC}$ sea perpendicular a $\\overline{BC},$ de modo que $A'$ y $B$ no estén del mismo lado de la recta $B'C'.$ Encuentra el entero más cercano al área del hexágono $AA'CC'BB'.$",
+    "answer": "156",
+    "language": "Spanish",
+    "flag_for_review": true
+  }
+]

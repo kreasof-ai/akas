@@ -1,0 +1,4724 @@
+{
+  "metadata": {
+    "mode": "ar",
+    "lossy": false,
+    "adaptive": false,
+    "complete": true,
+    "target": "build/lfm3-ar-sampler-v1",
+    "program_sha256": null,
+    "draft": null,
+    "certificate": null,
+    "accept_all": false,
+    "thinking": false,
+    "sampling_requested": {
+      "temperature": 0.1,
+      "top_k": 50,
+      "repetition_penalty": 1.1,
+      "repetition_window": 64,
+      "seed": 0
+    },
+    "sampler": {
+      "algorithm": "device",
+      "temperature": 0.1,
+      "top_k": 50,
+      "repetition_penalty": 1.1,
+      "repetition_window": 64,
+      "seed": 0
+    },
+    "configuration": "ar",
+    "protocol": "answer-accuracy-v1",
+    "purpose": "answer-accuracy",
+    "model": "LiquidAI/LFM3-1.7B",
+    "runtime": "akas",
+    "provider": "hip",
+    "weight_format": "q4_0",
+    "kv_dtype": "float16",
+    "device": {
+      "ordinal": 0,
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "datasets": "AIME26,AIME26-deu,AIME26-fra,AIME26-ita,AIME26-spa",
+    "dataset_metrics": {
+      "AIME26": {
+        "prompts": 30,
+        "correct": 15,
+        "completed": 19,
+        "truncated": 0,
+        "stalled": 11,
+        "emitted": 275106,
+        "elapsed": 1575.959200200159,
+        "round_lengths": {
+          "1": 275106
+        },
+        "accuracy": 0.5,
+        "tokens_per_second": 174.56416382166455
+      },
+      "AIME26-deu": {
+        "prompts": 30,
+        "correct": 12,
+        "completed": 20,
+        "truncated": 0,
+        "stalled": 10,
+        "emitted": 240469,
+        "elapsed": 1367.1579745996278,
+        "round_lengths": {
+          "1": 240469
+        },
+        "accuracy": 0.4,
+        "tokens_per_second": 175.88969560772327
+      },
+      "AIME26-fra": {
+        "prompts": 30,
+        "correct": 13,
+        "completed": 20,
+        "truncated": 0,
+        "stalled": 10,
+        "emitted": 204197,
+        "elapsed": 1151.7735254000872,
+        "round_lengths": {
+          "1": 204197
+        },
+        "accuracy": 0.43333333333333335,
+        "tokens_per_second": 177.2891940097936
+      },
+      "AIME26-ita": {
+        "prompts": 30,
+        "correct": 16,
+        "completed": 21,
+        "truncated": 0,
+        "stalled": 9,
+        "emitted": 220581,
+        "elapsed": 1241.922505399678,
+        "round_lengths": {
+          "1": 220581
+        },
+        "accuracy": 0.5333333333333333,
+        "tokens_per_second": 177.6125314107358
+      },
+      "AIME26-spa": {
+        "prompts": 30,
+        "correct": 16,
+        "completed": 19,
+        "truncated": 0,
+        "stalled": 11,
+        "emitted": 231882,
+        "elapsed": 1318.722122700652,
+        "round_lengths": {
+          "1": 231882
+        },
+        "accuracy": 0.5333333333333333,
+        "tokens_per_second": 175.8384090236703
+      }
+    },
+    "totals": {
+      "prompts": 150,
+      "correct": 72,
+      "completed": 99,
+      "truncated": 0,
+      "stalled": 51,
+      "emitted": 1172235,
+      "elapsed": 6655.535328300204,
+      "round_lengths": {
+        "1": 1172235
+      },
+      "accuracy": 0.48,
+      "tokens_per_second": 176.12933328075113
+    },
+    "timing": "decode-only emitted tokens / elapsed; prefill and first token excluded",
+    "stopping": "EOS, final boxed/final-answer phrase, model context ceiling, or three identical 16/32/64/96-token suffix repeats",
+    "answer_extraction": "last boxed integer, final-answer phrase, bounded integer fallback",
+    "target_program_sha256": "8b13e5cf7e73b28705f6e1c76dd8ad62f49016afeaa4802a99b455c9ece8529f"
+  },
+  "results": [
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "1",
+      "original_id": "1",
+      "answer": "277",
+      "predicted": "277",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 3919
+      },
+      "emitted": 3919,
+      "rounds": 3919,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 184,
+      "seconds": 21.2740432000719,
+      "case": {
+        "batch": 1,
+        "prompt": 184,
+        "generated": 3919,
+        "dataset": "AIME26",
+        "id": "1"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "2",
+      "original_id": "2",
+      "answer": "62",
+      "predicted": "62",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 4918
+      },
+      "emitted": 4918,
+      "rounds": 4918,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 98,
+      "seconds": 26.708087800070643,
+      "case": {
+        "batch": 1,
+        "prompt": 98,
+        "generated": 4918,
+        "dataset": "AIME26",
+        "id": "2"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "3",
+      "original_id": "3",
+      "answer": "79",
+      "predicted": "79",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2352
+      },
+      "emitted": 2352,
+      "rounds": 2352,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 147,
+      "seconds": 12.65199499996379,
+      "case": {
+        "batch": 1,
+        "prompt": 147,
+        "generated": 2352,
+        "dataset": "AIME26",
+        "id": "3"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "4",
+      "original_id": "4",
+      "answer": "70",
+      "predicted": "47",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 3008
+      },
+      "emitted": 3008,
+      "rounds": 3008,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 70,
+      "seconds": 16.150616199942306,
+      "case": {
+        "batch": 1,
+        "prompt": 70,
+        "generated": 3008,
+        "dataset": "AIME26",
+        "id": "4"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "5",
+      "original_id": "5",
+      "answer": "65",
+      "predicted": "29",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 1616
+      },
+      "emitted": 1616,
+      "rounds": 1616,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 166,
+      "seconds": 8.641684499802068,
+      "case": {
+        "batch": 1,
+        "prompt": 166,
+        "generated": 1616,
+        "dataset": "AIME26",
+        "id": "5"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "6",
+      "original_id": "6",
+      "answer": "441",
+      "predicted": "441",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2225
+      },
+      "emitted": 2225,
+      "rounds": 2225,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 80,
+      "seconds": 12.001729000126943,
+      "case": {
+        "batch": 1,
+        "prompt": 80,
+        "generated": 2225,
+        "dataset": "AIME26",
+        "id": "6"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "7",
+      "original_id": "7",
+      "answer": "396",
+      "predicted": "396",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 15299
+      },
+      "emitted": 15299,
+      "rounds": 15299,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 99,
+      "seconds": 87.00857830001041,
+      "case": {
+        "batch": 1,
+        "prompt": 99,
+        "generated": 15299,
+        "dataset": "AIME26",
+        "id": "7"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "8",
+      "original_id": "8",
+      "answer": "244",
+      "predicted": "244",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 3150
+      },
+      "emitted": 3150,
+      "rounds": 3150,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 83,
+      "seconds": 17.00975440000184,
+      "case": {
+        "batch": 1,
+        "prompt": 83,
+        "generated": 3150,
+        "dataset": "AIME26",
+        "id": "8"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "9",
+      "original_id": "9",
+      "answer": "29",
+      "predicted": "4",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 18160
+      },
+      "emitted": 18160,
+      "rounds": 18160,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 215,
+      "seconds": 104.79570190003142,
+      "case": {
+        "batch": 1,
+        "prompt": 215,
+        "generated": 18160,
+        "dataset": "AIME26",
+        "id": "9"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "10",
+      "original_id": "10",
+      "answer": "156",
+      "predicted": "21",
+      "correct": false,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 23022
+      },
+      "emitted": 23022,
+      "rounds": 23022,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 132,
+      "seconds": 136.01545120007358,
+      "case": {
+        "batch": 1,
+        "prompt": 132,
+        "generated": 23022,
+        "dataset": "AIME26",
+        "id": "10"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "11",
+      "original_id": "11",
+      "answer": "896",
+      "predicted": "896",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 19569
+      },
+      "emitted": 19569,
+      "rounds": 19569,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 185,
+      "seconds": 113.7761222999543,
+      "case": {
+        "batch": 1,
+        "prompt": 185,
+        "generated": 19569,
+        "dataset": "AIME26",
+        "id": "11"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "12",
+      "original_id": "12",
+      "answer": "161",
+      "predicted": "0",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 880
+      },
+      "emitted": 880,
+      "rounds": 880,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 205,
+      "seconds": 4.696341200033203,
+      "case": {
+        "batch": 1,
+        "prompt": 205,
+        "generated": 880,
+        "dataset": "AIME26",
+        "id": "12"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "13",
+      "original_id": "13",
+      "answer": "39",
+      "predicted": "39",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 14035
+      },
+      "emitted": 14035,
+      "rounds": 14035,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 175,
+      "seconds": 79.52828030008823,
+      "case": {
+        "batch": 1,
+        "prompt": 175,
+        "generated": 14035,
+        "dataset": "AIME26",
+        "id": "13"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "14",
+      "original_id": "14",
+      "answer": "681",
+      "predicted": "681",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 16406
+      },
+      "emitted": 16406,
+      "rounds": 16406,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 120,
+      "seconds": 93.95538739999756,
+      "case": {
+        "batch": 1,
+        "prompt": 120,
+        "generated": 16406,
+        "dataset": "AIME26",
+        "id": "14"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "15",
+      "original_id": "15",
+      "answer": "83",
+      "predicted": "0",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 10544
+      },
+      "emitted": 10544,
+      "rounds": 10544,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 283,
+      "seconds": 59.00629370007664,
+      "case": {
+        "batch": 1,
+        "prompt": 283,
+        "generated": 10544,
+        "dataset": "AIME26",
+        "id": "15"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "16",
+      "original_id": "16",
+      "answer": "178",
+      "predicted": "178",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 6026
+      },
+      "emitted": 6026,
+      "rounds": 6026,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 75,
+      "seconds": 32.86062110005878,
+      "case": {
+        "batch": 1,
+        "prompt": 75,
+        "generated": 6026,
+        "dataset": "AIME26",
+        "id": "16"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "17",
+      "original_id": "17",
+      "answer": "243",
+      "predicted": "21",
+      "correct": false,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 29379
+      },
+      "emitted": 29379,
+      "rounds": 29379,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 357,
+      "seconds": 178.66179919987917,
+      "case": {
+        "batch": 1,
+        "prompt": 357,
+        "generated": 29379,
+        "dataset": "AIME26",
+        "id": "17"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "18",
+      "original_id": "18",
+      "answer": "503",
+      "predicted": "503",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 7294
+      },
+      "emitted": 7294,
+      "rounds": 7294,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 161,
+      "seconds": 40.009905599989,
+      "case": {
+        "batch": 1,
+        "prompt": 161,
+        "generated": 7294,
+        "dataset": "AIME26",
+        "id": "18"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "19",
+      "original_id": "19",
+      "answer": "279",
+      "predicted": "279",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 7520
+      },
+      "emitted": 7520,
+      "rounds": 7520,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 153,
+      "seconds": 41.33224479993805,
+      "case": {
+        "batch": 1,
+        "prompt": 153,
+        "generated": 7520,
+        "dataset": "AIME26",
+        "id": "19"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "20",
+      "original_id": "20",
+      "answer": "190",
+      "predicted": "3",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 1120
+      },
+      "emitted": 1120,
+      "rounds": 1120,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 124,
+      "seconds": 5.976863800082356,
+      "case": {
+        "batch": 1,
+        "prompt": 124,
+        "generated": 1120,
+        "dataset": "AIME26",
+        "id": "20"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "21",
+      "original_id": "21",
+      "answer": "50",
+      "predicted": "4",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 512
+      },
+      "emitted": 512,
+      "rounds": 512,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 93,
+      "seconds": 2.7171483000274748,
+      "case": {
+        "batch": 1,
+        "prompt": 93,
+        "generated": 512,
+        "dataset": "AIME26",
+        "id": "21"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "22",
+      "original_id": "22",
+      "answer": "754",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 1680
+      },
+      "emitted": 1680,
+      "rounds": 1680,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 142,
+      "seconds": 8.99068080005236,
+      "case": {
+        "batch": 1,
+        "prompt": 142,
+        "generated": 1680,
+        "dataset": "AIME26",
+        "id": "22"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "23",
+      "original_id": "23",
+      "answer": "245",
+      "predicted": "245",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 7503
+      },
+      "emitted": 7503,
+      "rounds": 7503,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 105,
+      "seconds": 41.23297810018994,
+      "case": {
+        "batch": 1,
+        "prompt": 105,
+        "generated": 7503,
+        "dataset": "AIME26",
+        "id": "23"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "24",
+      "original_id": "24",
+      "answer": "669",
+      "predicted": "669",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 28663
+      },
+      "emitted": 28663,
+      "rounds": 28663,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 113,
+      "seconds": 173.67371129989624,
+      "case": {
+        "batch": 1,
+        "prompt": 113,
+        "generated": 28663,
+        "dataset": "AIME26",
+        "id": "24"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "25",
+      "original_id": "25",
+      "answer": "850",
+      "predicted": "17",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 5776
+      },
+      "emitted": 5776,
+      "rounds": 5776,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 172,
+      "seconds": 31.453762699849904,
+      "case": {
+        "batch": 1,
+        "prompt": 172,
+        "generated": 5776,
+        "dataset": "AIME26",
+        "id": "25"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "26",
+      "original_id": "26",
+      "answer": "132",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 6800
+      },
+      "emitted": 6800,
+      "rounds": 6800,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 129,
+      "seconds": 37.15296550001949,
+      "case": {
+        "batch": 1,
+        "prompt": 129,
+        "generated": 6800,
+        "dataset": "AIME26",
+        "id": "26"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "27",
+      "original_id": "27",
+      "answer": "223",
+      "predicted": "223",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 12366
+      },
+      "emitted": 12366,
+      "rounds": 12366,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 158,
+      "seconds": 69.79220869997516,
+      "case": {
+        "batch": 1,
+        "prompt": 158,
+        "generated": 12366,
+        "dataset": "AIME26",
+        "id": "27"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "28",
+      "original_id": "28",
+      "answer": "107",
+      "predicted": "5",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 8176
+      },
+      "emitted": 8176,
+      "rounds": 8176,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 160,
+      "seconds": 44.940166200045496,
+      "case": {
+        "batch": 1,
+        "prompt": 160,
+        "generated": 8176,
+        "dataset": "AIME26",
+        "id": "28"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "29",
+      "original_id": "29",
+      "answer": "157",
+      "predicted": "0",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 12132
+      },
+      "emitted": 12132,
+      "rounds": 12132,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 207,
+      "seconds": 68.29480839986354,
+      "case": {
+        "batch": 1,
+        "prompt": 207,
+        "generated": 12132,
+        "dataset": "AIME26",
+        "id": "29"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26",
+      "language": "English",
+      "id": "30",
+      "original_id": "30",
+      "answer": "393",
+      "predicted": "7",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 1056
+      },
+      "emitted": 1056,
+      "rounds": 1056,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 200,
+      "seconds": 5.649269300047308,
+      "case": {
+        "batch": 1,
+        "prompt": 200,
+        "generated": 1056,
+        "dataset": "AIME26",
+        "id": "30"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_0",
+      "original_id": "1",
+      "answer": "277",
+      "predicted": "277",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2853
+      },
+      "emitted": 2853,
+      "rounds": 2853,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 241,
+      "seconds": 15.484848599880934,
+      "case": {
+        "batch": 1,
+        "prompt": 241,
+        "generated": 2853,
+        "dataset": "AIME26-deu",
+        "id": "aime26_0"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_1",
+      "original_id": "2",
+      "answer": "62",
+      "predicted": "62",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 9604
+      },
+      "emitted": 9604,
+      "rounds": 9604,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 114,
+      "seconds": 53.32673109997995,
+      "case": {
+        "batch": 1,
+        "prompt": 114,
+        "generated": 9604,
+        "dataset": "AIME26-deu",
+        "id": "aime26_1"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_10",
+      "original_id": "11",
+      "answer": "896",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 384
+      },
+      "emitted": 384,
+      "rounds": 384,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 202,
+      "seconds": 2.051564199849963,
+      "case": {
+        "batch": 1,
+        "prompt": 202,
+        "generated": 384,
+        "dataset": "AIME26-deu",
+        "id": "aime26_10"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_11",
+      "original_id": "12",
+      "answer": "161",
+      "predicted": "161",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 5733
+      },
+      "emitted": 5733,
+      "rounds": 5733,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 226,
+      "seconds": 31.402780700009316,
+      "case": {
+        "batch": 1,
+        "prompt": 226,
+        "generated": 5733,
+        "dataset": "AIME26-deu",
+        "id": "aime26_11"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_12",
+      "original_id": "13",
+      "answer": "39",
+      "predicted": "39",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 7929
+      },
+      "emitted": 7929,
+      "rounds": 7929,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 192,
+      "seconds": 43.651700200047344,
+      "case": {
+        "batch": 1,
+        "prompt": 192,
+        "generated": 7929,
+        "dataset": "AIME26-deu",
+        "id": "aime26_12"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_13",
+      "original_id": "14",
+      "answer": "681",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 2128
+      },
+      "emitted": 2128,
+      "rounds": 2128,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 134,
+      "seconds": 11.411245400086045,
+      "case": {
+        "batch": 1,
+        "prompt": 134,
+        "generated": 2128,
+        "dataset": "AIME26-deu",
+        "id": "aime26_13"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_14",
+      "original_id": "15",
+      "answer": "83",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 14783
+      },
+      "emitted": 14783,
+      "rounds": 14783,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 320,
+      "seconds": 84.45561830000952,
+      "case": {
+        "batch": 1,
+        "prompt": 320,
+        "generated": 14783,
+        "dataset": "AIME26-deu",
+        "id": "aime26_14"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_15",
+      "original_id": "16",
+      "answer": "178",
+      "predicted": "178",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2863
+      },
+      "emitted": 2863,
+      "rounds": 2863,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 84,
+      "seconds": 15.522243599873036,
+      "case": {
+        "batch": 1,
+        "prompt": 84,
+        "generated": 2863,
+        "dataset": "AIME26-deu",
+        "id": "aime26_15"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_16",
+      "original_id": "17",
+      "answer": "243",
+      "predicted": "4",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 20214
+      },
+      "emitted": 20214,
+      "rounds": 20214,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 400,
+      "seconds": 118.31078949989751,
+      "case": {
+        "batch": 1,
+        "prompt": 400,
+        "generated": 20214,
+        "dataset": "AIME26-deu",
+        "id": "aime26_16"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_17",
+      "original_id": "18",
+      "answer": "503",
+      "predicted": "503",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 10974
+      },
+      "emitted": 10974,
+      "rounds": 10974,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 184,
+      "seconds": 61.53193709999323,
+      "case": {
+        "batch": 1,
+        "prompt": 184,
+        "generated": 10974,
+        "dataset": "AIME26-deu",
+        "id": "aime26_17"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_18",
+      "original_id": "19",
+      "answer": "279",
+      "predicted": "279",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 8362
+      },
+      "emitted": 8362,
+      "rounds": 8362,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 179,
+      "seconds": 46.17850679997355,
+      "case": {
+        "batch": 1,
+        "prompt": 179,
+        "generated": 8362,
+        "dataset": "AIME26-deu",
+        "id": "aime26_18"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_19",
+      "original_id": "20",
+      "answer": "190",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 640
+      },
+      "emitted": 640,
+      "rounds": 640,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 145,
+      "seconds": 3.406697600148618,
+      "case": {
+        "batch": 1,
+        "prompt": 145,
+        "generated": 640,
+        "dataset": "AIME26-deu",
+        "id": "aime26_19"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_2",
+      "original_id": "3",
+      "answer": "79",
+      "predicted": "79",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 9288
+      },
+      "emitted": 9288,
+      "rounds": 9288,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 171,
+      "seconds": 51.531840699957684,
+      "case": {
+        "batch": 1,
+        "prompt": 171,
+        "generated": 9288,
+        "dataset": "AIME26-deu",
+        "id": "aime26_2"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_20",
+      "original_id": "21",
+      "answer": "50",
+      "predicted": "4",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 9536
+      },
+      "emitted": 9536,
+      "rounds": 9536,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 97,
+      "seconds": 52.79596329992637,
+      "case": {
+        "batch": 1,
+        "prompt": 97,
+        "generated": 9536,
+        "dataset": "AIME26-deu",
+        "id": "aime26_20"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_21",
+      "original_id": "22",
+      "answer": "754",
+      "predicted": "100",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 8352
+      },
+      "emitted": 8352,
+      "rounds": 8352,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 177,
+      "seconds": 46.15900980005972,
+      "case": {
+        "batch": 1,
+        "prompt": 177,
+        "generated": 8352,
+        "dataset": "AIME26-deu",
+        "id": "aime26_21"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_22",
+      "original_id": "23",
+      "answer": "245",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 1696
+      },
+      "emitted": 1696,
+      "rounds": 1696,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 118,
+      "seconds": 9.069481099955738,
+      "case": {
+        "batch": 1,
+        "prompt": 118,
+        "generated": 1696,
+        "dataset": "AIME26-deu",
+        "id": "aime26_22"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_23",
+      "original_id": "24",
+      "answer": "669",
+      "predicted": "100",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 2448
+      },
+      "emitted": 2448,
+      "rounds": 2448,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 117,
+      "seconds": 13.150054800091311,
+      "case": {
+        "batch": 1,
+        "prompt": 117,
+        "generated": 2448,
+        "dataset": "AIME26-deu",
+        "id": "aime26_23"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_24",
+      "original_id": "25",
+      "answer": "850",
+      "predicted": "850",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 8985
+      },
+      "emitted": 8985,
+      "rounds": 8985,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 198,
+      "seconds": 49.867551000090316,
+      "case": {
+        "batch": 1,
+        "prompt": 198,
+        "generated": 8985,
+        "dataset": "AIME26-deu",
+        "id": "aime26_24"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_25",
+      "original_id": "26",
+      "answer": "132",
+      "predicted": "8",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 4048
+      },
+      "emitted": 4048,
+      "rounds": 4048,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 138,
+      "seconds": 21.896928099915385,
+      "case": {
+        "batch": 1,
+        "prompt": 138,
+        "generated": 4048,
+        "dataset": "AIME26-deu",
+        "id": "aime26_25"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_26",
+      "original_id": "27",
+      "answer": "223",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 4240
+      },
+      "emitted": 4240,
+      "rounds": 4240,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 194,
+      "seconds": 22.946156300138682,
+      "case": {
+        "batch": 1,
+        "prompt": 194,
+        "generated": 4240,
+        "dataset": "AIME26-deu",
+        "id": "aime26_26"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_27",
+      "original_id": "28",
+      "answer": "107",
+      "predicted": "13",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 29916
+      },
+      "emitted": 29916,
+      "rounds": 29916,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 192,
+      "seconds": 182.63799210009165,
+      "case": {
+        "batch": 1,
+        "prompt": 192,
+        "generated": 29916,
+        "dataset": "AIME26-deu",
+        "id": "aime26_27"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_28",
+      "original_id": "29",
+      "answer": "157",
+      "predicted": "9",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 26088
+      },
+      "emitted": 26088,
+      "rounds": 26088,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 222,
+      "seconds": 156.5063125002198,
+      "case": {
+        "batch": 1,
+        "prompt": 222,
+        "generated": 26088,
+        "dataset": "AIME26-deu",
+        "id": "aime26_28"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_29",
+      "original_id": "30",
+      "answer": "393",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 12560
+      },
+      "emitted": 12560,
+      "rounds": 12560,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 207,
+      "seconds": 70.6919215999078,
+      "case": {
+        "batch": 1,
+        "prompt": 207,
+        "generated": 12560,
+        "dataset": "AIME26-deu",
+        "id": "aime26_29"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_3",
+      "original_id": "4",
+      "answer": "70",
+      "predicted": "70",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 10834
+      },
+      "emitted": 10834,
+      "rounds": 10834,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 75,
+      "seconds": 60.46464989986271,
+      "case": {
+        "batch": 1,
+        "prompt": 75,
+        "generated": 10834,
+        "dataset": "AIME26-deu",
+        "id": "aime26_3"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_4",
+      "original_id": "5",
+      "answer": "65",
+      "predicted": "29",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2328
+      },
+      "emitted": 2328,
+      "rounds": 2328,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 201,
+      "seconds": 12.618775999872014,
+      "case": {
+        "batch": 1,
+        "prompt": 201,
+        "generated": 2328,
+        "dataset": "AIME26-deu",
+        "id": "aime26_4"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_5",
+      "original_id": "6",
+      "answer": "441",
+      "predicted": "441",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2956
+      },
+      "emitted": 2956,
+      "rounds": 2956,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 80,
+      "seconds": 15.990430200006813,
+      "case": {
+        "batch": 1,
+        "prompt": 80,
+        "generated": 2956,
+        "dataset": "AIME26-deu",
+        "id": "aime26_5"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_6",
+      "original_id": "7",
+      "answer": "396",
+      "predicted": "381",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 5348
+      },
+      "emitted": 5348,
+      "rounds": 5348,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 103,
+      "seconds": 29.130044299876317,
+      "case": {
+        "batch": 1,
+        "prompt": 103,
+        "generated": 5348,
+        "dataset": "AIME26-deu",
+        "id": "aime26_6"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_7",
+      "original_id": "8",
+      "answer": "244",
+      "predicted": "244",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 5228
+      },
+      "emitted": 5228,
+      "rounds": 5228,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 90,
+      "seconds": 28.50665399990976,
+      "case": {
+        "batch": 1,
+        "prompt": 90,
+        "generated": 5228,
+        "dataset": "AIME26-deu",
+        "id": "aime26_7"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_8",
+      "original_id": "9",
+      "answer": "29",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 224
+      },
+      "emitted": 224,
+      "rounds": 224,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 287,
+      "seconds": 1.200520500075072,
+      "case": {
+        "batch": 1,
+        "prompt": 287,
+        "generated": 224,
+        "dataset": "AIME26-deu",
+        "id": "aime26_8"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-deu",
+      "language": "German",
+      "id": "aime26_9",
+      "original_id": "10",
+      "answer": "156",
+      "predicted": "46",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 9927
+      },
+      "emitted": 9927,
+      "rounds": 9927,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 165,
+      "seconds": 55.25902529992163,
+      "case": {
+        "batch": 1,
+        "prompt": 165,
+        "generated": 9927,
+        "dataset": "AIME26-deu",
+        "id": "aime26_9"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_0",
+      "original_id": "1",
+      "answer": "277",
+      "predicted": "277",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2975
+      },
+      "emitted": 2975,
+      "rounds": 2975,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 226,
+      "seconds": 16.10013939999044,
+      "case": {
+        "batch": 1,
+        "prompt": 226,
+        "generated": 2975,
+        "dataset": "AIME26-fra",
+        "id": "aime26_0"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_1",
+      "original_id": "2",
+      "answer": "62",
+      "predicted": "62",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 10798
+      },
+      "emitted": 10798,
+      "rounds": 10798,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 115,
+      "seconds": 60.43480579997413,
+      "case": {
+        "batch": 1,
+        "prompt": 115,
+        "generated": 10798,
+        "dataset": "AIME26-fra",
+        "id": "aime26_1"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_10",
+      "original_id": "11",
+      "answer": "896",
+      "predicted": "896",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 17160
+      },
+      "emitted": 17160,
+      "rounds": 17160,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 200,
+      "seconds": 98.93982279999182,
+      "case": {
+        "batch": 1,
+        "prompt": 200,
+        "generated": 17160,
+        "dataset": "AIME26-fra",
+        "id": "aime26_10"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_11",
+      "original_id": "12",
+      "answer": "161",
+      "predicted": "122",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 6783
+      },
+      "emitted": 6783,
+      "rounds": 6783,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 232,
+      "seconds": 37.19401190010831,
+      "case": {
+        "batch": 1,
+        "prompt": 232,
+        "generated": 6783,
+        "dataset": "AIME26-fra",
+        "id": "aime26_11"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_12",
+      "original_id": "13",
+      "answer": "39",
+      "predicted": "502",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 9368
+      },
+      "emitted": 9368,
+      "rounds": 9368,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 187,
+      "seconds": 52.08264239993878,
+      "case": {
+        "batch": 1,
+        "prompt": 187,
+        "generated": 9368,
+        "dataset": "AIME26-fra",
+        "id": "aime26_12"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_13",
+      "original_id": "14",
+      "answer": "681",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 1104
+      },
+      "emitted": 1104,
+      "rounds": 1104,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 148,
+      "seconds": 5.8955207001417875,
+      "case": {
+        "batch": 1,
+        "prompt": 148,
+        "generated": 1104,
+        "dataset": "AIME26-fra",
+        "id": "aime26_13"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_14",
+      "original_id": "15",
+      "answer": "83",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 15105
+      },
+      "emitted": 15105,
+      "rounds": 15105,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 321,
+      "seconds": 86.11196130001917,
+      "case": {
+        "batch": 1,
+        "prompt": 321,
+        "generated": 15105,
+        "dataset": "AIME26-fra",
+        "id": "aime26_14"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_15",
+      "original_id": "16",
+      "answer": "178",
+      "predicted": "178",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 4813
+      },
+      "emitted": 4813,
+      "rounds": 4813,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 86,
+      "seconds": 26.157822499983013,
+      "case": {
+        "batch": 1,
+        "prompt": 86,
+        "generated": 4813,
+        "dataset": "AIME26-fra",
+        "id": "aime26_15"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_16",
+      "original_id": "17",
+      "answer": "243",
+      "predicted": "3",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 288
+      },
+      "emitted": 288,
+      "rounds": 288,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 386,
+      "seconds": 1.5341872998978943,
+      "case": {
+        "batch": 1,
+        "prompt": 386,
+        "generated": 288,
+        "dataset": "AIME26-fra",
+        "id": "aime26_16"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_17",
+      "original_id": "18",
+      "answer": "503",
+      "predicted": "494",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 11116
+      },
+      "emitted": 11116,
+      "rounds": 11116,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 180,
+      "seconds": 62.34667640016414,
+      "case": {
+        "batch": 1,
+        "prompt": 180,
+        "generated": 11116,
+        "dataset": "AIME26-fra",
+        "id": "aime26_17"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_18",
+      "original_id": "19",
+      "answer": "279",
+      "predicted": "279",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 5678
+      },
+      "emitted": 5678,
+      "rounds": 5678,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 178,
+      "seconds": 31.05466669984162,
+      "case": {
+        "batch": 1,
+        "prompt": 178,
+        "generated": 5678,
+        "dataset": "AIME26-fra",
+        "id": "aime26_18"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_19",
+      "original_id": "20",
+      "answer": "190",
+      "predicted": "0",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 624
+      },
+      "emitted": 624,
+      "rounds": 624,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 149,
+      "seconds": 3.3214331998024136,
+      "case": {
+        "batch": 1,
+        "prompt": 149,
+        "generated": 624,
+        "dataset": "AIME26-fra",
+        "id": "aime26_19"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_2",
+      "original_id": "3",
+      "answer": "79",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 912
+      },
+      "emitted": 912,
+      "rounds": 912,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 172,
+      "seconds": 4.86686379997991,
+      "case": {
+        "batch": 1,
+        "prompt": 172,
+        "generated": 912,
+        "dataset": "AIME26-fra",
+        "id": "aime26_2"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_20",
+      "original_id": "21",
+      "answer": "50",
+      "predicted": "4",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 896
+      },
+      "emitted": 896,
+      "rounds": 896,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 103,
+      "seconds": 4.770924999844283,
+      "case": {
+        "batch": 1,
+        "prompt": 103,
+        "generated": 896,
+        "dataset": "AIME26-fra",
+        "id": "aime26_20"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_21",
+      "original_id": "22",
+      "answer": "754",
+      "predicted": "3",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 4768
+      },
+      "emitted": 4768,
+      "rounds": 4768,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 175,
+      "seconds": 25.85423699999228,
+      "case": {
+        "batch": 1,
+        "prompt": 175,
+        "generated": 4768,
+        "dataset": "AIME26-fra",
+        "id": "aime26_21"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_22",
+      "original_id": "23",
+      "answer": "245",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 2480
+      },
+      "emitted": 2480,
+      "rounds": 2480,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 118,
+      "seconds": 13.317783700069413,
+      "case": {
+        "batch": 1,
+        "prompt": 118,
+        "generated": 2480,
+        "dataset": "AIME26-fra",
+        "id": "aime26_22"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_23",
+      "original_id": "24",
+      "answer": "669",
+      "predicted": "669",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 6041
+      },
+      "emitted": 6041,
+      "rounds": 6041,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 116,
+      "seconds": 33.03226280002855,
+      "case": {
+        "batch": 1,
+        "prompt": 116,
+        "generated": 6041,
+        "dataset": "AIME26-fra",
+        "id": "aime26_23"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_24",
+      "original_id": "25",
+      "answer": "850",
+      "predicted": "850",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 5066
+      },
+      "emitted": 5066,
+      "rounds": 5066,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 189,
+      "seconds": 27.589748200029135,
+      "case": {
+        "batch": 1,
+        "prompt": 189,
+        "generated": 5066,
+        "dataset": "AIME26-fra",
+        "id": "aime26_24"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_25",
+      "original_id": "26",
+      "answer": "132",
+      "predicted": "100",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 3232
+      },
+      "emitted": 3232,
+      "rounds": 3232,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 141,
+      "seconds": 17.40786710008979,
+      "case": {
+        "batch": 1,
+        "prompt": 141,
+        "generated": 3232,
+        "dataset": "AIME26-fra",
+        "id": "aime26_25"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_26",
+      "original_id": "27",
+      "answer": "223",
+      "predicted": "223",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 9827
+      },
+      "emitted": 9827,
+      "rounds": 9827,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 193,
+      "seconds": 54.704403599957004,
+      "case": {
+        "batch": 1,
+        "prompt": 193,
+        "generated": 9827,
+        "dataset": "AIME26-fra",
+        "id": "aime26_26"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_27",
+      "original_id": "28",
+      "answer": "107",
+      "predicted": "111",
+      "correct": false,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 23302
+      },
+      "emitted": 23302,
+      "rounds": 23302,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 184,
+      "seconds": 137.85441199992783,
+      "case": {
+        "batch": 1,
+        "prompt": 184,
+        "generated": 23302,
+        "dataset": "AIME26-fra",
+        "id": "aime26_27"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_28",
+      "original_id": "29",
+      "answer": "157",
+      "predicted": "0",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 6103
+      },
+      "emitted": 6103,
+      "rounds": 6103,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 222,
+      "seconds": 33.334501900011674,
+      "case": {
+        "batch": 1,
+        "prompt": 222,
+        "generated": 6103,
+        "dataset": "AIME26-fra",
+        "id": "aime26_28"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_29",
+      "original_id": "30",
+      "answer": "393",
+      "predicted": "243",
+      "correct": false,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 6653
+      },
+      "emitted": 6653,
+      "rounds": 6653,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 204,
+      "seconds": 36.488392000086606,
+      "case": {
+        "batch": 1,
+        "prompt": 204,
+        "generated": 6653,
+        "dataset": "AIME26-fra",
+        "id": "aime26_29"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_3",
+      "original_id": "4",
+      "answer": "70",
+      "predicted": "70",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 7049
+      },
+      "emitted": 7049,
+      "rounds": 7049,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 81,
+      "seconds": 38.586269800085574,
+      "case": {
+        "batch": 1,
+        "prompt": 81,
+        "generated": 7049,
+        "dataset": "AIME26-fra",
+        "id": "aime26_3"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_4",
+      "original_id": "5",
+      "answer": "65",
+      "predicted": "65",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2702
+      },
+      "emitted": 2702,
+      "rounds": 2702,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 207,
+      "seconds": 14.603153500007465,
+      "case": {
+        "batch": 1,
+        "prompt": 207,
+        "generated": 2702,
+        "dataset": "AIME26-fra",
+        "id": "aime26_4"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_5",
+      "original_id": "6",
+      "answer": "441",
+      "predicted": "80",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 704
+      },
+      "emitted": 704,
+      "rounds": 704,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 87,
+      "seconds": 3.7510373999830335,
+      "case": {
+        "batch": 1,
+        "prompt": 87,
+        "generated": 704,
+        "dataset": "AIME26-fra",
+        "id": "aime26_5"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_6",
+      "original_id": "7",
+      "answer": "396",
+      "predicted": "396",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 6435
+      },
+      "emitted": 6435,
+      "rounds": 6435,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 103,
+      "seconds": 35.184089799877256,
+      "case": {
+        "batch": 1,
+        "prompt": 103,
+        "generated": 6435,
+        "dataset": "AIME26-fra",
+        "id": "aime26_6"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_7",
+      "original_id": "8",
+      "answer": "244",
+      "predicted": "244",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 6166
+      },
+      "emitted": 6166,
+      "rounds": 6166,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 94,
+      "seconds": 33.64755430002697,
+      "case": {
+        "batch": 1,
+        "prompt": 94,
+        "generated": 6166,
+        "dataset": "AIME26-fra",
+        "id": "aime26_7"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_8",
+      "original_id": "9",
+      "answer": "29",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 256
+      },
+      "emitted": 256,
+      "rounds": 256,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 260,
+      "seconds": 1.3685978001449257,
+      "case": {
+        "batch": 1,
+        "prompt": 260,
+        "generated": 256,
+        "dataset": "AIME26-fra",
+        "id": "aime26_8"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-fra",
+      "language": "French",
+      "id": "aime26_9",
+      "original_id": "10",
+      "answer": "156",
+      "predicted": "156",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 25793
+      },
+      "emitted": 25793,
+      "rounds": 25793,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 164,
+      "seconds": 154.23773530009203,
+      "case": {
+        "batch": 1,
+        "prompt": 164,
+        "generated": 25793,
+        "dataset": "AIME26-fra",
+        "id": "aime26_9"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_0",
+      "original_id": "1",
+      "answer": "277",
+      "predicted": "277",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 1860
+      },
+      "emitted": 1860,
+      "rounds": 1860,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 237,
+      "seconds": 10.070447700098157,
+      "case": {
+        "batch": 1,
+        "prompt": 237,
+        "generated": 1860,
+        "dataset": "AIME26-ita",
+        "id": "aime26_0"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_1",
+      "original_id": "2",
+      "answer": "62",
+      "predicted": "62",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 14418
+      },
+      "emitted": 14418,
+      "rounds": 14418,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 125,
+      "seconds": 81.81482099997811,
+      "case": {
+        "batch": 1,
+        "prompt": 125,
+        "generated": 14418,
+        "dataset": "AIME26-ita",
+        "id": "aime26_1"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_10",
+      "original_id": "11",
+      "answer": "896",
+      "predicted": "896",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 16070
+      },
+      "emitted": 16070,
+      "rounds": 16070,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 201,
+      "seconds": 91.99649289995432,
+      "case": {
+        "batch": 1,
+        "prompt": 201,
+        "generated": 16070,
+        "dataset": "AIME26-ita",
+        "id": "aime26_10"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_11",
+      "original_id": "12",
+      "answer": "161",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 5312
+      },
+      "emitted": 5312,
+      "rounds": 5312,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 228,
+      "seconds": 28.849921999964863,
+      "case": {
+        "batch": 1,
+        "prompt": 228,
+        "generated": 5312,
+        "dataset": "AIME26-ita",
+        "id": "aime26_11"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_12",
+      "original_id": "13",
+      "answer": "39",
+      "predicted": "39",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 8936
+      },
+      "emitted": 8936,
+      "rounds": 8936,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 188,
+      "seconds": 49.530603300081566,
+      "case": {
+        "batch": 1,
+        "prompt": 188,
+        "generated": 8936,
+        "dataset": "AIME26-ita",
+        "id": "aime26_12"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_13",
+      "original_id": "14",
+      "answer": "681",
+      "predicted": "4",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 2768
+      },
+      "emitted": 2768,
+      "rounds": 2768,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 146,
+      "seconds": 14.882351899985224,
+      "case": {
+        "batch": 1,
+        "prompt": 146,
+        "generated": 2768,
+        "dataset": "AIME26-ita",
+        "id": "aime26_13"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_14",
+      "original_id": "15",
+      "answer": "83",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 14828
+      },
+      "emitted": 14828,
+      "rounds": 14828,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 321,
+      "seconds": 84.73549900017679,
+      "case": {
+        "batch": 1,
+        "prompt": 321,
+        "generated": 14828,
+        "dataset": "AIME26-ita",
+        "id": "aime26_14"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_15",
+      "original_id": "16",
+      "answer": "178",
+      "predicted": "178",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 4615
+      },
+      "emitted": 4615,
+      "rounds": 4615,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 87,
+      "seconds": 25.07718150014989,
+      "case": {
+        "batch": 1,
+        "prompt": 87,
+        "generated": 4615,
+        "dataset": "AIME26-ita",
+        "id": "aime26_15"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_16",
+      "original_id": "17",
+      "answer": "243",
+      "predicted": "5",
+      "correct": false,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 18158
+      },
+      "emitted": 18158,
+      "rounds": 18158,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 415,
+      "seconds": 105.40951599995606,
+      "case": {
+        "batch": 1,
+        "prompt": 415,
+        "generated": 18158,
+        "dataset": "AIME26-ita",
+        "id": "aime26_16"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_17",
+      "original_id": "18",
+      "answer": "503",
+      "predicted": "503",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 13756
+      },
+      "emitted": 13756,
+      "rounds": 13756,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 183,
+      "seconds": 78.02036749990657,
+      "case": {
+        "batch": 1,
+        "prompt": 183,
+        "generated": 13756,
+        "dataset": "AIME26-ita",
+        "id": "aime26_17"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_18",
+      "original_id": "19",
+      "answer": "279",
+      "predicted": "279",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 7335
+      },
+      "emitted": 7335,
+      "rounds": 7335,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 167,
+      "seconds": 40.24537830008194,
+      "case": {
+        "batch": 1,
+        "prompt": 167,
+        "generated": 7335,
+        "dataset": "AIME26-ita",
+        "id": "aime26_18"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_19",
+      "original_id": "20",
+      "answer": "190",
+      "predicted": "190",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 3754
+      },
+      "emitted": 3754,
+      "rounds": 3754,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 150,
+      "seconds": 20.376916999928653,
+      "case": {
+        "batch": 1,
+        "prompt": 150,
+        "generated": 3754,
+        "dataset": "AIME26-ita",
+        "id": "aime26_19"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_2",
+      "original_id": "3",
+      "answer": "79",
+      "predicted": "79",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2737
+      },
+      "emitted": 2737,
+      "rounds": 2737,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 168,
+      "seconds": 14.820427099941298,
+      "case": {
+        "batch": 1,
+        "prompt": 168,
+        "generated": 2737,
+        "dataset": "AIME26-ita",
+        "id": "aime26_2"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_20",
+      "original_id": "21",
+      "answer": "50",
+      "predicted": "50",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 4841
+      },
+      "emitted": 4841,
+      "rounds": 4841,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 104,
+      "seconds": 26.322290899930522,
+      "case": {
+        "batch": 1,
+        "prompt": 104,
+        "generated": 4841,
+        "dataset": "AIME26-ita",
+        "id": "aime26_20"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_21",
+      "original_id": "22",
+      "answer": "754",
+      "predicted": "3",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 7104
+      },
+      "emitted": 7104,
+      "rounds": 7104,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 172,
+      "seconds": 38.84114209981635,
+      "case": {
+        "batch": 1,
+        "prompt": 172,
+        "generated": 7104,
+        "dataset": "AIME26-ita",
+        "id": "aime26_21"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_22",
+      "original_id": "23",
+      "answer": "245",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 3680
+      },
+      "emitted": 3680,
+      "rounds": 3680,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 118,
+      "seconds": 19.85401919996366,
+      "case": {
+        "batch": 1,
+        "prompt": 118,
+        "generated": 3680,
+        "dataset": "AIME26-ita",
+        "id": "aime26_22"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_23",
+      "original_id": "24",
+      "answer": "669",
+      "predicted": "669",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 5563
+      },
+      "emitted": 5563,
+      "rounds": 5563,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 120,
+      "seconds": 30.351503900019452,
+      "case": {
+        "batch": 1,
+        "prompt": 120,
+        "generated": 5563,
+        "dataset": "AIME26-ita",
+        "id": "aime26_23"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_24",
+      "original_id": "25",
+      "answer": "850",
+      "predicted": "17",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 2432
+      },
+      "emitted": 2432,
+      "rounds": 2432,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 192,
+      "seconds": 13.07390489988029,
+      "case": {
+        "batch": 1,
+        "prompt": 192,
+        "generated": 2432,
+        "dataset": "AIME26-ita",
+        "id": "aime26_24"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_25",
+      "original_id": "26",
+      "answer": "132",
+      "predicted": "11",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 1680
+      },
+      "emitted": 1680,
+      "rounds": 1680,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 145,
+      "seconds": 8.998679099837318,
+      "case": {
+        "batch": 1,
+        "prompt": 145,
+        "generated": 1680,
+        "dataset": "AIME26-ita",
+        "id": "aime26_25"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_26",
+      "original_id": "27",
+      "answer": "223",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 7968
+      },
+      "emitted": 7968,
+      "rounds": 7968,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 198,
+      "seconds": 43.721455899998546,
+      "case": {
+        "batch": 1,
+        "prompt": 198,
+        "generated": 7968,
+        "dataset": "AIME26-ita",
+        "id": "aime26_26"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_27",
+      "original_id": "28",
+      "answer": "107",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 26496
+      },
+      "emitted": 26496,
+      "rounds": 26496,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 203,
+      "seconds": 158.92700650007464,
+      "case": {
+        "batch": 1,
+        "prompt": 203,
+        "generated": 26496,
+        "dataset": "AIME26-ita",
+        "id": "aime26_27"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_28",
+      "original_id": "29",
+      "answer": "157",
+      "predicted": "3",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 8074
+      },
+      "emitted": 8074,
+      "rounds": 8074,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 223,
+      "seconds": 44.54588020010851,
+      "case": {
+        "batch": 1,
+        "prompt": 223,
+        "generated": 8074,
+        "dataset": "AIME26-ita",
+        "id": "aime26_28"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_29",
+      "original_id": "30",
+      "answer": "393",
+      "predicted": "243",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 3488
+      },
+      "emitted": 3488,
+      "rounds": 3488,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 206,
+      "seconds": 18.90519420010969,
+      "case": {
+        "batch": 1,
+        "prompt": 206,
+        "generated": 3488,
+        "dataset": "AIME26-ita",
+        "id": "aime26_29"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_3",
+      "original_id": "4",
+      "answer": "70",
+      "predicted": "70",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 4611
+      },
+      "emitted": 4611,
+      "rounds": 4611,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 78,
+      "seconds": 25.06878579990007,
+      "case": {
+        "batch": 1,
+        "prompt": 78,
+        "generated": 4611,
+        "dataset": "AIME26-ita",
+        "id": "aime26_3"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_4",
+      "original_id": "5",
+      "answer": "65",
+      "predicted": "65",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 1539
+      },
+      "emitted": 1539,
+      "rounds": 1539,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 195,
+      "seconds": 8.31120239989832,
+      "case": {
+        "batch": 1,
+        "prompt": 195,
+        "generated": 1539,
+        "dataset": "AIME26-ita",
+        "id": "aime26_4"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_5",
+      "original_id": "6",
+      "answer": "441",
+      "predicted": "441",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 3006
+      },
+      "emitted": 3006,
+      "rounds": 3006,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 85,
+      "seconds": 16.221543699968606,
+      "case": {
+        "batch": 1,
+        "prompt": 85,
+        "generated": 3006,
+        "dataset": "AIME26-ita",
+        "id": "aime26_5"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_6",
+      "original_id": "7",
+      "answer": "396",
+      "predicted": "396",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 8355
+      },
+      "emitted": 8355,
+      "rounds": 8355,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 107,
+      "seconds": 46.05081139993854,
+      "case": {
+        "batch": 1,
+        "prompt": 107,
+        "generated": 8355,
+        "dataset": "AIME26-ita",
+        "id": "aime26_6"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_7",
+      "original_id": "8",
+      "answer": "244",
+      "predicted": "244",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2703
+      },
+      "emitted": 2703,
+      "rounds": 2703,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 90,
+      "seconds": 14.579674599925056,
+      "case": {
+        "batch": 1,
+        "prompt": 90,
+        "generated": 2703,
+        "dataset": "AIME26-ita",
+        "id": "aime26_7"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_8",
+      "original_id": "9",
+      "answer": "29",
+      "predicted": "5",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 14126
+      },
+      "emitted": 14126,
+      "rounds": 14126,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 274,
+      "seconds": 80.36070480011404,
+      "case": {
+        "batch": 1,
+        "prompt": 274,
+        "generated": 14126,
+        "dataset": "AIME26-ita",
+        "id": "aime26_8"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-ita",
+      "language": "Italian",
+      "id": "aime26_9",
+      "original_id": "10",
+      "answer": "156",
+      "predicted": "14",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 368
+      },
+      "emitted": 368,
+      "rounds": 368,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 158,
+      "seconds": 1.9587805999908596,
+      "case": {
+        "batch": 1,
+        "prompt": 158,
+        "generated": 368,
+        "dataset": "AIME26-ita",
+        "id": "aime26_9"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_0",
+      "original_id": "1",
+      "answer": "277",
+      "predicted": "277",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 1586
+      },
+      "emitted": 1586,
+      "rounds": 1586,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 229,
+      "seconds": 8.574247000040486,
+      "case": {
+        "batch": 1,
+        "prompt": 229,
+        "generated": 1586,
+        "dataset": "AIME26-spa",
+        "id": "aime26_0"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_1",
+      "original_id": "2",
+      "answer": "62",
+      "predicted": "62",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 8425
+      },
+      "emitted": 8425,
+      "rounds": 8425,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 116,
+      "seconds": 46.472973299911246,
+      "case": {
+        "batch": 1,
+        "prompt": 116,
+        "generated": 8425,
+        "dataset": "AIME26-spa",
+        "id": "aime26_1"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_10",
+      "original_id": "11",
+      "answer": "896",
+      "predicted": "896",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 17318
+      },
+      "emitted": 17318,
+      "rounds": 17318,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 202,
+      "seconds": 99.84124210011214,
+      "case": {
+        "batch": 1,
+        "prompt": 202,
+        "generated": 17318,
+        "dataset": "AIME26-spa",
+        "id": "aime26_10"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_11",
+      "original_id": "12",
+      "answer": "161",
+      "predicted": "161",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 8264
+      },
+      "emitted": 8264,
+      "rounds": 8264,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 226,
+      "seconds": 45.582100100116804,
+      "case": {
+        "batch": 1,
+        "prompt": 226,
+        "generated": 8264,
+        "dataset": "AIME26-spa",
+        "id": "aime26_11"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_12",
+      "original_id": "13",
+      "answer": "39",
+      "predicted": "503",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 2160
+      },
+      "emitted": 2160,
+      "rounds": 2160,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 186,
+      "seconds": 11.59248140011914,
+      "case": {
+        "batch": 1,
+        "prompt": 186,
+        "generated": 2160,
+        "dataset": "AIME26-spa",
+        "id": "aime26_12"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_13",
+      "original_id": "14",
+      "answer": "681",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 2800
+      },
+      "emitted": 2800,
+      "rounds": 2800,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 146,
+      "seconds": 15.078463100129738,
+      "case": {
+        "batch": 1,
+        "prompt": 146,
+        "generated": 2800,
+        "dataset": "AIME26-spa",
+        "id": "aime26_13"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_14",
+      "original_id": "15",
+      "answer": "83",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 11728
+      },
+      "emitted": 11728,
+      "rounds": 11728,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 339,
+      "seconds": 66.12274969997816,
+      "case": {
+        "batch": 1,
+        "prompt": 339,
+        "generated": 11728,
+        "dataset": "AIME26-spa",
+        "id": "aime26_14"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_15",
+      "original_id": "16",
+      "answer": "178",
+      "predicted": "178",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 1667
+      },
+      "emitted": 1667,
+      "rounds": 1667,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 87,
+      "seconds": 8.981571299955249,
+      "case": {
+        "batch": 1,
+        "prompt": 87,
+        "generated": 1667,
+        "dataset": "AIME26-spa",
+        "id": "aime26_15"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_16",
+      "original_id": "17",
+      "answer": "243",
+      "predicted": "21",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 12570
+      },
+      "emitted": 12570,
+      "rounds": 12570,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 401,
+      "seconds": 71.04916310007684,
+      "case": {
+        "batch": 1,
+        "prompt": 401,
+        "generated": 12570,
+        "dataset": "AIME26-spa",
+        "id": "aime26_16"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_17",
+      "original_id": "18",
+      "answer": "503",
+      "predicted": "503",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 14005
+      },
+      "emitted": 14005,
+      "rounds": 14005,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 181,
+      "seconds": 79.42006479995325,
+      "case": {
+        "batch": 1,
+        "prompt": 181,
+        "generated": 14005,
+        "dataset": "AIME26-spa",
+        "id": "aime26_17"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_18",
+      "original_id": "19",
+      "answer": "279",
+      "predicted": "279",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 8372
+      },
+      "emitted": 8372,
+      "rounds": 8372,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 163,
+      "seconds": 46.18447689991444,
+      "case": {
+        "batch": 1,
+        "prompt": 163,
+        "generated": 8372,
+        "dataset": "AIME26-spa",
+        "id": "aime26_18"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_19",
+      "original_id": "20",
+      "answer": "190",
+      "predicted": "144",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 752
+      },
+      "emitted": 752,
+      "rounds": 752,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 145,
+      "seconds": 4.010590200079605,
+      "case": {
+        "batch": 1,
+        "prompt": 145,
+        "generated": 752,
+        "dataset": "AIME26-spa",
+        "id": "aime26_19"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_2",
+      "original_id": "3",
+      "answer": "79",
+      "predicted": "79",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2807
+      },
+      "emitted": 2807,
+      "rounds": 2807,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 159,
+      "seconds": 15.198822800070047,
+      "case": {
+        "batch": 1,
+        "prompt": 159,
+        "generated": 2807,
+        "dataset": "AIME26-spa",
+        "id": "aime26_2"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_20",
+      "original_id": "21",
+      "answer": "50",
+      "predicted": "4",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 10992
+      },
+      "emitted": 10992,
+      "rounds": 10992,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 101,
+      "seconds": 61.366860299836844,
+      "case": {
+        "batch": 1,
+        "prompt": 101,
+        "generated": 10992,
+        "dataset": "AIME26-spa",
+        "id": "aime26_20"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_21",
+      "original_id": "22",
+      "answer": "754",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 2592
+      },
+      "emitted": 2592,
+      "rounds": 2592,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 170,
+      "seconds": 13.940326099982485,
+      "case": {
+        "batch": 1,
+        "prompt": 170,
+        "generated": 2592,
+        "dataset": "AIME26-spa",
+        "id": "aime26_21"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_22",
+      "original_id": "23",
+      "answer": "245",
+      "predicted": "250",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 3392
+      },
+      "emitted": 3392,
+      "rounds": 3392,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 117,
+      "seconds": 18.27593130012974,
+      "case": {
+        "batch": 1,
+        "prompt": 117,
+        "generated": 3392,
+        "dataset": "AIME26-spa",
+        "id": "aime26_22"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_23",
+      "original_id": "24",
+      "answer": "669",
+      "predicted": "1",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 400
+      },
+      "emitted": 400,
+      "rounds": 400,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 116,
+      "seconds": 2.127440799959004,
+      "case": {
+        "batch": 1,
+        "prompt": 116,
+        "generated": 400,
+        "dataset": "AIME26-spa",
+        "id": "aime26_23"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_24",
+      "original_id": "25",
+      "answer": "850",
+      "predicted": "64",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 3600
+      },
+      "emitted": 3600,
+      "rounds": 3600,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 186,
+      "seconds": 19.447684300132096,
+      "case": {
+        "batch": 1,
+        "prompt": 186,
+        "generated": 3600,
+        "dataset": "AIME26-spa",
+        "id": "aime26_24"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_25",
+      "original_id": "26",
+      "answer": "132",
+      "predicted": "2",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 4208
+      },
+      "emitted": 4208,
+      "rounds": 4208,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 140,
+      "seconds": 22.77278650016524,
+      "case": {
+        "batch": 1,
+        "prompt": 140,
+        "generated": 4208,
+        "dataset": "AIME26-spa",
+        "id": "aime26_25"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_26",
+      "original_id": "27",
+      "answer": "223",
+      "predicted": "223",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 10617
+      },
+      "emitted": 10617,
+      "rounds": 10617,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 181,
+      "seconds": 59.34390620002523,
+      "case": {
+        "batch": 1,
+        "prompt": 181,
+        "generated": 10617,
+        "dataset": "AIME26-spa",
+        "id": "aime26_26"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_27",
+      "original_id": "28",
+      "answer": "107",
+      "predicted": "107",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 20174
+      },
+      "emitted": 20174,
+      "rounds": 20174,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 185,
+      "seconds": 117.9736111999955,
+      "case": {
+        "batch": 1,
+        "prompt": 185,
+        "generated": 20174,
+        "dataset": "AIME26-spa",
+        "id": "aime26_27"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_28",
+      "original_id": "29",
+      "answer": "157",
+      "predicted": "9",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 23216
+      },
+      "emitted": 23216,
+      "rounds": 23216,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 216,
+      "seconds": 137.17176020005718,
+      "case": {
+        "batch": 1,
+        "prompt": 216,
+        "generated": 23216,
+        "dataset": "AIME26-spa",
+        "id": "aime26_28"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_29",
+      "original_id": "30",
+      "answer": "393",
+      "predicted": "243",
+      "correct": false,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 12389
+      },
+      "emitted": 12389,
+      "rounds": 12389,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 208,
+      "seconds": 69.82488689990714,
+      "case": {
+        "batch": 1,
+        "prompt": 208,
+        "generated": 12389,
+        "dataset": "AIME26-spa",
+        "id": "aime26_29"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_3",
+      "original_id": "4",
+      "answer": "70",
+      "predicted": "70",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 5082
+      },
+      "emitted": 5082,
+      "rounds": 5082,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 75,
+      "seconds": 27.63554609986022,
+      "case": {
+        "batch": 1,
+        "prompt": 75,
+        "generated": 5082,
+        "dataset": "AIME26-spa",
+        "id": "aime26_3"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_4",
+      "original_id": "5",
+      "answer": "65",
+      "predicted": "65",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 1578
+      },
+      "emitted": 1578,
+      "rounds": 1578,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 189,
+      "seconds": 8.510623499983922,
+      "case": {
+        "batch": 1,
+        "prompt": 189,
+        "generated": 1578,
+        "dataset": "AIME26-spa",
+        "id": "aime26_4"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_5",
+      "original_id": "6",
+      "answer": "441",
+      "predicted": "441",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2596
+      },
+      "emitted": 2596,
+      "rounds": 2596,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 86,
+      "seconds": 14.03404050017707,
+      "case": {
+        "batch": 1,
+        "prompt": 86,
+        "generated": 2596,
+        "dataset": "AIME26-spa",
+        "id": "aime26_5"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_6",
+      "original_id": "7",
+      "answer": "396",
+      "predicted": "396",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 6479
+      },
+      "emitted": 6479,
+      "rounds": 6479,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 102,
+      "seconds": 35.44110339996405,
+      "case": {
+        "batch": 1,
+        "prompt": 102,
+        "generated": 6479,
+        "dataset": "AIME26-spa",
+        "id": "aime26_6"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_7",
+      "original_id": "8",
+      "answer": "244",
+      "predicted": "244",
+      "correct": true,
+      "extraction": "phrase",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 2950
+      },
+      "emitted": 2950,
+      "rounds": 2950,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 88,
+      "seconds": 15.938998499885201,
+      "case": {
+        "batch": 1,
+        "prompt": 88,
+        "generated": 2950,
+        "dataset": "AIME26-spa",
+        "id": "aime26_7"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_8",
+      "original_id": "9",
+      "answer": "29",
+      "predicted": "6",
+      "correct": false,
+      "extraction": "fallback",
+      "completed": false,
+      "truncated": false,
+      "stalled": true,
+      "round_lengths": {
+        "1": 272
+      },
+      "emitted": 272,
+      "rounds": 272,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 251,
+      "seconds": 1.4537154999561608,
+      "case": {
+        "batch": 1,
+        "prompt": 251,
+        "generated": 272,
+        "dataset": "AIME26-spa",
+        "id": "aime26_8"
+      },
+      "status": "ok"
+    },
+    {
+      "dataset": "AIME26-spa",
+      "language": "Spanish",
+      "id": "aime26_9",
+      "original_id": "10",
+      "answer": "156",
+      "predicted": "156",
+      "correct": true,
+      "extraction": "boxed",
+      "completed": true,
+      "truncated": false,
+      "stalled": false,
+      "round_lengths": {
+        "1": 28891
+      },
+      "emitted": 28891,
+      "rounds": 28891,
+      "proposed": 0,
+      "accepted": 0,
+      "prompt_tokens": 158,
+      "seconds": 175.35395560017787,
+      "case": {
+        "batch": 1,
+        "prompt": 158,
+        "generated": 28891,
+        "dataset": "AIME26-spa",
+        "id": "aime26_9"
+      },
+      "status": "ok"
+    }
+  ],
+  "summary": {
+    "totals": {
+      "prompts": 150,
+      "correct": 72,
+      "completed": 99,
+      "truncated": 0,
+      "stalled": 51,
+      "emitted": 1172235,
+      "elapsed": 6655.535328300204,
+      "round_lengths": {
+        "1": 1172235
+      },
+      "accuracy": 0.48,
+      "tokens_per_second": 176.12933328075113
+    },
+    "datasets": {
+      "AIME26": {
+        "prompts": 30,
+        "correct": 15,
+        "completed": 19,
+        "truncated": 0,
+        "stalled": 11,
+        "emitted": 275106,
+        "elapsed": 1575.959200200159,
+        "round_lengths": {
+          "1": 275106
+        },
+        "accuracy": 0.5,
+        "tokens_per_second": 174.56416382166455
+      },
+      "AIME26-deu": {
+        "prompts": 30,
+        "correct": 12,
+        "completed": 20,
+        "truncated": 0,
+        "stalled": 10,
+        "emitted": 240469,
+        "elapsed": 1367.1579745996278,
+        "round_lengths": {
+          "1": 240469
+        },
+        "accuracy": 0.4,
+        "tokens_per_second": 175.88969560772327
+      },
+      "AIME26-fra": {
+        "prompts": 30,
+        "correct": 13,
+        "completed": 20,
+        "truncated": 0,
+        "stalled": 10,
+        "emitted": 204197,
+        "elapsed": 1151.7735254000872,
+        "round_lengths": {
+          "1": 204197
+        },
+        "accuracy": 0.43333333333333335,
+        "tokens_per_second": 177.2891940097936
+      },
+      "AIME26-ita": {
+        "prompts": 30,
+        "correct": 16,
+        "completed": 21,
+        "truncated": 0,
+        "stalled": 9,
+        "emitted": 220581,
+        "elapsed": 1241.922505399678,
+        "round_lengths": {
+          "1": 220581
+        },
+        "accuracy": 0.5333333333333333,
+        "tokens_per_second": 177.6125314107358
+      },
+      "AIME26-spa": {
+        "prompts": 30,
+        "correct": 16,
+        "completed": 19,
+        "truncated": 0,
+        "stalled": 11,
+        "emitted": 231882,
+        "elapsed": 1318.722122700652,
+        "round_lengths": {
+          "1": 231882
+        },
+        "accuracy": 0.5333333333333333,
+        "tokens_per_second": 175.8384090236703
+      }
+    }
+  }
+}
