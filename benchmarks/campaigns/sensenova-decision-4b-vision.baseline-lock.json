@@ -1,0 +1,17 @@
+{
+  "schema": "akas.baseline-lock.v1",
+  "qualification_notes": [
+    "AKAS times the executor on synthetic tokens and pre-uploaded patches in groups of up to four. The BF16 Predictor includes request and image preparation, processes requests serially and uses a shorter system instruction to fit 128 text tokens.",
+    "The rates describe different timing boundaries. Independent classification agreement has not been established."
+  ],
+  "runs": {
+    "sensenova": {
+      "run_id": "20261229160250718863-46c1aa3d",
+      "sha256": "61a29e1aa19ff5ea06dfa056aa2309e1db1af7855673de0ace8e1308488df45f",
+      "timing_only": true,
+      "artifact_checksums": {
+        "report.json": "cd8553d43913ec4eee5f52d1efbb155921fe3269c50a7d8f6264b038c45fcbe5"
+      }
+    }
+  }
+}

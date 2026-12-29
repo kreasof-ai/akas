@@ -747,7 +747,7 @@ def attend(
     )
     graph(
         "attention_qkv",
-        dict(parameters, theta=config.theta),
+        dict(parameters, theta=config.theta, **controls.get("rotary", {})),
         projected,
         weights[prefix + "q_norm.weight"],
         weights[prefix + "k_norm.weight"],
@@ -1043,11 +1043,27 @@ IMPLEMENTATIONS = (
         "block-fp8",
         factory="block_bidirectional_bf16",
         space=(
-            ("query_tile", (1, 2, 4, 8, 16, 32)),
+            ("query_tile", (16, 8, 4, 32, 2, 1)),
             ("key_rows", (32, 64, 128)),
-            ("threads", (64, 128, 256)),
+            ("threads", (128, 256, 64)),
         ),
         name="attention.cuda.block_fp8_block_bidirectional",
+    ),
+    Implementation(
+        "attention_block",
+        "akas.ops.attention.cuda",
+        "block-fp8",
+        priority=0,
+        accepts=lambda p: (
+            p.get("uniform_limit", False)
+            and p["capacity"] % 64 == 0
+            and p["d"] == 256
+            and p["heads"] == 4 * p["kv_heads"]
+            and p["chunk"] % 16 == 0
+        ),
+        factory="uniform_block",
+        space=(("tile", ((64, 64, 1), (64, 32, 2), (64, 32, 1), (32, 64, 1))),),
+        name="attention.cuda.uniform_block",
     ),
     Implementation(
         "attention_qkv",

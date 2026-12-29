@@ -25,6 +25,7 @@ while the median queue fell from 77.31 to 24.96 seconds.
 | [Spark X2.6-4B](spark.md) | L4 | Q4_K_M prefill, decode and memory use |
 | [Inkling-2-Mini](inkling.md) | L4 | Concurrent Q4_K_M generation |
 | [Elephant-1](elephant-1.md) | L40S | Text and multimodal decisions with BF16 and FP8 weights |
+| [SenseNova-Decision-4B](sensenova-decision-4b.md) | L40S | FP8 decision throughput and estimated utilization for text and image prompts |
 
 ## Audio and images
 

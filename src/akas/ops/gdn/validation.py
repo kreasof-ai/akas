@@ -102,7 +102,7 @@ def validation(kind, p, signature):
     def rounded(x):
         if p.get("dtype") == "float32":
             return np.asarray(x, dtype="float32")
-        if f16:
+        if f16 and kind != "gdn_conv_prepare":
             return np.asarray(x, dtype="float16").astype("float32")
         return decode_bfloat16(encode_bfloat16(x))
 
@@ -133,8 +133,10 @@ def validation(kind, p, signature):
         name: value.copy() if name in written_names else value
         for name, value in values.items()
     }
-    if kind == "gdn_conv":
-        channels = values["out"].shape[-1]
+    if kind == "gdn_conv_prepare":
+        expected["out"] = np.empty_like(values["x"])
+    if kind in ("gdn_conv", "gdn_conv_prepare"):
+        channels = expected["out"].shape[-1]
         w = values["w"][:, 0].astype("float64")
         requests = values["mapping"] if "mapping" in values else np.arange(slots)
         histories = values["state"][requests].copy()
@@ -161,6 +163,9 @@ def validation(kind, p, signature):
                 expected["checkpoints"][live, token] = h
         if p.get("commit", True):
             expected["state"][requests] = histories
+        if kind == "gdn_conv":
+            return ValidationCase(values, expected)
+        conv = expected.pop("out")
     elif kind == "restore":
         values["accepted"][:] = np.arange(slots) % (chunk + 1)
         values["lengths"][:] = chunk
@@ -171,8 +176,10 @@ def validation(kind, p, signature):
         for batch, count in enumerate(values["accepted"]):
             if count > 0 and (p.get("full_checkpoints", False) or count < chunk):
                 expected["state"][batch] = values["checkpoints"][batch, count - 1]
-    elif kind == "gdn_prepare":
-        conv = values["conv"] if "conv" in values else values["qkv"]
+        return ValidationCase(values, expected)
+    if kind in ("gdn_prepare", "gdn_conv_prepare"):
+        if kind == "gdn_prepare":
+            conv = values["conv"] if "conv" in values else values["qkv"]
         heads, d = values["q"].shape[1:]
         channels = conv.shape[-1]
         key_heads = (channels - heads * d) // (2 * d)
@@ -352,6 +359,12 @@ def chunk_recurrent_validation(kind, p, signature):
         if row["name"] in ("mapping", "lengths", "state", "out")
     )
     reference = validation("gdn_scan", p, scan_inputs)
+    if p.get("compact"):
+        from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+
+        reference.expected["out"][:] = decode_bfloat16(
+            encode_bfloat16(reference.expected["out"])
+        )
     values = {**reference.arguments, **_chunk_factor_reference(reference.arguments, p)}
     arguments = {row["name"]: values[row["name"]] for row in signature}
     return ValidationCase(
@@ -365,6 +378,7 @@ def chunk_recurrent_validation(kind, p, signature):
 
 
 VALIDATIONS["gdn_chunk_factors"] = chunk_factors_validation
+VALIDATIONS["gdn_conv_prepare"] = validation
 VALIDATIONS["gdn_chunk_recurrent"] = chunk_recurrent_validation
 VALIDATIONS.update(
     {

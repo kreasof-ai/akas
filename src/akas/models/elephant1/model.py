@@ -75,14 +75,14 @@ def _fp8_activation(graph, cache, x, name):
     return cache[x.name]
 
 
-def _fp8_project(graph, cache, x, weight, scale, *, name):
+def _fp8_project(graph, cache, x, weight, scale, *, name, compact=False):
     rows, depth = x.shape
     columns = weight.shape[0]
     bits, activation_scales = _fp8_activation(graph, cache, x, name + ".activation")
-    out = graph.buffer(name, (rows, columns), "float32")
+    out = graph.buffer(name, (rows, columns), "bfloat16" if compact else "float32")
     graph(
         "fp8_linear",
-        dict(r=rows, k=depth, o=columns),
+        dict(r=rows, k=depth, o=columns, **({"bf16_output": True} if compact else {})),
         x=bits,
         w=weight,
         scales=scale,
@@ -113,6 +113,11 @@ def _fp8_gated_delta(
     rows = x.shape[0]
     common = controls["parameters"]
     slots, chunk = common["slots"], common["chunk"]
+    fused = controls.get("fused_prefill", False)
+    # These consumers round to BF16 before arithmetic. Round once on store
+    # to avoid writing and reloading unused low bits of large intermediates.
+    compact = fused and rows % 128 == 0
+    storage = {"compact": True} if compact else {}
     qkv = _fp8_project(
         graph,
         cache,
@@ -120,6 +125,7 @@ def _fp8_gated_delta(
         weights[prefix + "in_proj_qkv.weight"],
         weights[prefix + "in_proj_qkv.weight_scale_inv"],
         name=prefix + "qkv",
+        compact=compact,
     )
     z = _fp8_project(
         graph,
@@ -128,51 +134,49 @@ def _fp8_gated_delta(
         weights[prefix + "in_proj_z.weight"],
         weights[prefix + "in_proj_z.weight_scale_inv"],
         name=prefix + "z",
+        compact=compact,
     )
     a = _bf16_project(graph, x, weights[prefix + "in_proj_a.weight"], name=prefix + "a")
     b = _bf16_project(graph, x, weights[prefix + "in_proj_b.weight"], name=prefix + "b")
-    conv = graph.buffer(prefix + "convolved", (rows, config.qkv_width), "float32")
     matrix, history = states
-    graph(
-        "gdn_conv",
-        dict(slots=slots, chunk=chunk, tiled=True),
-        qkv,
-        weights[prefix + "conv1d.weight"],
-        controls["lengths"],
-        history,
-        conv,
-    )
-    q = graph.buffer(
-        prefix + "q", (rows, config.value_heads, config.key_dim), "float32"
-    )
-    k = graph.buffer(
-        prefix + "k", (rows, config.value_heads, config.key_dim), "float32"
-    )
-    v = graph.buffer(
-        prefix + "v", (rows, config.value_heads, config.value_dim), "float32"
-    )
+    panel = "float16" if fused else "float32"
+    q = graph.buffer(prefix + "q", (rows, config.value_heads, config.key_dim), panel)
+    k = graph.buffer(prefix + "k", (rows, config.value_heads, config.key_dim), panel)
+    v = graph.buffer(prefix + "v", (rows, config.value_heads, config.value_dim), panel)
     g = graph.buffer(prefix + "g", (rows, config.value_heads), "float32")
     beta = graph.buffer(prefix + "beta", (rows, config.value_heads), "float32")
-    graph(
-        "gdn_prepare",
-        dict(
-            r=rows,
-            heads=config.value_heads,
-            key_heads=config.key_heads,
-            d=config.key_dim,
-            channels=config.qkv_width,
-        ),
-        conv,
-        a,
-        b,
-        weights[prefix + "dt_bias"],
-        weights[prefix + "A_log"],
-        q,
-        k,
-        v,
-        g,
-        beta,
+    params = dict(
+        r=rows,
+        heads=config.value_heads,
+        key_heads=config.key_heads,
+        d=config.key_dim,
+        channels=config.qkv_width,
     )
+    gates = a, b, weights[prefix + "dt_bias"], weights[prefix + "A_log"]
+    conv_inputs = qkv, weights[prefix + "conv1d.weight"], controls["lengths"]
+    if fused:
+        graph(
+            "gdn_conv_prepare",
+            dict(params, slots=slots, chunk=chunk, **storage),
+            *conv_inputs,
+            *gates,
+            history,
+            q,
+            k,
+            v,
+            g,
+            beta,
+        )
+    else:
+        conv = graph.buffer(prefix + "convolved", (rows, config.qkv_width), "float32")
+        graph(
+            "gdn_conv",
+            dict(slots=slots, chunk=chunk, tiled=True),
+            *conv_inputs,
+            history,
+            conv,
+        )
+        graph("gdn_prepare", params, conv, *gates, q, k, v, g, beta)
     if not chunked:
         raise ValueError("Elephant-1 FP8 requires a chunked decision forward")
     tile = 32
@@ -192,6 +196,7 @@ def _fp8_gated_delta(
         "gdn_chunk_factors",
         dict(
             common,
+            **({"panel_dtype": panel} if fused else {}),
             heads=config.value_heads,
             key=config.key_dim,
             value=config.value_dim,
@@ -206,12 +211,13 @@ def _fp8_gated_delta(
         *factors.values(),
     )
     recurrent = graph.buffer(
-        prefix + "recurrent", (rows, config.value_heads, config.value_dim), "float32"
+        prefix + "recurrent", (rows, config.value_heads, config.value_dim), z.dtype
     )
     graph(
         "gdn_chunk_recurrent",
         dict(
             common,
+            **storage,
             heads=config.value_heads,
             key=config.key_dim,
             value=config.value_dim,
@@ -228,7 +234,7 @@ def _fp8_gated_delta(
     )
     graph(
         "gdn_norm",
-        dict(r=rows, eps=config.epsilon),
+        dict(r=rows, eps=config.epsilon, **storage),
         recurrent,
         z,
         weights[prefix + "norm.weight"],
@@ -241,6 +247,7 @@ def _fp8_gated_delta(
         weights[prefix + "out_proj.weight"],
         weights[prefix + "out_proj.weight_scale_inv"],
         name=prefix + "output",
+        compact=controls["compact_residual"],
     )
 
 
@@ -273,7 +280,7 @@ def _fp8_attention(
     )
     graph(
         "attention_qkv",
-        dict(parameters, theta=config.theta),
+        dict(parameters, theta=config.theta, **controls.get("rotary", {})),
         projected,
         weights[prefix + "q_norm.weight"],
         weights[prefix + "k_norm.weight"],
@@ -285,7 +292,9 @@ def _fp8_attention(
     )
     graph(
         "attention_block",
-        parameters,
+        dict(parameters, uniform_limit=True)
+        if controls.get("fused_prefill")
+        else parameters,
         query,
         *states,
         projected,
@@ -301,10 +310,11 @@ def _fp8_attention(
         weights[prefix + "o_proj.weight"],
         weights[prefix + "o_proj.weight_scale_inv"],
         name=prefix + "output",
+        compact=controls["compact_residual"],
     )
 
 
-def _vision_encoder(graph, weights, pixels, *, rows, image_size, config):
+def _vision_encoder(graph, weights, pixels, *, rows, image_size, config, fused=False):
     """Qwen3.5 vision tower for a fixed square image, in merge-block order."""
     v = config.vision
     patches = (image_size // v.patch) ** 2
@@ -334,9 +344,26 @@ def _vision_encoder(graph, weights, pixels, *, rows, image_size, config):
         else:
             source = graph.buffer(name + ".input", (count, depth), "bfloat16")
             graph("mtp_cast", dict(r=count, c=depth), x, source)
-        projected = project(
-            graph, source, weights[weight], width=depth, name=name + ".projected"
-        )
+        if fused and count % 128 == 0 and width % 128 == 0 and depth % 64 == 0:
+            if residual is not None:
+                result = graph.buffer(name + ".result", (count, width), "float32")
+                graph(
+                    "vision_linear_residual",
+                    dict(r=count, k=depth, o=width),
+                    source,
+                    weights[weight],
+                    weights[bias],
+                    residual,
+                    result,
+                )
+                return result
+            projected = _bf16_project(
+                graph, source, weights[weight], name=name + ".projected"
+            )
+        else:
+            projected = project(
+                graph, source, weights[weight], width=depth, name=name + ".projected"
+            )
         if activation is not None:
             out = graph.buffer(name + ".activated", (count, width), "bfloat16")
             graph(
@@ -422,12 +449,16 @@ def _vision_encoder(graph, weights, pixels, *, rows, image_size, config):
         "vision.sin",
     ).view((r, v.head_dim // 2))
 
+    norm_dtype = "bfloat16" if fused else "float32"
+    norm_options = dict(r=r, c=v.width, eps=v.epsilon)
+    if fused:
+        norm_options["bf16_output"] = True
     for layer in range(v.depth):
         root = f"model.visual.blocks.{layer}."
-        normal = graph.buffer(f"vision.{layer}.norm1", (r, v.width), "float32")
+        normal = graph.buffer(f"vision.{layer}.norm1", (r, v.width), norm_dtype)
         graph(
             "affine_layer_norm",
-            dict(r=r, c=v.width, eps=v.epsilon),
+            norm_options,
             hidden,
             weights[root + "norm1.weight"],
             weights[root + "norm1.bias"],
@@ -475,10 +506,8 @@ def _vision_encoder(graph, weights, pixels, *, rows, image_size, config):
                 rows=rows,
                 heads=v.heads,
                 d=v.head_dim,
-                block_m=128,
-                block_k=32,
-                threads=128,
-                padded_depth=80,
+                **({} if fused else dict(block_m=128, block_k=32, threads=128)),
+                padded_depth=((v.head_dim + 15) // 16) * 16,
             ),
             query,
             key,
@@ -497,10 +526,10 @@ def _vision_encoder(graph, weights, pixels, *, rows, image_size, config):
             residual=hidden,
         )
 
-        normal = graph.buffer(f"vision.{layer}.norm2", (r, v.width), "float32")
+        normal = graph.buffer(f"vision.{layer}.norm2", (r, v.width), norm_dtype)
         graph(
             "affine_layer_norm",
-            dict(r=r, c=v.width, eps=v.epsilon),
+            norm_options,
             hidden,
             weights[root + "norm2.weight"],
             weights[root + "norm2.bias"],
@@ -528,10 +557,10 @@ def _vision_encoder(graph, weights, pixels, *, rows, image_size, config):
         )
 
     # The merger normalizes each patch, then joins each 2x2 spatial block.
-    normed = graph.buffer("vision.merger.norm", (r, v.width), "float32")
+    normed = graph.buffer("vision.merger.norm", (r, v.width), norm_dtype)
     graph(
         "affine_layer_norm",
-        dict(r=r, c=v.width, eps=v.epsilon),
+        norm_options,
         hidden,
         weights["model.visual.merger.norm.weight"],
         weights["model.visual.merger.norm.bias"],
@@ -596,6 +625,8 @@ def compose(
     image_size=1024,
     kv_dtype="bfloat16",
     fp8=False,
+    fused_prefill=False,
+    compact_residual=False,
     **model_options,
 ):
     """Declare one forward pass over a block-bidirectional decision prompt."""
@@ -608,6 +639,8 @@ def compose(
         raise ValueError("Elephant-1 requires CUDA")
     if type(fp8) is not bool:
         raise TypeError("Elephant-1 fp8 option must be boolean")
+    if type(fused_prefill) is not bool or type(compact_residual) is not bool:
+        raise TypeError("fused_prefill and compact_residual must be boolean")
     if fp8 and chunk < 2:
         raise ValueError("Elephant-1 FP8 requires a chunked decision forward")
     if model_options:
@@ -703,6 +736,10 @@ def compose(
     )
     controls = dict(
         parameters=common,
+        fused_prefill=fused_prefill and fp8 and chunk % 16 == 0,
+        # The block-FP8 add_rms contract rounds the projection to BF16
+        # before adding it to the residual. Store that rounded input directly.
+        compact_residual=compact_residual and fp8 and rows_tokens % 128 == 0,
         mapping=inputs["mapping"],
         positions=inputs["position"],
         lengths=inputs["lengths"],
@@ -719,6 +756,10 @@ def compose(
     )
 
     if multimodal:
+        if checkpoint.direct_head:
+            controls["rotary"] = dict(
+                image_grid=image_size // (v.patch * v.spatial_merge)
+            )
         text = graph.buffer("text_embedding", (rows_tokens * config.width,), "float32")
         graph(
             "embedding_f32",
@@ -749,6 +790,7 @@ def compose(
             rows=rows,
             image_size=image_size,
             config=config,
+            fused=controls["fused_prefill"],
         )
         joined = graph.buffer(
             "multimodal_embedding", (rows, chunk * config.width), "float32"
@@ -859,7 +901,12 @@ def compose(
             dtype="bfloat16",
         )
         prefix = block.feed_forward_prefix
-        if fp8:
+        fused_mlp = controls["fused_prefill"] and rows_tokens % 128 == 0
+        if fused_mlp:
+            bits, scales = _fp8_activation(
+                graph, fp8_cache, normal, prefix + "activation"
+            )
+        elif fp8:
             gate = _fp8_project(
                 graph,
                 fp8_cache,
@@ -887,7 +934,19 @@ def compose(
         activated = graph.buffer(
             prefix + "activated", (rows_tokens, config.intermediate), "bfloat16"
         )
-        if fp8:
+        if fused_mlp:
+            graph(
+                "fp8_swiglu",
+                dict(r=rows_tokens, k=config.width, o=config.intermediate),
+                bits,
+                weights[prefix + "gate_proj.weight"],
+                weights[prefix + "up_proj.weight"],
+                scales,
+                weights[prefix + "gate_proj.weight_scale_inv"],
+                weights[prefix + "up_proj.weight_scale_inv"],
+                activated,
+            )
+        elif fp8:
             graph(
                 "swiglu",
                 dict(common, c=config.intermediate, r=rows_tokens, packed=False),
@@ -910,6 +969,7 @@ def compose(
                 weights[prefix + "down_proj.weight"],
                 weights[prefix + "down_proj.weight_scale_inv"],
                 name=prefix + "output",
+                compact=controls["compact_residual"],
             )
         else:
             previous = _mlp_down(
@@ -940,16 +1000,18 @@ def compose(
     )
     # Elephant-1 is a decision model, not a next-token generator. Its readout
     # is the softmax over the LM-head rows of the 256 answer-slot letters.
-    slot_weight = graph.buffer(
-        "decision.slot_weight", (len(SLOT_LABELS), config.width), "bfloat16"
-    )
-    graph(
-        "embedding",
-        dict(r=len(SLOT_LABELS), c=config.width, vocab=config.vocab),
-        weights["derived.decision.slot_ids"],
-        weights[owner.architecture.head],
-        slot_weight,
-    )
+    slot_weight = weights[owner.architecture.head]
+    if "derived.decision.slot_ids" in weights:
+        slot_weight = graph.buffer(
+            "decision.slot_weight", (len(SLOT_LABELS), config.width), "bfloat16"
+        )
+        graph(
+            "embedding",
+            dict(r=len(SLOT_LABELS), c=config.width, vocab=config.vocab),
+            weights["derived.decision.slot_ids"],
+            weights[owner.architecture.head],
+            slot_weight,
+        )
     if fp8:
         slot_logits = _bf16_project(
             graph,

@@ -41,6 +41,8 @@ def normalize(
     if residual is None:
         graph("rms", parameters, residual=x, w=weight, out=out)
     else:
+        if graph.contract == "block-fp8" and x.dtype == "bfloat16":
+            parameters["input_dtype"] = x.dtype
         graph("add_rms", parameters, x=x, residual=residual, w=weight, out=out)
     return out
 
@@ -341,6 +343,7 @@ IMPLEMENTATIONS = (
         "add_rms",
         "akas.ops.normalization.kernel",
         "block-fp8",
+        space=(("threads", (256, 128, 64, 512)),),
         defaults=(
             ("zero_centered", True),
             ("round_inputs", True),

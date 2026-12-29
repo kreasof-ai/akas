@@ -31,11 +31,6 @@ def _decision(config):
             device,
             graphs=config.get("optimized", False),
         )
-        chunk = max(
-            phase["chunk"]
-            for phase in executor.program["phases"]
-            if phase["phase"] == "prefill"
-        )
         multimodal = config.get("multimodal", False)
         if multimodal:
             vision = json_vision(checkpoint)
@@ -44,6 +39,9 @@ def _decision(config):
         try:
 
             def invoke(batch, prefix):
+                chunk = executor.prefill_geometry(prefix)
+                if chunk < prefix:
+                    raise ValueError("A decision prompt must fit in one forward pass")
                 micro = config.get("microbatch") or batch
                 if micro < 1 or micro > batch or batch % micro:
                     micro = batch
@@ -115,6 +113,7 @@ def json_vision(checkpoint):
     from pathlib import Path
 
     value = json.loads((Path(checkpoint) / "config.json").read_text())
+    value = value.get("backbone_config", value)
     vision = value["vision_config"]
     return dict(
         patch_size=vision["patch_size"],

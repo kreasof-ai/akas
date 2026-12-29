@@ -84,6 +84,17 @@ IMPLEMENTATIONS += (
     Implementation(
         "quantize",
         "akas.quantization.activations.fp8.cuda",
+        "block-fp8",
+        factory="warp_quantize",
+        name="fp8.cuda.warp_quantize:prefill",
+        phase="prefill",
+        priority=-10,
+        accepts=lambda p: p["r"] >= 128 and not p.get("top"),
+        space=(("groups_per_block", (4, 8, 2)),),
+    ),
+    Implementation(
+        "quantize",
+        "akas.quantization.activations.fp8.cuda",
         "reference",
         factory="quantize",
         name="akas.quantization.activations.fp8:reference",

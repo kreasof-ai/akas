@@ -633,6 +633,14 @@ def mapped_validation(kind, p, signature, *, mapping=None):
             proj = rounded(values["proj"][batch_rows])
             pos = values["positions"][batch_rows]
             angles = pos[:, None, None] * freq
+            if "image_grid" in p:
+                side = p["image_grid"]
+                coordinates = np.zeros((len(pos), 32), dtype=np.int64)
+                coordinates[:, 1:33:3] = (pos // side)[:, None]
+                coordinates[:, 2:30:3] = (pos % side)[:, None]
+                text = pos >= side**2
+                coordinates[text] = (pos[text] - side**2 + side)[:, None]
+                angles = coordinates[:, None, :] * freq
             cos, sin = (np.cos(angles), np.sin(angles))
             q_raw = (
                 proj[:, : 2 * heads * d]

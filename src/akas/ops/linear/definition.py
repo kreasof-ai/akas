@@ -748,6 +748,7 @@ for _contract in ("reference", "packed", "packed-baseline", "bf16", "block-fp8")
             "linear_add": OutputABI((-1,), ("out",)),
             "bf16_linear": OutputABI((-1,), ("out",)),
             "fp8_linear": OutputABI((-1,), ("out",)),
+            "fp8_swiglu": OutputABI((-1,), ("out",)),
             "split_linear": OutputABI((-1,), ("out",)),
             "split_merge": OutputABI((-1,), ("out",)),
             "projection_partial": OutputABI((-1,), ("out",)),
@@ -909,6 +910,9 @@ IMPLEMENTATIONS = (
         "bf16_linear",
         "akas.ops.linear.cuda",
         "block-fp8",
+        # One live accumulator per row per lane. Leave register space for
+        # reductions and address calculation; large prefills require tiling.
+        accepts=lambda p: p["r"] <= 128 or p.get("decode_head", False),
         factory="gemv_native_bf16",
         name="linear.cuda.decode",
     ),
@@ -946,6 +950,43 @@ IMPLEMENTATIONS = (
         "akas.ops.linear.cuda",
         "block-fp8",
         phase="prefill",
+        priority=0,
+        accepts=lambda p: (
+            p["r"] % 128 == 0
+            and p["o"] % 128 == 0
+            and p["k"] % 128 == 0
+            and not p.get("top")
+        ),
+        factory="aligned_fp8",
+        space=(("tile", ((128, 64, 2), (64, 128, 2), (128, 64, 3), (64, 64, 3))),),
+        name="linear.cuda.aligned_fp8",
+    ),
+    Implementation(
+        "fp8_swiglu",
+        "akas.ops.linear.cuda",
+        "block-fp8",
+        phase="prefill",
+        factory="fp8_swiglu",
+        space=(
+            (
+                "tile",
+                (
+                    (64, 64, 128),
+                    (128, 32, 128),
+                    (64, 64, 256),
+                    (128, 64, 256),
+                    (64, 32, 128),
+                ),
+            ),
+        ),
+        name="linear.cuda.fp8_swiglu",
+    ),
+    Implementation(
+        "fp8_linear",
+        "akas.ops.linear.cuda",
+        "block-fp8",
+        phase="prefill",
+        accepts=lambda p: not p.get("bf16_output"),
         defaults=(
             ("columns", 64),
             ("block_m", 16),
@@ -954,8 +995,8 @@ IMPLEMENTATIONS = (
             ("stages", 2),
         ),
         space=(
-            ("block_m", (16, 32, 64)),
-            ("columns", (64, 32, 128)),
+            ("block_m", (64, 128, 32, 16)),
+            ("columns", (128, 64, 32)),
             ("threads", (128, 256)),
             ("stages", (2, 1, 3)),
             ("packed_copy", (True, False)),
@@ -1437,6 +1478,26 @@ IMPLEMENTATIONS = (
         ),
         factory="streamed_bf16",
         name="linear.cuda.block_fp8:streamed",
+    ),
+    Implementation(
+        "bf16_linear",
+        "akas.ops.linear.cuda",
+        "block-fp8",
+        targets=("sm_89",),
+        phase="prefill",
+        priority=0,
+        accepts=lambda p: (
+            p["r"] >= 128
+            and p["r"] % 128 == 0
+            and p["o"] % 128 == 0
+            and p["k"] % 64 == 0
+        ),
+        space=(
+            ("tile", ((128, 128, 32), (128, 64, 64), (64, 128, 64))),
+            ("stages", (3, 2)),
+        ),
+        factory="streamed_bf16",
+        name="linear.cuda.block_fp8:ada-streamed",
     ),
     Implementation(
         "bf16_linear",

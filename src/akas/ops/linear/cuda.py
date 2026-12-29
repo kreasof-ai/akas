@@ -1100,6 +1100,114 @@ def fp8_inline(spec: KernelSpec, schedule: Mapping[str, object]):
     return _mma(p, grouped=False, prequantized=False)
 
 
+def aligned_fp8(spec, schedule):
+    """Stream aligned panels in swizzled CTA order and rescale each K block."""
+    import tilelang.language as T
+
+    r, k, o = (spec.parameters[key] for key in ("r", "k", "o"))
+    m, n, stages = schedule.get("tile", (128, 64, 2))
+    dtype = "bfloat16" if spec.parameters.get("bf16_output") else "float32"
+    if r % m or o % n or k % 128 or 128 % n:
+        raise ValueError("Expected complete FP8 panels")
+
+    @kernel
+    def compute(
+        x: Tensor((r, k), "uint8"),
+        w: Tensor((o, k), "uint8"),
+        scales: Tensor((o // 128, k // 128), "bfloat16"),
+        activation_scales: Tensor((r, k // 128), "float32"),
+    ) -> Tensor((r, o), dtype):
+        out = output((r, o), dtype)
+        with T.Kernel(o // n, r // m, threads=128) as (bx, by):
+            T.use_swizzle(8)
+            lhs = T.alloc_shared((m, 128), "float8_e4m3fn")
+            rhs = T.alloc_shared((n, 128), "float8_e4m3fn")
+            weights = T.view(w, dtype="float8_e4m3fn")
+            features = T.view(x, dtype="float8_e4m3fn")
+            factors = T.alloc_shared((m,), "float32")
+            partial = T.alloc_fragment((m, n), "float32")
+            accum = T.alloc_fragment((m, n), "float32")
+            T.clear(accum)
+            for t in T.Pipelined(k // 128, num_stages=stages):
+                T.copy(features[by * m : by * m + m, t * 128 : t * 128 + 128], lhs)
+                T.copy(weights[bx * n : bx * n + n, t * 128 : t * 128 + 128], rhs)
+                for i in T.Parallel(m):
+                    factors[i] = activation_scales[by * m + i, t]
+                T.gemm(lhs, rhs, partial, transpose_B=True, clear_accum=True)
+                for i, j in T.Parallel(m, n):
+                    accum[i, j] += (
+                        partial[i, j]
+                        * factors[i]
+                        * T.cast(scales[bx * n // 128, t], "float32")
+                    )
+            T.copy(accum, out[by * m : by * m + m, bx * n : bx * n + n])
+        return out
+
+    return compute
+
+
+def fp8_swiglu(spec, schedule):
+    """Share each activation panel and keep both projection results in registers."""
+    import tilelang.language as T
+
+    r, k, o = (spec.parameters[key] for key in ("r", "k", "o"))
+    m, n, threads = schedule.get("tile", (64, 64, 128))
+    if r % m or o % n or k % 128 or 128 % n:
+        raise ValueError("Expected complete FP8 tiles")
+
+    @kernel
+    def compute(
+        x: Tensor((r, k), "uint8"),
+        gate: Tensor((o, k), "uint8"),
+        up: Tensor((o, k), "uint8"),
+        activation_scales: Tensor((r, k // 128), "float32"),
+        gate_scales: Tensor((o // 128, k // 128), "bfloat16"),
+        up_scales: Tensor((o // 128, k // 128), "bfloat16"),
+    ) -> Tensor((r, o), "bfloat16"):
+        out = output((r, o), "bfloat16")
+        with T.Kernel(o // n, r // m, threads=threads) as (bx, by):
+            T.use_swizzle(8)
+            lhs = T.alloc_shared((m, 128), "float8_e4m3fn")
+            wg = T.alloc_shared((n, 128), "float8_e4m3fn")
+            wu = T.alloc_shared((n, 128), "float8_e4m3fn")
+            scales = T.alloc_shared((m,), "float32")
+            partial = T.alloc_fragment((m, n), "float32")
+            g = T.alloc_fragment((m, n), "float32")
+            u = T.alloc_fragment((m, n), "float32")
+            T.clear(g)
+            T.clear(u)
+            features = T.view(x, dtype="float8_e4m3fn")
+            gates = T.view(gate, dtype="float8_e4m3fn")
+            ups = T.view(up, dtype="float8_e4m3fn")
+            for t in T.Pipelined(k // 128, num_stages=2):
+                T.copy(features[by * m : by * m + m, t * 128 : t * 128 + 128], lhs)
+                T.copy(gates[bx * n : bx * n + n, t * 128 : t * 128 + 128], wg)
+                T.copy(ups[bx * n : bx * n + n, t * 128 : t * 128 + 128], wu)
+                for i in T.Parallel(m):
+                    scales[i] = activation_scales[by * m + i, t]
+                T.gemm(lhs, wg, partial, transpose_B=True, clear_accum=True)
+                for i, j in T.Parallel(m, n):
+                    g[i, j] += (
+                        partial[i, j]
+                        * scales[i]
+                        * T.cast(gate_scales[bx * n // 128, t], "float32")
+                    )
+                T.gemm(lhs, wu, partial, transpose_B=True, clear_accum=True)
+                for i, j in T.Parallel(m, n):
+                    u[i, j] += (
+                        partial[i, j]
+                        * scales[i]
+                        * T.cast(up_scales[bx * n // 128, t], "float32")
+                    )
+            for i, j in T.Parallel(m, n):
+                left = T.cast(T.cast(g[i, j], "bfloat16"), "float32")
+                right = T.cast(T.cast(u[i, j], "bfloat16"), "float32")
+                out[by * m + i, bx * n + j] = left / (1 + T.exp(-left)) * right
+        return out
+
+    return compute
+
+
 def fp8_prequantized(spec: KernelSpec, schedule: Mapping[str, object]):
     from akas.ops.linear.cuda import _mma
 

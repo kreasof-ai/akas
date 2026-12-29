@@ -16,3 +16,8 @@ coordinate arithmetic. They are explicit model candidates, not replacements
 for the default qualified computations.
 Each operation has an independent NumPy reference.
 
+On CUDA the block-FP8 graph can also use BF16 tensor cores for the vision
+tower. `aligned_attention` keeps probabilities in registers for 64-channel
+heads and whole 128-patch tiles. `vision_linear_residual` adds the FP32 bias
+and skip connection to the projection accumulator before storing the result.
+

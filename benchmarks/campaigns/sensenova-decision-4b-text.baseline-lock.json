@@ -1,0 +1,17 @@
+{
+  "schema": "akas.baseline-lock.v1",
+  "qualification_notes": [
+    "AKAS times the executor on synthetic token IDs in groups of up to four. The BF16 Predictor processes rendered requests one at a time and includes request preparation.",
+    "The rates describe different timing boundaries. Independent classification agreement has not been established."
+  ],
+  "runs": {
+    "sensenova": {
+      "run_id": "20261229160112903604-d302d8a6",
+      "sha256": "3b03e05592dc79627f01d90ace54caf897be65690eb161c83495898ed5f7bef5",
+      "timing_only": true,
+      "artifact_checksums": {
+        "report.json": "f4ec1bb0644a58fe923844a5e87b5cff88c35e7f8df1e06d4b55ea781ff8ef00"
+      }
+    }
+  }
+}

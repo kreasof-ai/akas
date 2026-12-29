@@ -8,6 +8,12 @@ algorithms and optional output gating. Conceptually: `attention(query, cache, se
 
 ## Backend choice
 
+For block-bidirectional prompts, `uniform_limit` guarantees a common
+inclusive last key position for every query in a request. The CUDA kernel
+uses this bound for complete KV tile loads and masks the final partial
+tile before softmax. It requires four queries per KV head, 256 channels,
+and aligned capacity. Arbitrary per-query bounds use the general kernel.
+
 **Recommendation: Share the operation contract and portable computations; retain
 specialized accelerated algorithms.**
 

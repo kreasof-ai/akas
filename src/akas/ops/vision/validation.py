@@ -209,6 +209,13 @@ def _reference(kind, p, v):
 
 def validation(kind, p, signature):
     values = sample_arguments(signature)
+    if kind == "vision_linear_residual":
+        result = np.empty_like(values["out"])
+        for begin in range(0, p["r"], 512):
+            rows = slice(begin, begin + 512)
+            x = values["x"][rows] @ values["w"].T
+            result[rows] = x + values["bias"] + values["residual"][rows]
+        return ValidationCase(values, {**values, "out": result}, rtol=2e-3, atol=2e-3)
     if kind in ("vision_qkv_rotary", "vision_qkv_rotary_bias"):
         r = p["r"]
         h = p.get("h", p.get("heads"))

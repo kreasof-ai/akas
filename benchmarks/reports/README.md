@@ -4,6 +4,8 @@ Each report contains the full requested matrix, all available AKAS and baseline 
 
 | Started UTC | Workload | Source | Qualified AKAS | Qualified baselines | Report |
 | --- | --- | --- | ---: | ---: | --- |
+| 2026-12-29T20:57:15.508093Z | decision-forward-v1 | `0a27be09507611a40ff4c1effbfbbfbd8f31d789` | 0/1 | 0/1 | [full tables](https://github.com/kreasof-ai/akas/blob/8c82e08afbfb82d497fa406e32c0e38613bb90ec/benchmarks/reports/20261229T205715Z-4dcf3e614b67/README.md) |
+| 2026-12-29T20:36:16.466711Z | decision-vision-v1 | `0a27be09507611a40ff4c1effbfbbfbd8f31d789` | 0/1 | 0/1 | [full tables](https://github.com/kreasof-ai/akas/blob/8c82e08afbfb82d497fa406e32c0e38613bb90ec/benchmarks/reports/20261229T203616Z-4e64b83528b9/README.md) |
 | 2026-12-21T12:13:25.301171Z | nanbeige-long-context-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 1/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/68f00e05ac1009fa34f699d122bf2bd61fada5f8/benchmarks/reports/20261221T121325Z-2ebd2c951beb/README.md) |
 | 2026-12-21T09:14:22.517537Z | single-user-long-context-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 1/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/68f00e05ac1009fa34f699d122bf2bd61fada5f8/benchmarks/reports/20261221T091422Z-21198e05ed37/README.md) |
 | 2026-12-21T07:24:48.466382Z | single-user-long-context-v1 | `6f4ee7d1408b93afb0f3b974db60fa6238088cda` | 1/1 | 0/2 | [full tables](https://github.com/kreasof-ai/akas/blob/68f00e05ac1009fa34f699d122bf2bd61fada5f8/benchmarks/reports/20261221T072448Z-8d360f6c8f51/README.md) |

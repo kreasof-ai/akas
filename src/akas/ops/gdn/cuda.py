@@ -101,6 +101,160 @@ def tiled_prefill_conv(spec, schedule):
     return compute
 
 
+def conv_prepare(spec, schedule):
+    """Four-tap convolution into the half-precision panels used by chunk_factors."""
+    import tilelang.language as T
+
+    p = spec.parameters
+    slots, chunk, heads, kh, d = (
+        p[k] for k in ("slots", "chunk", "heads", "key_heads", "d")
+    )
+    rows, channels = slots * chunk, (heads + 2 * kh) * d
+    tile = schedule.get("tokens", 8)
+    dtype = "bfloat16" if p.get("compact") else "float32"
+    if heads != 2 * kh or d != 128 or chunk % tile or tile < 4:
+        raise ValueError("requires paired heads and whole convolution tiles")
+
+    @kernel
+    def compute(
+        x: Tensor((rows, channels), dtype),
+        w: Tensor((channels, 1, 4), "bfloat16"),
+        lengths: Tensor((slots,), "int32"),
+        a: Tensor((rows, heads), "float32"),
+        b: Tensor((rows, heads), "float32"),
+        dt: Tensor((heads,), "bfloat16"),
+        A: Tensor((heads,), "float32"),
+        state: Tensor((slots, channels, 3), "float32"),
+    ) -> tuple[
+        Tensor((slots, channels, 3), "float32"),
+        Tensor((rows, heads, d), "float16"),
+        Tensor((rows, heads, d), "float16"),
+        Tensor((rows, heads, d), "float16"),
+        Tensor((rows, heads), "float32"),
+        Tensor((rows, heads), "float32"),
+    ]:
+        q = output((rows, heads, d), "float16")
+        k = output((rows, heads, d), "float16")
+        v = output((rows, heads, d), "float16")
+        g = output((rows, heads), "float32")
+        beta = output((rows, heads), "float32")
+        with T.Kernel(channels // d, chunk // tile, slots, threads=128) as (
+            h,
+            block,
+            slot,
+        ):
+            start = slot * chunk + block * tile
+            conv = T.alloc_fragment((tile, d), "float32")
+            squares = T.alloc_fragment((tile, d), "float32")
+            norm = T.alloc_fragment((tile,), "float32")
+            for j in T.Parallel(d):
+                col = h * d + j
+                past = T.alloc_local((3,), "float32")
+                for i in T.unroll(3):
+                    if block == 0:
+                        past[i] = state[slot, col, i]
+                    else:
+                        past[i] = T.cast(x[start + i - 3, col], "bfloat16")
+                for t in T.unroll(tile):
+                    current = T.cast(T.cast(x[start + t, col], "bfloat16"), "float32")
+                    value = T.alloc_var("float32")
+                    value = current * T.cast(w[col, 0, 3], "float32")
+                    for i in T.unroll(3):
+                        value += past[i] * T.cast(w[col, 0, i], "float32")
+                    conv[t, j] = T.if_then_else(
+                        block * tile + t < lengths[slot],
+                        T.cast(
+                            T.cast(value / (1 + T.exp(-value)), "bfloat16"), "float32"
+                        ),
+                        0,
+                    )
+                    if block * tile + t < lengths[slot]:
+                        past[0] = past[1]
+                        past[1] = past[2]
+                        past[2] = current
+                if block == 0:
+                    for i in T.unroll(3):
+                        if lengths[slot] > tile:
+                            state[slot, col, i] = T.cast(
+                                x[
+                                    slot * chunk + T.min(lengths[slot], chunk) - 3 + i,
+                                    col,
+                                ],
+                                "bfloat16",
+                            )
+                        else:
+                            state[slot, col, i] = past[i]
+            if h < 2 * kh:
+                for i, j in T.Parallel(tile, d):
+                    squares[i, j] = conv[i, j] * conv[i, j]
+                T.reduce_sum(squares, norm, dim=1)
+                for i, j in T.Parallel(tile, d):
+                    scaled = conv[i, j] * T.rsqrt(norm[i] + T.float32(1e-6))
+                    for pair in T.unroll(2):
+                        if h < kh:
+                            q[start + i, h * 2 + pair, j] = scaled * d ** (-0.5)
+                        else:
+                            k[start + i, (h - kh) * 2 + pair, j] = scaled
+            else:
+                for i, j in T.Parallel(tile, d):
+                    v[start + i, h - 2 * kh, j] = conv[i, j]
+                for i in T.Parallel(tile):
+                    head = h - 2 * kh
+                    x0 = T.cast(
+                        T.cast(a[start + i, head], "bfloat16"), "float32"
+                    ) + T.cast(dt[head], "float32")
+                    x1 = T.cast(T.cast(b[start + i, head], "bfloat16"), "float32")
+                    g[start + i, head] = -T.exp(A[head]) * (
+                        T.max(x0, 0) + T.log(1 + T.exp(-T.abs(x0)))
+                    )
+                    beta[start + i, head] = T.cast(1 / (1 + T.exp(-x1)), "bfloat16")
+        return state, q, k, v, g, beta
+
+    return compute
+
+
+def warp_norm(spec, schedule):
+    """Reduce one 128-channel BF16 head per warp, with adjacent heads per CTA."""
+    import tilelang.language as T
+
+    r, eps = spec.parameters["r"], spec.parameters["eps"]
+    warps = schedule.get("warps", 4)
+    if warps not in (2, 4, 8):
+        raise ValueError("Expected 2, 4 or 8 warps")
+
+    @kernel
+    def compute(
+        x: Tensor((r, 32, 128), "bfloat16"),
+        z: Tensor((r, 4096), "bfloat16"),
+        w: Tensor((128,), "float32"),
+    ) -> Tensor((r, 4096), "bfloat16"):
+        out = output((r, 4096), "bfloat16")
+        with T.Kernel(32 // warps, r, threads=warps * 32) as (block, row):
+            tx = T.get_thread_binding()
+            head = block * warps + tx // 32
+            lane = tx % 32
+            vals = T.alloc_local((4,), "float32")
+            gates = T.alloc_local((4,), "float32")
+            total = T.alloc_var("float32")
+            total = 0
+            for i in T.unroll(4):
+                j = lane + 32 * i
+                vals[i] = T.cast(x[row, head, j], "float32")
+                gates[i] = T.cast(z[row, head * 128 + j], "float32")
+                total += vals[i] * vals[i]
+            for shift in T.unroll(5):
+                total += T.shfl_down(total, 16 >> shift)
+            inv = T.rsqrt(T.shfl_sync(total, 0) / 128 + eps)
+            for i in T.unroll(4):
+                j = lane + 32 * i
+                out[row, head * 128 + j] = (
+                    vals[i] * inv * w[j] * gates[i] / (1 + T.exp(-gates[i]))
+                )
+        return out
+
+    return compute
+
+
 def chunk_factors(spec, schedule):
     """Form independent tile solves using the FlashQLA block factorization."""
     import tilelang.language as T
@@ -111,6 +265,7 @@ def chunk_factors(spec, schedule):
     )
     threads = schedule.get("threads", 128)
     blocked = tile == 32 and schedule.get("blocked_inverse", True)
+    panel_dtype = p.get("panel_dtype", "float32")
     rows, tiles = slots * chunk, T.ceildiv(chunk, tile)
     blocks = slots, heads, tiles
     keys, values, square = (
@@ -121,9 +276,9 @@ def chunk_factors(spec, schedule):
 
     @kernel
     def compute(
-        q: Tensor((rows, heads, key), "float32"),
-        k: Tensor((rows, heads, key), "float32"),
-        v: Tensor((rows, heads, value), "float32"),
+        q: Tensor((rows, heads, key), panel_dtype),
+        k: Tensor((rows, heads, key), panel_dtype),
+        v: Tensor((rows, heads, value), panel_dtype),
         g: Tensor((rows, heads), "float32"),
         beta: Tensor((rows, heads), "float32"),
         lengths: Tensor((slots,), "int32"),
@@ -245,6 +400,7 @@ def chunk_recurrent(spec, schedule):
     value_tile = schedule.get("value_tile", 32)
     stages = schedule.get("stages", 1)
     state_dtype = p.get("state_dtype", "float32")
+    result_dtype = "bfloat16" if p.get("compact") else "float32"
     if value % value_tile:
         raise ValueError("GDN recurrent tile must divide the value dimension")
     rows, tiles = slots * chunk, T.ceildiv(chunk, tile)
@@ -268,9 +424,9 @@ def chunk_recurrent(spec, schedule):
         state: Tensor((pool, heads, value, key), state_dtype),
     ) -> tuple[
         Tensor((pool, heads, value, key), state_dtype),
-        Tensor((rows, heads, value), "float32"),
+        Tensor((rows, heads, value), result_dtype),
     ]:
-        out = output((rows, heads, value), "float32")
+        out = output((rows, heads, value), result_dtype)
         with T.Kernel(value // value_tile, heads, slots, threads=threads) as (
             part,
             head,
