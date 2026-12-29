@@ -1,0 +1,244 @@
+diff --git a/src/akas/models/elephant1/config.py b/src/akas/models/elephant1/config.py
+index c6a9848c..a2a34a44 100644
+--- a/src/akas/models/elephant1/config.py
++++ b/src/akas/models/elephant1/config.py
+@@ -48,6 +48,12 @@ class Elephant1Config(Qwen35DenseConfig):
+ 
+ 
+ def parse_config(value):
++    return parse_decision_backbone(
++        value, Elephant1Config, Elephant1VisionConfig(), 12288
++    )
++
++
++def parse_decision_backbone(value, config_type, tower, intermediate):
+     text = value["text_config"]
+     rope = text["rope_parameters"]
+     if (
+@@ -65,23 +71,23 @@ def parse_config(value):
+     expected_layers = (("linear_attention",) * 3 + ("full_attention",)) * 8
+     if layers != expected_layers:
+         raise ValueError("Elephant-1 requires eight hybrid attention units")
+-    if value.get("tie_word_embeddings") is not False:
++    if config_type is Elephant1Config and value.get("tie_word_embeddings") is not False:
+         raise ValueError("Elephant-1 requires its untied language-model head")
+     vision = value.get("vision_config") or {}
+     if (
+-        vision.get("depth") != 27
+-        or vision.get("hidden_size") != 1152
+-        or vision.get("intermediate_size") != 4304
++        vision.get("depth") != tower.depth
++        or vision.get("hidden_size") != tower.width
++        or vision.get("intermediate_size") != tower.intermediate
+         or vision.get("num_heads") != 16
+         or vision.get("patch_size") != 16
+         or vision.get("temporal_patch_size") != 2
+         or vision.get("spatial_merge_size") != 2
+         or vision.get("num_position_embeddings") != 2304
+-        or vision.get("out_hidden_size") != 4096
++        or vision.get("out_hidden_size") != tower.out_width
+         or vision.get("hidden_act") != "gelu_pytorch_tanh"
+     ):
+         raise ValueError("unsupported Elephant-1 vision configuration")
+-    config = Elephant1Config(
++    config = config_type(
+         width=text["hidden_size"],
+         intermediate=text["intermediate_size"],
+         vocab=text["vocab_size"],
+@@ -99,11 +105,11 @@ def parse_config(value):
+         context_limit=text["max_position_embeddings"],
+         tied_embeddings=False,
+         attention_mask="block_bidirectional",
+-        vision=Elephant1VisionConfig(),
++        vision=tower,
+     )
+     if (
+-        config.width != 4096
+-        or config.intermediate != 12288
++        config.width != tower.out_width
++        or config.intermediate != intermediate
+         or config.vocab != 248320
+         or config.heads != 16
+         or config.kv_heads != 4
+diff --git a/src/akas/models/elephant1/model.py b/src/akas/models/elephant1/model.py
+index d73246e7..d0e8f722 100644
+--- a/src/akas/models/elephant1/model.py
++++ b/src/akas/models/elephant1/model.py
+@@ -940,16 +940,18 @@ def compose(
+     )
+     # Elephant-1 is a decision model, not a next-token generator. Its readout
+     # is the softmax over the LM-head rows of the 256 answer-slot letters.
+-    slot_weight = graph.buffer(
+-        "decision.slot_weight", (len(SLOT_LABELS), config.width), "bfloat16"
+-    )
+-    graph(
+-        "embedding",
+-        dict(r=len(SLOT_LABELS), c=config.width, vocab=config.vocab),
+-        weights["derived.decision.slot_ids"],
+-        weights[owner.architecture.head],
+-        slot_weight,
+-    )
++    slot_weight = weights[owner.architecture.head]
++    if "derived.decision.slot_ids" in weights:
++        slot_weight = graph.buffer(
++            "decision.slot_weight", (len(SLOT_LABELS), config.width), "bfloat16"
++        )
++        graph(
++            "embedding",
++            dict(r=len(SLOT_LABELS), c=config.width, vocab=config.vocab),
++            weights["derived.decision.slot_ids"],
++            weights[owner.architecture.head],
++            slot_weight,
++        )
+     if fp8:
+         slot_logits = _bf16_project(
+             graph,
+diff --git a/src/akas/models/elephant1/weights.py b/src/akas/models/elephant1/weights.py
+index bf99cbf2..92b219c5 100644
+--- a/src/akas/models/elephant1/weights.py
++++ b/src/akas/models/elephant1/weights.py
+@@ -91,21 +91,26 @@ class Elephant1Checkpoint:
+     """Read the single-file Elephant-1 checkpoint, including its vision tower."""
+ 
+     storage = {"BF16": ("uint16", 2), "F32": ("float32", 4)}
++    config_reader = staticmethod(parse_config)
++    tensor_prefix = ""
++    direct_head = False
+ 
+     def __init__(self, directory, *, tokenizer=True):
+         self.directory = Path(directory).resolve()
+         value = json_document((self.directory / "config.json").read_bytes())
+-        self.config = parse_config(value)
++        self.config = self.config_reader(value)
+         index = tensor_index(self.directory)
+         language = expected_language_tensors(self.config)
++        if self.direct_head:
++            language["lm_head.weight"] = (self.config.classes, self.config.width)
+         vision = expected_vision_tensors(self.config)
+         expected = {**language, **vision}
+         selected = {
+-            name
++            name.removeprefix(self.tensor_prefix)
+             for name in index
+-            if name.startswith("model.language_model.")
+-            or name.startswith("model.visual.")
+-            or name == "lm_head.weight"
++            if name.startswith(self.tensor_prefix + "model.language_model.")
++            or name.startswith(self.tensor_prefix + "model.visual.")
++            or name == self.tensor_prefix + "lm_head.weight"
+         }
+         if selected != expected.keys():
+             missing = sorted(expected.keys() - selected)
+@@ -113,9 +118,13 @@ class Elephant1Checkpoint:
+             raise ValueError(
+                 f"Elephant-1 tensor set mismatch: missing={missing[:3]}, unexpected={extra[:3]}"
+             )
+-        self.tensors = inspect_tensors(
+-            self.directory, index, expected, dict.fromkeys(expected, "BF16")
++        physical = {self.tensor_prefix + k: v for k, v in expected.items()}
++        tensors = inspect_tensors(
++            self.directory, index, physical, dict.fromkeys(physical, "BF16")
+         )
++        self.tensors = {
++            k.removeprefix(self.tensor_prefix): v for k, v in tensors.items()
++        }
+         self.language_names = frozenset(language)
+         self.language_float32 = frozenset(
+             name
+@@ -201,7 +210,8 @@ class Elephant1Checkpoint:
+                 for name in names:
+                     del specs[name]
+                     del specs[name + "_scale_inv"]
+-        specs["derived.decision.slot_ids"] = ((len(SLOT_LABELS),), "int32")
++        if not self.direct_head:
++            specs["derived.decision.slot_ids"] = ((len(SLOT_LABELS),), "int32")
+         return specs
+ 
+     def program_upload_options(self, weights, *, model_options):
+@@ -432,7 +442,8 @@ class Elephant1Checkpoint:
+             for name, shape in (derived or {}).items():
+                 values = self._derived(name, tuple(shape), image_size)
+                 weights[name] = upload_bits(device, values, "float32")
+-            weights["derived.decision.slot_ids"] = device.from_numpy(self.slot_ids)
++            if not self.direct_head:
++                weights["derived.decision.slot_ids"] = device.from_numpy(self.slot_ids)
+             return weights
+         except BaseException:
+             for value in weights.values():
+diff --git a/tools/baselines/__main__.py b/tools/baselines/__main__.py
+index 20cab1d1..cf9392db 100644
+--- a/tools/baselines/__main__.py
++++ b/tools/baselines/__main__.py
+@@ -159,7 +159,8 @@ def _terminate(process):
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument(
+-        "runtime", choices=("vllm", "sglang", "llama", "akas", "inworld", "onejev")
++        "runtime",
++        choices=("vllm", "sglang", "llama", "akas", "inworld", "onejev", "sensenova"),
+     )
+     parser.add_argument("model", help="ID or alias from benchmarks/models")
+     parser.add_argument("--models", type=Path, default=Path("benchmarks/models"))
+@@ -330,11 +331,15 @@ def main():
+             raise SystemExit(1)
+         return
+     if args.decision:
+-        if args.runtime not in ("akas", "onejev") or args.mtp or args.streaming:
+-            parser.error("decision measurements require the AKAS or OneJev runtime")
++        if (
++            args.runtime not in ("akas", "onejev", "sensenova")
++            or args.mtp
++            or args.streaming
++        ):
++            parser.error("decision measurements require AKAS, OneJev or SenseNova")
+         if args.runtime == "akas" and (args.bundle is None or args.provider != "cuda"):
+             parser.error("AKAS decision measurements require CUDA and --bundle")
+-        if args.runtime == "onejev" and args.bundle is not None:
++        if args.runtime != "akas" and args.bundle is not None:
+             parser.error("--bundle applies to AKAS decision measurements")
+     native_text = args.runtime == "akas" and not args.decision
+     if native_text and (
+@@ -367,6 +372,12 @@ def main():
+     weight_format = select_weight_format(model, args.runtime, args.format)
+     weight = model["weights"][weight_format]
+     checkpoint = (root / weight["path"]).resolve()
++    if args.runtime == "sensenova":
++        if not args.decision or args.provider != "cuda" or weight_format != "bf16":
++            parser.error("SenseNova requires --decision with CUDA BF16")
++        runtime_sources[args.runtime] = checkpoint / "sensenova_decision"
++        worker_env["PYTHONPATH"] = str(checkpoint)
++        worker_env["PYTHONDONTWRITEBYTECODE"] = "1"
+     name = f"{args.runtime}-{model['id']}-{mode}-{args.provider}-{weight_format}"
+     if args.optimized:
+         name += "-optimized"
+@@ -477,6 +488,7 @@ def main():
+         config["vocab"] = len(gguf.metadata["tokenizer.ggml.tokens"])
+     else:
+         hf_config = json.loads((checkpoint / "config.json").read_text())
++        hf_config = hf_config.get("backbone_config", hf_config)
+         text_config = hf_config.get("text_config", hf_config)
+         config["vocab"] = text_config.get(
+             "unpadded_vocab_size", text_config["vocab_size"]
+@@ -616,7 +628,9 @@ def main():
+     if args.runtime in runtime_sources:
+         metadata["runtime_source"] = str(runtime_sources[args.runtime])
+     if args.runtime not in ("llama", "akas"):
+-        distribution = "qev" if args.runtime == "onejev" else args.runtime
++        distribution = {"onejev": "qev", "sensenova": "transformers"}.get(
++            args.runtime, args.runtime
++        )
+         frozen = subprocess.check_output(
+             [
+                 str(python),
+diff --git a/tools/baselines/akas.py b/tools/baselines/akas.py
+index 233ce6b5..696a642a 100644
+--- a/tools/baselines/akas.py
++++ b/tools/baselines/akas.py
+@@ -115,6 +115,7 @@ def json_vision(checkpoint):
+     from pathlib import Path
+ 
+     value = json.loads((Path(checkpoint) / "config.json").read_text())
++    value = value.get("backbone_config", value)
+     vision = value["vision_config"]
+     return dict(
+         patch_size=vision["patch_size"],

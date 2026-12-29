@@ -1,0 +1,310 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "runtime": "akas",
+    "model": "sensenova/SenseNova-Decision-4B",
+    "mode": "decision",
+    "provider": "cuda",
+    "target": "sm_89",
+    "device": {
+      "name": "NVIDIA L40S",
+      "uuid": "GPU-4b4ccd5d-1859-59fd-02c8-169a1a275ecd",
+      "driver": "620.70.10",
+      "memory_mib": 46068
+    },
+    "purpose": "comparison",
+    "command": [
+      "/home/sagemaker-user/akas/.venv/bin/python",
+      "-u",
+      "-m",
+      "tools.baselines.akas",
+      "--config",
+      "/home/sagemaker-user/akas/build/baselines/akas-sensenova-decision-4b-decision-cuda-fp8-optimized.config.json",
+      "--out",
+      "/home/sagemaker-user/akas/build/baselines/akas-sensenova-decision-4b-decision-cuda-fp8-optimized.json"
+    ],
+    "protocol": "decision-forward-v1",
+    "checkpoint": "/home/sagemaker-user/akas/build/checkpoints/sensenova-decision-4b/bf16",
+    "checkpoint_sha256": "01cc27e60e873aa725d1bbd2e619f8139fa149482de5c2f7f4842e9d2636c8d5",
+    "checkpoint_source": {
+      "repo": "sensenova/SenseNova-Decision-4B",
+      "revision": "e45a98aeb216903eb96e8f0b446b93a2e1d4a454",
+      "conversion": {
+        "quant_method": "fp8",
+        "activation_scheme": "dynamic",
+        "weight_block_size": [
+          128,
+          128
+        ]
+      }
+    },
+    "model_definition_sha256": "f48e90f3d44b1d7512f6ccc927f4ae7802dcca07f4e53a8dad580bdd2d755e7e",
+    "environment": {
+      "CUDA_HOME": null,
+      "OMP_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": null,
+      "MAX_JOBS": null,
+      "VK_ICD_FILENAMES": null,
+      "LD_LIBRARY_PATH": "/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/local/cuda/lib64",
+      "CUDA_VISIBLE_DEVICES": null,
+      "VLLM_BATCH_INVARIANT": null,
+      "VLLM_USE_BREAKABLE_CUDAGRAPH": null
+    },
+    "warmup": 1,
+    "repeats": 3,
+    "graphs": true,
+    "weight_format": "fp8",
+    "kv_dtype": "bfloat16",
+    "prompts": "deterministic uniform model-vocabulary IDs; seed=17+B*4099+P",
+    "sampling": {
+      "temperature": 0,
+      "ignore_eos": true,
+      "output_tokens": 1
+    },
+    "comparator_run_id": "20261229191336054762-8c942259",
+    "decision": true,
+    "multimodal": false,
+    "image_size": 1024,
+    "image_tokens": 0,
+    "sampled_peak_device_bytes": 7699693568,
+    "runtime_version": null,
+    "runtime_revision": null,
+    "configuration": {
+      "bundle": "/home/sagemaker-user/akas/build/sense-compact",
+      "decision": true,
+      "multimodal": false,
+      "graphs": true
+    },
+    "error": null,
+    "returncode": 0,
+    "comparison": {
+      "comparator_run_id": "20261229191336054762-8c942259",
+      "complete": true,
+      "all_faster": false,
+      "shapes": [
+        {
+          "batch": 1,
+          "prefix": 2048,
+          "prefill_ratio": 1.082140630361018,
+          "decode_ratio": null,
+          "output_ratio": 1.0834594223261567
+        },
+        {
+          "batch": 4,
+          "prefix": 2048,
+          "prefill_ratio": 1.0779015066505009,
+          "decode_ratio": null,
+          "output_ratio": 1.0777099254131712
+        },
+        {
+          "batch": 16,
+          "prefix": 2048,
+          "prefill_ratio": 1.0745794441605663,
+          "decode_ratio": null,
+          "output_ratio": 1.0741216827349638
+        },
+        {
+          "batch": 64,
+          "prefix": 2048,
+          "prefill_ratio": 1.0622712972743023,
+          "decode_ratio": null,
+          "output_ratio": 1.0620986983932446
+        }
+      ]
+    }
+  },
+  "results": [
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "wall_seconds": 0.06952228199952515,
+          "output_tokens_per_second": 14.383877675459937,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.06907996199879562,
+          "prefill_tokens_per_second": 29646.802643517753,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.06907996199879562,
+          "microbatch": 1
+        },
+        {
+          "wall_seconds": 0.06975638699805131,
+          "output_tokens_per_second": 14.335604853329569,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.06936556000073324,
+          "prefill_tokens_per_second": 29524.738212714656,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.06936556000073324,
+          "microbatch": 1
+        },
+        {
+          "wall_seconds": 0.06966507600009209,
+          "output_tokens_per_second": 14.354394732859808,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.06934577900028671,
+          "prefill_tokens_per_second": 29533.160194098222,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.06934577900028671,
+          "microbatch": 1
+        }
+      ],
+      "error": null,
+      "correctness": {
+        "output_count": true,
+        "deterministic": true,
+        "full_model_reference": false
+      }
+    },
+    {
+      "case": {
+        "batch": 4,
+        "prompt": 2048,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "wall_seconds": 0.28760360199885326,
+          "output_tokens_per_second": 13.908031652593658,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.2863057270005811,
+          "prefill_tokens_per_second": 28612.770292168738,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.2863057270005811,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 0.2891534109985514,
+          "output_tokens_per_second": 13.833487165814686,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.28787838599964743,
+          "prefill_tokens_per_second": 28456.460777885677,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.28787838599964743,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 0.29440667200105963,
+          "output_tokens_per_second": 13.586648606882127,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 0.2931102570000803,
+          "prefill_tokens_per_second": 27948.52723286908,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 0.2931102570000803,
+          "microbatch": 4
+        }
+      ],
+      "error": null,
+      "correctness": {
+        "output_count": true,
+        "deterministic": true,
+        "full_model_reference": false
+      }
+    },
+    {
+      "case": {
+        "batch": 16,
+        "prompt": 2048,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "wall_seconds": 1.1585253400007787,
+          "output_tokens_per_second": 13.810660369318505,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 1.1535588039987488,
+          "prefill_tokens_per_second": 28406.007466989555,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 1.1535588039987488,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 1.1630082159972517,
+          "output_tokens_per_second": 13.75742645659677,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 1.1579407700010051,
+          "prefill_tokens_per_second": 28298.511330567933,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 1.1579407700010051,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 1.1662578169998596,
+          "output_tokens_per_second": 13.719093468680198,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 1.16104326700588,
+          "prefill_tokens_per_second": 28222.89309209185,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 1.16104326700588,
+          "microbatch": 4
+        }
+      ],
+      "error": null,
+      "correctness": {
+        "output_count": true,
+        "deterministic": true,
+        "full_model_reference": false
+      }
+    },
+    {
+      "case": {
+        "batch": 64,
+        "prompt": 2048,
+        "generated": 1,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "ok",
+      "samples": [
+        {
+          "wall_seconds": 4.705288666002161,
+          "output_tokens_per_second": 13.60171597173813,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 4.68573465200825,
+          "prefill_tokens_per_second": 27972.56134506552,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 4.68573465200825,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 4.729058282999176,
+          "output_tokens_per_second": 13.533349806678867,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 4.709636459007015,
+          "prefill_tokens_per_second": 27830.598208770312,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 4.709636459007015,
+          "microbatch": 4
+        },
+        {
+          "wall_seconds": 4.762708202000795,
+          "output_tokens_per_second": 13.437732753208323,
+          "phase_protocol": "decision-forward-v1",
+          "forward_seconds": 4.742608917997131,
+          "prefill_tokens_per_second": 27637.10908200997,
+          "decode_tokens_per_second": 0.0,
+          "ttft_seconds": 4.742608917997131,
+          "microbatch": 4
+        }
+      ],
+      "error": null,
+      "correctness": {
+        "output_count": true,
+        "deterministic": true,
+        "full_model_reference": false
+      }
+    }
+  ]
+}

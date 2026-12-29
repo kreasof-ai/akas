@@ -1,0 +1,65 @@
+diff --git a/tools/baselines/__main__.py b/tools/baselines/__main__.py
+index 20cab1d1..cf9392db 100644
+--- a/tools/baselines/__main__.py
++++ b/tools/baselines/__main__.py
+@@ -159,7 +159,8 @@ def _terminate(process):
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument(
+-        "runtime", choices=("vllm", "sglang", "llama", "akas", "inworld", "onejev")
++        "runtime",
++        choices=("vllm", "sglang", "llama", "akas", "inworld", "onejev", "sensenova"),
+     )
+     parser.add_argument("model", help="ID or alias from benchmarks/models")
+     parser.add_argument("--models", type=Path, default=Path("benchmarks/models"))
+@@ -330,11 +331,15 @@ def main():
+             raise SystemExit(1)
+         return
+     if args.decision:
+-        if args.runtime not in ("akas", "onejev") or args.mtp or args.streaming:
+-            parser.error("decision measurements require the AKAS or OneJev runtime")
++        if (
++            args.runtime not in ("akas", "onejev", "sensenova")
++            or args.mtp
++            or args.streaming
++        ):
++            parser.error("decision measurements require AKAS, OneJev or SenseNova")
+         if args.runtime == "akas" and (args.bundle is None or args.provider != "cuda"):
+             parser.error("AKAS decision measurements require CUDA and --bundle")
+-        if args.runtime == "onejev" and args.bundle is not None:
++        if args.runtime != "akas" and args.bundle is not None:
+             parser.error("--bundle applies to AKAS decision measurements")
+     native_text = args.runtime == "akas" and not args.decision
+     if native_text and (
+@@ -367,6 +372,12 @@ def main():
+     weight_format = select_weight_format(model, args.runtime, args.format)
+     weight = model["weights"][weight_format]
+     checkpoint = (root / weight["path"]).resolve()
++    if args.runtime == "sensenova":
++        if not args.decision or args.provider != "cuda" or weight_format != "bf16":
++            parser.error("SenseNova requires --decision with CUDA BF16")
++        runtime_sources[args.runtime] = checkpoint / "sensenova_decision"
++        worker_env["PYTHONPATH"] = str(checkpoint)
++        worker_env["PYTHONDONTWRITEBYTECODE"] = "1"
+     name = f"{args.runtime}-{model['id']}-{mode}-{args.provider}-{weight_format}"
+     if args.optimized:
+         name += "-optimized"
+@@ -477,6 +488,7 @@ def main():
+         config["vocab"] = len(gguf.metadata["tokenizer.ggml.tokens"])
+     else:
+         hf_config = json.loads((checkpoint / "config.json").read_text())
++        hf_config = hf_config.get("backbone_config", hf_config)
+         text_config = hf_config.get("text_config", hf_config)
+         config["vocab"] = text_config.get(
+             "unpadded_vocab_size", text_config["vocab_size"]
+@@ -616,7 +628,9 @@ def main():
+     if args.runtime in runtime_sources:
+         metadata["runtime_source"] = str(runtime_sources[args.runtime])
+     if args.runtime not in ("llama", "akas"):
+-        distribution = "qev" if args.runtime == "onejev" else args.runtime
++        distribution = {"onejev": "qev", "sensenova": "transformers"}.get(
++            args.runtime, args.runtime
++        )
+         frozen = subprocess.check_output(
+             [
+                 str(python),

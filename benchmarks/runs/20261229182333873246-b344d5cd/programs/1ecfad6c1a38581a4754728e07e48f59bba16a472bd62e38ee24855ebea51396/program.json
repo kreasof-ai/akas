@@ -1,0 +1,207 @@
+{
+  "schema": "akas.program.v1",
+  "provider": "cuda",
+  "target": "sm_89",
+  "config": {
+    "width": 2560,
+    "intermediate": 9216,
+    "vocab": 248320,
+    "layers": [
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention",
+      "linear_attention",
+      "linear_attention",
+      "linear_attention",
+      "full_attention"
+    ],
+    "heads": 16,
+    "kv_heads": 4,
+    "head_dim": 256,
+    "key_heads": 16,
+    "value_heads": 32,
+    "key_dim": 128,
+    "value_dim": 128,
+    "epsilon": 1e-06,
+    "theta": 10000000.0,
+    "rotary_dim": 64,
+    "context_limit": 262144,
+    "tied_embeddings": false,
+    "attention_mask": "block_bidirectional",
+    "vision": {
+      "depth": 24,
+      "width": 1024,
+      "intermediate": 4096,
+      "heads": 16,
+      "patch": 16,
+      "temporal_patch": 2,
+      "spatial_merge": 2,
+      "position_grid": 48,
+      "out_width": 2560,
+      "rope_theta": 10000.0,
+      "epsilon": 1e-06
+    },
+    "classes": 255
+  },
+  "max_requests": 4,
+  "max_context": 1280,
+  "phases": [
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 1152,
+      "path": "programs/0d164c6bff7b4243ab123bc026fdbc79/phases/prefill-b1-t1152.json",
+      "sha256": "f2032c4baa5ea81a8a809813b6824500dc5cfa5f8bb9797a2c8ad29e1652b78e",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "positions": "position",
+        "lengths": "lengths"
+      },
+      "prediction": "slot_logits",
+      "feedback": false,
+      "features": {
+        "hidden": "normal"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 1152,
+      "path": "programs/0d164c6bff7b4243ab123bc026fdbc79/phases/prefill-state-b1-t1152.json",
+      "sha256": "1d6c071c5473686b3663d0e26b419139ec2543c61dfc854922516714d64babed",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "positions": "position",
+        "lengths": "lengths"
+      },
+      "prediction": "slot_logits",
+      "state_only": true
+    },
+    {
+      "phase": "prefill",
+      "rows": 4,
+      "chunk": 1152,
+      "path": "programs/0d164c6bff7b4243ab123bc026fdbc79/phases/prefill-b4-t1152.json",
+      "sha256": "7b480976f7a9bf03e4e3f6512f7092b49a08afb9263f5cdff506edd66784e439",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "positions": "position",
+        "lengths": "lengths"
+      },
+      "prediction": "slot_logits",
+      "feedback": false,
+      "features": {
+        "hidden": "normal"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 4,
+      "chunk": 1152,
+      "path": "programs/0d164c6bff7b4243ab123bc026fdbc79/phases/prefill-state-b4-t1152.json",
+      "sha256": "178320c29000bce16f9e514f203a525a316d6ddca91822525843ce6eb0a57ff8",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "positions": "position",
+        "lengths": "lengths"
+      },
+      "prediction": "slot_logits",
+      "state_only": true
+    },
+    {
+      "phase": "prefill",
+      "rows": 1,
+      "chunk": 1280,
+      "path": "programs/0d164c6bff7b4243ab123bc026fdbc79/phases/prefill-b1-t1280.json",
+      "sha256": "28a95f999e84c5e91a190c600d085bba22bf9dc36c76f33a520073f2aade41d8",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "positions": "position",
+        "lengths": "lengths"
+      },
+      "prediction": "slot_logits",
+      "feedback": false,
+      "features": {
+        "hidden": "normal"
+      }
+    },
+    {
+      "phase": "prefill_state",
+      "rows": 1,
+      "chunk": 1280,
+      "path": "programs/0d164c6bff7b4243ab123bc026fdbc79/phases/prefill-state-b1-t1280.json",
+      "sha256": "1a3f72fc794cd1575c6245c3ccd822e97232652f7224b8c73fd012ae44753ff7",
+      "inputs": {
+        "tokens": "tokens",
+        "mapping": "mapping",
+        "positions": "position",
+        "lengths": "lengths"
+      },
+      "prediction": "slot_logits",
+      "state_only": true
+    }
+  ],
+  "reset": {
+    "path": "programs/0d164c6bff7b4243ab123bc026fdbc79/phases/reset.json",
+    "sha256": "cffbeb97efdbfdbe03560c867c48df200cb11929b893154875d67f0ecef9fecc",
+    "mapping": "mapping"
+  },
+  "rounds": [],
+  "upload_options": {
+    "branch": "all",
+    "multimodal": true,
+    "image_size": 1024,
+    "fp8": true,
+    "derived": {
+      "derived.vision.pos_embed": [
+        4096,
+        1024
+      ],
+      "derived.vision.cos": [
+        4096,
+        32
+      ],
+      "derived.vision.sin": [
+        4096,
+        32
+      ]
+    }
+  },
+  "model_options": {
+    "multimodal": true,
+    "image_size": 1024,
+    "kv_dtype": "bfloat16",
+    "fp8": true
+  },
+  "policy": {}
+}

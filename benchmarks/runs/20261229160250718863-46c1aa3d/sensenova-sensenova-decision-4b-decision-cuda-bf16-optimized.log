@@ -1,0 +1,6 @@
+[transformers] The fast path is not available because one of the required library is not installed. Falling back to torch implementation. To install follow https://github.com/fla-org/flash-linear-attention#installation and https://github.com/Dao-AILab/causal-conv1d
+Linear-attention compiled kernels unavailable (reason=missing_causal_conv1d); using PyTorch fallback recurrence. Install 'flash-linear-attention>=0.4.2' and 'causal-conv1d>=1.5' on supported Linux CUDA hosts for faster long-context prefill.
+CASE 1 1152 passed 0.130851777000089
+CASE 4 1152 passed 0.5194693409998763
+CASE 16 1152 passed 2.06645316800018
+CASE 64 1152 passed 8.307700330999978
