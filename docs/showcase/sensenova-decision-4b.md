@@ -67,6 +67,31 @@ can differ.
 [Vision report](https://github.com/kreasof-ai/akas/blob/8c82e08afbfb82d497fa406e32c0e38613bb90ec/benchmarks/reports/20261229T203616Z-4e64b83528b9/README.md) ·
 [Retained run index](../../benchmarks/RESULTS.md)
 
+## Serving with `POST /v1/systemone`
+
+For the L40S vision configuration, install the `vision-serving` extra and
+follow the [bundle compilation and serving instructions](../../src/akas/models/sensenova_decision/README.md#http-decisions).
+Compile `patch_bundle` for the same image size and batch rows as `vision_bundle`.
+It lets CUDA convert RGB bytes directly into BF16 patches. The chart above
+excludes HTTP handling, image decoding and upload.
+
+With the three local bundles in place, start the server and send a request
+from a second terminal:
+
+```sh
+akas serve --systemone --factory akas.models.sensenova_decision.interface:service \
+  --config '{"checkpoint":"build/checkpoints/sensenova-decision-4b/bf16","bundle":"build/sense-text-residual","vision_bundle":"build/sense-mm-compact","patch_bundle":"build/sense-patches"}'
+```
+
+```sh
+curl http://127.0.0.1:8103/v1/systemone -H 'Content-Type: application/json' \
+  -d '{"state":"Paris is the capital of France.","questions":{"capital":{"type":"choice","instructions":"What is the capital of France?","criteria":{"Rome":"Rome","Paris":"Paris"}}}}'
+```
+
+Read the result at `answers.capital.choice`. For vision, put one image asset
+ID at the start of `state` and supply its base64 PNG or JPEG in `assets`.
+For text-only serving, omit `vision_bundle` and `patch_bundle`.
+
 <details>
 <summary>Regenerate the plot from the benchmark archive</summary>
 

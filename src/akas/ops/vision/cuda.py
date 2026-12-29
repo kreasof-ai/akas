@@ -6,6 +6,38 @@ from .definition import IMPLEMENTATIONS as _CHOICES
 IMPLEMENTATIONS = tuple(c for c in _CHOICES if c.provider == "cuda")
 
 
+def rgb_patches(spec, schedule):
+    """Pack RGB8 directly into Qwen's 2×2 merge order, duplicating a still frame."""
+    import tilelang.language as T
+
+    side, rows = spec.parameters["side"], spec.parameters["rows"]
+    if side < 32 or side % 32 or rows < 1:
+        raise ValueError("expected complete 32-pixel image tiles")
+    grid = side // 32
+    count = rows * grid * grid * 4
+    threads = schedule.get("threads", 128)
+
+    @kernel
+    def compute(rgb: Tensor((rows, side, side, 3), "uint8")) -> Tensor(
+        (count, 1536), "bfloat16"
+    ):
+        out = output((count, 1536), "bfloat16")
+        with T.Kernel(count * 3 * 256 // threads, threads=threads) as block:
+            i = block * threads + T.get_thread_binding()
+            patch = i // 768
+            channel = i // 256 % 3
+            px = i % 256
+            y = patch // (4 * grid) % grid * 32 + patch // 2 % 2 * 16 + px // 16
+            x = patch // 4 % grid * 32 + patch % 2 * 16 + px % 16
+            value = T.cast(rgb[patch // (4 * grid * grid), y, x, channel], "float32")
+            normalized = T.cast(value / 127.5 - 1.0, "bfloat16")
+            out[patch, channel * 512 + px] = normalized
+            out[patch, channel * 512 + 256 + px] = normalized
+        return out
+
+    return compute
+
+
 def projected_bias(spec, schedule):
     """Consume the accumulator before a wide FP32 projection reaches DRAM."""
     import tilelang.language as T

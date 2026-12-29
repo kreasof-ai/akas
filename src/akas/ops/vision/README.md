@@ -21,3 +21,8 @@ tower. `aligned_attention` keeps probabilities in registers for 64-channel
 heads and whole 128-patch tiles. `vision_linear_residual` adds the FP32 bias
 and skip connection to the projection accumulator before storing the result.
 
+`vision_rgb_patches` uses the CUDA BF16 contract. It reads packed RGB8 images
+and writes the two identical temporal planes of a still image directly into
+16×16 patches in 2×2 merge order. This avoids uploading expanded FP32 inputs.
+The host reference checks exact BF16 agreement across random byte values.
+

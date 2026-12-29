@@ -35,6 +35,7 @@ OUTPUT_ARGUMENTS["bf16"] = {
     kind: OutputABI((-1,), ("out",)) for kind in ("vision_reindex", "vision_concat")
 }
 OUTPUT_ARGUMENTS["bf16"]["vision_attention"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["bf16"]["vision_rgb_patches"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS["bf16"]["vision_qkv_rotary_bias"] = OutputABI(
     (-3, -2, -1), ("q", "k", "v")
 )
@@ -49,6 +50,7 @@ OUTPUT_ARGUMENTS["block-fp8"]["vision_qkv_rotary_bias"] = OutputABI(
 OUTPUT_ARGUMENTS["block-fp8"]["vision_bias_gelu_bf16"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS["block-fp8"]["vision_bias_add"] = OutputABI((-1,), ("out",))
 VALIDATIONS = dict.fromkeys(_KINDS, validation)
+VALIDATIONS["vision_rgb_patches"] = validation
 VALIDATIONS["vision_attention"] = validation
 VALIDATIONS["vision_qkv_rotary_bias"] = validation
 VALIDATIONS["vision_bias_gelu_bf16"] = validation
@@ -115,6 +117,14 @@ IMPLEMENTATIONS += tuple(
 )
 
 IMPLEMENTATIONS += (
+    Implementation(
+        "vision_rgb_patches",
+        "akas.ops.vision.cuda",
+        "bf16",
+        factory="rgb_patches",
+        name="vision.cuda.rgb_patches",
+        space=(("threads", (64, 128, 256)),),
+    ),
     Implementation(
         "vision_linear_residual",
         "akas.ops.vision.cuda",

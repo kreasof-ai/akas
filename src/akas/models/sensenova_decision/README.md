@@ -9,9 +9,53 @@ published Python runtime from that revision.
 This definition supports single-question classification. It reads the final
 live token and returns 255 logits in checkpoint answer-code order. Apply
 `probabilities(logits, choices)` to the active codes. The caller supplies the
-rendered tokens including the final `<|fim_suffix|>` readout. Bounding boxes,
-temporal localization, calibration and the structured request API are outside
-this interface.
+rendered tokens including the final `<|fim_suffix|>` readout. The HTTP adapter
+renders each question independently. Bounding boxes, temporal localization
+and calibration are unsupported.
+
+## HTTP decisions
+
+Point `akas serve` at the text and/or vision programs compiled below. The
+service also reads the answer codebook from `sensenova_decision/config.json`
+in the checkpoint. For CUDA vision serving, install the `vision-serving`
+extra and compile the patch conversion once with the `compiler` extra.
+Match `image_size` and `batches` to the vision program's prefill geometries.
+
+```sh
+akas compile --profile vision --definition akas.models.sensenova_decision:SenseNovaDecision \
+  --checkpoint build/checkpoints/sensenova-decision-4b/bf16 --out build/sense-patches \
+  --config '{"provider":"cuda","image_size":1024,"batches":[1,4],"search_settings":{"cover_implementations":true,"reuse":false,"budget":8,"cache_working_set_bytes":134217728}}'
+
+akas serve --systemone --factory akas.models.sensenova_decision.interface:service \
+  --config '{"checkpoint":"build/checkpoints/sensenova-decision-4b/bf16","bundle":"build/sense-text-residual","vision_bundle":"build/sense-mm-compact","patch_bundle":"build/sense-patches"}'
+```
+
+With `patch_bundle`, each 1024×1024 image uploads as 3 MiB of RGB bytes.
+CUDA normalizes, rearranges and duplicates the pixels into the existing BF16
+input buffer. The service decodes each image on receipt. It uses libspng for
+matching 8-bit RGB PNGs and Pillow for other supported inputs. Omitting
+`patch_bundle` selects host preprocessing with the `serving` extra. For text
+only, omit both `vision_bundle` and `patch_bundle`.
+
+```sh
+curl http://127.0.0.1:8103/v1/systemone -H 'Content-Type: application/json' \
+  -d '{"state":"Paris is the capital of France.","questions":{"capital":{"type":"choice","instructions":"What is the capital of France?","criteria":{"Rome":"Rome","Paris":"Paris"}},"in_france":{"type":"noul","instructions":"Is Paris in France?"}}}'
+```
+
+The response contains `model`, `answers` keyed by question name and `usage`.
+`input_tokens` counts each rendered question, including its copy of the state;
+`output_tokens` is zero. `choice` takes named options, `noul` returns the
+probability of true, and `score` takes an array of up to ten descriptions
+ordered from level zero. Probabilities are uncalibrated. Requests can contain
+up to 32 questions. The server waits up to 1 ms to fill a partial batch.
+
+For one image, use a leading asset ID, e.g. `"state":"@photo\nInspect this."`
+with `"assets":{"@photo":{"format":"png","data_base64":"..."}}`. Supply
+raw base64 PNG or JPEG bytes (up to 1568 pixels per side, 8 MiB request
+limit). The adapter resizes to the program's square resolution and places
+the merged image tokens before the chat prompt. It uses a shorter vision
+instruction to fit the 128-token text budget. This differs from the upstream
+Predictor's inline image placement. Only inline JSON assets are supported.
 
 ## Geometry and compilation
 

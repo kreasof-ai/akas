@@ -208,6 +208,25 @@ def _reference(kind, p, v):
 
 
 def validation(kind, p, signature):
+    if kind == "vision_rgb_patches":
+        from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+
+        rows, side = p["rows"], p["side"]
+        grid = side // 32
+        rgb = np.random.default_rng(17).integers(
+            0, 256, (rows, side, side, 3), dtype=np.uint8
+        )
+        pixels = rgb.astype(np.float32) / 127.5 - 1
+        tiles = pixels.reshape(rows, grid, 2, 16, grid, 2, 16, 3)
+        patches = tiles.transpose(0, 1, 4, 2, 5, 7, 3, 6)
+        packed = np.repeat(patches[..., None, :, :], 2, axis=-3).reshape(-1, 1536)
+        result = decode_bfloat16(encode_bfloat16(packed))
+        return ValidationCase(
+            {"rgb": rgb, "out": np.zeros_like(result)},
+            {"rgb": rgb, "out": result},
+            rtol=0,
+            atol=0,
+        )
     values = sample_arguments(signature)
     if kind == "vision_linear_residual":
         result = np.empty_like(values["out"])
