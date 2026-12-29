@@ -1,8 +1,0 @@
-[transformers] The fast path is not available because one of the required library is not installed. Falling back to torch implementation. To install follow https://github.com/fla-org/flash-linear-attention#installation and https://github.com/Dao-AILab/causal-conv1d
-Linear-attention compiled kernels unavailable (reason=missing_causal_conv1d); using PyTorch fallback recurrence. Install 'flash-linear-attention>=0.4.2' and 'causal-conv1d>=1.5' on supported Linux CUDA hosts for faster long-context prefill.
-/opt/conda/lib/python3.13/site-packages/triton/language/core.py:2284: UserWarning: tl.make_block_ptr is deprecated. Use TensorDescriptor or tl.make_tensor_descriptor instead.
-  warn("tl.make_block_ptr is deprecated. Use TensorDescriptor or tl.make_tensor_descriptor instead.")
-CASE 1 2048 passed 0.11489651200008666
-CASE 4 2048 passed 0.45918173399991247
-CASE 16 2048 passed 1.8443466439998701
-CASE 64 2048 passed 7.414359053999988
