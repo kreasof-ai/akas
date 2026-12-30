@@ -64,6 +64,31 @@ def decisions(tmp_path):
     return _Decisions(checkpoint, TextExecutor(), None)
 
 
+def test_shared_image_batches_stay_within_request(decisions):
+    vision = TextExecutor()
+    vision.program = vision.program | {
+        "model_options": dict(shared_image=True, image_size=32)
+    }
+    vision.batch = lambda count, chunk: count
+    decisions.vision = vision
+    decisions.decode = lambda asset, size: object()
+    uploads = []
+    decisions.upload = SimpleNamespace(
+        upload=lambda count, images: uploads.append((count, len(images), images[0][1]))
+    )
+
+    def request(n):
+        return dict(
+            state="photo",
+            images=["/9j/AAAA"],
+            questions={str(i): dict(type="noul") for i in range(n)},
+        )
+
+    decisions.predict_many([request(5), request(2)])
+    assert [(n, m) for n, m, _ in uploads] == [(4, 1), (1, 1), (2, 1)]
+    assert uploads[0][2] is uploads[1][2] and uploads[1][2] is not uploads[2][2]
+
+
 def test_decisions_are_independent_and_release_slots(decisions):
     payload = dict(
         state="first",
@@ -160,6 +185,28 @@ def test_patch_program_geometry_and_independent_reference():
             actual = encode_bfloat16(_patches(asset, 64))
             expected = encode_bfloat16(case.expected["out"][i * 16 : (i + 1) * 16])
             np.testing.assert_array_equal(actual, expected)
+
+
+def test_connector_images(decisions):
+    from akas.models.sensenova_decision.interface import _connector_asset
+
+    uri = "data:image/jpeg;base64,/9j/AAAA"
+    assert _connector_asset(uri) == {"format": "jpeg", "data_base64": "/9j/AAAA"}
+    assert _connector_asset({"data": uri}) == _connector_asset(uri)
+    payload = dict(
+        model="sensenova-decision-4B",
+        state="first",
+        images=[],
+        questions={"q": dict(type="noul")},
+    )
+    assert "answers" in decisions.predict_many([payload])[0]
+    for extra in (
+        dict(images=["https://example.org"]),
+        dict(images=[uri, uri]),
+        dict(assets={}),
+    ):
+        with pytest.raises(ValueError):
+            decisions._prepare(payload | extra)
 
 
 def test_systemone_http(decisions):

@@ -30,6 +30,8 @@ generation and serving. Tensor provides compilation and device execution.
 [Tiered cache on SWE-bench](docs/showcase/cache-backend.md) ·
 [Guides](docs/README.md)
 
+[Boot the SenseNova camera provider on a fresh L40S](src/akas/models/sensenova_decision/README.md#fresh-l40s-provider)
+
 ## Getting started
 
 Use Python 3.12. `uv.lock` pins Tensor to a published Git revision.

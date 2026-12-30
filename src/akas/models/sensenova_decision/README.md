@@ -13,6 +13,62 @@ rendered tokens including the final `<|fim_suffix|>` readout. The HTTP adapter
 renders each question independently. Bounding boxes, temporal localization
 and calibration are unsupported.
 
+## Fresh L40S provider
+
+Start in the repository root on Linux with `uv`, Python 3.12, a CUDA 12.9
+compatible NVIDIA driver and an available L40S. Run the first block once.
+The checkpoint and compiled programs are local build outputs. Tuning takes
+time and can select different schedules; finish before issuing a short-lived
+tunnel credential. Use a fresh build directory for a different GPU.
+
+```bash
+set -euo pipefail
+nvidia-smi
+uv sync --locked --extra compiler --extra vision-serving
+uv run --no-sync python tools/bootstrap_nvrtc.py --out build/nvrtc-12.9
+export TENSOR_NVRTC_HOME="$PWD/build/nvrtc-12.9"
+ckpt=build/checkpoints/sensenova-decision-4b/bf16
+uvx --from huggingface-hub hf download sensenova/SenseNova-Decision-4B \
+  --revision e45a98aeb216903eb96e8f0b446b93a2e1d4a454 --local-dir "$ckpt"
+(cd "$ckpt" && echo 'b51c62081f01ef4877d39c31ca60aa1b8573e80d4609220255e264263dd42b73  model.safetensors' | sha256sum -c -)
+uv run --no-sync akas compile --profile vision --definition akas.models.sensenova_decision:SenseNovaDecision \
+  --checkpoint "$ckpt" --out build/sense-patches \
+  --config '{"provider":"cuda","image_size":1024,"batches":[1,4],"search_settings":{"cover_implementations":true,"reuse":false,"budget":8,"cache_working_set_bytes":134217728}}'
+uv run --no-sync python - <<'PY'
+from akas.compilation import compile_checkpoint
+from akas.models.sensenova_decision import SenseNovaDecision
+for name, chunk, vision in [('sense-text-residual', 2048, False), ('sense-shared', 1280, True)]:
+    compile_checkpoint(SenseNovaDecision, 'build/checkpoints/sensenova-decision-4b/bf16',
+        'build/' + name, geometries=[(1, chunk), (4, chunk)], max_requests=4,
+        max_context=chunk, model_options=dict(fp8=True, fused_prefill=True,
+            compact_residual=True, multimodal=vision, shared_image=vision),
+        search_settings=dict(cover_implementations=True, reuse=False, budget=8,
+            cache_working_set_bytes=134217728))
+PY
+```
+
+On each boot, run in the foreground from the repository root:
+
+```bash
+uv run --no-sync akas serve --host 127.0.0.1 --port 8080 --systemone \
+  --factory akas.models.sensenova_decision.interface:service \
+  --config '{"checkpoint":"build/checkpoints/sensenova-decision-4b/bf16","bundle":"build/sense-text-residual","vision_bundle":"build/sense-shared","patch_bundle":"build/sense-patches"}'
+```
+
+From another terminal check `curl -fsS http://127.0.0.1:8080/health`.
+For the optional provider tunnel, obtain the binary and fresh credential
+separately. In their private directory outside the checkout, run:
+
+```bash
+chmod 700 carsa-inference
+chmod 600 carsa-inference.json
+./carsa-inference -endpoint http://127.0.0.1:8080/v1/systemone
+```
+
+Keep both processes running. This launch uses the stock HTTP server without
+the local diagnostic recorder. The provider supports one image per request
+and 256 rendered text tokens per question, including instructions and options.
+
 ## HTTP decisions
 
 Point `akas serve` at the text and/or vision programs compiled below. The
@@ -57,6 +113,10 @@ the merged image tokens before the chat prompt. It uses a shorter vision
 instruction to fit the 128-token text budget. This differs from the upstream
 Predictor's inline image placement. Only inline JSON assets are supported.
 
+SystemOne connectors may instead send `images` as an empty array or a
+single JPEG/PNG data URI in an array. Omit `assets` in this mode. Both
+`SenseNova-Decision` and `sensenova-decision-4B` are accepted.
+
 ## Geometry and compilation
 
 Use one program per image resolution. The image is a square with side divisible
@@ -87,6 +147,12 @@ compile_checkpoint(
     search_settings={"cover_implementations": True, "reuse": False, "budget": 8},
 )
 ```
+
+For multiple questions on one camera frame, set `shared_image=True` with
+`multimodal=True`, `geometries=[(1,1280),(4,1280)]` and `max_context=1280`.
+Each batch takes one image and broadcasts its merged features to independent
+language rows. The server groups these rows by request and chunk. Five
+questions require two vision passes. Use a patch bundle containing batch one.
 
 For 512-pixel images with 128 or 256 text tokens, set `multimodal=True`
 and `image_size=512` in `model_options`, and use chunks 384 and 512.

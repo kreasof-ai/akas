@@ -106,6 +106,29 @@ def _answer(logits, kind, options):
     )
 
 
+def _connector_asset(item):
+    """Accept inline SystemOne media only. Never resolve URLs or local files."""
+    if isinstance(item, dict):
+        item = item.get("data", item.get("data_base64", item.get("url")))
+    if not isinstance(item, str):
+        raise ValueError("expected inline image data")
+    if item.startswith("data:"):
+        header, _, item = item.partition(",")
+        if header.lower() not in (
+            "data:image/jpeg;base64",
+            "data:image/jpg;base64",
+            "data:image/png;base64",
+        ):
+            raise ValueError("expected a JPEG or PNG data URI")
+    if item.startswith("/9j/"):
+        fmt = "jpeg"
+    elif item.startswith("iVBORw0K"):
+        fmt = "png"
+    else:
+        raise ValueError("expected base64 JPEG or PNG bytes")
+    return dict(format=fmt, data_base64=item)
+
+
 def _rgb(asset, size, *, png_decode=None):
     from PIL import Image
 
@@ -163,6 +186,7 @@ class _ImageUpload:
         self.manifests = read_forward_set(
             directory, filename, schema=schema, provider="cuda"
         )["patches"]
+        self.shared = vision.program["model_options"].get("shared_image", False)
         rows_needed = {
             p["rows"] for p in vision.program["phases"] if p["phase"] == "prefill"
         }
@@ -170,7 +194,7 @@ class _ImageUpload:
             vision.checkpoint,
             provider="cuda",
             image_size=vision.program["model_options"]["image_size"],
-            batches=rows_needed,
+            batches={1} if self.shared else rows_needed,
         )
         for _, rows, graph in expected:
             manifest = self.manifests.get(rows)
@@ -196,13 +220,13 @@ class _ImageUpload:
                 self.directory,
                 pixels.device,
                 {"pixels": pixels},
-                manifest=self.manifests[frame.rows],
+                manifest=self.manifests[1 if self.shared else frame.rows],
                 allocate_io=True,
             )
             self.frames[pixels] = self.stack.enter_context(transform)
         transform = self.frames[pixels]
         source = transform.buffers["rgb"]
-        if frame.rows == 1:
+        if self.shared or frame.rows == 1:
             rgb = jobs[0][1][None, ...]
         else:
             rgb = np.empty(source.shape, dtype=np.uint8)
@@ -236,9 +260,15 @@ class _Decisions:
         self.batch_size = max(e.capacity for e in (text, vision) if e is not None)
 
     def _prepare(self, payload):
-        if (
-            payload.keys() - {"model", "state", "questions", "assets"}
-            or payload.get("model", self.model) != self.model
+        if payload.keys() - {
+            "model",
+            "state",
+            "questions",
+            "assets",
+            "images",
+        } or payload.get("model", self.model) not in (
+            self.model,
+            "sensenova-decision-4B",
         ):
             raise ValueError(
                 f"expected {self.model} with state, questions and optional assets"
@@ -248,7 +278,17 @@ class _Decisions:
         if not isinstance(questions, dict) or not 1 <= len(questions) <= 32:
             raise ValueError("expected 1 to 32 named questions")
         executor, system, prefix, pixels = self.text, _SYSTEM, [], None
-        if "assets" in payload:
+        images = payload.get("images", [])
+        if (
+            not isinstance(images, list)
+            or len(images) > 1
+            or ("images" in payload and "assets" in payload)
+        ):
+            raise ValueError("use one inline image or assets separately")
+        if images:
+            asset = _connector_asset(images[0])
+            state = state.replace("<image:1>", "").replace("<image>", "")
+        elif "assets" in payload:
             assets = payload["assets"]
             if self.vision is None or not isinstance(assets, dict) or len(assets) != 1:
                 raise ValueError("a single image requires a vision program")
@@ -261,6 +301,9 @@ class _Decisions:
             ):
                 raise ValueError("place the image asset ID once at the start of state")
             state = state[len(key) :]
+        if images or "assets" in payload:
+            if self.vision is None:
+                raise ValueError("a vision program is required")
             executor, system = self.vision, _VISION_SYSTEM
             size = executor.program["model_options"]["image_size"]
             prefix = [self.image_id] * (size // 32) ** 2
@@ -313,10 +356,16 @@ class _Decisions:
             )
             results.append(dict(model=self.model, answers=answers, usage=usage))
             for chunk, name, kind, options, tokens in jobs:
-                groups.setdefault((executor, chunk), []).append(
+                owner = (
+                    len(results)
+                    if pixels is not None
+                    and executor.program["model_options"].get("shared_image")
+                    else None
+                )
+                groups.setdefault((executor, chunk, owner), []).append(
                     (tokens, pixels, answers, name, kind, options)
                 )
-        for (executor, chunk), jobs in groups.items():
+        for (executor, chunk, _), jobs in groups.items():
             width = min(
                 executor.capacity,
                 max(
@@ -339,15 +388,22 @@ def _forward(executor, chunk, jobs, upload):
             slot = executor.admit()
             stack.callback(executor.release, slot)
             slots.append(slot)
+        images = jobs
+        if jobs[0][1] is not None and executor.program["model_options"].get(
+            "shared_image"
+        ):
+            if any(job[1] is not jobs[0][1] for job in jobs):
+                raise ValueError("shared image batch contains different frames")
+            images = jobs[:1]
         if jobs[0][1] is not None and upload is not None:
-            upload.upload(executor.batch(len(jobs), chunk), jobs)
+            upload.upload(executor.batch(len(jobs), chunk), images)
         elif jobs[0][1] is not None:
             buffer = executor.batch(len(jobs), chunk).buffers["pixels"]
             rows = jobs[0][1].shape[0]
             patches = np.empty(buffer.shape, dtype=np.float32)
-            for i, job in enumerate(jobs):
+            for i, job in enumerate(images):
                 patches[i * rows : (i + 1) * rows] = job[1]
-            patches[len(jobs) * rows :] = 0
+            patches[len(images) * rows :] = 0
             write(executor.device, buffer, patches)
         prompts = [job[0] for job in jobs]
         logits = forward(

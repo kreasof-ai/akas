@@ -63,4 +63,5 @@ class SenseNovaDecision(Definition):
         fp8=False,
         fused_prefill=False,
         compact_residual=False,
+        shared_image=False,
     )

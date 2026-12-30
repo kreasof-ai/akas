@@ -627,6 +627,7 @@ def compose(
     fp8=False,
     fused_prefill=False,
     compact_residual=False,
+    shared_image=False,
     **model_options,
 ):
     """Declare one forward pass over a block-bidirectional decision prompt."""
@@ -670,12 +671,15 @@ def compose(
             fp8=fp8,
         ).items()
     }
+    if type(shared_image) is not bool or (shared_image and not multimodal):
+        raise ValueError("shared_image requires a multimodal program")
+    image_rows = 1 if shared_image else rows
     pixels = None
     if multimodal:
         v = config.vision
         pixels = graph.buffer(
             "pixels",
-            (rows * patches, v.patch_dim),
+            (image_rows * patches, v.patch_dim),
             "bfloat16",
             role="input",
         )
@@ -787,11 +791,20 @@ def compose(
             graph,
             weights,
             pixels,
-            rows=rows,
+            rows=image_rows,
             image_size=image_size,
             config=config,
             fused=controls["fused_prefill"],
         )
+        if image_rows != rows:
+            visual = _reindex(
+                graph,
+                visual,
+                (rows, image_tokens * config.width),
+                (0, 1),
+                0,
+                "shared_visual_rows",
+            )
         joined = graph.buffer(
             "multimodal_embedding", (rows, chunk * config.width), "float32"
         )
