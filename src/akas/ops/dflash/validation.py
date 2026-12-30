@@ -28,7 +28,9 @@ def dynamic_conv_validation(kind, p, signature):
                     )
                     total += coefficient * hidden[row, position - tap, channel]
                 expected[row, position, channel] = total
-    return ValidationCase(values, {**values, "out": expected.reshape(-1)})
+    return ValidationCase(
+        values, {**values, "out": expected.reshape(values["out"].shape)}
+    )
 
 
 def topk_validation(kind, p, signature):
@@ -195,8 +197,10 @@ def tree_lattice_validation(kind, p, signature):
             scores[row, node] = score
             if position + 1 < chunk:
                 for child in range(k):
-                    child_score = score + float(
-                        lattice[row, position, candidate, child]
+                    # Each edge extends the stored FP32 parent, including its
+                    # previous rounding. The packed score is compared bitwise.
+                    child_score = (
+                        scores[row, node] + lattice[row, position, candidate, child]
                     )
                     if np.isfinite(child_score):
                         heapq.heappush(
@@ -250,8 +254,8 @@ def conv_verify_tree_validation(kind, p, signature):
         values,
         {
             **values,
-            "journal": journal.reshape(-1),
-            "out": out.reshape(-1),
+            "journal": journal.reshape(values["journal"].shape),
+            "out": out.reshape(values["out"].shape),
         },
     )
 
@@ -290,7 +294,9 @@ def tree_positions_validation(kind, p, signature):
 def tree_attention_validation(kind, p, signature):
     values = sample_arguments(signature)
     rows, chunk = p["rows"], p["chunk"]
-    base = p["capacity"] - chunk + 1
+    # Exercise wraparound only on circular caches. A full cache must retain
+    # position zero through the final legal write.
+    base = p["capacity"] - chunk + int(bool(p["window"]))
     positions = np.tile(np.arange(chunk, dtype=np.int32) + base, rows)
     parent = np.empty((rows, chunk), dtype=np.int32)
     parent[:, 0] = -1
@@ -317,50 +323,28 @@ def tree_attention_validation(kind, p, signature):
     vc = values["vc"]
     out = np.zeros((rows * chunk, heads * d), dtype=np.float32)
     row_begin = max(0, base - window + 1) if window else 0
-    row_end = base + chunk - 1
+    prefix = np.arange(row_begin, base, dtype=np.int32)
     for row_flat in range(rows * chunk):
         row = row_flat // chunk
         token_index = row_flat % chunk
         query_depth = int(depth_positions[row, token_index])
-        for head in range(heads):
-            kv_head = head // group
-            scores = []
-            keys = []
-            for key_position in range(row_begin, row_end + 1):
-                if key_position < base:
-                    key_depth = key_position
-                else:
-                    node = key_position - base
-                    key_depth = int(depth_positions[row, node])
-                    ancestor = token_index
-                    matches = False
-                    for _ in range(chunk):
-                        if ancestor == node:
-                            matches = True
-                        ancestor = int(parent[row, ancestor]) if ancestor >= 0 else -1
-                    if not matches:
-                        continue
-                if window and key_depth <= query_depth - window:
-                    continue
-                keys.append(key_position)
-                scores.append(
-                    np.dot(
-                        q[row_flat, head * d : (head + 1) * d].astype(np.float64),
-                        kc[row, kv_head, key_position % capacity].astype(np.float64),
-                    )
-                    * d**-0.5
-                )
-            if not keys:
-                continue
-            scores = np.asarray(scores)
-            peak = np.max(scores)
-            weights = np.exp(scores - peak)
-            weights /= weights.sum()
-            value = np.zeros(d, dtype=np.float64)
-            for weight, key_position in zip(weights, keys):
-                value += weight * vc[row, kv_head, key_position % capacity]
-            out[row_flat, head * d : (head + 1) * d] = value
-    return ValidationCase(values, {**values, "out": out.reshape(-1)})
+        path = []
+        node = token_index
+        while node >= 0:
+            if not window or depth_positions[row, node] > query_depth - window:
+                path.append(base + node)
+            node = int(parent[row, node])
+        live = prefix[prefix > query_depth - window] if window else prefix
+        keys = np.concatenate((live, path[::-1])) % capacity
+        for kv_head in range(kv_heads):
+            channels = slice(kv_head * group * d, (kv_head + 1) * group * d)
+            queries = q[row_flat, channels].reshape(group, d).astype(np.float64)
+            scores = queries @ kc[row, kv_head, keys].astype(np.float64).T * d**-0.5
+            weights = np.exp(scores - scores.max(axis=1, keepdims=True))
+            weights /= weights.sum(axis=1, keepdims=True)
+            value = weights @ vc[row, kv_head, keys].astype(np.float64)
+            out[row_flat, channels] = value.reshape(-1)
+    return ValidationCase(values, {**values, "out": out.reshape(values["out"].shape)})
 
 
 def cache_commit_tree_validation(kind, p, signature):
@@ -672,6 +656,35 @@ def sampler_validation(kind, p, signature):
     return ValidationCase(values, {**values, "adjusted": adjusted.reshape(-1)})
 
 
+def sample_path_validation(kind, p, signature):
+    v = sample_arguments(signature)
+    rows, chunk, k = (p[n] for n in ("rows", "chunk", "k"))
+    v["lattice"][:] = -np.abs(v["lattice"])
+    lattice = v["lattice"].reshape(rows, chunk - 1, k, k)
+    candidates = v["candidates"].reshape(rows, chunk, k)
+    out = np.empty((rows, chunk), dtype=np.int32)
+    for row in range(rows):
+        history = v["history"][row].tolist()
+        out[row, 0] = v["anchor"][row]
+        selected = 0
+        for pos in range(1, chunk):
+            ids = candidates[row, pos]
+            scores = lattice[row, pos - 1, selected].astype(float)
+            raw = v["unary"].reshape(rows, chunk, k)[row, pos].astype(float)
+            adjusted = np.where(raw > 0, raw / p["penalty"], raw * p["penalty"])
+            scores += np.where(np.isin(ids, history), adjusted - raw, 0)
+            noise = [
+                _entropy_uniform(p["seed"], int(v["positions"][row]) + pos - 1, token)
+                for token in ids
+            ]
+            selected = int(
+                np.argmax(scores / p["temperature"] - np.log(-np.log(noise)))
+            )
+            out[row, pos] = ids[selected]
+            history = history[1:] + [int(ids[selected])]
+    return ValidationCase(v, {**v, "out": out.reshape(-1)})
+
+
 def gumbel_validation(kind, p, signature):
     rows, k = p["rows"], p["k"]
     seed = p["seed"]
@@ -725,7 +738,11 @@ def gumbel_stateful_validation(kind, p, signature):
         history[row, -1] = sampled[row]
     return ValidationCase(
         values,
-        {**values, "sampled": sampled, "history": history.reshape(-1)},
+        {
+            **values,
+            "sampled": sampled,
+            "history": history.reshape(values["history"].shape),
+        },
     )
 
 
@@ -740,6 +757,7 @@ VALIDATIONS = {
     "dflash_certificate": certificate_validation,
     "dflash_sampler": sampler_validation,
     "dflash_gumbel": gumbel_validation,
+    "dflash_sample_path": sample_path_validation,
     "dflash_gumbel_stateful": gumbel_stateful_validation,
     "dflash_vocab_map": vocab_map_validation,
     "dflash_context_gather": context_gather_validation,

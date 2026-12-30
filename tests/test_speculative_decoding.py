@@ -134,9 +134,10 @@ class AcceptAllTarget:
         self.config = SimpleNamespace(vocab=100)
         self.positions = np.zeros(2, dtype=np.int32)
         self.batches = SimpleNamespace(
-            records=[dict(phase="verify_tree", rows=1, chunk=16)]
+            records=[dict(phase="verify_tree", rows=1, chunk=w) for w in (2, 4, 8, 16)]
         )
         self.prefills = []
+        self.advances = []
 
     def prefill_batch(self, requests, sequences, chunk, *, on_chunk=None):
         self.prefills.append((list(requests), [list(sequence) for sequence in sequences], chunk))
@@ -150,8 +151,39 @@ class AcceptAllTarget:
             self.positions[request.slot] += len(sequence)
         return [0 for _ in requests]
 
+    def advance_tree(self, slots, sequences, parents, accepted_nodes, *, chunk):
+        self.advances.append(
+            ([list(sequence) for sequence in sequences],
+             np.asarray(parents).copy(), list(accepted_nodes), chunk)
+        )
+        counts = []
+        for row, (slot, node) in enumerate(zip(slots, accepted_nodes)):
+            depth = 0
+            cursor = int(node)
+            while cursor > 0:
+                depth += 1
+                cursor = int(parents[row, cursor])
+            count = depth + 1
+            self.positions[slot] += count
+            counts.append(count)
+        return counts
+
     def close(self):
         pass
+
+
+def test_history_uses_compact_columns_only_for_tree_verification():
+    writes = {}
+    frame = SimpleNamespace(write=lambda name, data: writes.update({name: data.tolist()}))
+    target = SimpleNamespace(
+        program={"model_options": dict(sampler=True, sampler_history=3, verify_vocab_ids=[0, 7, 4])},
+        batches=SimpleNamespace(select=lambda *args, **kwargs: frame),
+    )
+    decoder = SimpleNamespace(target=target)
+    requests = [SimpleNamespace(output=[9, 4, 8, 7]), SimpleNamespace(output=[0])]
+    for phase, expected in (("verify_tree", [2, -1, 1]), ("decode", [4, 8, 7])):
+        SpeculativeDecoder._write_sampler_history(decoder, requests, chunk=1, phase=phase)
+        assert writes["history"] == [expected, [0, -1, -1]]
 
 
 class AcceptAllProposer:
@@ -160,6 +192,7 @@ class AcceptAllProposer:
     def __init__(self, proposal):
         self.proposal = proposal
         self.prefills = []
+        self.repairs = []
 
     def admit(self, slot):
         pass
@@ -173,11 +206,16 @@ class AcceptAllProposer:
     def prefill(self, requests, sequences, predictions, *, target, chunk):
         self.prefills.append([list(sequence) for sequence in sequences])
 
-    def propose_tree(self, requests, limits, *, target):
-        return [self.proposal]
+    def propose(self, requests, limits, *, target, sampling=None):
+        self.sampling = sampling
+        return [self.proposal[0][1:1 + limit] for limit in limits]
 
-    def repair_tree(self, *args, **kwargs):
-        raise AssertionError("accept-all mode must not verify or repair")
+    def repair_tree(self, requests, accepted_nodes, outputs, positions, *, target, chunk, linear):
+        assert linear
+        self.repairs.append(
+            (list(accepted_nodes), [list(output) for output in outputs],
+             list(positions), chunk)
+        )
 
 
 def accept_all_proposal():
@@ -186,6 +224,22 @@ def accept_all_proposal():
     scores = [0.0, -0.01, -0.02, -0.03, 0.0, 0.0, 0.0, 0.0,
               0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     return tokens, parents, scores
+
+
+def test_accept_all_uses_tree_scores_before_emitting_linear_tokens():
+    target = AcceptAllTarget()
+    proposer = AcceptAllProposer(accept_all_proposal())
+    proposer.gpu_tree = True
+    def propose(requests, limits, *, target, choose_width):
+        width = choose_width([0, -0.01, -100, -100], limits[0], allow_skip=False)
+        return [[7, 9, 11][:width-1]]
+    proposer.propose = propose
+    decoder = SpeculativeDecoder(
+        target, proposer, window=4, adaptive=True, verify_windows=(2, 4),
+        verify_costs={2: 5, 4: 6}, draft_cost=1, decode_cost=0, accept_all=True,
+    )
+    assert decoder.decode_many([SimpleNamespace(slot=0, output=[5], limit=32)]) == [[7]]
+    assert target.advances[0][-1] == 2
 
 
 def test_accept_all_uses_adaptive_proposal_without_verification():
@@ -204,8 +258,16 @@ def test_accept_all_uses_adaptive_proposal_without_verification():
     )
     request = SimpleNamespace(slot=0, output=[5], limit=32)
     assert decoder.decode_many([request]) == [[7, 9, 11]]
-    assert target.prefills[0][1] == [[5, 7, 9]]
-    assert proposer.prefills == [[[5, 7, 9]]]
+    assert target.prefills == []
+    sequences, parents, accepted_nodes, chunk = target.advances[0]
+    assert sequences[0][:3] == [5, 7, 9]
+    assert parents[0][:4].tolist() == [-1, 0, 1, 2]
+    assert accepted_nodes == [2]
+    assert chunk == 4
+    assert proposer.prefills == []
+    assert proposer.repairs[0][0] == [2]
+    assert proposer.repairs[0][1] == [[7, 9, 11]]
+    assert proposer.repairs[0][2] == [0]
     assert target.positions[0] == 3
     request.output.extend([7, 9, 11])
     assert target.positions[0] == len(request.output) - 1
@@ -231,66 +293,49 @@ def test_accept_all_short_request_budget_never_falls_back_to_target_decode():
     )
     request = SimpleNamespace(slot=0, output=[5], limit=3)
     assert decoder.decode_many([request]) == [[7, 9]]
-    assert target.prefills[0][1] == [[5, 7]]
+    sequences, _parents, accepted_nodes, chunk = target.advances[0]
+    assert sequences[0][:2] == [5, 7]
+    assert accepted_nodes == [1]
+    assert chunk == 4
     assert target.positions[0] == 2
+    assert proposer.repairs[0][1] == [[7, 9]]
     decoder.close()
 
 
-def test_accept_all_repetition_penalty_reranks_repeated_paths():
-    proposal = (
-        [5, 6, 7, 8, 10, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [-1, 0, 1, 2, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0.0, -0.1, -0.2, -0.3, -0.2, -0.4, -0.5, 0.0,
-         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+def test_accept_all_adapts_width_without_rejecting_draft_tokens():
+    target = AcceptAllTarget()
+    tokens = list(range(5, 21))
+    proposer = AcceptAllProposer((tokens, None, [0.0] * 16))
+    decoder = SpeculativeDecoder(
+        target, proposer, window=16, accept_all=True, adaptive=True,
+        verify_windows=(2, 4, 8, 16), verify_costs={2: 2, 4: 3, 8: 4, 16: 6},
+        decode_cost=0.01,
     )
-    request = SimpleNamespace(slot=0, output=[5, 6, 7, 8, 6, 7, 8], limit=32)
-
-    plain = SpeculativeDecoder(
-        AcceptAllTarget(), AcceptAllProposer(proposal), window=8, accept_all=True
-    )
-    assert plain._accept_all_tree([request], [3], [proposal], 8) == [[6, 7, 8]]
-
-    penalized = SpeculativeDecoder(
-        AcceptAllTarget(),
-        AcceptAllProposer(proposal),
-        window=8,
-        accept_all=True,
-        repetition_penalty=2.0,
-        repetition_window=64,
-    )
-    assert penalized._accept_all_tree([request], [3], [proposal], 8) == [[10, 11, 12]]
+    request = SimpleNamespace(slot=0, output=[5], limit=64)
+    for length, width in ((15, 16), (4, 4), (6, 8), (1, 2)):
+        proposer.proposal = (tokens[:length + 1],)
+        output = decoder.decode_many([request])[0]
+        assert output == tokens[1:length + 1]
+        assert target.advances[-1][-1] == width
+        request.output.extend(output)
 
 
-def test_accept_all_sampling_is_seeded_and_uses_repetition_penalty():
-    proposal = (
-        [5, 6, 7, 8, 10, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [-1, 0, 1, 2, 0, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0.0, -0.1, -0.2, -0.3, -0.2, -0.4, -0.5, 0.0,
-         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+@pytest.mark.parametrize("width", [16, 8, 4, 2])
+def test_accept_all_emits_entire_linear_draft(width):
+    target = AcceptAllTarget()
+    draft = [6, 6, *range(7, 20)]
+    decoder = SpeculativeDecoder(
+        target, AcceptAllProposer(([5, *draft],)), window=width, accept_all=True,
+        sampling_temperature=0.1, sampling_top_k=50, repetition_penalty=1.1,
     )
-    outputs = []
+    request = SimpleNamespace(slot=0, output=[5], limit=64)
     for _ in range(2):
-        decoder = SpeculativeDecoder(
-            AcceptAllTarget(),
-            AcceptAllProposer(proposal),
-            window=8,
-            accept_all=True,
-            repetition_penalty=1.1,
-            repetition_window=64,
-            sampling_temperature=0.1,
-            sampling_top_k=50,
-            sampling_seed=7,
-        )
-        request = SimpleNamespace(slot=0, output=[5, 6, 7, 8], limit=32)
-        outputs.append(decoder._accept_all_tree([request], [3], [proposal], 8))
-    assert outputs[0] == outputs[1]
-    assert len(outputs[0][0]) == 3
-    with pytest.raises(ValueError, match="requires accept-all"):
-        SpeculativeDecoder(
-            AcceptAllTarget(),
-            AcceptAllProposer(proposal),
-            sampling_temperature=0.1,
-        )
+        output = decoder.decode_many([request])[0]
+        assert output == draft[:width - 1]
+        assert decoder.proposer.sampling == (0.1, 50, 1.1, 64, 0)
+        assert target.advances[-1][0] == [[request.output[-1], *output[:-1]]]
+        request.output.extend(output)
+        assert target.positions[0] == len(request.output) - 1
 
 
 def test_accept_all_rejects_capture_and_verified_repetition_penalty():
@@ -304,7 +349,7 @@ def test_accept_all_rejects_capture_and_verified_repetition_penalty():
             AcceptAllTarget(), AcceptAllProposer(accept_all_proposal()),
             repetition_penalty=1.1,
         )
-    with pytest.raises(ValueError, match="requires a tree proposer"):
+    with pytest.raises(ValueError, match="requires linear proposals"):
         decoder = SpeculativeDecoder(Target(), FixtureHead([[4]]), accept_all=True)
         decoder.decode_many([SimpleNamespace(slot=0, output=[3], limit=12)])
 

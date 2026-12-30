@@ -9,6 +9,7 @@ _BINDINGS = {
     "topk": "_topk",
     "path": "_path",
     "path_lattice": "_path_lattice",
+    "sample_path": "_sample_path",
     "lattice": "_lattice",
     "tree_lattice": "_tree_lattice",
     "ze_lattice": "_ze_lattice",

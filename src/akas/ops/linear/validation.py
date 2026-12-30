@@ -387,6 +387,33 @@ def _sample_projection_weight(buffer, encoding, width, depth, *, aligned, seed=3
     return decoded
 
 
+def _q6_half_projection(raw, coefficients, scales, rows, depth):
+    """Independent GGUF decode with the HIP Q6_K head's half reduction order."""
+    import numpy as np
+    from akas.quantization.weights.ggml.kernel import decode_host
+
+    blocks = raw.reshape(-1, 210)
+    factors = blocks[:, 208:].copy().view("float16") * blocks[:, 192:208].view("int8")
+    # Decode unit-scale weights to recover signed six-bit coefficients even
+    # when a superblock contains a zero subscale.
+    unit = blocks.copy()
+    unit[:, 192:208] = 1
+    unit[:, 208:] = np.array([1], dtype="float16").view("uint8")
+    weight = decode_host(unit.reshape(-1), 14).reshape(-1, depth // 32, 2, 2, 8)
+    x = coefficients.reshape(rows, depth // 32, 2, 2, 8)
+    dots = np.einsum("rbgti,obgti->robgt", x, weight, dtype="float32")
+    groups = dots.astype("float16").sum(axis=-1, dtype="float16")
+    groups *= scales.reshape(rows, 1, -1, 1).astype("float16")
+    factors = factors.reshape(1, -1, depth // 32, 2)
+    # gfx1031 contracts the second product and pair addition (v_pk_fma_f16).
+    # A binary64 intermediate preserves the single rounding at the pair sum.
+    first = groups[..., 0] * factors[..., 0]
+    partial = (first + groups[..., 1].astype("float64") * factors[..., 1]).astype(
+        "float16"
+    )
+    return np.cumsum(partial, axis=-1, dtype="float16")[:, :, -1]
+
+
 def q8_signed_projection_validation(kind, parameters, signature):
     import numpy as np
     from akas.validation import ValidationCase, sample_arguments
@@ -397,25 +424,44 @@ def q8_signed_projection_validation(kind, parameters, signature):
     coefficients = rng.integers(-127, 128, size=(rows * depth // 32, 32), dtype="int8")
     scales = rng.uniform(1e-4, 2e-3, size=(rows * depth // 32,)).astype("float32")
     values["packed"][:] = coefficients.view("uint32").reshape(-1)
+    if values["scales"].dtype == np.uint32:
+        block_scales = scales.astype("float16")
+        bias = -8 * coefficients.astype("int32").sum(axis=1)
+        values["scales"][:] = block_scales.view("uint16").astype("uint32") | (
+            (bias.astype("uint32") & 0xFFFF) << 16
+        )
+    else:
+        values["scales"][:] = scales
+        block_scales = values["scales"]
+    activation = (coefficients.astype("float64") * block_scales[:, None]).reshape(
+        rows, depth
+    )
+    if parameters.get("type") == 14:
+        from akas.quantization.weights.ggml.validation import sample_weight
+
+        # Decode canonical GGUF blocks independently of the HIP storage layout.
+        interleave = parameters.get("q6_interleave") == 32
+        blocks = depth // 256
+        stride = 212 if interleave else 210
+        storage = values["w"].view("uint8")[: width * blocks * stride]
+        expected = np.empty((rows, width), dtype="float64")
+        for start in range(0, width, 2048):
+            stop = min(width, start + 2048)
+            raw = np.empty((stop - start) * blocks * 210, dtype="uint8")
+            sample_weight(raw, 14, seed=31 + start, decode=False)
+            expected[:, start:stop] = _q6_half_projection(
+                raw, coefficients, block_scales, rows, depth
+            )
+            destination = storage[start * blocks * stride : stop * blocks * stride]
+            if interleave:
+                padded = destination.reshape(-1, blocks, 32, 212)
+                padded[..., :210] = raw.reshape(-1, 32, blocks, 210).swapaxes(1, 2)
+                padded[..., 210:] = 0
+            else:
+                destination[:] = raw
+        return ValidationCase(values, {**values, "out": expected.reshape(-1)})
     if parameters.get("type") == 2:
         weights = _sample_projection_weight(values["w"], 2, width, depth, aligned=False)
-        correction = parameters.get("q8_correction", False)
-        if correction:
-            # Q4_0 stores q = nibble - 8. Supply an unsigned-nibble dot
-            # initialised with -8*sum(activation), avoiding per-weight conversion.
-            block_scales = scales.astype("float16")
-            activation = (
-                coefficients.astype("float64") * block_scales[:, None]
-            ).reshape(rows, depth)
-            bias = -8 * coefficients.astype("int32").sum(axis=1)
-            values["scales"][:] = block_scales.view("uint16").astype("uint32") | (
-                (bias.astype("uint32") & 0xFFFF) << 16
-            )
-        else:
-            values["scales"][:] = scales
-            activation = (
-                coefficients.astype("float64") * values["scales"][:, None]
-            ).reshape(rows, depth)
         result = activation @ weights.astype("float64").T
         stripe = parameters.get("q8_stripe")
         if stripe:

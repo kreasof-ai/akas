@@ -150,6 +150,40 @@ def test_dflash2_proposal_graph_has_selector_and_block_conv(paired):
     assert not any(kind == "advance" for kind in kinds)
 
 
+def test_dflash2_context_extension_requires_explicit_full_attention(paired):
+    from akas.models.dflash2 import DFlash2Draft
+
+    target, gguf = paired
+    target.config = SimpleNamespace(**{**vars(target.config), "max_context": 262144})
+    gguf.metadata["dflash.context_length"] = 128000
+    checkpoint = DFlash2DraftCheckpoint("sidecar.gguf", target=target)
+    options = dict(rows=1, chunk=16, max_requests=1, max_context=131072,
+                   provider="hip", phase="proposal")
+    with pytest.raises(ValueError, match="capacity"):
+        DFlash2Draft.compose(checkpoint, **options)
+    options["allow_context_extension"] = True
+    with pytest.raises(ValueError, match="full attention"):
+        DFlash2Draft.compose(checkpoint, attention_window=1024, **options)
+    graph = DFlash2Draft.compose(checkpoint, **options).graph
+    assert checkpoint.config.max_context == 128000
+    assert sum(call.kind == "cache_write" for call in graph.calls) == 5
+    assert all(call.parameters.get("window", 0) == 0 for call in graph.calls)
+    for call in graph.calls:
+        if call.kind == "cache_write":
+            assert call.parameters["capacity"] == 131072
+    split = DFlash2Draft.compose(checkpoint, full_attention_splits=16, **options).graph
+    attention = [call for call in split.calls if call.kind == "window_attention"]
+    assert len(attention) == 5
+    for call in attention:
+        assert call.parameters["window"] == 0
+        assert call.parameters["capacity"] == 131072
+        assert call.parameters["splits"] == 16
+    assert sum(call.kind == "window_merge" for call in split.calls) == 5
+    options["max_context"] += 1
+    with pytest.raises(ValueError, match="capacity"):
+        DFlash2Draft.compose(checkpoint, **options)
+
+
 def test_dflash2_windowed_proposal_uses_window_attention(paired):
     from akas.models.dflash2 import DFlash2Draft
 
@@ -519,6 +553,18 @@ def test_speculative_decoder_skips_draft_after_sustained_low_acceptance():
         rounds=1, request_rounds=1, proposed=0, accepted=0, emitted=1
     )
     decoder.close()
+
+
+def test_sampled_path_stops_at_leaf_and_keeps_off_tree_draw():
+    from akas.models.dflash2 import DFlash2Proposer
+
+    length = DFlash2Proposer._path_length
+    nodes, parents = [5, 7, 9, 11], [-1, 0, 0, 1]
+    assert length(nodes, parents, [5, 9, 11, 7], 4, 3) == 1
+    assert length(nodes, parents, [5, 7, 11, 9], 4, 3) == 2
+    assert length(nodes, parents, [5, 7, 99, 9], 4, 3) == 2
+    assert length(nodes, parents, [5, 99, 11, 9], 4, 3) == 1
+    assert length(nodes, parents, [5, 7, 11, 9], 4, 1) == 1
 
 
 def test_dflash2_proposer_builds_best_first_tree_from_lattice(paired):

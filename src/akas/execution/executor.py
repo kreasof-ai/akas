@@ -577,6 +577,14 @@ class Executor(DeviceOwner):
 
     def verify_tree(self, slots, sequences, parents, *, chunk, certificate=False, limits=None):
         """Verify a root-plus-tree block with ancestor-masked attention."""
+        parents = self._validated_parents(slots, sequences, parents, chunk)
+        return self._verify(
+            slots, sequences, chunk=chunk, phase="verify_tree",
+            tree_parents=parents, certificate=certificate, limits=limits,
+        )
+
+    @staticmethod
+    def _validated_parents(slots, sequences, parents, chunk):
         import numpy as np
 
         if not isinstance(parents, np.ndarray):
@@ -593,24 +601,39 @@ class Executor(DeviceOwner):
             for node in range(1, chunk)
         ):
             raise ValueError("tree parents must precede their children")
-        return self._verify(
+        return parents
+
+    def advance_tree(self, slots, sequences, parents, accepted_nodes, *, chunk):
+        """Advance through an existing tree graph without reading predictions."""
+        slots = tuple(slots)
+        accepted_nodes = tuple(accepted_nodes)
+        parents = self._validated_parents(slots, sequences, parents, chunk)
+        if not slots or len(slots) != len(accepted_nodes):
+            raise ValueError("tree advance requires one accepted node per request")
+        self._verify(
             slots,
             sequences,
             chunk=chunk,
             phase="verify_tree",
             tree_parents=parents,
-            certificate=certificate,
-            limits=limits,
+            read=False,
         )
+        try:
+            return self.commit_tree(slots, accepted_nodes)
+        except BaseException:
+            self.discard(slots)
+            raise
 
     def _verify(
         self, slots, sequences, *, chunk, phase, tree_parents=None,
-        certificate=False, limits=None,
+        certificate=False, limits=None, read=True,
     ):
         self._check()
         slots, sequences = self._validate_batch(slots, sequences, chunk)
         self._materialize(slots)
         frame = self.batches.select(len(slots), chunk, phase=phase)
+        if not read and "certificate_limit" in getattr(frame, "inputs", {}):
+            raise ValueError("forced tree advance requires a non-certificate program")
         if getattr(frame, "verification", None) is not None:
             raise ValueError("verification workspace already has pending requests")
         if frame.commit_forward is None:
@@ -648,7 +671,9 @@ class Executor(DeviceOwner):
                 values,
             )
         frame.forward.run()
-        if certificate:
+        if not read:
+            result = None
+        elif certificate:
             accepted = (
                 frame.forward.buffers["certificate_accepted"]
                 .to_numpy()

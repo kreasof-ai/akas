@@ -112,7 +112,8 @@ def validation(kind, p, signature):
         fp16 = scales.astype("float16")
         sums = expected["sums"]
         expected["fp16_scales"][:] = fp16
-        expected["packed_scales"][:] = fp16.view("uint16").astype("uint32") | (
+        meta = "packed_meta" if "packed_meta" in expected else "packed_scales"
+        expected[meta][:] = fp16.view("uint16").astype("uint32") | (
             ((-8 * sums).astype("uint32") & 0xFFFF) << 16
         )
     return ValidationCase(values, expected, rtol=2e-06, atol=1e-09)

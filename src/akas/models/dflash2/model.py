@@ -19,6 +19,10 @@ def compose(
     draft_vocab=0,
     draft_vocab_ids=None,
     attention_window=0,
+    allow_context_extension=False,
+    full_attention_splits=None,
+    selector_candidates=None,
+    sample_path=False,
     zero_entropy=False,
     zero_entropy_beta=0.25,
     zero_entropy_seed=0,
@@ -28,15 +32,47 @@ def compose(
     from akas.ops.attention.definition import cache_storage, floating_attention
 
     config = checkpoint.config
+    if sample_path and (
+        selector_candidates != 50 or rows != max_requests or config.block_size > 64
+    ):
+        raise ValueError("sampled path requires 50 candidates and dense request rows")
     phase = "proposal" if phase is None else phase
     hip_int8 = int8_hip or provider == "hip"
     weight_provider = "hip" if hip_int8 else provider
     draft_vocab = int(draft_vocab or 0)
+    if selector_candidates is not None:
+        from dataclasses import replace
+
+        if type(selector_candidates) is not int or not (
+            config.selector_top_k
+            <= selector_candidates
+            <= min(64, draft_vocab or config.vocab)
+        ):
+            raise ValueError("invalid expanded selector candidate count")
+        # Candidate embeddings are indexed by token, independent of shortlist size.
+        config = replace(config, selector_top_k=selector_candidates)
     if draft_vocab < 0 or draft_vocab % 32:
         raise ValueError("draft vocabulary must be a multiple of 32")
     attention_window = int(attention_window or 0)
     if attention_window < 0:
         raise ValueError("draft attention window must be non-negative")
+    if full_attention_splits is not None and (
+        type(full_attention_splits) is not int
+        or full_attention_splits < 1
+        or attention_window
+    ):
+        raise ValueError(
+            "full_attention_splits requires a positive count and full attention"
+        )
+    if type(allow_context_extension) is not bool:
+        raise ValueError("allow_context_extension must be a boolean")
+    context_limit = config.max_context
+    if allow_context_extension:
+        if attention_window:
+            raise ValueError("extended draft context requires full attention")
+        # RoPE is evaluated from absolute positions. Keep the checkpoint's
+        # original limit in its metadata so extrapolation remains visible.
+        context_limit = min(131072, checkpoint.target_checkpoint.config.max_context)
     if type(zero_entropy) is not bool:
         raise ValueError("zero_entropy must be a boolean")
     zero_entropy_beta = float(zero_entropy_beta)
@@ -60,7 +96,7 @@ def compose(
         type(rows) is not int
         or type(chunk) is not int
         or not 1 <= rows <= max_requests
-        or not 1 <= chunk <= max_context <= config.max_context
+        or not 1 <= chunk <= max_context <= context_limit
     ):
         raise ValueError(
             "DFlash2 geometry exceeds the compiled request or context capacity"
@@ -274,7 +310,8 @@ def compose(
     window_parameters = {
         **attention_parameters,
         "window": attention_window,
-        "splits": 1,
+        "splits": full_attention_splits or 1,
+        **({"query_rows": 4, "key_rows": 32} if full_attention_splits else {}),
     }
     caches = []
     for layer in range(config.depth):
@@ -422,10 +459,12 @@ def compose(
             query = rotate(prefix + "query_rotary", query, config.heads)
             write_cache(layer, attn_input)
             attended = scratch(prefix + "attended", width)
-            if attention_window:
+            if attention_window or full_attention_splits:
+                # With window=0 the tiled kernel starts at key zero. Splits
+                # partition the full prefix for reduction without evicting KV.
                 parts = scratch(
                     prefix + "attention_parts",
-                    config.heads * (config.head_dim + 2),
+                    config.heads * (config.head_dim + 2) * window_parameters["splits"],
                 )
                 graph(
                     "window_attention",
@@ -690,6 +729,31 @@ def compose(
             predicted,
         )
         prediction = predicted.name
+        if sample_path:
+            history = graph.buffer("draft_history", (rows, 64), "int32", role="input")
+            sampled_path = graph.buffer(
+                "sampled_path", (count,), "int32", role="output"
+            )
+            graph(
+                "dflash_sample_path",
+                dict(
+                    rows=rows,
+                    chunk=chunk,
+                    k=50,
+                    window=64,
+                    seed=0,
+                    penalty=1.1,
+                    temperature=0.1,
+                ),
+                tree_lattice,
+                candidates,
+                anchor,
+                positions,
+                history,
+                unary,
+                sampled_path,
+            )
+            features["sampled_path"] = sampled_path.name
         features.update(
             tokens=predicted.name,
             candidates=candidates.name,
@@ -714,6 +778,11 @@ class DFlash2Proposer:
 
     stream_prefill = True
     tree_partial = True
+
+    @property
+    def proposal_span(self):
+        return self.config.block_size
+
     gpu_tree = True
     gpu_context_gather = True
 
@@ -729,7 +798,7 @@ class DFlash2Proposer:
     def __getattr__(self, name):
         return getattr(self._delegate, name)
 
-    def propose(self, requests, limits, *, target):
+    def propose(self, requests, limits, *, target, sampling=None, choose_width=None):
         import numpy as np
 
         from akas.models.dspark.proposer import DSparkProposer
@@ -758,13 +827,129 @@ class DFlash2Proposer:
         values = np.zeros(frame.rows, dtype="int32")
         values[: len(anchors)] = anchors
         frame.write(frame.features["anchor_input"], values)
+        sampled_path = "sampled_path" in frame.features
+        if sampled_path:
+            if sampling is not None and sampling != (0.1, 50, 1.1, 64, 0):
+                raise ValueError("sampling parameters differ from compiled path")
+            history = np.full((frame.rows, 64), -1, dtype="int32")
+            for row, request in enumerate(requests):
+                tail = request.output[-64:]
+                history[row, 64 - len(tail) :] = tail
+            frame.write("draft_history", history)
         frame.forward.run()
         self.draft.last_frame = frame
-        tokens = frame.feature("tokens").to_numpy().reshape(frame.rows, frame.chunk)
+        if choose_width is not None:
+            packed = (
+                frame.feature("tree_packed")
+                .to_numpy()
+                .reshape(3, frame.rows, frame.chunk)
+            )
+            scores = packed[2].view(np.float32)
+            widths = [
+                choose_width(scores[row], limit, allow_skip=False)
+                for row, limit in enumerate(limits)
+            ]
+            if min(widths) < 2:
+                raise ValueError("no adaptive width fits the draft proposal")
+        if sampling is not None and sampled_path:
+            tokens = (
+                frame.feature("sampled_path")
+                .to_numpy()
+                .reshape(frame.rows, frame.chunk)
+            )
+        elif sampling is None:
+            tokens = frame.feature("tokens").to_numpy().reshape(frame.rows, frame.chunk)
+        else:
+            tokens = self._sample_block(frame, requests, sampling)
+        if choose_width is not None:
+            limits = [
+                self._path_length(
+                    packed[0, row], packed[1, row], tokens[row], width, limit
+                )
+                for row, (width, limit) in enumerate(zip(widths, limits))
+            ]
         return [
             tokens[row, 1 : 1 + limit].astype(int).tolist()
             for row, limit in enumerate(limits)
         ]
+
+    @staticmethod
+    def _path_length(nodes, parents, sampled, width, limit):
+        """Follow a sampled branch until its first leaf or off-tree draw."""
+        node = 0
+        for depth in range(1, min(width - 1, limit) + 1):
+            children = [i for i in range(node + 1, width) if parents[i] == node]
+            if not children:
+                return depth - 1
+            node = next((i for i in children if nodes[i] == sampled[depth]), None)
+            if node is None:
+                # The draw itself is part of the proposal and is always emitted.
+                return depth
+        return min(width - 1, limit)
+
+    def _sample_block(self, frame, requests, sampling):
+        """Reuse the matching verification sampler on parallel draft logits."""
+        import numpy as np
+
+        from akas.execution.plan import ExecutionPlan
+        from akas.memory.transfer import write_many
+
+        temperature, top_k, penalty, window, seed = sampling
+        batch = self.target.batches.select(frame.rows, frame.chunk, phase="verify_tree")
+        forward = batch.forward
+        if getattr(self, "_sample_forward", None) is not forward:
+            calls = forward.definition.calls[-4:]
+            if [call.kind for call in calls] != [
+                "dflash_sampler",
+                "dflash_topk",
+                "dflash_gumbel",
+                "dflash_vocab_map",
+            ] or batch.rows != frame.rows:
+                raise ValueError("matching compiled draft sampler required")
+            options = self.target.program["model_options"]
+            ids = options["verify_vocab_ids"]
+            if ids != self.draft.program["model_options"]["draft_vocab_ids"]:
+                raise ValueError("draft and sampler vocabularies differ")
+            self._compact_ids = {token: index for index, token in enumerate(ids)}
+            params = calls[0].parameters
+            self._sample_settings = (
+                params["temperature"],
+                calls[1].parameters["k"],
+                params["penalty"],
+                params["window"],
+                calls[2].parameters["seed"],
+            )
+            self._sample_plan = ExecutionPlan(
+                forward.device, forward.plan[-4:], labeled=True
+            )
+            self._sample_forward = forward
+        if (temperature, top_k, penalty, window, seed) != self._sample_settings:
+            raise ValueError("sampling parameters differ from compiled GPU sampler")
+        history = np.full((frame.rows, window), -1, dtype=np.int32)
+        positions = np.zeros((frame.rows, frame.chunk), dtype=np.int32)
+        for row, request in enumerate(requests):
+            tail = request.output[-window:]
+            history[row, : len(tail)] = [self._compact_ids.get(t, -1) for t in tail]
+            positions[row] = int(self.target.positions[request.slot]) + np.arange(
+                frame.chunk
+            )
+        buffers = forward.buffers
+        # Independent siblings all condition on the same committed prefix.
+        write_many(
+            forward.device,
+            [
+                (buffers["history"], history),
+                (buffers["tree_parent"], np.zeros(positions.size, dtype=np.int32)),
+                (
+                    buffers["prefill_tokens"],
+                    np.full(positions.size, -1, dtype=np.int32),
+                ),
+                (buffers["tree_depth_positions"], positions.reshape(-1)),
+            ],
+        )
+        buffers["logits"].copy_from(frame.buffers["base_logits"])
+        self._sample_plan.submit()
+        return buffers["sampled"].to_numpy().reshape(frame.rows, frame.chunk)
 
     def propose_tree(self, requests, limits, *, target):
         """Build a best-first candidate tree from the DFlash2 lattice."""
@@ -826,10 +1011,10 @@ class DFlash2Proposer:
         import heapq
         from math import isfinite
 
-        k = self.config.selector_top_k
         candidates = (
-            frame.feature("candidates").to_numpy().reshape(frame.rows, frame.chunk, k)
+            frame.feature("candidates").to_numpy().reshape(frame.rows, frame.chunk, -1)
         )
+        k = candidates.shape[-1]
         lattice = (
             frame.feature("lattice")
             .to_numpy()
@@ -915,7 +1100,15 @@ class DFlash2Proposer:
             self._tree_parents.pop(request.slot, None)
 
     def repair_tree(
-        self, requests, accepted_nodes, outputs, positions, *, target, chunk
+        self,
+        requests,
+        accepted_nodes,
+        outputs,
+        positions,
+        *,
+        target,
+        chunk,
+        linear=False,
     ):
         """Refresh draft KV from the accepted root-to-node feature paths."""
         import numpy as np
@@ -936,7 +1129,9 @@ class DFlash2Proposer:
         for row, (request, node, output) in enumerate(
             zip(requests, accepted_nodes, outputs)
         ):
-            parents = self._tree_parents.get(request.slot)
+            parents = (
+                range(-1, chunk - 1) if linear else self._tree_parents.get(request.slot)
+            )
             if parents is None:
                 raise ValueError("accepted tree has no recorded proposal")
             path = []

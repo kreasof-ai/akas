@@ -1047,6 +1047,70 @@ def _context_gather(spec, schedule):
     return compute
 
 
+def _sample_path(spec, schedule):
+    import tilelang.language as T
+    from akas.kernels.kernel import Tensor, kernel, output
+
+    p = {**spec.parameters, **schedule}
+    rows, chunk, k, window = (p[n] for n in ("rows", "chunk", "k", "window"))
+    seed, penalty, temperature = p["seed"], p["penalty"], p["temperature"]
+
+    @kernel
+    def compute(
+        lattice: Tensor((rows * (chunk - 1) * k * k,), "float32"),
+        candidates: Tensor((rows * chunk * k,), "int32"),
+        anchor: Tensor((rows,), "int32"),
+        positions: Tensor((rows,), "int32"),
+        history: Tensor((rows, window), "int32"),
+        unary: Tensor((rows * chunk * k,), "float32"),
+    ) -> Tensor((rows * chunk,), "int32"):
+        out = output((rows * chunk,), "int32")
+        with T.Kernel(rows, threads=k) as row:
+            lane = T.get_thread_binding()
+            scores = T.alloc_shared((k,), "float32")
+            path = T.alloc_shared((chunk,), "int32")
+            selected = T.alloc_shared((1,), "int32")
+            if lane == 0:
+                selected[0] = 0
+                path[0] = anchor[row]
+                out[row * chunk] = anchor[row]
+            T.sync_threads()
+            for pos in T.serial(1, chunk):
+                token = candidates[(row * chunk + pos) * k + lane]
+                seen = T.alloc_var("int32")
+                seen = 0
+                for i in T.serial(pos - 1, window):
+                    if history[row, i] == token:
+                        seen = 1
+                for j in T.serial(1, pos):
+                    if path[j] == token:
+                        seen = 1
+                value = lattice[
+                    ((row * (chunk - 1) + pos - 1) * k + selected[0]) * k + lane
+                ]
+                uniform = _entropy_uniform(T, seed, positions[row] + pos - 1, token)
+                # Preserve the learned transition, penalize the raw token logit.
+                raw = unary[(row * chunk + pos) * k + lane]
+                adjusted = T.if_then_else(raw > 0, raw / penalty, raw * penalty)
+                scores[lane] = T.if_then_else(
+                    seen != 0, value + (adjusted - raw), value
+                ) / temperature - T.log(-T.log(uniform))
+                T.sync_threads()
+                if lane == 0:
+                    best = T.alloc_var("int32")
+                    best = 0
+                    for other in T.serial(1, k):
+                        if scores[other] > scores[best]:
+                            best = other
+                    selected[0] = best
+                    path[pos] = candidates[(row * chunk + pos) * k + best]
+                    out[row * chunk + pos] = path[pos]
+                T.sync_threads()
+        return out
+
+    return compute
+
+
 def _path_lattice(spec, schedule):
     import tilelang.language as T
 
