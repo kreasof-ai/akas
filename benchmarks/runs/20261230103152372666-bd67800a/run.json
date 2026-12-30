@@ -1,8 +1,8 @@
 {
   "schema": "akas.benchmark-run.v1",
-  "id": "20261230103132672903-6ca774e8",
-  "started_at": "2026-12-30T10:31:32.672903Z",
-  "completed_at": "2026-12-30T10:31:35.632527Z",
+  "id": "20261230103152372666-bd67800a",
+  "started_at": "2026-12-30T10:31:52.372666Z",
+  "completed_at": "2026-12-30T10:31:55.390935Z",
   "status": "passed",
   "source": {
     "revision": "7bb2144e6ee20295392f125cdcea878ee8ccd4dc",
@@ -872,14 +872,14 @@
       "tools/vulkan_tune.py": "ffb685d3b8727c8a1a8a6db34c2c26586fb20285be6e0a594a7c6bcf2024443c",
       "uv.lock": "d74a0fb2ec251703d280f168a150def0e8d87ed2afb482f471025c39db0cbd04"
     },
-    "captured_at": "2026-12-30T10:31:32.672903Z",
+    "captured_at": "2026-12-30T10:31:52.372666Z",
     "changed_during_run": false
   },
   "metadata": {
-    "original_run": "20261228021732717328-0219984a",
-    "mode": "greedy",
+    "original_run": "20261229125857865510-7e611e65",
+    "mode": "mze",
     "accept_all": true,
-    "correct": 9,
+    "correct": 6,
     "prompts": 150
   },
   "change": {
@@ -982,28 +982,28 @@
   "artifacts": [
     {
       "path": "source.tar.gz",
-      "sha256": "5ec76ff557a4dc19289b1abe4e1f2001ce2442c62e9bb18838ed4fe84b72a599",
+      "sha256": "852c5d0060bfefd5ab2beebfc941ec8b38e446132ec51a4c4615b4f9512b48e7",
       "bytes": 1821005
     },
     {
       "path": "dependencies/tensor/source.tar.gz",
-      "sha256": "2e3b64af53b9701929dd87398eed2477549b77319f27bac66b3a0543c3e8e3fc",
+      "sha256": "5387d196dca7aea890ff2c29a091826944e64bb319414c5c3cfe00b609ecfece",
       "bytes": 331499
     },
     {
-      "path": "evidence/20261228021732717328-0219984a.tar.gz",
-      "sha256": "f9017eb8272c3bdfe6e192dd540be54a5553b41c3a439e89ab7b1bdefe2ab4b0",
-      "bytes": 77237210
+      "path": "evidence/20261229125857865510-7e611e65.tar.gz",
+      "sha256": "9ebad9e6b6438e18a198752b1f3f40fdf2992f8d75290aacc465f699bec4eca1",
+      "bytes": 78372032
     },
     {
       "path": "evidence/counts.json",
-      "sha256": "4a0c376a3ba559732a0b79c751b5d25b6ca9932c790ca2ec8d153d623bc70632",
-      "bytes": 16638
+      "sha256": "4d9f17f6752ee40a2066862c7af6dc877847922aa8ab83c0f40da5b32f36d5bc",
+      "bytes": 15681
     },
     {
       "path": "report.json",
-      "sha256": "2427f5a7b3a5566773df2b1b6bfba5b7ad2ba199949c535cb104cb372a64b0d3",
-      "bytes": 177
+      "sha256": "d97dca6f71db99dc032b9ac61cab51d73a4aa799be01698b615cab2c43a8eaec",
+      "bytes": 174
     }
   ],
   "dependency_sources": {
@@ -1253,7 +1253,7 @@
         "tools/validation/webgpu_validation.py": "d6990f2f2d265467d76419c4093097fb4241d3733c5a2c7d9dd4d95eefebc009",
         "uv.lock": "f7e6581bfcc2c7ef9fc5215dbf092dc45b3a9c60c96c54efaf74d000e4635da5"
       },
-      "captured_at": "2026-12-30T10:31:32.672903Z",
+      "captured_at": "2026-12-30T10:31:52.372666Z",
       "changed_during_run": false
     }
   }

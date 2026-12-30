@@ -1,0 +1,688 @@
+{
+  "AIME26": {
+    "correct": 1,
+    "questions": 30,
+    "emitted": 1084379,
+    "rounds": 291354,
+    "accepted": 1084379,
+    "proposed": 1084379,
+    "seconds": 19021.0067946997,
+    "ttft_seconds": 10.514371099416167,
+    "boxed": 30
+  },
+  "AIME26/through-2048/width-8": {
+    "rounds": 3119,
+    "proposed": 18327,
+    "accepted": 18327,
+    "emitted": 18327
+  },
+  "AIME26/through-2048/width-2": {
+    "rounds": 3867,
+    "proposed": 6809,
+    "accepted": 6809,
+    "emitted": 6809
+  },
+  "AIME26/through-2048/width-4": {
+    "rounds": 5824,
+    "proposed": 19923,
+    "accepted": 19923,
+    "emitted": 19923
+  },
+  "AIME26/through-2048/width-16": {
+    "rounds": 965,
+    "proposed": 11733,
+    "accepted": 11733,
+    "emitted": 11733
+  },
+  "AIME26/through-8192/width-16": {
+    "rounds": 2355,
+    "proposed": 27332,
+    "accepted": 27332,
+    "emitted": 27332
+  },
+  "AIME26/through-8192/width-8": {
+    "rounds": 9234,
+    "proposed": 54510,
+    "accepted": 54510,
+    "emitted": 54510
+  },
+  "AIME26/through-8192/width-4": {
+    "rounds": 20489,
+    "proposed": 69025,
+    "accepted": 69025,
+    "emitted": 69025
+  },
+  "AIME26/through-8192/width-2": {
+    "rounds": 19294,
+    "proposed": 33526,
+    "accepted": 33526,
+    "emitted": 33526
+  },
+  "AIME26/through-16384/width-8": {
+    "rounds": 12018,
+    "proposed": 70669,
+    "accepted": 70669,
+    "emitted": 70669
+  },
+  "AIME26/through-16384/width-16": {
+    "rounds": 2930,
+    "proposed": 33712,
+    "accepted": 33712,
+    "emitted": 33712
+  },
+  "AIME26/through-16384/width-2": {
+    "rounds": 27602,
+    "proposed": 47954,
+    "accepted": 47954,
+    "emitted": 47954
+  },
+  "AIME26/through-16384/width-4": {
+    "rounds": 27731,
+    "proposed": 93407,
+    "accepted": 93407,
+    "emitted": 93407
+  },
+  "AIME26/through-32768/width-8": {
+    "rounds": 23221,
+    "proposed": 137163,
+    "accepted": 137163,
+    "emitted": 137163
+  },
+  "AIME26/through-32768/width-4": {
+    "rounds": 44385,
+    "proposed": 150246,
+    "accepted": 150246,
+    "emitted": 150246
+  },
+  "AIME26/through-32768/width-16": {
+    "rounds": 5723,
+    "proposed": 65489,
+    "accepted": 65489,
+    "emitted": 65489
+  },
+  "AIME26/through-32768/width-2": {
+    "rounds": 38716,
+    "proposed": 67809,
+    "accepted": 67809,
+    "emitted": 67809
+  },
+  "AIME26/through-65536/width-8": {
+    "rounds": 10478,
+    "proposed": 62615,
+    "accepted": 62615,
+    "emitted": 62615
+  },
+  "AIME26/through-65536/width-4": {
+    "rounds": 16761,
+    "proposed": 57088,
+    "accepted": 57088,
+    "emitted": 57088
+  },
+  "AIME26/through-65536/width-16": {
+    "rounds": 2918,
+    "proposed": 33083,
+    "accepted": 33083,
+    "emitted": 33083
+  },
+  "AIME26/through-65536/width-2": {
+    "rounds": 13724,
+    "proposed": 23959,
+    "accepted": 23959,
+    "emitted": 23959
+  },
+  "AIME26-deu": {
+    "correct": 1,
+    "questions": 30,
+    "emitted": 822415,
+    "rounds": 247708,
+    "accepted": 822415,
+    "proposed": 822415,
+    "seconds": 12833.292047700146,
+    "ttft_seconds": 11.700663800584152,
+    "boxed": 30
+  },
+  "AIME26-deu/through-2048/width-8": {
+    "rounds": 3192,
+    "proposed": 18713,
+    "accepted": 18713,
+    "emitted": 18713
+  },
+  "AIME26-deu/through-2048/width-4": {
+    "rounds": 6265,
+    "proposed": 21262,
+    "accepted": 21262,
+    "emitted": 21262
+  },
+  "AIME26-deu/through-2048/width-2": {
+    "rounds": 4492,
+    "proposed": 7918,
+    "accepted": 7918,
+    "emitted": 7918
+  },
+  "AIME26-deu/through-2048/width-16": {
+    "rounds": 719,
+    "proposed": 8283,
+    "accepted": 8283,
+    "emitted": 8283
+  },
+  "AIME26-deu/through-8192/width-8": {
+    "rounds": 7395,
+    "proposed": 43221,
+    "accepted": 43221,
+    "emitted": 43221
+  },
+  "AIME26-deu/through-8192/width-4": {
+    "rounds": 21623,
+    "proposed": 71830,
+    "accepted": 71830,
+    "emitted": 71830
+  },
+  "AIME26-deu/through-8192/width-2": {
+    "rounds": 29858,
+    "proposed": 51025,
+    "accepted": 51025,
+    "emitted": 51025
+  },
+  "AIME26-deu/through-8192/width-16": {
+    "rounds": 1593,
+    "proposed": 18269,
+    "accepted": 18269,
+    "emitted": 18269
+  },
+  "AIME26-deu/through-16384/width-16": {
+    "rounds": 1969,
+    "proposed": 22266,
+    "accepted": 22266,
+    "emitted": 22266
+  },
+  "AIME26-deu/through-16384/width-8": {
+    "rounds": 10349,
+    "proposed": 60256,
+    "accepted": 60256,
+    "emitted": 60256
+  },
+  "AIME26-deu/through-16384/width-4": {
+    "rounds": 29417,
+    "proposed": 98111,
+    "accepted": 98111,
+    "emitted": 98111
+  },
+  "AIME26-deu/through-16384/width-2": {
+    "rounds": 34445,
+    "proposed": 59580,
+    "accepted": 59580,
+    "emitted": 59580
+  },
+  "AIME26-deu/through-32768/width-8": {
+    "rounds": 15042,
+    "proposed": 88507,
+    "accepted": 88507,
+    "emitted": 88507
+  },
+  "AIME26-deu/through-32768/width-16": {
+    "rounds": 3198,
+    "proposed": 36322,
+    "accepted": 36322,
+    "emitted": 36322
+  },
+  "AIME26-deu/through-32768/width-4": {
+    "rounds": 34176,
+    "proposed": 114970,
+    "accepted": 114970,
+    "emitted": 114970
+  },
+  "AIME26-deu/through-32768/width-2": {
+    "rounds": 33894,
+    "proposed": 58854,
+    "accepted": 58854,
+    "emitted": 58854
+  },
+  "AIME26-deu/through-65536/width-16": {
+    "rounds": 846,
+    "proposed": 10004,
+    "accepted": 10004,
+    "emitted": 10004
+  },
+  "AIME26-deu/through-65536/width-2": {
+    "rounds": 2906,
+    "proposed": 5087,
+    "accepted": 5087,
+    "emitted": 5087
+  },
+  "AIME26-deu/through-65536/width-4": {
+    "rounds": 3840,
+    "proposed": 13115,
+    "accepted": 13115,
+    "emitted": 13115
+  },
+  "AIME26-deu/through-65536/width-8": {
+    "rounds": 2489,
+    "proposed": 14822,
+    "accepted": 14822,
+    "emitted": 14822
+  },
+  "AIME26-fra": {
+    "correct": 2,
+    "questions": 30,
+    "emitted": 829108,
+    "rounds": 251486,
+    "accepted": 829108,
+    "proposed": 829108,
+    "seconds": 13126.558300200617,
+    "ttft_seconds": 11.611332500819117,
+    "boxed": 30
+  },
+  "AIME26-fra/through-2048/width-8": {
+    "rounds": 3094,
+    "proposed": 18306,
+    "accepted": 18306,
+    "emitted": 18306
+  },
+  "AIME26-fra/through-2048/width-4": {
+    "rounds": 6113,
+    "proposed": 20718,
+    "accepted": 20718,
+    "emitted": 20718
+  },
+  "AIME26-fra/through-2048/width-2": {
+    "rounds": 4634,
+    "proposed": 8180,
+    "accepted": 8180,
+    "emitted": 8180
+  },
+  "AIME26-fra/through-2048/width-16": {
+    "rounds": 779,
+    "proposed": 9035,
+    "accepted": 9035,
+    "emitted": 9035
+  },
+  "AIME26-fra/through-8192/width-4": {
+    "rounds": 21818,
+    "proposed": 72669,
+    "accepted": 72669,
+    "emitted": 72669
+  },
+  "AIME26-fra/through-8192/width-8": {
+    "rounds": 7455,
+    "proposed": 43346,
+    "accepted": 43346,
+    "emitted": 43346
+  },
+  "AIME26-fra/through-8192/width-2": {
+    "rounds": 29891,
+    "proposed": 50925,
+    "accepted": 50925,
+    "emitted": 50925
+  },
+  "AIME26-fra/through-8192/width-16": {
+    "rounds": 1508,
+    "proposed": 17381,
+    "accepted": 17381,
+    "emitted": 17381
+  },
+  "AIME26-fra/through-16384/width-16": {
+    "rounds": 1996,
+    "proposed": 22647,
+    "accepted": 22647,
+    "emitted": 22647
+  },
+  "AIME26-fra/through-16384/width-4": {
+    "rounds": 29234,
+    "proposed": 97620,
+    "accepted": 97620,
+    "emitted": 97620
+  },
+  "AIME26-fra/through-16384/width-8": {
+    "rounds": 10517,
+    "proposed": 61371,
+    "accepted": 61371,
+    "emitted": 61371
+  },
+  "AIME26-fra/through-16384/width-2": {
+    "rounds": 36300,
+    "proposed": 62529,
+    "accepted": 62529,
+    "emitted": 62529
+  },
+  "AIME26-fra/through-32768/width-4": {
+    "rounds": 34085,
+    "proposed": 114504,
+    "accepted": 114504,
+    "emitted": 114504
+  },
+  "AIME26-fra/through-32768/width-2": {
+    "rounds": 35292,
+    "proposed": 61373,
+    "accepted": 61373,
+    "emitted": 61373
+  },
+  "AIME26-fra/through-32768/width-8": {
+    "rounds": 15567,
+    "proposed": 91988,
+    "accepted": 91988,
+    "emitted": 91988
+  },
+  "AIME26-fra/through-32768/width-16": {
+    "rounds": 3445,
+    "proposed": 38928,
+    "accepted": 38928,
+    "emitted": 38928
+  },
+  "AIME26-fra/through-65536/width-8": {
+    "rounds": 1969,
+    "proposed": 11801,
+    "accepted": 11801,
+    "emitted": 11801
+  },
+  "AIME26-fra/through-65536/width-2": {
+    "rounds": 3472,
+    "proposed": 6031,
+    "accepted": 6031,
+    "emitted": 6031
+  },
+  "AIME26-fra/through-65536/width-16": {
+    "rounds": 650,
+    "proposed": 7357,
+    "accepted": 7357,
+    "emitted": 7357
+  },
+  "AIME26-fra/through-65536/width-4": {
+    "rounds": 3667,
+    "proposed": 12399,
+    "accepted": 12399,
+    "emitted": 12399
+  },
+  "AIME26-ita": {
+    "correct": 1,
+    "questions": 30,
+    "emitted": 860705,
+    "rounds": 261044,
+    "accepted": 860705,
+    "proposed": 860705,
+    "seconds": 14276.345889299642,
+    "ttft_seconds": 11.83948119985871,
+    "boxed": 30
+  },
+  "AIME26-ita/through-2048/width-8": {
+    "rounds": 3065,
+    "proposed": 17992,
+    "accepted": 17992,
+    "emitted": 17992
+  },
+  "AIME26-ita/through-2048/width-4": {
+    "rounds": 6142,
+    "proposed": 20845,
+    "accepted": 20845,
+    "emitted": 20845
+  },
+  "AIME26-ita/through-2048/width-2": {
+    "rounds": 4576,
+    "proposed": 8044,
+    "accepted": 8044,
+    "emitted": 8044
+  },
+  "AIME26-ita/through-2048/width-16": {
+    "rounds": 797,
+    "proposed": 9272,
+    "accepted": 9272,
+    "emitted": 9272
+  },
+  "AIME26-ita/through-8192/width-16": {
+    "rounds": 1468,
+    "proposed": 16753,
+    "accepted": 16753,
+    "emitted": 16753
+  },
+  "AIME26-ita/through-8192/width-2": {
+    "rounds": 28709,
+    "proposed": 49217,
+    "accepted": 49217,
+    "emitted": 49217
+  },
+  "AIME26-ita/through-8192/width-8": {
+    "rounds": 7439,
+    "proposed": 43225,
+    "accepted": 43225,
+    "emitted": 43225
+  },
+  "AIME26-ita/through-8192/width-4": {
+    "rounds": 22584,
+    "proposed": 75142,
+    "accepted": 75142,
+    "emitted": 75142
+  },
+  "AIME26-ita/through-16384/width-8": {
+    "rounds": 10442,
+    "proposed": 60828,
+    "accepted": 60828,
+    "emitted": 60828
+  },
+  "AIME26-ita/through-16384/width-16": {
+    "rounds": 2009,
+    "proposed": 22825,
+    "accepted": 22825,
+    "emitted": 22825
+  },
+  "AIME26-ita/through-16384/width-2": {
+    "rounds": 35393,
+    "proposed": 60945,
+    "accepted": 60945,
+    "emitted": 60945
+  },
+  "AIME26-ita/through-16384/width-4": {
+    "rounds": 29579,
+    "proposed": 98737,
+    "accepted": 98737,
+    "emitted": 98737
+  },
+  "AIME26-ita/through-32768/width-2": {
+    "rounds": 36169,
+    "proposed": 62844,
+    "accepted": 62844,
+    "emitted": 62844
+  },
+  "AIME26-ita/through-32768/width-8": {
+    "rounds": 14697,
+    "proposed": 86334,
+    "accepted": 86334,
+    "emitted": 86334
+  },
+  "AIME26-ita/through-32768/width-4": {
+    "rounds": 35074,
+    "proposed": 117832,
+    "accepted": 117832,
+    "emitted": 117832
+  },
+  "AIME26-ita/through-32768/width-16": {
+    "rounds": 3041,
+    "proposed": 34529,
+    "accepted": 34529,
+    "emitted": 34529
+  },
+  "AIME26-ita/through-65536/width-4": {
+    "rounds": 7414,
+    "proposed": 25122,
+    "accepted": 25122,
+    "emitted": 25122
+  },
+  "AIME26-ita/through-65536/width-2": {
+    "rounds": 7118,
+    "proposed": 12205,
+    "accepted": 12205,
+    "emitted": 12205
+  },
+  "AIME26-ita/through-65536/width-16": {
+    "rounds": 1150,
+    "proposed": 12926,
+    "accepted": 12926,
+    "emitted": 12926
+  },
+  "AIME26-ita/through-65536/width-8": {
+    "rounds": 4178,
+    "proposed": 25088,
+    "accepted": 25088,
+    "emitted": 25088
+  },
+  "AIME26-spa": {
+    "correct": 1,
+    "questions": 30,
+    "emitted": 1070635,
+    "rounds": 265508,
+    "accepted": 1070630,
+    "proposed": 1070630,
+    "seconds": 17815.06272540032,
+    "ttft_seconds": 11.554807599401101,
+    "boxed": 28,
+    "context": 2
+  },
+  "AIME26-spa/through-2048/width-8": {
+    "rounds": 3156,
+    "proposed": 18599,
+    "accepted": 18599,
+    "emitted": 18599
+  },
+  "AIME26-spa/through-2048/width-4": {
+    "rounds": 5900,
+    "proposed": 20082,
+    "accepted": 20082,
+    "emitted": 20082
+  },
+  "AIME26-spa/through-2048/width-2": {
+    "rounds": 4143,
+    "proposed": 7276,
+    "accepted": 7276,
+    "emitted": 7276
+  },
+  "AIME26-spa/through-2048/width-16": {
+    "rounds": 867,
+    "proposed": 10327,
+    "accepted": 10327,
+    "emitted": 10327
+  },
+  "AIME26-spa/through-8192/width-16": {
+    "rounds": 1820,
+    "proposed": 20937,
+    "accepted": 20937,
+    "emitted": 20937
+  },
+  "AIME26-spa/through-8192/width-4": {
+    "rounds": 21132,
+    "proposed": 70587,
+    "accepted": 70587,
+    "emitted": 70587
+  },
+  "AIME26-spa/through-8192/width-8": {
+    "rounds": 8075,
+    "proposed": 47348,
+    "accepted": 47348,
+    "emitted": 47348
+  },
+  "AIME26-spa/through-8192/width-2": {
+    "rounds": 26588,
+    "proposed": 45460,
+    "accepted": 45460,
+    "emitted": 45460
+  },
+  "AIME26-spa/through-16384/width-8": {
+    "rounds": 10310,
+    "proposed": 60240,
+    "accepted": 60240,
+    "emitted": 60240
+  },
+  "AIME26-spa/through-16384/width-4": {
+    "rounds": 28200,
+    "proposed": 94243,
+    "accepted": 94243,
+    "emitted": 94243
+  },
+  "AIME26-spa/through-16384/width-16": {
+    "rounds": 2434,
+    "proposed": 29382,
+    "accepted": 29382,
+    "emitted": 29382
+  },
+  "AIME26-spa/through-16384/width-2": {
+    "rounds": 32620,
+    "proposed": 56107,
+    "accepted": 56107,
+    "emitted": 56107
+  },
+  "AIME26-spa/through-32768/width-4": {
+    "rounds": 35508,
+    "proposed": 119803,
+    "accepted": 119803,
+    "emitted": 119803
+  },
+  "AIME26-spa/through-32768/width-2": {
+    "rounds": 35162,
+    "proposed": 61237,
+    "accepted": 61237,
+    "emitted": 61237
+  },
+  "AIME26-spa/through-32768/width-8": {
+    "rounds": 16305,
+    "proposed": 95866,
+    "accepted": 95866,
+    "emitted": 95866
+  },
+  "AIME26-spa/through-32768/width-16": {
+    "rounds": 4527,
+    "proposed": 55435,
+    "accepted": 55435,
+    "emitted": 55435
+  },
+  "AIME26-spa/through-65536/width-8": {
+    "rounds": 3449,
+    "proposed": 20651,
+    "accepted": 20651,
+    "emitted": 20651
+  },
+  "AIME26-spa/through-65536/width-4": {
+    "rounds": 5610,
+    "proposed": 19054,
+    "accepted": 19054,
+    "emitted": 19054
+  },
+  "AIME26-spa/through-65536/width-2": {
+    "rounds": 5380,
+    "proposed": 9348,
+    "accepted": 9348,
+    "emitted": 9348
+  },
+  "AIME26-spa/through-65536/width-16": {
+    "rounds": 5438,
+    "proposed": 77576,
+    "accepted": 77576,
+    "emitted": 77576
+  },
+  "AIME26-spa/through-131072/width-16": {
+    "rounds": 8765,
+    "proposed": 130655,
+    "accepted": 130655,
+    "emitted": 130655
+  },
+  "AIME26-spa/through-131072/width-8": {
+    "rounds": 51,
+    "proposed": 333,
+    "accepted": 333,
+    "emitted": 333
+  },
+  "AIME26-spa/through-131072/width-2": {
+    "rounds": 57,
+    "proposed": 64,
+    "accepted": 64,
+    "emitted": 64
+  },
+  "AIME26-spa/through-131072/width-4": {
+    "rounds": 6,
+    "proposed": 20,
+    "accepted": 20,
+    "emitted": 20
+  },
+  "AIME26-spa/through-131072/width-0": {
+    "rounds": 5,
+    "proposed": 0,
+    "accepted": 0,
+    "emitted": 5
+  }
+}
