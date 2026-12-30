@@ -48,6 +48,12 @@ class Elephant1Config(Qwen35DenseConfig):
 
 
 def parse_config(value):
+    return parse_decision_backbone(
+        value, Elephant1Config, Elephant1VisionConfig(), 12288
+    )
+
+
+def parse_decision_backbone(value, config_type, tower, intermediate):
     text = value["text_config"]
     rope = text["rope_parameters"]
     if (
@@ -65,23 +71,23 @@ def parse_config(value):
     expected_layers = (("linear_attention",) * 3 + ("full_attention",)) * 8
     if layers != expected_layers:
         raise ValueError("Elephant-1 requires eight hybrid attention units")
-    if value.get("tie_word_embeddings") is not False:
+    if config_type is Elephant1Config and value.get("tie_word_embeddings") is not False:
         raise ValueError("Elephant-1 requires its untied language-model head")
     vision = value.get("vision_config") or {}
     if (
-        vision.get("depth") != 27
-        or vision.get("hidden_size") != 1152
-        or vision.get("intermediate_size") != 4304
+        vision.get("depth") != tower.depth
+        or vision.get("hidden_size") != tower.width
+        or vision.get("intermediate_size") != tower.intermediate
         or vision.get("num_heads") != 16
         or vision.get("patch_size") != 16
         or vision.get("temporal_patch_size") != 2
         or vision.get("spatial_merge_size") != 2
         or vision.get("num_position_embeddings") != 2304
-        or vision.get("out_hidden_size") != 4096
+        or vision.get("out_hidden_size") != tower.out_width
         or vision.get("hidden_act") != "gelu_pytorch_tanh"
     ):
         raise ValueError("unsupported Elephant-1 vision configuration")
-    config = Elephant1Config(
+    config = config_type(
         width=text["hidden_size"],
         intermediate=text["intermediate_size"],
         vocab=text["vocab_size"],
@@ -99,11 +105,11 @@ def parse_config(value):
         context_limit=text["max_position_embeddings"],
         tied_embeddings=False,
         attention_mask="block_bidirectional",
-        vision=Elephant1VisionConfig(),
+        vision=tower,
     )
     if (
-        config.width != 4096
-        or config.intermediate != 12288
+        config.width != tower.out_width
+        or config.intermediate != intermediate
         or config.vocab != 248320
         or config.heads != 16
         or config.kv_heads != 4

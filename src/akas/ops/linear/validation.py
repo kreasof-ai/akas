@@ -120,6 +120,34 @@ def pipeline_validation(kind, p, signature):
     return ValidationCase(values, expected)
 
 
+def fp8_swiglu_validation(kind, p, signature):
+    """Decode both matrices independently before applying BF16 SwiGLU."""
+    import numpy as np
+    from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+    from akas.quantization.host import decode_storage, encode_storage
+    from akas.validation import ValidationCase, sample_arguments
+
+    def rounded(x):
+        return decode_bfloat16(encode_bfloat16(x))
+
+    values = sample_arguments(signature)
+    rng = np.random.default_rng(31)
+    for name in ("x", "gate", "up"):
+        values[name][:] = encode_storage(rng.normal(size=values[name].shape))
+    for name in ("activation_scales", "gate_scales", "up_scales"):
+        values[name][:] = np.exp2(rng.integers(-5, -2, size=values[name].shape))
+    x = decode_storage(values["x"]) * values["activation_scales"].repeat(128, axis=1)
+
+    def project(name):
+        weight = decode_storage(values[name]).astype("float64")
+        weight *= values[name + "_scales"].repeat(128, axis=0).repeat(128, axis=1)
+        return rounded(x.astype("float64") @ weight.T)
+
+    gate, up = project("gate"), project("up")
+    out = rounded(gate / (1 + np.exp(-gate.astype("float64"))) * up)
+    return ValidationCase(values, {**values, "out": out})
+
+
 def validation(kind, p, signature):
     if p.get("signed_q8_input"):
         return q8_signed_projection_validation(kind, p, signature)
@@ -243,6 +271,10 @@ def validation(kind, p, signature):
             x = (decode_storage(encode_storage(blocks / scales)) * scales).reshape(r, k)
         expected = {name: value.copy() for name, value in values.items()}
         expected["out"][:] = x.astype("float64") @ weight.T
+        if p.get("bf16_output"):
+            from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+
+            expected["out"][:] = decode_bfloat16(encode_bfloat16(expected["out"]))
         return ValidationCase(values, expected)
     if kind == "split_merge":
         out = np.zeros((r, o), dtype="float32")
@@ -288,6 +320,9 @@ VALIDATIONS = {
         "split_merge",
     )
 }
+
+
+VALIDATIONS["fp8_swiglu"] = fp8_swiglu_validation
 
 
 def quantized_validation(kind, parameters, signature):

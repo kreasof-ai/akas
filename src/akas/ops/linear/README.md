@@ -8,6 +8,11 @@ variants have additional explicit results or effects.
 
 ## Backend choice
 
+Aligned CUDA FP8 prefill tiles rescale each 128-channel product in FP32.
+`bf16_output` rounds on store for consumers that already round to BF16.
+`fp8_swiglu` shares an activation tile between gate and up projections
+and keeps both accumulators in registers through the activation.
+
 On gfx1031, `linear.hip.q4_i8_rows` takes 16 rows of signed INT8 activations
 packed four per word, one FP16 scale per 32 activations, and raw or planar Q4_0 weights.
 Each lane unpacks signed weights once for all 16 rows. The kernel computes

@@ -8,6 +8,12 @@ return tentative results/checkpoints without committing persistent state.
 
 ## Backend choice
 
+CUDA block-FP8 prefill can combine four-tap convolution and preparation
+for paired 128-channel heads. Only the first tile updates the history;
+later tiles read their three preceding inputs directly. FP16 panels feed
+the chunk solver. The compact path stores the recurrent output in BF16
+and can normalize each gated head with a single warp.
+
 **Recommendation: Share core preparation/recurrence computations first; keep state plans
 and any justified accelerated schedules explicit.**
 

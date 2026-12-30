@@ -522,6 +522,7 @@ def _plot_decision(
         ("akas", "bf16", "AKAS · BF16", "#0d9488", "o", "-"),
         ("akas", "fp8", "AKAS · FP8", "#2563eb", "s", "-"),
         ("onejev", "bf16", "OneJev · BF16", "#ea580c", "^", "--"),
+        ("sensenova", "bf16", "SenseNova Predictor · BF16", "#ea580c", "^", "--"),
     )
     fig, axes = plt.subplots(
         1, len(datasets), figsize=(13 if len(datasets) == 2 else 8, 6.2)
@@ -601,7 +602,7 @@ def _plot_decision(
         labels,
         loc="lower left",
         bbox_to_anchor=(0.06, 0.15),
-        ncol=len(series),
+        ncol=len(handles),
         frameon=False,
         columnspacing=2.5,
     )

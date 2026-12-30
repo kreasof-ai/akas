@@ -661,11 +661,12 @@ def decode_norm(spec: KernelSpec, schedule: Mapping[str, object]):
     import tilelang.language as T
 
     r, heads, d, eps = (p["r"], 32, 128, p["eps"])
+    dtype = "bfloat16" if p.get("compact") else "float32"
 
     @kernel
     def compute(
-        x: Tensor((r, heads, d), "float32"),
-        z: Tensor((r, 4096), "float32"),
+        x: Tensor((r, heads, d), dtype),
+        z: Tensor((r, 4096), dtype),
         w: Tensor((d,), "float32"),
     ) -> Tensor((r, 4096), "bfloat16"):
         out = output((r, 4096), "bfloat16")

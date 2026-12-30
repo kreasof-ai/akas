@@ -474,14 +474,15 @@ def affine_layer_norm(spec, schedule):
 
     p = {**spec.parameters, **schedule}
     r, c, eps = (p[key] for key in ("r", "c", "eps"))
+    out_dtype = "bfloat16" if p.get("bf16_output") else "float32"
 
     @kernel
     def compute(
         x: Tensor((r, c), "float32"),
         scale: Tensor((c,), "float32"),
         bias: Tensor((c,), "float32"),
-    ) -> Tensor((r, c), "float32"):
-        out = output((r, c), "float32")
+    ) -> Tensor((r, c), out_dtype):
+        out = output((r, c), out_dtype)
         with T.Kernel(r, threads=128) as row:
             values = T.alloc_fragment((c,), "float32")
             squared = T.alloc_fragment((c,), "float32")

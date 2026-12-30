@@ -633,6 +633,9 @@ OUTPUT_ARGUMENTS = {
     },
     "block-fp8": {
         "gdn_conv": _native_conv_outputs,
+        "gdn_conv_prepare": OutputABI(
+            (7, 8, 9, 10, 11, 12), ("state", "q", "k", "v", "g", "beta")
+        ),
         "gdn_prepare": OutputABI((5, 6, 7, 8, 9), ("q", "k", "v", "g", "beta")),
         "gdn_scan": _native_scan_outputs,
         "gdn_recurrent": OutputABI((6, 7), ("state", "out")),
@@ -806,6 +809,17 @@ IMPLEMENTATIONS = (
         name="gdn.cuda.decode",
     ),
     Implementation(
+        "gdn_norm",
+        "akas.ops.gdn.cuda",
+        "block-fp8",
+        phase="prefill",
+        accepts=lambda p: p.get("compact", False),
+        priority=0,
+        factory="warp_norm",
+        space=(("warps", (4, 8, 2)),),
+        name="gdn.cuda.prefill:warp-norm",
+    ),
+    Implementation(
         "gdn_conv",
         "akas.ops.gdn.kernel",
         "block-fp8",
@@ -837,6 +851,15 @@ IMPLEMENTATIONS = (
         space=(("tokens", (16, 8, 32)),),
         factory="tiled_prefill_conv",
         name="gdn.cuda.prefill:tiled-conv-selected",
+    ),
+    Implementation(
+        "gdn_conv_prepare",
+        "akas.ops.gdn.cuda",
+        "block-fp8",
+        phase="prefill",
+        factory="conv_prepare",
+        space=(("tokens", (8, 4, 16)),),
+        name="gdn.cuda.prefill:conv-prepare",
     ),
     Implementation(
         "gdn_chunk_factors",

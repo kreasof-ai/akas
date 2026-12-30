@@ -3014,8 +3014,89 @@ def prefill_split_mapped_fp8(spec: KernelSpec, schedule: Mapping[str, object]):
     return compute
 
 
+def _image_qkv(p):
+    """Interleaved temporal/height/width RoPE for a leading square image."""
+    import tilelang.language as T
+
+    slots, chunk, pool = p["slots"], p["chunk"], p["pool"]
+    rows = slots * chunk
+    heads, kh, d, cap = (p[n] for n in ("heads", "kv_heads", "d", "capacity"))
+    grid, eps, theta = p["image_grid"], p["eps"], p["theta"]
+    projection = 2 * (heads + kh) * d
+    if d != 256 or not 0 < grid * grid < chunk:
+        raise ValueError("Expected 256-channel heads and one leading image")
+
+    @kernel
+    def compute(
+        proj: Tensor((rows, projection), "float32"),
+        qw: Tensor((d,), "bfloat16"),
+        kw: Tensor((d,), "bfloat16"),
+        mapping: Tensor((slots,), "int32"),
+        positions: Tensor((rows,), "int32"),
+        active: Tensor((rows,), "int32"),
+        kc: Tensor((pool, kh, cap, d), "bfloat16"),
+        vc: Tensor((pool, kh, cap, d), "bfloat16"),
+    ) -> tuple[
+        Tensor((pool, kh, cap, d), "bfloat16"),
+        Tensor((pool, kh, cap, d), "bfloat16"),
+        Tensor((rows, heads, d), "bfloat16"),
+    ]:
+        q = output((rows, heads, d), "bfloat16")
+        with T.Kernel(rows, heads + kh, threads=256) as (row, head):
+            if active[row] != 0:
+                values = T.alloc_shared((d,), "bfloat16")
+                squares = T.alloc_fragment((d,), "float32")
+                total = T.alloc_fragment((1,), "float32")
+                base = T.if_then_else(head < heads, head * 2 * d, (heads + head) * d)
+                for j in T.Parallel(d):
+                    values[j] = proj[row, base + j]
+                    raw = T.cast(values[j], "float32")
+                    squares[j] = raw * raw
+                T.reduce_sum(squares, total, dim=0)
+                for j in T.Parallel(d):
+                    gain = T.if_then_else(head < heads, qw[j], kw[j])
+                    values[j] = (
+                        T.cast(values[j], "float32")
+                        * T.rsqrt(total[0] / d + eps)
+                        * (1 + T.cast(gain, "float32"))
+                    )
+                for j in T.Parallel(d):
+                    value = T.alloc_var("float32")
+                    value = T.cast(values[j], "float32")
+                    pos = positions[row]
+                    if j < 64:
+                        band = j % 32
+                        spatial = T.if_then_else(
+                            band % 3 == 1,
+                            pos // grid,
+                            T.if_then_else(band % 3 == 2, pos % grid, 0),
+                        )
+                        coordinate = T.if_then_else(
+                            pos < grid * grid, spatial, pos - grid * grid + grid
+                        )
+                        angle = coordinate * T.exp(
+                            T.cast(-2 * band, "float32") / 64 * T.log(T.float32(theta))
+                        )
+                        pair = T.cast(values[(j + 32) % 64], "float32")
+                        value = value * T.cos(angle) + T.if_then_else(
+                            j < 32, -pair, pair
+                        ) * T.sin(angle)
+                    if head < heads:
+                        q[row, head, j] = value
+                    else:
+                        kc[mapping[row // chunk], head - heads, pos, j] = value
+                        vc[mapping[row // chunk], head - heads, pos, j] = proj[
+                            row, base + kh * d + j
+                        ]
+        return (kc, vc, q)
+
+    return compute
+
+
 def qkv_mapped_bf16(spec: KernelSpec, schedule: Mapping[str, object]):
     p = {**spec.parameters, **schedule}
+    if "image_grid" in p:
+        return _image_qkv(p)
     import tilelang.language as T
 
     r = p.get("r", 1)
@@ -4958,6 +5039,100 @@ def relative_decode_reuse_cache_tile(spec, schedule):
                         out[base + depth + 1] = denominator[i] + T.if_then_else(
                             split == 0, T.exp(sink - maximum[i]), 0.0
                         )
+        return out
+
+    return compute
+
+
+def uniform_block(spec, schedule):
+    """One common key extent per sequence; keep softmax and PV on the same warp."""
+    import tilelang.language as T
+
+    p = spec.parameters
+    slots, chunk, pool = p["slots"], p["chunk"], p["pool"]
+    heads, kh, d, cap = (p[n] for n in ("heads", "kv_heads", "d", "capacity"))
+    rows, group = slots * chunk, heads // kh
+    m, n, stages = schedule.get("tile", (64, 64, 1))
+    policy = T.GemmWarpPolicy.FullRow
+    scale = d**-0.5 * 1.4426950408889634
+    projection = 2 * (heads + kh) * d
+    if cap % n or chunk % (m // group) or m % group:
+        raise ValueError("Expected complete query and KV tiles")
+
+    @kernel
+    def compute(
+        q: Tensor((rows, heads, d), "bfloat16"),
+        kc: Tensor((pool, kh, cap, d), "bfloat16"),
+        vc: Tensor((pool, kh, cap, d), "bfloat16"),
+        proj: Tensor((rows, projection), "float32"),
+        mapping: Tensor((slots,), "int32"),
+        positions: Tensor((rows,), "int32"),
+        lengths: Tensor((rows,), "int32"),
+    ) -> Tensor((rows, heads * d), "bfloat16"):
+        out = output((rows, heads * d), "bfloat16")
+        with T.Kernel(chunk * group // m, kh, slots, threads=m * 2) as (
+            block,
+            head,
+            batch,
+        ):
+            first = batch * chunk + block * (m // group)
+            request = mapping[batch]
+            count = T.min(positions[first] + 1, cap)
+            query = T.alloc_shared((m, d), "bfloat16")
+            key = T.alloc_shared((n, d), "bfloat16")
+            value = T.alloc_shared((n, d), "bfloat16")
+            prob = T.alloc_fragment((m, n), "bfloat16")
+            scores = T.alloc_fragment((m, n), "float32")
+            result = T.alloc_fragment((m, d), "float32")
+            maximum = T.alloc_fragment((m,), "float32")
+            factor = T.alloc_fragment((m,), "float32")
+            denom = T.alloc_fragment((m,), "float32")
+            sums = T.alloc_fragment((m,), "float32")
+            for i, j in T.Parallel(m, d):
+                query[i, j] = q[first + i // group, head * group + i % group, j]
+            T.clear(result)
+            T.clear(denom)
+            T.fill(maximum, -1e30)
+            for tile in T.Pipelined(T.ceildiv(count, n), num_stages=stages):
+                T.copy(kc[request, head, tile * n, 0], key)
+                T.copy(vc[request, head, tile * n, 0], value)
+                T.gemm(
+                    query,
+                    key,
+                    scores,
+                    transpose_B=True,
+                    clear_accum=True,
+                    policy=policy,
+                )
+                T.copy(maximum, factor)
+                for i, j in T.Parallel(m, n):
+                    scores[i, j] = T.if_then_else(
+                        tile * n + j < count, scores[i, j], -1e30
+                    )
+                T.reduce_max(scores, maximum, dim=1, clear=False)
+                for i in T.Parallel(m):
+                    factor[i] = T.exp2((factor[i] - maximum[i]) * scale)
+                for i, j in T.Parallel(m, n):
+                    scores[i, j] = T.exp2((scores[i, j] - maximum[i]) * scale)
+                T.reduce_sum(scores, sums, dim=1)
+                T.copy(scores, prob)
+                for i in T.Parallel(m):
+                    denom[i] = denom[i] * factor[i] + sums[i]
+                for i, j in T.Parallel(m, d):
+                    result[i, j] *= factor[i]
+                T.gemm(prob, value, result, policy=policy)
+            for i, j in T.Parallel(m, d):
+                row = first + i // group
+                h = head * group + i % group
+                gate = T.cast(
+                    T.cast(proj[row, (2 * h + 1) * d + j], "bfloat16"), "float32"
+                )
+                x = T.cast(
+                    T.cast(result[i, j] / T.max(denom[i], 1.0), "bfloat16"), "float32"
+                )
+                out[row, h * d + j] = T.if_then_else(
+                    lengths[row] != 0, x / (1 + T.exp(-gate)), 0
+                )
         return out
 
     return compute

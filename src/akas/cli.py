@@ -80,8 +80,12 @@ def main():
     )
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8103)
-    serve.add_argument(
+    api = serve.add_mutually_exclusive_group()
+    api.add_argument(
         "--speech", action="store_true", help="serve complete PCM utterances"
+    )
+    api.add_argument(
+        "--systemone", action="store_true", help="serve decisions at /v1/systemone"
     )
     serve.set_defaults(run=_serve)
     from akas.compilation import PROFILES
@@ -270,12 +274,17 @@ def _serve(args):
 
     _checkpoint_progress()
     speech = getattr(args, "speech", False)
+    systemone = getattr(args, "systemone", False)
     if speech:
         from akas.serving.speech import create_app
+    elif systemone:
+        from akas.serving.systemone import create_app
     else:
         from akas.serving import create_app
 
     if getattr(args, "deployment", None) is not None:
+        if systemone:
+            raise ValueError("systemone serving requires a decision service factory")
         if speech:
             raise ValueError("speech serving requires a speech service factory")
         if args.config:

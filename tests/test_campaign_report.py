@@ -184,6 +184,69 @@ def test_retained_run_export_keeps_original_evidence_and_no_deployment(
     reporting.check(history)
 
 
+def test_decision_export_keeps_frozen_baseline_precision(
+    campaign_evidence, monkeypatch, tmp_path
+):
+    import tools.campaign_report as reporting
+
+    campaign, history, _ = campaign_evidence
+    model = dict(
+        model="example/toy", modes=["decision"], weights={"bf16": {}, "fp8": {}}
+    )
+    write(history / "models/toy.json", model)
+    monkeypatch.setattr(
+        reporting, "__file__", str(tmp_path / "tools/campaign_report.py")
+    )
+    for identity, runtime, weight in (
+        ("base-old", "sensenova", "bf16"),
+        ("winner", "akas", "fp8"),
+    ):
+        path = history / "runs" / identity / "run.json"
+        run = read(path)
+        run["metadata"].update(
+            runtime=runtime,
+            mode="decision",
+            protocol="decision-forward-v1",
+            weight_format=weight,
+        )
+        for row in run["results"]:
+            row["case"]["generated"] = 1
+            for sample in row["samples"]:
+                sample.update(
+                    phase_protocol="decision-forward-v1", decode_tokens_per_second=0
+                )
+        write(path, run)
+    baseline = history / "runs/base-old/run.json"
+    lock = dict(
+        schema="akas.baseline-lock.v1",
+        runs=dict(
+            sensenova=dict(run_id="base-old", sha256=digest(baseline), timing_only=True)
+        ),
+    )
+    requested = read(campaign)["specification"]["workload"]
+    requested.update(decision=True, output_tokens=1)
+    out = reporting.export_runs(
+        ["winner"],
+        model_id="toy",
+        workload_id=requested,
+        history=history,
+        baseline_lock=lock,
+    )
+    profiles = read(out / "report.json")["profiles"]
+    assert {(p["runtime"], p["weight_format"]) for p in profiles} == {
+        ("akas", "fp8"),
+        ("sensenova", "bf16"),
+    }
+    assert all(p["qualifying_status"] == "unqualified" for p in profiles)
+    assert all(
+        row["qualification"] == "unqualified"
+        for profile in profiles
+        for row in profile["measurements"]
+    )
+    assert "sensenova cuda" in (out / "COMPARISON.md").read_text()
+    reporting.check(history)
+
+
 @pytest.mark.parametrize(
     "corruption", [None, "counter", "prompt", "coverage", "workload"]
 )

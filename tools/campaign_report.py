@@ -96,8 +96,11 @@ def measurement(row, kind, qualified, run_id, protocol=None):
     engine = row.get("engine", {}).get("samples", [])
     case = row["case"]
     streamed = kind == "akas" and protocol == "client-stream-burst-v1"
+    decision = kind == "akas" and protocol == "decision-forward-v1"
     qualified = qualified and row.get("model_throughput_qualified") is not False
     if streamed and row.get("correctness", {}).get("full_model_reference") is False:
+        qualified = False
+    if decision and row.get("correctness", {}).get("full_model_reference") is not True:
         qualified = False
     result = dict(
         batch=case["batch"],
@@ -122,11 +125,11 @@ def measurement(row, kind, qualified, run_id, protocol=None):
         else None,
         engine_output_tok_s=median(engine, "output_tokens_per_second"),
         burst_output_tok_s=median(
-            serving if kind == "akas" and not streamed else samples,
+            serving if kind == "akas" and not (streamed or decision) else samples,
             "output_tokens_per_second",
         ),
         ttft_ms=median(samples, "ttft_seconds", 1000)
-        if streamed
+        if streamed or decision
         else median(serving, "ttft_ms")
         if kind == "akas"
         else median(samples, "ttft_seconds", 1000),
@@ -217,6 +220,14 @@ def baseline_combinations(state, model):
     formats = state["specification"]["formats"]
     requested = state["specification"].get("baselines")
     if requested is not None:
+        # A frozen decision runtime can use BF16 even when the only retained
+        # native program is FP8. Do not invent a native BF16 measurement.
+        if (
+            state.get("retained_run_ids")
+            and state.get("baseline_lock")
+            and model["modes"] == ["decision"]
+        ):
+            formats = model["weights"]
         return [
             (item["runtime"], item["provider"], item["weight_format"], item["mode"])
             for item in requested
@@ -1531,7 +1542,14 @@ def comparisons(data, out, history, notes):
         return "reported transport"
 
     for model_id, model in data["campaign"]["models"].items():
-        for weight in spec["formats"]:
+        formats = list(spec["formats"])
+        for profile in profiles:
+            if (
+                profile["model_id"] == model_id
+                and profile["weight_format"] not in formats
+            ):
+                formats.append(profile["weight_format"])
+        for weight in formats:
             for mode in model["modes"]:
                 columns = [
                     p
@@ -3402,9 +3420,10 @@ def export_runs(
     lock = (
         read(baseline_lock) if isinstance(baseline_lock, (str, Path)) else baseline_lock
     )
-    baseline_runtimes = (
-        ("onejev",) if model["modes"] == ["decision"] else ("vllm", "sglang")
-    )
+    if model["modes"] == ["decision"]:
+        baseline_runtimes = () if lock is not None else ("onejev",)
+    else:
+        baseline_runtimes = ("vllm", "sglang")
     baselines = [
         dict(runtime=runtime, provider="cuda", weight_format=weight, mode=mode)
         for runtime, weight, mode in itertools.product(
@@ -3417,6 +3436,15 @@ def export_runs(
             if retained is None:
                 raise ValueError("missing frozen baseline " + entry["run_id"])
             meta = retained["metadata"]
+            if model["modes"] == ["decision"] and (
+                meta["model"] != model["model"]
+                or meta["mode"] != "decision"
+                or meta["weight_format"] not in model["weights"]
+                or meta["protocol"] != "decision-forward-v1"
+            ):
+                raise ValueError(
+                    "incompatible frozen decision baseline " + entry["run_id"]
+                )
             baseline = dict(
                 runtime=runtime,
                 provider=meta["provider"],
@@ -3514,6 +3542,12 @@ def export_runs(
             "Decode counts the remaining output tokens after the first. Unqualified values retain †. "
             "Original run records and source snapshots are unchanged."
         )
+        if requested.get("decision"):
+            data["measurement_notes"] = (
+                "decision-forward-v1 measures a single classification forward per request. "
+                "Prefill tok/s is the median prompt token rate. There is no decode phase. "
+                "Unqualified measurements retain †."
+            )
         destination = Path(out) if out else report_directory(state, history)
         render(data, destination, history)
     return destination

@@ -94,6 +94,10 @@ def layer_norm_validation(kind, p, signature):
         np.mean(centered**2, axis=-1, keepdims=True) + p["eps"]
     )
     out = normalized * values["scale"] + values["bias"]
+    if p.get("bf16_output"):
+        from tensor.runtime.dtypes import decode_bfloat16, encode_bfloat16
+
+        out = decode_bfloat16(encode_bfloat16(out.astype("float32")))
     return ValidationCase(values, {**values, "out": out.astype("float32")})
 
 

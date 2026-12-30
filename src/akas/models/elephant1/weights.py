@@ -91,21 +91,26 @@ class Elephant1Checkpoint:
     """Read the single-file Elephant-1 checkpoint, including its vision tower."""
 
     storage = {"BF16": ("uint16", 2), "F32": ("float32", 4)}
+    config_reader = staticmethod(parse_config)
+    tensor_prefix = ""
+    direct_head = False
 
     def __init__(self, directory, *, tokenizer=True):
         self.directory = Path(directory).resolve()
         value = json_document((self.directory / "config.json").read_bytes())
-        self.config = parse_config(value)
+        self.config = self.config_reader(value)
         index = tensor_index(self.directory)
         language = expected_language_tensors(self.config)
+        if self.direct_head:
+            language["lm_head.weight"] = (self.config.classes, self.config.width)
         vision = expected_vision_tensors(self.config)
         expected = {**language, **vision}
         selected = {
-            name
+            name.removeprefix(self.tensor_prefix)
             for name in index
-            if name.startswith("model.language_model.")
-            or name.startswith("model.visual.")
-            or name == "lm_head.weight"
+            if name.startswith(self.tensor_prefix + "model.language_model.")
+            or name.startswith(self.tensor_prefix + "model.visual.")
+            or name == self.tensor_prefix + "lm_head.weight"
         }
         if selected != expected.keys():
             missing = sorted(expected.keys() - selected)
@@ -113,9 +118,13 @@ class Elephant1Checkpoint:
             raise ValueError(
                 f"Elephant-1 tensor set mismatch: missing={missing[:3]}, unexpected={extra[:3]}"
             )
-        self.tensors = inspect_tensors(
-            self.directory, index, expected, dict.fromkeys(expected, "BF16")
+        physical = {self.tensor_prefix + k: v for k, v in expected.items()}
+        tensors = inspect_tensors(
+            self.directory, index, physical, dict.fromkeys(physical, "BF16")
         )
+        self.tensors = {
+            k.removeprefix(self.tensor_prefix): v for k, v in tensors.items()
+        }
         self.language_names = frozenset(language)
         self.language_float32 = frozenset(
             name
@@ -201,7 +210,8 @@ class Elephant1Checkpoint:
                 for name in names:
                     del specs[name]
                     del specs[name + "_scale_inv"]
-        specs["derived.decision.slot_ids"] = ((len(SLOT_LABELS),), "int32")
+        if not self.direct_head:
+            specs["derived.decision.slot_ids"] = ((len(SLOT_LABELS),), "int32")
         return specs
 
     def program_upload_options(self, weights, *, model_options):
@@ -432,7 +442,8 @@ class Elephant1Checkpoint:
             for name, shape in (derived or {}).items():
                 values = self._derived(name, tuple(shape), image_size)
                 weights[name] = upload_bits(device, values, "float32")
-            weights["derived.decision.slot_ids"] = device.from_numpy(self.slot_ids)
+            if not self.direct_head:
+                weights["derived.decision.slot_ids"] = device.from_numpy(self.slot_ids)
             return weights
         except BaseException:
             for value in weights.values():

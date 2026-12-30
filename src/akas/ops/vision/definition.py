@@ -35,6 +35,7 @@ OUTPUT_ARGUMENTS["bf16"] = {
     kind: OutputABI((-1,), ("out",)) for kind in ("vision_reindex", "vision_concat")
 }
 OUTPUT_ARGUMENTS["bf16"]["vision_attention"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["bf16"]["vision_rgb_patches"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS["bf16"]["vision_qkv_rotary_bias"] = OutputABI(
     (-3, -2, -1), ("q", "k", "v")
 )
@@ -49,10 +50,13 @@ OUTPUT_ARGUMENTS["block-fp8"]["vision_qkv_rotary_bias"] = OutputABI(
 OUTPUT_ARGUMENTS["block-fp8"]["vision_bias_gelu_bf16"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS["block-fp8"]["vision_bias_add"] = OutputABI((-1,), ("out",))
 VALIDATIONS = dict.fromkeys(_KINDS, validation)
+VALIDATIONS["vision_rgb_patches"] = validation
 VALIDATIONS["vision_attention"] = validation
 VALIDATIONS["vision_qkv_rotary_bias"] = validation
 VALIDATIONS["vision_bias_gelu_bf16"] = validation
 VALIDATIONS["vision_bias_add"] = validation
+OUTPUT_ARGUMENTS["block-fp8"]["vision_linear_residual"] = OutputABI((-1,), ("out",))
+VALIDATIONS["vision_linear_residual"] = validation
 IMPLEMENTATIONS = tuple(
     Implementation(
         kind,
@@ -113,6 +117,51 @@ IMPLEMENTATIONS += tuple(
 )
 
 IMPLEMENTATIONS += (
+    Implementation(
+        "vision_rgb_patches",
+        "akas.ops.vision.cuda",
+        "bf16",
+        factory="rgb_patches",
+        name="vision.cuda.rgb_patches",
+        space=(("threads", (64, 128, 256)),),
+    ),
+    Implementation(
+        "vision_linear_residual",
+        "akas.ops.vision.cuda",
+        "block-fp8",
+        factory="projected_bias",
+        name="vision.cuda.linear_residual",
+        space=(
+            (
+                "tile",
+                (
+                    (128, 128, 32, 3),
+                    (128, 64, 64, 2),
+                    (64, 128, 64, 2),
+                    (128, 128, 64, 2),
+                    (128, 128, 32, 4),
+                ),
+            ),
+        ),
+    ),
+)
+
+IMPLEMENTATIONS += (
+    Implementation(
+        "vision_attention",
+        "akas.ops.vision.cuda",
+        "block-fp8",
+        factory="aligned_attention",
+        name="vision.cuda.aligned_attention",
+        priority=0,
+        accepts=lambda p: p["d"] == 64 and p["r"] % 128 == 0,
+        space=(
+            (
+                "tile",
+                ((128, 64, 2), (128, 64, 1), (64, 64, 2), (64, 128, 2), (128, 32, 2)),
+            ),
+        ),
+    ),
     Implementation(
         "vision_attention",
         "akas.ops.vision.kernel",
