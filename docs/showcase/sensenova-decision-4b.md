@@ -69,9 +69,12 @@ can differ.
 
 ## Serving with `POST /v1/systemone`
 
-For the L40S vision configuration, install the `vision-serving` extra and
-follow the [bundle compilation and serving instructions](../../src/akas/models/sensenova_decision/README.md#http-decisions).
-Compile `patch_bundle` for the same image size and batch rows as `vision_bundle`.
+Follow the [L40S download and boot instructions](../../src/akas/models/sensenova_decision/README.md#fresh-l40s-provider)
+to fetch the [exact runtime binaries](https://github.com/kreasof-ai/akas/releases/tag/sensenova-l40s-4b31b094)
+without compilation or schedule search. The example below uses `sense-mm-compact`
+(1,152 tokens, independent images). The camera provider uses `sense-shared`
+(1,280 tokens, one image per group of up to four questions). Both use
+`sense-text-residual` and the included `sense-patches` bundle.
 It lets CUDA convert RGB bytes directly into BF16 patches. The chart above
 excludes HTTP handling, image decoding and upload.
 
@@ -79,7 +82,7 @@ With the three local bundles in place, start the server and send a request
 from a second terminal:
 
 ```sh
-akas serve --systemone --factory akas.models.sensenova_decision.interface:service \
+uv run --no-sync akas serve --systemone --factory akas.models.sensenova_decision.interface:service \
   --config '{"checkpoint":"build/checkpoints/sensenova-decision-4b/bf16","bundle":"build/sense-text-residual","vision_bundle":"build/sense-mm-compact","patch_bundle":"build/sense-patches"}'
 ```
 

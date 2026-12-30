@@ -16,21 +16,36 @@ and calibration are unsupported.
 ## Fresh L40S provider
 
 Start in the repository root on Linux with `uv`, Python 3.12, a CUDA 12.9
-compatible NVIDIA driver and an available L40S. Run the first block once.
-The checkpoint and compiled programs are local build outputs. Tuning takes
-time and can select different schedules; finish before issuing a short-lived
-tunnel credential. Use a fresh build directory for a different GPU.
+compatible NVIDIA driver and an available L40S. Run the first block once
+in a clean checkout. The [pinned runtime archive](https://github.com/kreasof-ai/akas/releases/tag/sensenova-l40s-4b31b094)
+contains the selected schedules, geometries and compiled `sm_89` binaries
+for AKAS `4b31b094`. No compiler, search or NVRTC bootstrap is required.
+Finish setup before issuing a short-lived tunnel credential.
 
 ```bash
 set -euo pipefail
 nvidia-smi
-uv sync --locked --extra compiler --extra vision-serving
-uv run --no-sync python tools/bootstrap_nvrtc.py --out build/nvrtc-12.9
-export TENSOR_NVRTC_HOME="$PWD/build/nvrtc-12.9"
+uv sync --locked --no-dev --extra vision-serving
+mkdir -p build
+curl -fLsS https://github.com/kreasof-ai/akas/releases/download/sensenova-l40s-4b31b094/sensenova-l40s-4b31b094.tar.gz -o build/runtime.tar.gz
+echo '4380b8633a737bbaaee8de8bef3dfc0cfd9964c08c0c4a147f33e6cac66ca5e1  build/runtime.tar.gz' | sha256sum -c -
+tar -xzf build/runtime.tar.gz -C build
 ckpt=build/checkpoints/sensenova-decision-4b/bf16
 uvx --from huggingface-hub hf download sensenova/SenseNova-Decision-4B \
   --revision e45a98aeb216903eb96e8f0b446b93a2e1d4a454 --local-dir "$ckpt"
 (cd "$ckpt" && echo 'b51c62081f01ef4877d39c31ca60aa1b8573e80d4609220255e264263dd42b73  model.safetensors' | sha256sum -c -)
+```
+
+<details>
+<summary>Optional: rebuild and search from scratch instead of fetching binaries</summary>
+
+Use a separate checkout with the verified checkpoint. This can choose different schedules.
+
+```bash
+ckpt=build/checkpoints/sensenova-decision-4b/bf16
+uv sync --locked --extra compiler --extra vision-serving
+uv run --no-sync python tools/bootstrap_nvrtc.py --out build/nvrtc-12.9
+export TENSOR_NVRTC_HOME="$PWD/build/nvrtc-12.9"
 uv run --no-sync akas compile --profile vision --definition akas.models.sensenova_decision:SenseNovaDecision \
   --checkpoint "$ckpt" --out build/sense-patches \
   --config '{"provider":"cuda","image_size":1024,"batches":[1,4],"search_settings":{"cover_implementations":true,"reuse":false,"budget":8,"cache_working_set_bytes":134217728}}'
@@ -46,6 +61,8 @@ for name, chunk, vision in [('sense-text-residual', 2048, False), ('sense-shared
             cache_working_set_bytes=134217728))
 PY
 ```
+
+</details>
 
 On each boot, run in the foreground from the repository root:
 
