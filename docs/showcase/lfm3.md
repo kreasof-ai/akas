@@ -321,6 +321,25 @@ column gives correct answers out of 30.
 | MZE verified | 24 | 22 | 21 | 20 | 23 | 110 | 73.3% | 87 / 63 / 0 | 2.26 |
 | MZE accept-all | 1 | 1 | 2 | 1 | 1 | 6 | 4.0% | 0 / 148 / 2 | 3.54 |
 
+### AIME decode rate (tok/s)
+
+Each rate is the sum of emitted decode tokens divided by the sum of elapsed
+decode seconds for the same prompts. Overall covers 150 prompts; each language
+covers 30. Timing includes generation-loop overhead and excludes prefill and
+the first token. These are variable-length AIME diagnostics, separate from
+the fixed-prefix throughput benchmarks.
+
+| Mode | Overall | EN | DE | FR | IT | ES |
+|---|---:|---:|---:|---:|---:|---:|
+| Greedy AR | 126.31 | 136.41 | 121.19 | 130.16 | 122.99 | 125.60 |
+| Sampled AR | 166.87 | 165.97 | 168.22 | 166.51 | 168.38 | 165.42 |
+| Standard verified | 63.38 | 67.10 | 63.76 | 61.67 | 60.28 | 64.44 |
+| Standard accept-all | 62.57 | 60.07 | 62.07 | 62.29 | 64.13 | 65.52 |
+| ZE verified | 124.46 | 124.03 | 121.62 | 124.04 | 124.85 | 128.03 |
+| ZE accept-all | 56.47 | 66.56 | 76.09 | 33.29 | 73.80 | 71.25 |
+| MZE verified | 91.85 | 90.85 | 103.28 | 93.14 | 78.28 | 99.53 |
+| MZE accept-all | 60.56 | 57.01 | 64.08 | 63.16 | 60.29 | 60.10 |
+
 All modes received identical prompt IDs with thinking enabled. Only text after
 `</think>` was scored. Missing answers count as wrong. A round containing both
 EOS and a box is classified as EOS. The prompt and output share one context
