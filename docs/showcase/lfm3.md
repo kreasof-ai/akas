@@ -302,7 +302,63 @@ uv run --no-sync python -m tools.benchmark_archive fetch runs 202612241203340268
 uv run --no-sync python -m tools.benchmark_archive fetch runs 20261224120055333160-927f49b5
 ```
 
-## AIME 2026 answer accuracy: lossy accept-all versus verification
+## AIME 2026: 131,072-position HIP evaluation
+
+On the RX 6700 XT, sampled AR answered **123/150** correctly. ZE with
+verification scored **117/150**. Accepting every proposal produced only
+**1–9 correct answers per 150**, despite accepting every proposed token.
+The five language sets cover the same 30 underlying questions. Each language
+column gives correct answers out of 30.
+
+| Mode | EN | DE | FR | IT | ES | Total | Accuracy | EOS / box / context | Decode tokens/round |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Greedy AR | 24 | 24 | 23 | 20 | 24 | 115 | 76.7% | 0 / 146 / 4 | 1 |
+| Sampled AR | 25 | 25 | 25 | 25 | 23 | 123 | 82.0% | 123 / 27 / 0 | 1 |
+| Standard verified | 17 | 15 | 16 | 20 | 13 | 81 | 54.0% | 110 / 39 / 1 | 4.02 |
+| Standard accept-all | 2 | 4 | 0 | 2 | 1 | 9 | 6.0% | 0 / 147 / 3 | 3.71 |
+| ZE verified | 22 | 22 | 25 | 24 | 24 | 117 | 78.0% | 46 / 104 / 0 | 1.38 |
+| ZE accept-all | 0 | 0 | 0 | 1 | 0 | 1 | 0.7% | 0 / 149 / 1 | 2.61 |
+| MZE verified | 24 | 22 | 21 | 20 | 23 | 110 | 73.3% | 87 / 63 / 0 | 2.26 |
+| MZE accept-all | 1 | 1 | 2 | 1 | 1 | 6 | 4.0% | 0 / 148 / 2 | 3.54 |
+
+All modes received identical prompt IDs with thinking enabled. Only text after
+`</think>` was scored. Missing answers count as wrong. A round containing both
+EOS and a box is classified as EOS. The prompt and output share one context
+without resets or repetition-based stops. The initial token is excluded from
+decode counts. A target-only step can finish the context when the 16-position
+draft block no longer fits.
+
+The LFM3-1.7B QAD Q4_0 target uses 13 short convolutions, five 256-position
+sliding attention layers and six full-attention layers. All five DFlash2 Q4_0
+layers use full attention. Extending the draft beyond its configured 128,000
+positions was experimental. Sampling used temperature 0.1, top-k 50, seed 0
+and a 1.1 repetition penalty with 64-token history. Verified ZE and MZE used
+certificate top-p 0.7 and 0.95, respectively.
+
+Verified standard, ZE and MZE accepted 2,855,739/10,071,239,
+752,269/3,042,134 and 1,705,174/4,938,795 proposed tree nodes. Their
+accept-all counterparts emitted all 4,780,413, 2,708,143 and 4,667,237
+proposed path tokens. These denominators differ: verified runs used native
+16-candidate trees; accept-all sampled a path through an expanded 50-candidate
+lattice. The results therefore cannot isolate the effect of verification.
+Standard and MZE accept-all share the standard draft and differ in adaptive
+cost settings. ZE uses its transformed lattice. All three bypass certificates.
+
+**Evidence:** [AR, standard verified and ZE verified][fa1] ·
+[MZE verified and standard accept-all][fa2] · [ZE and MZE accept-all][fa3].
+Each archive run's `evidence/` contains a lossless tarball of the original
+Recorder directory and `counts.json`. Counts are grouped by dataset, context
+length bucket (inclusive upper bound), and commit width; zero means no
+proposal. The tarballs include the harness, prompt data, program manifests,
+source snapshots, token IDs and round traces. Decode timings are diagnostic;
+they exclude prefill and the first token. No canonical throughput promotion
+or independent full-model qualification is claimed.
+
+[fa1]: https://github.com/kreasof-ai/akas/tree/2505a9f8c77cdf9cafd61ef48fb98392de81673c/benchmarks/runs
+[fa2]: https://github.com/kreasof-ai/akas/tree/32a456184fcea374ac1f7e5a93a383d48703a473/benchmarks/runs
+[fa3]: https://github.com/kreasof-ai/akas/tree/ab964d4a4cfd89c7ddfa98c92f26ba02d421b8ef/benchmarks/runs
+
+## Historical AIME 2026 answer accuracy: lossy accept-all versus verification
 
 **LFM3-1.7B QAD Q4_0 target · DFlash2 Q4_0 draft · AMD Radeon RX 6700 XT · HIP**
 
