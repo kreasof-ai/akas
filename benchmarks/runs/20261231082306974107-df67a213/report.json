@@ -1,0 +1,137 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "runtime": "akas",
+    "purpose": "optimization",
+    "protocol": "native-token-step-v2",
+    "model": "akas.models.lfm2:LFM2",
+    "definition": "akas.models.lfm2:LFM2",
+    "provider": "hip",
+    "target": "gfx1031",
+    "mode": "ar",
+    "kv_dtype": "float16",
+    "graphs": true,
+    "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\lfm2.5-2.6b\\q4_0.gguf",
+    "checkpoint_sha256": "e1a61bf937bc60726e18626e97f7ee9bfd2574d95744c2ed909de98b78006fbe",
+    "campaign_identity": "e7dbe4ab593777db54ad0534a302ddbbf09048ea8741682a96763969d6316219",
+    "recipe": {
+      "provider": "hip",
+      "target": "gfx1031",
+      "chunk": 32,
+      "prefill_requests": 1,
+      "graphs": true,
+      "trials": 1,
+      "policy": {},
+      "model_options": {
+        "kv_dtype": "float16",
+        "optimized": true
+      },
+      "window": null,
+      "deferred": false,
+      "head": null,
+      "id": "e5f3bdfe8f912abb"
+    },
+    "device": {
+      "ordinal": 0,
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "qualification": "independent operation references; model outputs preserved against campaign baseline",
+    "warmup": 1,
+    "repeats": 3,
+    "seed": 17,
+    "run_id": "20261231082306974107-df67a213",
+    "error": "worker wall-clock deadline exceeded during compiling"
+  },
+  "results": [
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 32,
+        "generated": 128,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "error",
+      "error": "worker wall-clock deadline exceeded during compiling"
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 512,
+        "generated": 128,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "error",
+      "error": "worker wall-clock deadline exceeded during compiling"
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 128,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "error",
+      "error": "worker wall-clock deadline exceeded during compiling"
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 8192,
+        "generated": 128,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "error",
+      "error": "worker wall-clock deadline exceeded during compiling"
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 16384,
+        "generated": 128,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "error",
+      "error": "worker wall-clock deadline exceeded during compiling"
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 32768,
+        "generated": 128,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "error",
+      "error": "worker wall-clock deadline exceeded during compiling"
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 65536,
+        "generated": 128,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "error",
+      "error": "worker wall-clock deadline exceeded during compiling"
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 130944,
+        "generated": 128,
+        "depth": 0,
+        "mixed": false
+      },
+      "status": "error",
+      "error": "worker wall-clock deadline exceeded during compiling"
+    }
+  ]
+}
