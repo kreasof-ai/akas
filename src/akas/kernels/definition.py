@@ -1,20 +1,25 @@
-"""Definition definitions for kernels."""
+"""Resolve operation schedules and instantiate their kernel factories."""
 
 from importlib import import_module
 
 from akas.kernels.spec import Capabilities, KernelSpec, _check_schedule
 
 
-def definition(spec, schedule=None, capabilities=None, *, preferred=None, catalog=None):
-    """Resolve a definition without importing TileLang or a provider compiler."""
-    from akas.kernels.registry import select
-
+def _inputs(spec, capabilities):
     spec = spec if isinstance(spec, KernelSpec) else KernelSpec(**spec)
     capabilities = (
         capabilities
         if isinstance(capabilities, Capabilities)
         else Capabilities(**capabilities or {})
     )
+    return spec, capabilities
+
+
+def definition(spec, schedule=None, capabilities=None, *, preferred=None, catalog=None):
+    """Resolve a definition without importing TileLang or a provider compiler."""
+    from akas.kernels.registry import select
+
+    spec, capabilities = _inputs(spec, capabilities)
     schedule = dict(schedule or {})
     requested = schedule.pop("implementation", preferred)
     if preferred is not None and requested != preferred:
@@ -38,6 +43,16 @@ def definition(spec, schedule=None, capabilities=None, *, preferred=None, catalo
     return (implementation, schedule)
 
 
+def _instantiate(spec, schedule, implementation):
+    from dataclasses import replace
+
+    bound = replace(spec, parameters={**implementation["defaults"], **spec.parameters})
+    factory = getattr(
+        import_module(implementation["module"]), implementation["factory"]
+    )
+    return factory(bound, schedule)
+
+
 def define(spec, schedule=None, capabilities=None, implementation=None):
     """Construct a kernel through the same API for CUDA, WebGPU and HIP.
 
@@ -45,12 +60,7 @@ def define(spec, schedule=None, capabilities=None, implementation=None):
     Direct callers may omit it and use the operation registry. Resolved choices
     keep exported sources independent of registry discovery and custom catalogs.
     """
-    spec = spec if isinstance(spec, KernelSpec) else KernelSpec(**spec)
-    capabilities = (
-        capabilities
-        if isinstance(capabilities, Capabilities)
-        else Capabilities(**capabilities or {})
-    )
+    spec, capabilities = _inputs(spec, capabilities)
     if implementation is None:
         selected, schedule = definition(spec, schedule, capabilities)
         implementation = selected.declaration()
@@ -76,13 +86,7 @@ def define(spec, schedule=None, capabilities=None, implementation=None):
             implementation["semantic_keys"],
             implementation["axes"],
         )
-    from dataclasses import replace
-
-    bound = replace(spec, parameters={**implementation["defaults"], **spec.parameters})
-    factory = getattr(
-        import_module(implementation["module"]), implementation["factory"]
-    )
-    prim = factory(bound, schedule)
+    prim = _instantiate(spec, schedule, implementation)
     if (
         capabilities.provider == "webgpu"
         and hasattr(prim, "params")

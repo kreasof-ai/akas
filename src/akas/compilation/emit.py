@@ -27,10 +27,21 @@ def needs_build(source, destination, text, target, *, provider="cuda"):
 
     from tensor.artifacts.format import read_artifact
 
-    if not source.is_file() or not destination.is_file() or source.read_text() != text:
+    if (
+        not source.is_file()
+        or not destination.is_file()
+        or source.read_bytes() != text.encode()
+    ):
         return True
     try:
         manifest, _ = read_artifact(destination)
+        if provider == "hip":
+            from tensor.compiler.hip.build import producer_identity
+            from tensor.compiler.hip.toolchain import HipCompiler
+
+            identity = producer_identity(HipCompiler(), target)
+        else:
+            identity = compiler_identity(provider)
         return (
             manifest["target"] != target
             or manifest.get("source_sha256")
@@ -38,7 +49,7 @@ def needs_build(source, destination, text, target, *, provider="cuda"):
             or manifest.get("provider", "cuda") != provider
             or any(
                 manifest.get("compiler", {}).get(key) != value
-                for key, value in compiler_identity(provider).items()
+                for key, value in identity.items()
             )
         )
     except (ValueError, KeyError, OSError):
@@ -100,7 +111,7 @@ def compile_kernel(
         # Seeded caches can share inodes with another build. Replacing a
         # specialization must never rewrite its predecessor's source.
         source.unlink(missing_ok=True)
-        source.write_text(text)
+        source.write_bytes(text.encode())
         search_pool = out / "search-kernels"
         search_pool.mkdir(parents=True, exist_ok=True)
         digest = hashlib.sha256(text.encode()).hexdigest()
@@ -121,7 +132,7 @@ def compile_kernel(
                 )
                 if pooled_artifact.resolve() != artifact.resolve():
                     pooled_source.unlink(missing_ok=True)
-                    pooled_source.write_text(text)
+                    pooled_source.write_bytes(text.encode())
                     pooled_artifact.unlink(missing_ok=True)
                     shutil.copyfile(artifact, pooled_artifact)
     record = dict(

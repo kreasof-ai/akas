@@ -14,6 +14,497 @@ from .definition import (
 _HIP_BINDINGS = {"quantized": "quantized", "projection": "simt_projection"}
 
 
+def rms_half_input(spec, schedule):
+    """Forward each normalized scalar into the original rounding computation."""
+    from tensor.compiler.fusion import plan
+    from akas.kernels.spec import KernelSpec
+    from akas.ops.normalization.kernel import rms
+
+    p = spec.parameters
+    reduction = p["norm_algorithm"]
+    norm = rms(
+        KernelSpec("rms", {k: p[k] for k in ("r", "c", "eps")}),
+        {"algorithm": "serial-tree"}
+        if reduction == "serial-tree"
+        else {"algorithm": "parallel-tree", "sg": reduction == "subgroup"},
+    )
+    cast = _kernel.half_input(
+        KernelSpec("linear_half_input", dict(r=p["r"], k=p["c"])), {}
+    )
+    fused = plan(
+        (norm, cast), (dict(x="x", w="w", out="tmp"), dict(x="tmp", out="out"))
+    ).fuse(
+        identical_views={"tmp"},
+        private={"tmp"},
+        unroll_epilogue=schedule.get("unroll_epilogue", False),
+    )
+    if len(fused) != 1 or dict(fused[0].bindings) != dict(x="x", w="w", out="out"):
+        raise ValueError("unsupported normalization epilogue")
+    return fused[0].kernel
+
+
+def prefetch_half(spec, schedule):
+    """Preserve the original half-pair tile and FP32 reduction order."""
+    from tensor.compiler.transforms import plan
+    from akas.kernels.spec import KernelSpec
+
+    original = KernelSpec(spec.kind.removeprefix("prefetch_"), spec.parameters)
+    kernel = _kernel.half_prefill(original, {})
+    if schedule.get("prefetch", False):
+        names = {b.name: b.name for b in kernel.buffer_map.values()}
+        (dispatch,) = plan([kernel], [names]).prefetch_tiles()
+        if dispatch.kernel.same_as(kernel):
+            raise ValueError("unsupported half tile prefetch")
+        kernel = dispatch.kernel
+    if schedule.get("packed_fma", False):
+        kernel = kernel.with_attr("tensor.hip.half_fma", "packed")
+    return kernel
+
+
+def q4_half(spec, schedule):
+    """Keep eight even/odd half FMAs per partial while varying LDS staging."""
+    from akas.kernels.spec import KernelSpec
+
+    original = KernelSpec(spec.kind.removeprefix("q4_half_"), spec.parameters)
+    depth, pad = schedule.get("half_k", 16), schedule.get("half_pad", 1)
+    if (
+        type(depth) is not int
+        or depth not in (16, 32)
+        or type(pad) is not int
+        or pad not in (0, 1)
+        or type(schedule.get("packed_fma", False)) is not bool
+    ):
+        raise ValueError("invalid Q4 half tile")
+    kernel = _kernel.half_prefill(original, dict(half_k=depth, half_pad=pad))
+    if schedule.get("packed_fma", False):
+        kernel = kernel.with_attr("tensor.hip.half_fma", "packed")
+    return kernel
+
+
+def pipeline_ffn(spec, schedule):
+    """Group weight and activation reads without changing the reduction."""
+    from tensor.compiler.transforms import plan
+
+    kernel = _kernel.gemv_packed(
+        dict(spec.parameters, sg=spec.parameter("subgroup")), paired=True
+    )
+    stages = schedule.get("load_stages", 1)
+    tree = schedule.get("tree", "shared")
+    if (stages > 1 or tree != "shared") and spec.parameters.get("contractions"):
+        from tensor.compiler.hip.accumulation import pin_products
+
+        # The 16-lane tree's original HSACO contracts all gate updates,
+        # but only the first of the eight up updates in each iteration.
+        kernel = pin_products(kernel, spec.parameter("contractions"))
+    names = {b.name: b.name for b in kernel.buffer_map.values()}
+    (result,) = plan([kernel], [names]).pipeline(stages=stages)
+    if stages != 1 and result.kernel.same_as(kernel):
+        raise ValueError("unsupported FFN reduction pipeline")
+    if tree != "shared":
+        if spec.kind != "tree_ffn" or tree not in ("shuffle", "permute"):
+            raise ValueError("unknown FFN tree reduction")
+        kernel = result.kernel
+        (result,) = plan([kernel], [names]).wave_tree(subgroup_size=32)
+        if result.kernel.same_as(kernel):
+            raise ValueError("unsupported FFN tree reduction")
+    kernel = result.kernel
+    if tree == "permute":
+        kernel = kernel.with_attr("tensor.hip.shuffle_xor", "permute")
+    if schedule.get("native_align", False):
+        kernel = kernel.with_attr("tensor.hip.byte_align", "native")
+    return kernel
+
+
+def coarsen_decode(spec, schedule):
+    """Interleave two or four independent projection blocks per workgroup."""
+    blocks = schedule.get("coarsen_blocks", 2)
+    if type(blocks) is not int or blocks not in (2, 4):
+        raise ValueError("invalid packed block count")
+    return packed_decode(spec, dict(schedule, coarsen_blocks=blocks))
+
+
+def packed_decode(spec, schedule):
+    """Keep every logical wave's dot and reduction order."""
+    mode = schedule.get(
+        "packed_mode", "native" if spec.kind == "packed_ffn" else "portable"
+    )
+    if mode not in ("portable", "native", "fields", "native-fields", "loads", "both"):
+        raise ValueError("unknown packed word schedule")
+    if spec.kind == "packed_ffn":
+        kernel = pipeline_ffn(spec, {})
+    elif spec.kind == "packed_vector":
+        kernel = _kernel.vector_decode(spec, {"decode_layout": 0})
+    elif spec.kind == "packed_linear_add":
+        kernel = _kernel_shfl_gemv_add(spec, {})
+    elif spec.kind == "packed_linear":
+        kernel = _kernel_shfl_gemv(spec, {})
+    else:
+        raise ValueError("unknown packed projection")
+    threads = schedule.get("regroup_threads", 0)
+    if type(threads) is not int or threads not in (0, 64, 128, 256):
+        raise ValueError("unsupported packed workgroup size")
+    blocks = schedule.get("coarsen_blocks", 1)
+    if type(blocks) is not int or blocks not in (1, 2, 4) or (blocks > 1 and threads):
+        raise ValueError("unsupported packed block grouping")
+    if threads or blocks > 1:
+        from tensor.compiler.hip.subgroup import fold_subgroup_guards
+        from tensor.compiler.transforms import plan
+
+        kernel = fold_subgroup_guards(kernel)
+        names = {b.name: b.name for b in kernel.buffer_map.values()}
+        launch = plan([kernel], [names])
+        (result,) = (
+            launch.regroup(subgroup_size=32, threads=threads)
+            if threads
+            else launch.coarsen(subgroup_size=32, blocks=blocks)
+        )
+        if result.kernel.same_as(kernel):
+            raise ValueError("cannot regroup packed projection")
+        kernel = result.kernel
+    if mode.startswith("native"):
+        kernel = kernel.with_attr("tensor.hip.byte_align", "native")
+    if mode not in ("portable", "native"):
+        kernel = kernel.with_attr("tensor.hip.packed", mode.removeprefix("native-"))
+    if schedule.get("permute", False):
+        kernel = kernel.with_attr("tensor.hip.shuffle_xor", "permute")
+    return kernel
+
+
+def wave_decode(spec, schedule):
+    """Preserve the Q4 dot order while varying lane exchange and byte alignment."""
+    if spec.kind == "wave_ffn":
+        kernel = pipeline_ffn(spec, schedule)
+    else:
+        factory = (
+            _kernel_shfl_gemv_add
+            if spec.kind in ("wave_linear_add", "pipeline_linear_add")
+            else _kernel_shfl_gemv
+        )
+        kernel = factory(spec, {})
+        if spec.kind in ("pipeline_linear", "pipeline_linear_add"):
+            from tensor.compiler.transforms import plan
+
+            names = {b.name: b.name for b in kernel.buffer_map.values()}
+            stages = schedule.get("load_stages", 1)
+            (result,) = plan([kernel], [names]).pipeline(stages=stages)
+            if stages != 1 and result.kernel.same_as(kernel):
+                raise ValueError("unsupported guarded projection pipeline")
+            kernel = result.kernel
+        if schedule.get("native_align", False):
+            kernel = kernel.with_attr("tensor.hip.byte_align", "native")
+    if schedule.get("permute", False):
+        kernel = kernel.with_attr("tensor.hip.shuffle_xor", "permute")
+    return kernel
+
+
+def overlap_decode(spec, schedule):
+    """Stage immutable Q4 expressions across one or two completion edges."""
+    from tensor.compiler.fusion import plan
+    from akas.kernels.spec import KernelSpec
+    from akas.ops.normalization.kernel import rms
+
+    p = spec.parameters
+    algorithm = p["norm_algorithm"]
+    norm = rms(
+        KernelSpec("rms", dict(r=1, c=p["k"], eps=p["eps"])),
+        {"algorithm": "serial-tree"}
+        if algorithm == "serial-tree"
+        else {"algorithm": "parallel-tree", "sg": algorithm == "subgroup"},
+    )
+    kernels = [norm]
+    bindings = [dict(x="input", w="scale", out="x")]
+    projection = dict(r=1, k=p["k"], o=p["o"], ggml=True, type=2)
+    if p["paired"]:
+        kernels.append(
+            _kernel.gemv_packed(dict(projection, sg=p["subgroup"]), paired=True)
+        )
+        kernels.append(
+            _kernel_shfl_gemv_add(
+                KernelSpec("linear_add", dict(projection, k=p["o"], o=p["k"])), {}
+            )
+        )
+        bindings.extend(
+            (
+                dict(x="x", w="gate", w2="up", out="activation"),
+                dict(x="activation", w="down", residual="residual", out="out"),
+            )
+        )
+        stages = [{"gate": "gate_words", "up": "up_words"}, {"down": "down_scales"}]
+        kinds = ["overlap_rms", "overlap_ffn", "overlap_linear_add"]
+    else:
+        kernels.append(_kernel_shfl_gemv(KernelSpec("linear", projection), {}))
+        bindings.append(dict(x="x", w="weight", out="out"))
+        stages = [{"weight": "scales"}]
+        kinds = ["overlap_rms", "overlap_linear"]
+    if (
+        spec.kind == "overlap_ffn"
+        and schedule.get("specialize")
+        and p.get("contractions")
+    ):
+        # Duplicating the loop changes LLVM's contraction decisions. Pin
+        # the original tree arithmetic before splitting the two paths.
+        from tensor.compiler.hip.accumulation import pin_products
+
+        kernels[1] = pin_products(kernels[1], p["contractions"])
+    for j, sources in enumerate(stages):
+        pair = plan(kernels[j : j + 2], bindings[j : j + 2])
+        early, late = pair.stage_expressions(
+            sources,
+            blocks=p["stage_blocks"],
+            max_bytes=2**20,
+            specialize=schedule.get("specialize", False) and spec.kind == kinds[j + 1],
+            lanes_per_value=4 if p.get("compact_scales") and len(sources) == 1 else 1,
+        )
+        if early.launches != (0, 1):
+            raise ValueError("unsupported staged weight expression")
+        kernels[j : j + 2] = [early.kernel, late.kernel]
+        bindings[j : j + 2] = [dict(early.bindings), dict(late.bindings)]
+    result = kernels[kinds.index(spec.kind)]
+    if schedule.get("native_align", False):
+        result = result.with_attr("tensor.hip.byte_align", "native")
+    return result
+
+
+def prefill_prefix(spec, schedule):
+    """Stage two packed FFN inputs beside the final conversion or RMSNorm."""
+    from tensor.compiler.fusion import plan
+    from akas.kernels.spec import KernelSpec
+    from akas.ops.normalization.kernel import rms
+
+    p = spec.parameters
+    if p["producer"] == "cast":
+        first = _kernel.half_input(
+            KernelSpec("linear_half_input", dict(r=p["r"], k=p["k"])), {}
+        )
+    else:
+        first = rms(
+            KernelSpec("rms", dict(r=1, c=p["k"], eps=p["eps"])),
+            {"algorithm": "serial-tree"}
+            if p["producer"] == "serial-tree"
+            else {"algorithm": "parallel-tree", "sg": p["producer"] == "subgroup"},
+        )
+    factory = {
+        "half": _kernel.half_prefill,
+        "vector": _kernel.vector_decode,
+        "archived": _kernel.archived_decode,
+    }[p["projection"]]
+    second = factory(
+        KernelSpec(
+            "ffn",
+            {
+                n: p[n]
+                for n in ("r", "k", "o", "type", "ggml", "half_accum", "input_dtype")
+                if n in p
+            },
+        ),
+        {},
+    )
+    bindings = [
+        {b.name: "input_" + b.name for b in first.buffer_map.values()},
+        dict(x="input_out", w="gate", w2="up", out="out"),
+    ]
+    early, late = plan((first, second), bindings).stage_inputs(
+        {n: (n + "_prefix", p["prefix_words"]) for n in ("gate", "up")},
+        interleave=schedule.get("interleave", True),
+    )
+    if early.launches != (0, 1):
+        raise ValueError("unsupported packed FFN prefix")
+    return early.kernel if spec.kind == "prefix_prepare" else late.kernel
+
+
+def cast_unpack(spec, schedule):
+    """Interleave two Q4 decodes and activation conversion without a GEMM tile."""
+    from tensor.compiler.fusion import plan
+    from akas.kernels.spec import KernelSpec
+    from akas.quantization.weights.ggml.hip import dequantize
+
+    p = spec.parameters
+    weight = KernelSpec(
+        "dequantize_ggml",
+        dict(r=p["unpack_rows"], k=p["k"], type=2, output_dtype="float16"),
+        spec.contract,
+        spec.phase,
+    )
+    unpack = dequantize(weight, {})
+    cast = _kernel.half_input(
+        KernelSpec(
+            "linear_half_input", dict(r=p["r"], k=p["k"]), spec.contract, spec.phase
+        ),
+        {},
+    )
+    cycles = schedule.get("cycles", "full")
+    region = plan(
+        (unpack, unpack, cast),
+        (
+            dict(w="gate", out="gate_half"),
+            dict(w="up", out="up_half"),
+            dict(x="x", out="x_half"),
+        ),
+    ).horizontal(
+        retile=True, interleave=True, cycles=None if cycles == "full" else cycles
+    )
+    if len(region) != 1 or len(region[0].bindings) != 6:
+        raise ValueError("incompatible unpack and activation conversion")
+    return region[0].kernel
+
+
+def parallel_unpack(spec, schedule):
+    """Keep the Q16 tile and both codec computations in independent blocks."""
+    from tensor.compiler.fusion import plan
+    from akas.kernels.spec import KernelSpec
+    from akas.quantization.weights.ggml.hip import dequantize
+
+    p = spec.parameters
+    linear = KernelSpec(
+        "linear",
+        dict(
+            r=p["r"],
+            k=p["k"],
+            o=p["o"],
+            type=2,
+            ggml=True,
+            q16=True,
+            integer={"fixed_residual": False},
+        ),
+        spec.contract,
+        spec.phase,
+    )
+    weight = KernelSpec(
+        "dequantize_ggml",
+        dict(r=p["unpack_rows"], k=p["o"], type=2, output_dtype="float16"),
+        spec.contract,
+        spec.phase,
+    )
+    projection = _kernel.integer_prefill(linear, dict(integer_layout=1, integer_k=32))
+    unpack = dequantize(weight, {})
+    interleaved = spec.kind == "interleaved_unpack"
+    cycles = schedule.get("cycles", "full")
+    region = plan(
+        (projection, unpack, unpack),
+        (
+            dict(packed="packed", scales="scales", sums="sums", w="w", out="out"),
+            dict(w="gate", out="gate_half"),
+            dict(w="up", out="up_half"),
+        ),
+    ).horizontal(
+        interleave=interleaved or schedule.get("interleave", False),
+        cycles=None if cycles == "full" else cycles,
+        tail_cycles=schedule.get("tail_cycles", 1),
+        retile=True,
+    )
+    if len(region) != 1 or len(region[0].bindings) != 9:
+        raise ValueError("incompatible projection and weight grids")
+    return region[0].kernel
+
+
+def parallel_linear(spec, schedule):
+    """Compile independent Q4_0 projections as disjoint ranges of a single grid."""
+    from tensor.compiler.fusion import plan
+    from akas.kernels.spec import KernelSpec
+
+    kernels, bindings = [], []
+    tiled = spec.kind == "parallel_q16"
+    algorithms = spec.parameters.get("algorithms", ())
+    threads = 256 if any(a in ("shuffle", "vector") for a in algorithms) else 128
+    if algorithms and all(a == "archived" for a in algorithms):
+        threads = max(
+            _kernel.archived_geometry(
+                "linear", dict(k=spec.parameter("k"), o=w, type=2)
+            ).get("gemv_threads", 128)
+            for w in spec.parameter("widths")
+        )
+    shared = ("packed", "scales", "sums") if tiled else ("x",)
+    for i, width in enumerate(spec.parameter("widths")):
+        params = dict(
+            k=spec.parameter("k"),
+            o=width,
+            type=2,
+            ggml=True,
+            r=spec.parameters.get("r", 1),
+        )
+        if tiled:
+            params.update(q16=True, integer={"fixed_residual": False})
+        part = KernelSpec("linear", params, spec.contract, spec.phase)
+        algorithm = "integer" if tiled else spec.parameter("algorithms")[i]
+        if tiled:
+            kernels.append(
+                _kernel.integer_prefill(
+                    part,
+                    {
+                        "integer_layout": spec.parameter("integer_layout"),
+                        "integer_k": 32,
+                    },
+                )
+            )
+        elif algorithm == "archived":
+            # Changing rows per block leaves lane membership, dot products,
+            # unrolling and all independent accumulator chains untouched.
+            geometry = _kernel.archived_geometry("linear", params)
+            kernels.append(
+                _kernel.kernel_linear(
+                    part, {**geometry, "sg": True, "gemv_threads": threads}
+                )
+            )
+        elif algorithm == "tree":
+            kernels.append(
+                _kernel.kernel_linear(
+                    part,
+                    dict(
+                        sg=False,
+                        gemv_threads=threads,
+                        gemv_lanes=16,
+                        gemv_unroll=1,
+                        gemv_chains=1,
+                    ),
+                )
+            )
+        elif algorithm in ("vector", "vector128"):
+            # Layouts 0 and 1 have identical lanes, unrolling, dot products and
+            # accumulation order. Layout 1 matches the shuffle's 256 threads.
+            kernels.append(
+                _kernel.vector_decode(
+                    part, {"decode_layout": int(algorithm == "vector")}
+                )
+            )
+        elif algorithm == "shuffle":
+            kernels.append(_kernel_shfl_gemv(part, {}))
+        else:
+            raise ValueError("unsupported parallel projection algorithm")
+        bindings.append({**{n: n for n in shared}, "w": f"w{i}", "out": f"out{i}"})
+    region = plan(kernels, bindings).horizontal(
+        identical_views=shared, interleave=schedule.get("interleave", False)
+    )
+    expected = [*shared, *(name for b in bindings for name in (b["w"], b["out"]))]
+    if len(region) != 1 or region[0].bindings != tuple(
+        (f"arg{i}", key) for i, key in enumerate(expected)
+    ):
+        raise ValueError("incompatible horizontal projection region")
+    if spec.parameters.get("prefix_words"):
+        from akas.ops.normalization.kernel import rms
+
+        reduction = spec.parameters.get("norm_algorithm", "serial-tree")
+        norm = rms(
+            KernelSpec(
+                "rms", dict(r=1, c=spec.parameter("k"), eps=spec.parameter("norm_eps"))
+            ),
+            {"algorithm": "parallel-tree", "sg": reduction == "subgroup"}
+            if reduction != "serial-tree"
+            else {"algorithm": "serial-tree"},
+        )
+        prefixes = {
+            b["w"]: (f"prefix{i}", spec.parameter("prefix_words"))
+            for i, b in enumerate(bindings)
+        }
+        first, second = plan(
+            (norm, region[0].kernel),
+            (dict(x="input", w="scale", out="x"), dict(region[0].bindings)),
+        ).stage_inputs(prefixes)
+        if first.launches != (0, 1):
+            raise ValueError("incompatible projection prefix")
+        return first.kernel if spec.kind == "rms_projection_prefix" else second.kernel
+    return region[0].kernel
+
+
 def __getattr__(name):
     target = _HIP_BINDINGS.get(name)
     if target is not None:

@@ -118,6 +118,43 @@ def test_scheduler_uses_same_executor_for_all_bindings(executor):
         assert engine.scheduler.stats["completed"] == 12
 
 
+def test_scheduler_selects_context_phase_from_full_prompt(executor):
+    from akas import Engine, EngineConfig
+
+    executor.prefill_phases = dict(short="prefill", long="prefill_long", threshold=5)
+    executor.decode_phases = dict(short="decode", long="decode_long", threshold=5)
+    executor.batches.records = [
+        dict(phase=name, chunk=chunk, rows=1)
+        for name, chunk in (
+            ("decode", 1),
+            ("decode_long", 1),
+            ("prefill", 2),
+            ("prefill", 4),
+            ("prefill_long", 4),
+        )
+    ]
+    calls = []
+    select = executor.batches.select
+
+    def capture(count, chunk, *, phase=None):
+        calls.append((phase, chunk))
+        return select(count, chunk, phase=phase)
+
+    executor.batches.select = capture
+    with Engine(executor, config=EngineConfig(prefill_chunk=4)) as engine:
+        for length in (2, 5):
+            engine.submit([1] * length, max_tokens=2)
+            while engine.step():
+                pass
+    assert calls == [
+        ("prefill", 2),
+        ("decode", 1),
+        ("prefill_long", 4),
+        ("prefill_long", 4),
+        ("decode_long", 1),
+    ]
+
+
 def test_scheduled_text_generation_releases_only_its_own_slot(executor):
     tokenizer = SimpleNamespace(
         encode=lambda _: [1, 2], eos=None, decode=lambda ids: str(ids)

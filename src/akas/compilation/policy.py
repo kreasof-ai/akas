@@ -1,6 +1,25 @@
 """Operation-owned graph policies run before kernel selection and tuning."""
 
 
+def dispatch_queues(dispatch, provider):
+    """Validate the execution policy independently from operation lowering."""
+    if (
+        not isinstance(dispatch, dict)
+        or dispatch.keys() - {"queues", "concurrent_scratch"}
+        or type(dispatch.get("queues", 1)) is not int
+        or not 1 <= dispatch.get("queues", 1) <= 8
+    ):
+        raise ValueError("dispatch policy requires 1–8 queues")
+    queues = dispatch.get("queues", 1)
+    if "concurrent_scratch" in dispatch and (
+        type(dispatch["concurrent_scratch"]) is not bool or queues == 1
+    ):
+        raise ValueError("concurrent_scratch requires a boolean and multiple queues")
+    if queues > 1 and provider != "hip":
+        raise ValueError("concurrent dispatch requires a HIP program")
+    return queues
+
+
 def resolve(policy, schedules, parameters, *, provider, target):
     """Select phase policies through the existing parameter-profile matcher.
 
@@ -45,7 +64,9 @@ def resolve(policy, schedules, parameters, *, provider, target):
     return options
 
 
-def lower(graph, commit=None, *, policy=None, provider="cuda", target=None):
+def lower(
+    graph, commit=None, *, policy=None, provider="cuda", target=None, schedules=None
+):
     """Apply explicit pipeline choices without model or runtime dispatch.
 
     Each operation owns its policy keys and numerical lowerings. New models
@@ -57,8 +78,9 @@ def lower(graph, commit=None, *, policy=None, provider="cuda", target=None):
     from akas.ops.planning import planning_rules
 
     options = dict(policy or {})
+    dispatch_queues(options.pop("dispatch", {}), provider)
     callbacks = {
-        module.__name__.split(".")[-2]: module.lower
+        module.__name__.split(".")[-2]: module
         for module in planning_rules()
         if hasattr(module, "lower")
     }
@@ -78,8 +100,14 @@ def lower(graph, commit=None, *, policy=None, provider="cuda", target=None):
     for operation, settings in ordered:
         if not isinstance(settings, dict):
             raise ValueError(f"{operation} policy must be a mapping")
-        graph, commit = callbacks[operation](
-            graph, commit, settings, provider=provider, target=target
+        module = callbacks[operation]
+        lowering_args = {}
+        if schedules is not None and hasattr(module, "bind_schedules"):
+            lowering_args = module.bind_schedules(
+                graph, settings, schedules, provider=provider, target=target
+            )
+        graph, commit = module.lower(
+            graph, commit, settings, provider=provider, target=target, **lowering_args
         )
     return graph, commit
 
@@ -102,6 +130,24 @@ def candidates(graph, *, provider, target, commit=None):
             combined[name] = choices[0]
     if len(combined) > 1:
         alternatives.append(combined)
+    if provider == "hip":
+        from tensor.providers.hip.graph import HipGraph
+
+        if hasattr(HipGraph, "from_calls"):
+            alternatives.extend({"dispatch": {"queues": n}} for n in (2, 3))
+            if any(b.role == "scratch" for b in graph.buffers.values()):
+                alternatives.extend(
+                    {"dispatch": {"queues": n, "concurrent_scratch": True}}
+                    for n in (2, 3)
+                )
+            # Match each isolated projection choice against the same graph
+            # with scheduling, without changing attention or vocabulary.
+            alternatives.extend(
+                {**choice, "dispatch": {"queues": 2}}
+                for choice in tuple(alternatives)
+                if set(choice) == {"linear"}
+                and choice["linear"].get("parallel_projections")
+            )
     return alternatives
 
 

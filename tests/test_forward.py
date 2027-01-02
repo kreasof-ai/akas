@@ -464,7 +464,11 @@ def test_new_operation_registration_is_discovered_without_central_table(
         "akas.ops.future_op.definition",
         SimpleNamespace(IMPLEMENTATIONS=(item,)),
     )
-    monkeypatch.setattr(registry, "__file__", str(tmp_path / "kernels" / "registry.py"))
+    monkeypatch.setattr(
+        registry,
+        "definition_modules",
+        lambda: ("akas.ops.future_op.definition",),
+    )
     registry.implementations.cache_clear()
     try:
         assert (
@@ -621,7 +625,7 @@ def test_operation_owner_can_extend_row_pruning_and_fusion(monkeypatch):
         return plan
 
     monkeypatch.setattr(
-        "akas.kernels.registry.planning_rules",
+        "akas.ops.planning.planning_rules",
         lambda: (
             *original,
             SimpleNamespace(ROW_INDEPENDENT=("new_activation",), REWRITES=(rewrite,)),

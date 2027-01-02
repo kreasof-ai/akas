@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 
-@pytest.mark.parametrize("rows,chunk",[(1,1),(1,32),(4,1),(4,32)])
+@pytest.mark.parametrize("rows,chunk", [(1, 1), (1, 32), (4, 1), (4, 32)])
 def test_common_packed_program_constructs_tirx(rows, chunk, tmp_path):
     pytest.importorskip("tilelang")
     import importlib
@@ -16,14 +16,22 @@ def test_common_packed_program_constructs_tirx(rows, chunk, tmp_path):
     from akas.models.lfm2._composition import program as compose_program
     from akas.compilation.compile import plan
 
-    checkpoint = LFM2Checkpoint(fixture(tmp_path/"model.gguf"),tokenizer=False)
-    graph = compose_program(checkpoint,rows=rows,chunk=chunk,max_requests=8,
-                            max_context=128,provider="webgpu")
-    compiled = plan(graph,provider="webgpu")
+    checkpoint = LFM2Checkpoint(fixture(tmp_path / "model.gguf"), tokenizer=False)
+    graph = compose_program(
+        checkpoint,
+        rows=rows,
+        chunk=chunk,
+        max_requests=8,
+        max_context=128,
+        provider="webgpu",
+    )
+    compiled = plan(graph, provider="webgpu")
     for declaration in compiled.kernels:
         source = declaration.source
-        kernel = getattr(importlib.import_module(source.module),source.factory)(*source.args)
-        assert isinstance(kernel,tvm.tirx.PrimFunc)
+        kernel = getattr(importlib.import_module(source.module), source.factory)(
+            *source.args
+        )
+        assert isinstance(kernel, tvm.tirx.PrimFunc)
         assert len(kernel.params) > 0
 
 
@@ -42,7 +50,7 @@ class Guard(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, Guard())
 from akas.kernels.definition import define, definition, KernelSpec, Capabilities
 from support.lfm_profiles import CUDA_PROFILES
-from akas.artifacts.schema import identity
+from akas.graph import identity
 assert len(identity('linear', {'k':256})) == 24
 """,
             str(Path(__file__).resolve().parent),

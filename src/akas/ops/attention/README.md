@@ -8,6 +8,76 @@ algorithms and optional output gating. Conceptually: `attention(query, cache, se
 
 ## Backend choice
 
+On gfx1031 HIP, `{"attention": {"fuse_rotary": true}}` forwards each
+64-channel FP32 head from RMSNorm to precise RoPE through a shared tile.
+It accepts an adjacent pair or two independent head normalizations followed
+by their rotations. The position buffer is read-only across this interval.
+Each normalized buffer must be private, with no other readers or views.
+The `ordered`, `prefix` and `sink` schedules start rotation after publication,
+move the independent angle calculation before publication, or also move
+the sine and cosine polynomials before publication. `early` starts the angle
+calculation before the first cross-lane reduction. Each placement is searched
+with both shuffle lowerings and with either a decision tree or a constant
+table for the 160 phase coefficients. In a frozen regional build, each replacement must match
+both source binaries run in sequence and beat both latency controls without
+spills. Rejected pairs retain their calls and scratch declarations.
+
+The HIP reference policy `{"attention": {"specialize_tiles": true}}`
+searches alternative load loops for direct FP16 grouped-query attention
+with four query heads per KV head and 64 channels. Tensor checks the tile
+coordinates before removing individual masks. Partial tiles retain the
+original lazy loads. The search includes the original masked loop and,
+for decode, a variant exposing proven coordinate bounds to HIP lowering.
+All paths retain the reduction, causal mask and output layout.
+
+On these specialized phases, `{"attention": {"group_tile_loads": true}}`
+searches 1, 2 or 4 consecutive elements per lane in decode and up to 8
+in prefill. The original scalar assignment is always available. Grouping
+requires unique shared destinations, immutable inputs, a uniform branch
+and barriers before use and reuse. The partial tile keeps its original mask.
+
+For grouped phases on gfx1031, `{"attention": {"pipeline_tiles": true}}`
+keeps the selected complete-tile width and indexing mode. The search
+includes the original copy, scalar and unrolled register prefetch, and
+double and triple shared buffering within 64 KiB per workgroup. Every
+variant uses the same FP16 cache ABI and independent attention reference.
+The `keys-2`, `keys-4`, `keys-8` and `keys-16` alternatives interleave
+adjacent channels in the shared key tile. Its padded stride is 17 elements
+in decode and 33 in prefill. `values-2` and `values-4` interleave tokens
+in the value tile. `kv-2` and `kv-4` apply both permutations. Copy and
+computation use the same layout, including on the masked tail.
+`defer` copies the value tile after key publication. `stagger` issues
+full-tile value reads there, computes the scores and publishes the values
+at the last unconditional workgroup barrier before their first use.
+In decode, `stagger-raw` also delays FP16 conversion and scaling until
+publication. It keeps grouped key reads and distributes successive values
+across lanes, avoiding an early unpack of contiguous FP16 pairs. All three
+preserve the masked tail and original release barrier.
+In long prefill, `broadcast` forwards the four probability rows within each
+wave. It removes the workgroup publication barrier and 2,048-byte probability
+array. `readlane` requests the HIP uniform lane-read instruction for the
+same exchange. Both require the compiled image to use 32-lane waves;
+the query, key and value tiles retain their original barriers.
+In decode, both modes keep the shared score tile. Each wave computes the
+same 16 probabilities for a head. Once Tensor proves this remains true
+across loop iterations, the wave can read those values directly from its
+own lanes. This avoids overwriting the scores and synchronizing twice.
+`keys-4+readlane`, `kv-2+readlane` and `kv-4+readlane` combine each
+shared layout with this exchange. Decode also supports
+`readlane+stagger-raw`, which publishes the staged values at the score
+barrier. The compiled wave width must remain 32 after composition.
+For each pipeline, `permute` compares ordinary XOR shuffles with HIP
+DPP and lane permutations for supported constant masks. Other masks
+keep the ordinary shuffle. This leaves the reduction order unchanged.
+
+For frozen batch-one HIP programs, `SearchSettings.decode_positions`
+accepts up to 32 increasing positions. `compile_regions` splits them at
+the program's decode threshold. Use the canonical prompt lengths to
+sample the first decode step. Every position in a phase gets its own
+independent reference, bitwise check and conditioned timings. Search
+minimizes the worst latency ratio to the default over the entire phase.
+The ordinary full-capacity validation remains part of qualification.
+
 For block-bidirectional prompts, `uniform_limit` guarantees a common
 inclusive last key position for every query in a request. The CUDA kernel
 uses this bound for complete KV tile loads and masks the final partial

@@ -81,6 +81,15 @@ def seed(history, graphs, *, provider, target, checkpoint_sha256, hardware):
             timings = {}
             for operation in qualified.get("tuning", {}).get("operations", ()):
                 key = operation["kind"], identity(operation["parameters"])
+                # Keep the schedule as a hint, but never rank position-specific
+                # latencies or GPU events against full-capacity wall-clock times.
+                if any(
+                    "decode_position" in row
+                    or row.get("timing", {}).get("protocol")
+                    in ("hip-stream-events-v1", "hip-graph-sequence-v1")
+                    for row in operation.get("candidates", ())
+                ):
+                    continue
                 values = operation.get("selected", {}).get("measurements", ())
                 if values:
                     timings[key] = statistics.median(values)

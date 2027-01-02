@@ -39,8 +39,11 @@ def build(
     search_settings=None,
     device=None,
     latency_history=None,
+    bitwise_references=None,
 ):
     """Build any profile's kernel declarations through one common pipeline."""
+    if bitwise_references and (not search or "forward" not in bundle.manifest):
+        raise ValueError("bitwise comparisons require a searched forward graph")
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     destination = out / bundle.filename
@@ -62,6 +65,7 @@ def build(
                 settings=search_settings,
                 device=device,
                 latency_history=latency_history,
+                bitwise_references=bitwise_references,
             )
             graph = Graph.from_metadata(manifest["forward"])
             retained = {
@@ -411,6 +415,7 @@ def compile_program(
     scratch_arena=False,
     model_options=None,
     schedules=None,
+    rewrite_schedules=None,
     device=None,
     policy=None,
     catalog=None,
@@ -426,6 +431,10 @@ def compile_program(
     ``parallel`` adds external communication placements; ``shard`` applies a
     compiler-owned canonical weight/graph sharding recipe and records the
     resulting per-rank weight slices in ``upload_options``.
+
+    ``rewrite_schedules`` can supply the selected profiles of an unfused
+    program by (phase, rows, chunk). This lets a rewrite preserve the actual
+    component algorithms while leaving search seeds for unchanged calls intact.
     """
     from dataclasses import asdict
     from uuid import uuid4
@@ -433,6 +442,14 @@ def compile_program(
     from akas.benchmarking.provenance import digest as checksum
 
     out = Path(out)
+    operation_policy = dict(policy or {})
+    dispatch = operation_policy.pop("dispatch", {})
+    from akas.compilation.policy import dispatch_queues
+
+    queues = dispatch_queues(dispatch, provider)
+    scratch_queues = queues if dispatch.get("concurrent_scratch") else 1
+    if queues > 1 and (parallel or parallelism or shard):
+        raise ValueError("concurrent dispatch requires a single-device HIP program")
     if type(scratch_arena) is not bool or (scratch_arena and provider != "cuda"):
         raise ValueError("scratch arenas require a CUDA program")
     if shard is not None and (deferred or round_windows):
@@ -544,18 +561,23 @@ def compile_program(
 
         policy_phase = "prefill" if phase == "prefill_start" else phase
         phase_policy = resolve(
-            policy,
+            operation_policy,
             schedules,
             dict(phase=policy_phase, rows=rows, chunk=chunk),
-            provider=composition_provider,
+            provider=provider,
             target=target,
         )
         graph, commit = lower(
             graph,
             commit,
             policy=phase_policy,
-            provider=composition_provider,
+            provider=provider,
             target=target,
+            schedules=(
+                schedules
+                if rewrite_schedules is None
+                else rewrite_schedules[policy_phase, rows, chunk]
+            ),
         )
         graph, shard_map, rank_parallelism = _apply_external_shard(
             graph, shard, parallelism
@@ -611,6 +633,17 @@ def compile_program(
         bundle.artifact_directory = (
             f"{generation}/phases/{phase}-b{rows}-t{chunk}/kernels"
         )
+        if queues > 1:
+            bundle.manifest["dispatch"] = {"version": 1, "queues": queues}
+            if scratch_queues > 1:
+                from akas.compilation.buffers import scratch_slots
+                from akas.graph import Graph
+
+                bundle.manifest["allocations"] = scratch_slots(
+                    Graph.from_metadata(bundle.manifest["forward"]),
+                    queues=scratch_queues,
+                )
+            phase_policy["dispatch"] = dispatch
         built = build(
             bundle,
             out,
@@ -688,7 +721,7 @@ def compile_program(
                 state_manifest = {
                     **built,
                     "forward": state_graph.metadata(),
-                    "allocations": scratch_slots(state_graph),
+                    "allocations": scratch_slots(state_graph, queues=scratch_queues),
                     "kernels": {
                         key: value
                         for key, value in built["kernels"].items()

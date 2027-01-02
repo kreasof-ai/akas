@@ -23,6 +23,36 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def tree_rms(spec, schedule):
+    """Preserve the original per-lane arithmetic and cross-wave tree."""
+    from tensor.compiler.transforms import plan
+    from akas.kernels.spec import KernelSpec
+
+    p = spec.parameters
+    source = _kernel.rms(
+        KernelSpec("rms", {n: p[n] for n in ("r", "c", "eps")}),
+        {"algorithm": p["norm_algorithm"], "sg": False},
+    )
+    tree = schedule.get("tree", "shared")
+    bindings = [dict(x="x", w="w", out="out")]
+    if tree != "shared":
+        (dispatch,) = plan([source], bindings).wave_tree(subgroup_size=32)
+        if dispatch.kernel.same_as(source) or tree not in ("shuffle", "permute"):
+            raise ValueError("unsupported RMSNorm wave tree")
+        source = dispatch.kernel
+    reads = schedule.get("row_reads", "original")
+    if reads != "original":
+        (dispatch,) = plan([source], bindings).retain_inputs(
+            prefetch=reads == "prefetch"
+        )
+        if reads not in ("retain", "prefetch") or dispatch.kernel.same_as(source):
+            raise ValueError("unsupported RMSNorm row traversal")
+        source = dispatch.kernel
+    if tree == "permute":
+        return source.with_attr("tensor.hip.shuffle_xor", "permute")
+    return source
+
+
 def affine_layer_norm_avx2(spec, schedule):
     """Match PyTorch's AVX2 Welford LayerNorm order for width 192."""
     import tilelang.language as T

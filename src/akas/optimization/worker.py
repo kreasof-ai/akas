@@ -133,7 +133,7 @@ def candidate(job, output):
             metadata["weight_format"] = {"bfloat16": "bf16", "float16": "f16"}.get(
                 precision, "safetensors"
             )
-        graphs = []
+        graphs, original_graphs = [], []
         for b, t, *phase in geometries:
             composed = model.compose(
                 loaded,
@@ -147,6 +147,15 @@ def candidate(job, output):
             )
             from akas.compilation.policy import lower
 
+            phase_name = phase[0] if phase else "decode" if t == 1 else "prefill"
+            if recipe["policy"].get("linear", {}).get("parallel_projections"):
+                # The grouped operation needs the historical schedules of its
+                # component projections, which disappear during policy lowering.
+                from akas.graph import Graph
+
+                original_graphs.append(
+                    (phase_name, Graph.from_metadata(composed.graph.metadata()))
+                )
             graph, _ = lower(
                 composed.graph,
                 composed.commit,
@@ -154,9 +163,7 @@ def candidate(job, output):
                 provider=recipe["provider"],
                 target=recipe["target"],
             )
-            graphs.append(
-                (phase[0] if phase else "decode" if t == 1 else "prefill", graph)
-            )
+            graphs.append((phase_name, graph))
         bounds, resident = program_memory(graph for _, graph in graphs)
         needed = max(bound["largest_buffer_bytes"] for bound in bounds)
         memory = context.get("memory_bytes")
@@ -187,7 +194,7 @@ def candidate(job, output):
 
         schedules, origins = seed(
             job["history"],
-            graphs,
+            graphs + original_graphs,
             provider=recipe["provider"],
             target=recipe["target"],
             checkpoint_sha256=job["checkpoint_sha256"],
@@ -213,7 +220,7 @@ def candidate(job, output):
         )
         fully_seeded = bool(required_ops) and required_ops <= seeded_ops
         need_gpu_search = not skip_autotune and (
-            recipe["trials"] > 1 or not fully_seeded
+            recipe["trials"] > 1 or not fully_seeded or bool(original_graphs)
         )
         precompiled = os.environ.get("AKAS_PRECOMPILED_PROGRAM")
         if (
@@ -332,12 +339,9 @@ def candidate(job, output):
                     vocab=loaded.config.vocab,
                 )
             )
-        if os.name != "nt":
-            import resource
+        from akas.benchmarking.cache import peak_rss_bytes
 
-            report["metadata"]["cpu_peak_rss_bytes"] = (
-                resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
-            )
+        report["metadata"]["cpu_peak_rss_bytes"] = peak_rss_bytes()
         descriptor["status"] = "qualified"
         write(root / "candidate.json", descriptor)
         result.update(

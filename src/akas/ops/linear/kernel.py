@@ -1161,9 +1161,8 @@ def vector_decode(spec: KernelSpec, schedule: Mapping[str, object]):
     )
 
 
-def archived_decode(spec: KernelSpec, schedule: Mapping[str, object]):
-    """Replay the RX 6700 XT packed F32 schedules retained at Tensor d5ee508."""
-    p = {**spec.parameters, **schedule}
+def archived_geometry(kind, p):
+    """Row ownership and accumulation parameters of the archived packed GEMV."""
     selected = {
         (2048, 128000, 14): dict(
             gemv_q6_dot=True, gemv_threads=256, gemv_unroll=4, gemv_chains=1
@@ -1177,7 +1176,13 @@ def archived_decode(spec: KernelSpec, schedule: Mapping[str, object]):
             gemv_lanes=32, gemv_threads=64, gemv_dot=True, gemv_unroll=4
         ),
     }
-    config = {} if spec.kind == "ffn" else selected.get((p["k"], p["o"], p["type"]), {})
+    return {} if kind == "ffn" else selected.get((p["k"], p["o"], p["type"]), {})
+
+
+def archived_decode(spec: KernelSpec, schedule: Mapping[str, object]):
+    """Replay the RX 6700 XT packed F32 schedules retained at Tensor d5ee508."""
+    p = {**spec.parameters, **schedule}
+    config = archived_geometry(spec.kind, p)
     return gemv_packed(
         {**p, "sg": True, **config},
         paired=spec.kind == "ffn",

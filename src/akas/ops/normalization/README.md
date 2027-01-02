@@ -13,6 +13,20 @@ reductions. The normalized output can be FP16; residual arithmetic stays FP32.
 
 ## Backend choice
 
+On gfx1031 HIP, `{"normalization":{"wave_tree":true}}` can replace the
+last five levels of a flat FP32 RMSNorm sum with wave32 XOR shuffles.
+Search keeps the shared tree and tries ordinary shuffles and native
+permutations. The root sums retain the original addition order. A final
+workgroup barrier publishes the root for the normalization pass. Regional
+compilation skips existing subgroup reductions and requires bitwise agreement
+with the frozen binary for every measured alternative.
+The `row_reads` schedule can keep the original loops, retain repeated
+FP32 input values across the reduction (`retain`), or also issue the
+independent normalization-weight reads early (`prefetch`). The last two
+require complete row traversals and at most 64 retained values per lane.
+They compose with all three tree choices. Confirm register allocation and
+spills in the selected HSACO.
+
 **Recommendation: Share normalization mathematics and bind the appropriate reduction
 primitive/schedule.**
 

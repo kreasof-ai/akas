@@ -127,8 +127,77 @@ def fuse_residual_normalization(graph, *, batched=False):
     return graph
 
 
-def lower(graph, commit, settings, *, provider, target):
+def bind_schedules(graph, settings, schedules, *, provider, target):
+    if not settings.get("wave_tree"):
+        return {}
+    reductions = {}
+    for call in graph.calls:
+        if call.kind != "rms" or call.key in reductions:
+            continue
+        choice = schedules.select(
+            "rms", call.parameters, provider=provider, target=target
+        )
+        if choice == {"implementation": "normalization.kernel"}:
+            reductions[call.key] = "serial-tree"
+        elif (
+            choice
+            == {"implementation": "normalization.webgpu.parallel-subgroup", "sg": False}
+            and choice["sg"] is False
+        ):
+            reductions[call.key] = "parallel-tree"
+    return {"reductions": reductions}
+
+
+def _tree_shape(p):
+    return (
+        type(p["r"]) is int
+        and type(p["c"]) is int
+        and p["r"] > 0
+        and p["c"] > 0
+        and p["c"] % 64 == 0
+        and p["r"] * p["c"] < 2**31
+        and p["norm_algorithm"] in ("serial-tree", "parallel-tree")
+    )
+
+
+def _wave_call(graph, call, reductions=None):
+    if (
+        call.kind != "rms"
+        or call.bindings
+        or len(call.arguments) != 3
+        or call.parameters.keys() != {"r", "c", "eps"}
+    ):
+        return call
+    algorithm = "serial-tree" if reductions is None else reductions.get(call.key)
+    p = dict(call.parameters, norm_algorithm=algorithm)
+    if not _tree_shape(p):
+        return call
+    owners = [graph.storage_owner(n) for n in call.arguments]
+    if len(set(owners)) != 3 or any(
+        graph.buffers[n].role in ("state", "journal") for n in owners
+    ):
+        return call
+    length = p["r"] * p["c"]
+    for name, size in zip(call.arguments, (length, p["c"], length), strict=True):
+        buf = graph.buffers[name]
+        if buf.dtype != "float32" or buf.shape != (size,):
+            return call
+    return replace(call, kind="tree_rms", parameters=p)
+
+
+def lower(graph, commit, settings, *, provider, target, reductions=None):
     """Reuse residual normalization for explicitly selected batched pipelines."""
+    if "wave_tree" in settings:
+        if (
+            settings.keys() != {"wave_tree"}
+            or settings["wave_tree"] is not True
+            or provider != "hip"
+            or target != "gfx1031"
+            or graph.contract != "reference"
+        ):
+            raise ValueError("wave tree requires a gfx1031 HIP reference graph")
+        graph.replace_calls(_wave_call(graph, c, reductions) for c in graph.calls)
+        return graph, commit
     if set(settings) - {"fused_residual", "fused_staging"}:
         raise ValueError("unknown normalization policy")
     if type(settings.get("fused_residual", False)) is not bool:
@@ -158,6 +227,12 @@ def lower(graph, commit, settings, *, provider, target):
 
 
 def search_policies(graph, commit, *, provider, target):
+    if provider == "hip" and target == "gfx1031" and graph.contract == "reference":
+        return (
+            [{"wave_tree": True}]
+            if any(_wave_call(graph, c) is not c for c in graph.calls)
+            else []
+        )
     if provider != "cuda" or graph.contract != "reference":
         return []
     from akas.graph import Graph
@@ -179,6 +254,7 @@ ROW_INDEPENDENT = ("rms",)
 ROW_INDEPENDENT += ("affine_layer_norm",)
 REWRITES = (fuse_residual_normalization,)
 OUTPUT_ARGUMENTS = {"reference": {"rms": (-1,), "add_rms": (2, -1)}}
+OUTPUT_ARGUMENTS["reference"]["tree_rms"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS["reference"]["affine_layer_norm"] = OutputABI((-1,), ("out",))
 OUTPUT_ARGUMENTS.setdefault("bf16", {})["affine_layer_norm"] = OutputABI(
     (-1,), ("out",)
@@ -196,6 +272,21 @@ for _contract in ("bf16", "block-fp8"):
 for _contract in ("reference", "packed"):
     OUTPUT_ARGUMENTS[_contract]["add_rms"] = OutputABI((2, -1), ("residual", "out"))
 IMPLEMENTATIONS = (
+    Implementation(
+        "tree_rms",
+        "akas.ops.normalization.hip",
+        "reference",
+        provider="hip",
+        targets=("gfx1031",),
+        required=("r", "c", "eps", "norm_algorithm"),
+        accepts=_tree_shape,
+        factory="tree_rms",
+        name="normalization.hip.tree_rms",
+        space=(
+            ("tree", ("shared", "shuffle", "permute")),
+            ("row_reads", ("original", "retain", "prefetch")),
+        ),
+    ),
     Implementation(
         "qnorm",
         "akas.ops.normalization.kernel",

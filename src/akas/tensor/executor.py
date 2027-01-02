@@ -52,7 +52,7 @@ class DirectPlan:
         self.resources = ()
 
 
-def capture(device, calls, *, resources):
+def capture(device, calls, *, resources, queues=1, writes=None):
     if any(getattr(entry[1], "capturable", True) is False for entry in calls):
         raise ValueError("communication plan is not capturable")
     provider = device.info.get("provider", "cuda")
@@ -61,6 +61,14 @@ def capture(device, calls, *, resources):
     if provider == "hip":
         from tensor.providers.hip.graph import HipGraph
 
+        if queues > 1 and hasattr(HipGraph, "from_calls"):
+            return HipGraph.from_calls(
+                device,
+                tuple(entry[1] for entry in calls),
+                writes,
+                resources=resources,
+                width=queues,
+            )
         return HipGraph(device, lambda: submit(device, calls), resources=resources)
     from tensor.providers.cuda.graph import CudaGraph
 

@@ -1,11 +1,11 @@
 """Cold/warm/tier cache measurements with scheduler-visible accounting."""
 
 import json
+from functools import cache
 from pathlib import Path
-import resource
 import subprocess
+import sys
 import threading
-
 
 
 def _gpu_memory_used():
@@ -38,8 +38,45 @@ def _allocated_device_bytes(device):
     return total
 
 
-def _host_rss_bytes():
-    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) * 1024
+def peak_rss_bytes():
+    """Process high-water mark, including the Windows peak working set."""
+    if sys.platform != "win32":
+        import resource
+
+        scale = 1 if sys.platform == "darwin" else 1024
+        return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) * scale
+
+    return _windows_rss_reader()()
+
+
+@cache
+def _windows_rss_reader():
+    import ctypes as ct
+    from ctypes import wintypes
+
+    class Counters(ct.Structure):
+        # PROCESS_MEMORY_COUNTERS ends with seven additional SIZE_T fields.
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ct.c_size_t),
+            ("remaining", ct.c_size_t * 7),
+        ]
+
+    api = ct.WinDLL("kernel32", use_last_error=True)
+    api.GetCurrentProcess.argtypes = []
+    api.GetCurrentProcess.restype = wintypes.HANDLE
+    query = api.K32GetProcessMemoryInfo
+    query.argtypes = [wintypes.HANDLE, ct.POINTER(Counters), wintypes.DWORD]
+    query.restype = wintypes.BOOL
+
+    def read():
+        counters = Counters(ct.sizeof(Counters))
+        if not query(api.GetCurrentProcess(), ct.byref(counters), counters.cb):
+            raise ct.WinError(ct.get_last_error())
+        return counters.PeakWorkingSetSize
+
+    return read
 
 
 class PeakMemory:
@@ -48,7 +85,7 @@ class PeakMemory:
     def __init__(self, device):
         self.device = device
         self.peak = _allocated_device_bytes(device)
-        self.host_peak = _host_rss_bytes()
+        self.host_peak = peak_rss_bytes()
         self.stopped = threading.Event()
         self.thread = None
 
@@ -58,7 +95,7 @@ class PeakMemory:
             if used is not None:
                 self.peak = max(self.peak, used)
             self.peak = max(self.peak, _allocated_device_bytes(self.device))
-            self.host_peak = max(self.host_peak, _host_rss_bytes())
+            self.host_peak = max(self.host_peak, peak_rss_bytes())
             self.stopped.wait(0.01)
 
     def __enter__(self):
@@ -72,7 +109,7 @@ class PeakMemory:
         if self.thread is not None:
             self.thread.join()
         self.peak = max(self.peak, _allocated_device_bytes(self.device))
-        self.host_peak = max(self.host_peak, _host_rss_bytes())
+        self.host_peak = max(self.host_peak, peak_rss_bytes())
 
 
 def request_metrics(request, *, cache=None, computed_tokens=0, started=None):

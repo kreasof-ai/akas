@@ -42,6 +42,74 @@ def test_search_disabled_and_inherited_phases_are_distinguished():
     )
 
 
+def test_qualification_checks_every_binding_and_reference(tmp_path, monkeypatch):
+    import pytest
+    from akas.artifacts import read
+    from akas.benchmarking.provenance import digest, write
+    from akas.benchmarking.workload import prompt_digest, synthetic_prompts
+    from akas.graph import Graph
+    from akas.optimization.coverage import validate_qualification
+
+    graph = Graph(contract="reference")
+    x = graph.buffer("x", (4,), "float32")
+    graph("copy", {}, x, x)
+    graph("copy", {}, x, x)
+    key = graph.calls[0].key
+    phase = tmp_path / "phase.json"
+    write(phase, dict(forward=graph.metadata(), kernels={key: dict(sha256="binary")}))
+    program = dict(phases=[dict(path=phase.name, sha256=digest(phase))])
+    write(tmp_path / "program.json", program)
+    monkeypatch.setattr(read, "read_program", lambda _: program)
+    meta = dict(
+        model="model",
+        checkpoint_sha256="weights",
+        provider="hip",
+        target="gfx1031",
+        device=dict(name="device"),
+        program_sha256=digest(tmp_path / "program.json"),
+        sampling=dict(output_tokens=128),
+        vocab=100,
+    )
+    check = dict(status="passed", key=key, phase=phase.name, sha256="binary", calls=2)
+    dataset = dict(dataset="text", tokens=2, matches=2, top1=[4, 5])
+    qualified = dict(
+        **meta,
+        purpose="model-qualification",
+        checks=[check],
+        coverage_gaps=[],
+        workload=dict(output_tokens=128),
+        teacher_forced=dict(matches=2, tokens=2, datasets=[dataset]),
+        teacher_cases=[dict(dataset="text", ids=[1, 2], first_position=0, top1=[4, 5])],
+    )
+    row = dict(
+        case=dict(batch=1, prompt=32),
+        relative_error=0.001,
+        status="ok",
+        prompt_sha256=prompt_digest(synthetic_prompts(100, 1, 32)),
+    )
+    evidence = dict(
+        metadata=qualified,
+        status="passed",
+        completed_at="done",
+        source=dict(changed_during_run=False),
+        results=[row],
+    )
+    args = (meta, evidence, [(1, 32)], tmp_path)
+    validate_qualification(*args)
+    for target, name, wrong in [
+        (qualified, "program_sha256", "another"),
+        (check, "calls", 1),
+        (check, "sha256", "another"),
+        (row, "relative_error", 0.02),
+        (row, "prompt_sha256", "another"),
+        (dataset, "top1", [5, 5]),
+    ]:
+        with monkeypatch.context() as patch:
+            patch.setitem(target, name, wrong)
+            with pytest.raises(ValueError):
+                validate_qualification(*args)
+
+
 def test_comparison_uses_canonical_rates_and_requires_speedup():
     metadata = {
         "model": "model",
@@ -102,7 +170,7 @@ def test_historical_seed_prefers_fastest_compatible_schedule(tmp_path):
     source.mkdir()
     (source / "model.py").write_text("x=1\n")
 
-    def make(name, seconds):
+    def make(name, seconds, *candidates):
         directory = tmp_path / name
         profile = program(directory)
         parameters = profile["entries"][0]["parameters"]
@@ -121,6 +189,7 @@ def test_historical_seed_prefers_fastest_compatible_schedule(tmp_path):
                 kind="linear",
                 parameters=parameters,
                 selected=dict(measurements=[seconds]),
+                candidates=candidates,
             )
         ]
         (directory / "phase.json").write_text(json.dumps(phase))
@@ -133,6 +202,9 @@ def test_historical_seed_prefers_fastest_compatible_schedule(tmp_path):
 
     fastest = make("fastest", 1.0)
     make("newer-but-slower", 10.0)
+    make("position-specific", 0.1, dict(decode_position=32))
+    make("event-timing", 0.2, dict(timing=dict(protocol="hip-stream-events-v1")))
+    make("graph-sequence", 0.3, dict(timing=dict(protocol="hip-graph-sequence-v1")))
     parameters = fastest.record["search"][0]["profile"]["entries"][0]["parameters"]
     graph = Graph(contract="bf16", phase="decode")
     x = graph.buffer("x", (4, 256), "bfloat16", role="input")

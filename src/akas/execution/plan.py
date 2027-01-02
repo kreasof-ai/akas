@@ -31,8 +31,10 @@ class ExecutionPlan(list):
     def submit(self):
         submit(self.device, self)
 
-    def capture(self, *, resources):
-        return capture(self.device, self, resources=resources)
+    def capture(self, *, resources, queues=1, writes=None):
+        return capture(
+            self.device, self, resources=resources, queues=queues, writes=writes
+        )
 
 
 class KernelPlan:

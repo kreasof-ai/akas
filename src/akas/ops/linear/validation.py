@@ -703,6 +703,257 @@ def q4_q8_ffn_validation(kind, p, signature):
     )
 
 
+def _unpack_outputs(values, expected, p, first, depth):
+    import numpy as np
+    from akas.quantization.weights.ggml.validation import decode_rows, sample_weight
+
+    def exact(actual, reference):
+        np.testing.assert_array_equal(actual.view("uint16"), reference.view("uint16"))
+
+    checks = {}
+    for i in (first, first + 2):
+        weight = values[f"arg{i}"]
+        sample_weight(weight, 2, seed=31 + i, decode=False)
+        out = f"arg{i + 1}"
+        result = np.empty_like(values[out])
+        for start in range(0, p["unpack_rows"], 512):
+            stop = min(start + 512, p["unpack_rows"])
+            result[start:stop] = decode_rows(weight, 2, depth, start, stop)
+        expected[out] = result
+        checks[out] = exact
+    return checks
+
+
+def parallel_validation(kind, p, signature):
+    import numpy as np
+    from akas.quantization.weights.ggml.validation import decode_rows, sample_weight
+    from akas.validation import ValidationCase, sample_arguments
+
+    values = sample_arguments(signature)
+    expected = dict(values)
+    if kind == "cast_unpack":
+        case = half_input_validation(
+            "linear_half_input",
+            p,
+            [dict(signature[4], name="x"), dict(signature[5], name="out")],
+        )
+        values["arg4"] = expected["arg4"] = case.arguments["x"]
+        values["arg5"] = case.arguments["out"]
+        expected["arg5"] = case.expected["out"]
+        checks = _unpack_outputs(values, expected, p, 0, p["k"])
+        checks["arg5"] = case.comparators["out"]
+        return ValidationCase(values, expected, comparators=checks)
+    if kind in ("parallel_q16", "parallel_unpack"):
+        from akas.quantization.activations.q16.validation import encode, decode
+
+        rows, depth = p["r"], p["k"]
+        source = (
+            np.random.default_rng(43).normal(0, 0.15, (rows, depth)).astype("float32")
+        )
+        for j, part in enumerate(encode(source, fixed_residual=False)):
+            target = values[f"arg{j}"]
+            target[:] = part.reshape(target.shape)
+        x = decode(values["arg0"], values["arg1"], rows=rows, depth=depth)
+        widths = [p["o"]] if kind == "parallel_unpack" else p["widths"]
+        for i, width in enumerate(widths):
+            weight = values[f"arg{3 + 2 * i}"]
+            decoded = sample_weight(weight, 2, seed=31 + i).reshape(width, depth)
+            out = f"arg{4 + 2 * i}"
+            expected[out] = (x @ decoded.astype("float64").T).reshape(values[out].shape)
+        if kind == "parallel_unpack":
+            checks = _unpack_outputs(values, expected, p, 5, p["o"])
+            return ValidationCase(values, expected, comparators=checks)
+        return ValidationCase(values, expected)
+    x = values["arg0"].astype("float64")
+    if kind == "rms_projection_prefix":
+        expected["arg2"] = x / np.sqrt(np.mean(x * x) + p["norm_eps"]) * values["arg1"]
+        for i in range(len(p["widths"])):
+            weight = values[f"arg{3 + 2 * i}"]
+            expected[f"arg{4 + 2 * i}"] = weight[: p["prefix_words"]].copy()
+        return ValidationCase(values, expected)
+    for i, width in enumerate(p["widths"]):
+        weight = values[f"arg{2 * i + 1}"]
+        sample_weight(weight, 2, seed=31 + i, decode=False)
+        if p.get("prefix_words"):
+            # Different valid data in the original prefix catches a kernel
+            # that ignores scratch or switches sources at the wrong index.
+            original = weight.copy()
+            values[f"staged{i}"][:] = original[: p["prefix_words"]]
+            weight[: p["prefix_words"]] = 0
+            weight = original
+        out = f"arg{2 * i + 2}"
+        result = values[out].copy()
+        for start in range(0, width, 128):
+            stop = min(start + 128, width)
+            decoded = decode_rows(weight, 2, p["k"], start, stop)
+            result[start:stop] = decoded.astype("float64") @ x
+        expected[out] = result
+    return ValidationCase(values, expected)
+
+
+def q4_expressions(weight, blocks, depth, *, paired, subgroup, compact_scales=False):
+    """Decode the original byte layout independently of compiler indexing."""
+    import numpy as np
+
+    width = 128 if paired else 256
+    lanes = 16 if paired and not subgroup else 32
+    steps = depth // (lanes * 8)
+    groups = weight.view(np.uint8).reshape(-1, depth // 32, 18)[
+        : blocks * (width // lanes)
+    ]
+    if paired:
+        entries = groups[:, :, 2:].copy().view("<u4")
+    else:
+        entries = groups[:, :, :2].copy().view("<u2").astype(np.uint32)
+        if not compact_scales:
+            entries = np.repeat(entries, 4, axis=2)
+    values = lanes // 4 if compact_scales and not paired else lanes
+    return (
+        entries.reshape(blocks, width // lanes, steps, values)
+        .transpose(0, 2, 1, 3)
+        .flatten()
+    )
+
+
+def overlap_validation(kind, p, signature):
+    from akas.ops.normalization.validation import validation as normalize
+    from akas.quantization.weights.ggml.validation import sample_weight
+    from akas.validation import ValidationCase, sample_arguments
+
+    original = kind.removeprefix("overlap_")
+    names = {
+        "rms": ("x", "w", "out"),
+        "linear": ("x", "w", "out"),
+        "ffn": ("x", "w", "w2", "out"),
+        "linear_add": ("x", "w", "residual", "out"),
+    }[original]
+    base = [
+        dict(s, name=n) for s, n in zip(signature[: len(names)], names, strict=True)
+    ]
+    if original == "rms":
+        case = normalize("rms", dict(r=1, c=p["k"], eps=p["eps"]), base)
+    else:
+        params = dict(p, k=p["o"], o=p["k"]) if original == "linear_add" else p
+        case = validation(original, params, base)
+    mapping = {n: s["name"] for n, s in zip(names, signature)}
+    values = {mapping[n]: v for n, v in case.arguments.items()}
+    expected = {mapping[n]: v for n, v in case.expected.items()}
+    extra = sample_arguments(signature[len(names) :])
+    values.update(extra)
+    expected.update(extra)
+
+    def staged(name, depth, paired):
+        return q4_expressions(
+            values[name],
+            p["stage_blocks"],
+            depth,
+            paired=paired,
+            subgroup=p["subgroup"],
+            compact_scales=p.get("compact_scales", False),
+        )
+
+    if original == "rms":
+        for j in range(2 if p["paired"] else 1):
+            w = f"arg{3 + j}"
+            sample_weight(values[w], 2, seed=31 + j, decode=False)
+            expected[f"arg{4 + int(p['paired']) + j}"] = staged(w, p["k"], p["paired"])
+    elif original == "ffn":
+        for n, s in (("arg1", "arg4"), ("arg2", "arg5")):
+            values[s][:] = staged(n, p["k"], True)
+        sample_weight(values["arg6"], 2, decode=False)
+        expected["arg7"] = staged("arg6", p["o"], False)
+    else:
+        values["partial0"][:] = staged("w", params["k"], False)
+    return ValidationCase(values, expected, case.rtol, case.atol)
+
+
+def prefill_prefix_validation(kind, p, signature):
+    from akas.ops.normalization.validation import validation as normalize
+    from akas.quantization.weights.ggml.validation import sample_weight
+    from akas.validation import ValidationCase, sample_arguments
+
+    consumer = kind == "prefix_ffn"
+    cast = p["producer"] == "cast"
+    names = (
+        ("x", "w", "w2", "out")
+        if consumer
+        else ("x", "out")
+        if cast
+        else ("x", "w", "out")
+    )
+    base = [
+        dict(s, name=n) for s, n in zip(signature[: len(names)], names, strict=True)
+    ]
+    if consumer:
+        case = validation("ffn", p, base)
+    elif cast:
+        case = half_input_validation("linear_half_input", p, base)
+    else:
+        case = normalize("rms", dict(r=1, c=p["k"], eps=p["eps"]), base)
+    rename = {n: s["name"] for n, s in zip(names, signature)}
+    extra = sample_arguments(signature[len(names) :])
+    values = {rename[n]: v for n, v in case.arguments.items()}
+    # The cast recipe copies the input expectation; stage only declared outputs.
+    values.update(extra)
+    expected = {**values, rename["out"]: case.expected["out"]}
+    for j, n in enumerate(("w", "w2")):
+        if consumer:
+            values[f"staged{j}"][:] = values[n][: p["prefix_words"]]
+        else:
+            index = len(names) + j * 2
+            weight = values[f"arg{index}"]
+            sample_weight(weight, 2, seed=31 + j, decode=False)
+            expected[f"arg{index + 1}"] = weight[: p["prefix_words"]].copy()
+    return ValidationCase(
+        values,
+        expected,
+        case.rtol,
+        case.atol,
+        {rename[n]: v for n, v in case.comparators.items()},
+    )
+
+
+def rms_half_validation(kind, p, signature):
+    from akas.ops.normalization.validation import validation as normalize
+
+    return normalize("rms", p, signature)
+
+
+VALIDATIONS["rms_half_input"] = rms_half_validation
+VALIDATIONS["prefix_prepare"] = VALIDATIONS["prefix_ffn"] = prefill_prefix_validation
+for _overlap in ("overlap_rms", "overlap_linear", "overlap_ffn", "overlap_linear_add"):
+    VALIDATIONS[_overlap] = overlap_validation
+VALIDATIONS["parallel_linear"] = parallel_validation
+VALIDATIONS["parallel_q16"] = parallel_validation
+VALIDATIONS["parallel_unpack"] = parallel_validation
+VALIDATIONS["cast_unpack"] = parallel_validation
+VALIDATIONS["interleaved_unpack"] = lambda kind, p, signature: parallel_validation(
+    "parallel_unpack", p, signature
+)
+VALIDATIONS["pipeline_ffn"] = lambda kind, p, signature: validation("ffn", p, signature)
+VALIDATIONS["tree_ffn"] = VALIDATIONS["pipeline_ffn"]
+VALIDATIONS["packed_ffn"] = VALIDATIONS["pipeline_ffn"]
+VALIDATIONS["packed_vector"] = VALIDATIONS["packed_linear"] = (
+    lambda kind, p, signature: validation("linear", p, signature)
+)
+VALIDATIONS["packed_linear_add"] = lambda kind, p, signature: validation(
+    "linear_add", p, signature
+)
+for _pipeline in ("pipeline_linear", "pipeline_linear_add"):
+    VALIDATIONS[_pipeline] = lambda kind, p, signature: validation(
+        kind.removeprefix("pipeline_"), p, signature
+    )
+for _wave in ("wave_linear", "wave_linear_add", "wave_ffn"):
+    VALIDATIONS[_wave] = lambda kind, p, signature: validation(
+        kind.removeprefix("wave_"), p, signature
+    )
+VALIDATIONS["prefetch_ffn"] = VALIDATIONS["pipeline_ffn"]
+VALIDATIONS["prefetch_linear"] = lambda kind, p, signature: validation(
+    "linear", p, signature
+)
+VALIDATIONS["q4_half_linear"] = VALIDATIONS["prefetch_linear"]
+VALIDATIONS["q4_half_ffn"] = VALIDATIONS["prefetch_ffn"]
+VALIDATIONS["rms_projection_prefix"] = parallel_validation
 VALIDATIONS["matmul"] = validation
 VALIDATIONS["linear_half_input"] = half_input_validation
 VALIDATIONS.update(

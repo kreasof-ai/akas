@@ -112,42 +112,45 @@ both runtimes use FP16 KV.
 
 | Mode | Phase | Prefix tokens | AKAS WebGPU FP16 KV | AKAS HIP FP16 KV | HIP / WebGPU | llama.cpp FP16 KV |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Autoregressive | Prefill | 32 | 458.0 | 596.8 | 1.3032× | 921.0 |
-| Autoregressive | Prefill | 512 | 974.8 | 1,384.7 | 1.4205× | 2,596.5 |
-| Autoregressive | Prefill | 2,048 | 953.1 | 1,284.2 | 1.3474× | 2,470.2 |
-| Autoregressive | Prefill | 8,192 | 835.6 | 989.9 | 1.1846× | 1,997.9 |
-| Autoregressive | Prefill | 16,384 | 712.8 | 760.8 | 1.0673× | 1,556.3 |
-| Autoregressive | Prefill | 32,768 | 556.0 | 669.6 | 1.2042× | 1,068.5 |
-| Autoregressive | Prefill | 65,536 | 386.2 | 516.8 | 1.3382× | 655.5 |
-| Autoregressive | Prefill | 130,944 | 239.5 | 354.6 | 1.4808× | 367.6 |
-| Autoregressive | Decode | 32 | 169.8 | 175.5 | 1.0332× | 165.4 |
-| Autoregressive | Decode | 512 | 168.5 | 173.7 | 1.0311× | 161.5 |
-| Autoregressive | Decode | 2,048 | 163.3 | 168.9 | 1.0344× | 160.8 |
-| Autoregressive | Decode | 8,192 | 152.9 | 157.2 | 1.0279× | 151.5 |
-| Autoregressive | Decode | 16,384 | 139.8 | 143.4 | 1.0255× | 144.0 |
-| Autoregressive | Decode | 32,768 | 122.2 | 121.7 | **0.9958×** | 127.9 |
-| Autoregressive | Decode | 65,536 | 97.1 | 96.1 | **0.9897×** | 105.2 |
-| Autoregressive | Decode | 130,944 | 68.2 | 68.5 | 1.0046× | 78.2 |
+| Autoregressive | Prefill | 32 | 458.0 | 665.7 | 1.4537× | 921.0 |
+| Autoregressive | Prefill | 512 | 974.8 | 1,409.2 | 1.4456× | 2,596.5 |
+| Autoregressive | Prefill | 2,048 | 953.1 | 1,298.4 | 1.3623× | 2,470.2 |
+| Autoregressive | Prefill | 8,192 | 835.6 | 982.2 | 1.1754× | 1,997.9 |
+| Autoregressive | Prefill | 16,384 | 712.8 | 737.7 | 1.0350× | 1,556.3 |
+| Autoregressive | Prefill | 32,768 | 556.0 | 684.2 | 1.2305× | 1,068.5 |
+| Autoregressive | Prefill | 65,536 | 386.2 | 532.1 | 1.3778× | 655.5 |
+| Autoregressive | Prefill | 130,944 | 239.5 | 369.0 | 1.5411× | 367.6 |
+| Autoregressive | Decode | 32 | 169.8 | 176.2 | 1.0374× | 165.4 |
+| Autoregressive | Decode | 512 | 168.5 | 175.3 | 1.0407× | 161.5 |
+| Autoregressive | Decode | 2,048 | 163.3 | 172.2 | 1.0544× | 160.8 |
+| Autoregressive | Decode | 8,192 | 152.9 | 160.6 | 1.0502× | 151.5 |
+| Autoregressive | Decode | 16,384 | 139.8 | 147.5 | 1.0549× | 144.0 |
+| Autoregressive | Decode | 32,768 | 122.2 | 126.9 | 1.0386× | 127.9 |
+| Autoregressive | Decode | 65,536 | 97.1 | 106.7 | 1.0980× | 105.2 |
+| Autoregressive | Decode | 130,944 | 68.2 | 78.2 | 1.1473× | 78.2 |
 
 </details>
 
 The WebGPU column uses the fastest retained AKAS WebGPU value for each
 phase/prefix across the three archived AKAS runs; HIP values are from
-`20261219185403770189-dc034df6`. Bold ratios are the two retained decode cases
-where the best HIP measurement does not exceed the fastest WebGPU value.
+`20270102002812537748-d95ea24c`. HIP exceeds the fastest WebGPU value at every
+retained prefix and phase. Compared with the previous retained HIP run
+`20261219185403770189-dc034df6` on the same native token-step protocol, HIP
+decode improves at all eight prefixes (68.5 to 78.2 tok/s at 130,944 tokens,
++14.2%) and prefill improves by 11.5% at 32 tokens (596.8 to 665.7 tok/s).
 
 Complete-burst output throughput is also retained for every prefix:
 
 | Prefix tokens | AKAS WebGPU output tok/s | AKAS HIP output tok/s | HIP / WebGPU | llama.cpp FP16 KV output tok/s |
 | ---: | ---: | ---: | ---: | ---: |
-| 32 | 156.53 | 164.64 | 1.0519× | — |
-| 512 | 100.07 | 116.27 | 1.1619× | — |
-| 2,048 | 43.74 | 54.55 | 1.2471× | — |
-| 8,192 | 12.04 | 14.09 | 1.1707× | — |
-| 16,384 | 5.36 | 5.71 | 1.0657× | — |
-| 32,768 | 2.13 | 2.56 | 1.1999× | — |
-| 65,536 | 0.75 | 1.00 | 1.3346× | — |
-| 130,944 | 0.23 | 0.34 | 1.4784× | — |
+| 32 | 156.53 | 166.46 | 1.0634× | — |
+| 512 | 100.07 | 117.67 | 1.1760× | — |
+| 2,048 | 43.74 | 55.29 | 1.2642× | — |
+| 8,192 | 12.04 | 14.02 | 1.1646× | — |
+| 16,384 | 5.36 | 5.55 | 1.0357× | — |
+| 32,768 | 2.13 | 2.62 | 1.2265× | — |
+| 65,536 | 0.75 | 1.03 | 1.3752× | — |
+| 130,944 | 0.23 | 0.36 | 1.5393× | — |
 
 The archived llama.cpp run does not record complete-burst output throughput, so
 that column is marked rather than estimated.
@@ -174,22 +177,23 @@ Replace `REPORT_DIRECTORY` with the verified directory printed by the fetch comm
 
 **LFM2.5-2.6B · Q4_0 weights · FP16 KV · AMD Radeon RX 6700 XT · HIP**
 
-The best complete retained HIP run is `20261219185403770189-dc034df6`. It uses
-the native token-step protocol with one request, 128 generated tokens, one
-warmup and one retained sample per prefix. The table above adds this run as the
-HIP column beside the fastest retained WebGPU values.
+The best complete retained HIP run is `20270102002812537748-d95ea24c`. It uses
+the native token-step protocol (`native-token-step-v2`) with one request, 128
+generated tokens, one warmup and one retained sample per prefix, linked to model
+qualification `20270101235648488249-d9699bb6`. The table above adds this run as
+the HIP column beside the fastest retained WebGPU values. It improves decode
+over the previous HIP run `20261219185403770189-dc034df6` at every prefix
+(176.2 vs 175.5 tok/s at 32 tokens; 78.2 vs 68.5 tok/s at 130,944) with identical
+greedy token IDs on every sequence.
 
 ![LFM2.5-2.6B prefill and decode throughput on the AMD Radeon RX 6700 XT comparing WebGPU and HIP.](../assets/lfm25/hip-webgpu-throughput.svg)
 
-Evidence: [run report](https://github.com/kreasof-ai/akas/blob/b586c26f29a578caeadc8a21126dc5061bb2a558/benchmarks/runs/20261219185403770189-dc034df6/report.json) ·
-[run record and artifacts](https://github.com/kreasof-ai/akas/blob/b586c26f29a578caeadc8a21126dc5061bb2a558/benchmarks/runs/20261219185403770189-dc034df6/run.json) ·
-[native qualification campaign winner](https://github.com/kreasof-ai/akas/blob/ee9a0f745517195a52221f9c0f52d16f775d15f2/benchmarks/runs/20261221072456476590-632ae5a7/report.json) ·
-[full-prefix feature diagnostics](https://github.com/kreasof-ai/akas/blob/ee9a0f745517195a52221f9c0f52d16f775d15f2/benchmarks/runs/20261221142339457563-a5da4ad6/report.json).
+Evidence: [run report](https://github.com/kreasof-ai/akas/blob/5b555ee85b0cc3e40d93d0eada1e4dd8d0e9013f/benchmarks/runs/20270102002812537748-d95ea24c/report.json) · [run record and artifacts](https://github.com/kreasof-ai/akas/blob/5b555ee85b0cc3e40d93d0eada1e4dd8d0e9013f/benchmarks/runs/20270102002812537748-d95ea24c/run.json) · [linked model qualification](https://github.com/kreasof-ai/akas/blob/5b555ee85b0cc3e40d93d0eada1e4dd8d0e9013f/benchmarks/runs/20270101235648488249-d9699bb6/report.json) · previous HIP run `20261219185403770189-dc034df6` ([archived report](https://github.com/kreasof-ai/akas/blob/b586c26f29a578caeadc8a21126dc5061bb2a558/benchmarks/runs/20261219185403770189-dc034df6/report.json)).
 
-Regenerate the plot from the archived run:
+Regenerate the plot from the retained runs:
 
 ```sh
-run=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261219185403770189-dc034df6)
+run=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20270102002812537748-d95ea24c)
 web=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261025121928791585-816cf540)
 llama=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261024191042883833-974e6fff)
 uv run --no-sync python -m tools.lfm3_plot "$run/report.json" \
@@ -197,12 +201,12 @@ uv run --no-sync python -m tools.lfm3_plot "$run/report.json" \
   --baseline-report "$web/report.json" \
   --llama-report "$llama/report.json" \
   --title "LFM2.5-2.6B on AMD Radeon RX 6700 XT" \
-  --subtitle "Q4_0 weights  ·  HIP, WebGPU and llama.cpp  ·  FP16 KV  ·  1 request × 128 output tokens  ·  December 2026" \
+  --subtitle "Q4_0 weights  ·  HIP, WebGPU and llama.cpp  ·  FP16 KV  ·  1 request × 128 output tokens  ·  January 2027" \
   --akas-label "AKAS · HIP" \
   --baseline-label "AKAS · WebGPU" \
   --llama-label "llama.cpp · Vulkan" \
   --footer "Native token-step timing · one retained sample per prefix after one warmup"
 ```
 
-The archived run contains the exact source snapshot, benchmark profile, program
-manifests, and kernel evidence.
+The retained run directory contains the exact source snapshot, benchmark
+profile, program manifests, and kernel evidence.

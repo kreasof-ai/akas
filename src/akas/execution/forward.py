@@ -90,7 +90,8 @@ class Forward:
                 if graphs or getattr(device, "info", {}).get("provider") == "webgpu":
                     self.graph = self.plan.capture(
                         resources=tuple(self.buffers.values())
-                        + tuple(self.kernels.values())
+                        + tuple(self.kernels.values()),
+                        **self._dispatch_options(manifest),
                     )
             self._capture_resources = tuple(self.buffers.values()) + tuple(
                 self.kernels.values()
@@ -98,6 +99,28 @@ class Forward:
         except BaseException:
             self.close()
             raise
+
+    def _dispatch_options(self, manifest):
+        dispatch = manifest.get("dispatch")
+        if dispatch is None:
+            return {}
+        if (
+            not isinstance(dispatch, dict)
+            or set(dispatch) != {"version", "queues"}
+            or type(dispatch["version"]) is not int
+            or dispatch["version"] != 1
+            or type(dispatch["queues"]) is not int
+            or not 2 <= dispatch["queues"] <= 8
+            or manifest.get("provider") != "hip"
+        ):
+            raise ValueError("invalid HIP dispatch plan")
+        from akas.ops.planning import dispatch_writes
+
+        writes = [
+            None if names is None else tuple(self.buffers[name] for name in names)
+            for names in dispatch_writes(self.definition)
+        ]
+        return {"writes": writes, "queues": dispatch["queues"]}
 
     def run(self):
         if self.closed:

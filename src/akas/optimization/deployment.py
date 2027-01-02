@@ -87,7 +87,9 @@ def service(path, *, candidate=False, cache=None):
                         else recipe["prefill_requests"]
                     ),
                     prefill_token_budget=recipe.get("prefill_token_budget"),
-                    decode_prefill_token_budget=recipe.get("decode_prefill_token_budget"),
+                    decode_prefill_token_budget=recipe.get(
+                        "decode_prefill_token_budget"
+                    ),
                 ),
                 cache=cache,
             ) as engine:
@@ -194,7 +196,10 @@ def describe(
             or (k == "wgpu" and recipe["provider"] == "webgpu")
         },
         artifacts=[
-            dict(path=os.path.relpath(file, base), sha256=digest(file))
+            dict(
+                path=Path(os.path.relpath(file, base)).as_posix(),
+                sha256=digest(file),
+            )
             for file in sorted(files)
         ],
     )

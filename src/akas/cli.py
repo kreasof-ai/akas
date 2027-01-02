@@ -806,11 +806,9 @@ def _benchmark_run(args, *, start, measured, program):
     start(metadata)
 
     def publish_report():
-        import resource
+        from akas.benchmarking.cache import peak_rss_bytes
 
-        metadata["cpu_peak_rss_bytes"] = (
-            resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
-        )
+        metadata["cpu_peak_rss_bytes"] = peak_rss_bytes()
         report = write_report(args.out, metadata, results)
         measured(report)
         return report

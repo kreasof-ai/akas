@@ -195,9 +195,20 @@ def canonical_validation(kind, p, signature):
         from akas.quantization.kv.sealkv.validation import canonical_validation
 
         return canonical_validation(kind, p, signature)
+    position = p.get("_decode_position")
+    if position is not None and (
+        kind != "attention_partial"
+        or p["r"] != 1
+        or type(position) is not int
+        or not 0 <= position < p["capacity"]
+    ):
+        raise ValueError("invalid attention decode position")
     values = sample_arguments(signature)
     r, d = (p["r"], p["d"])
-    if kind == "rope":
+    if kind in ("rope", "rms_rope"):
+        if kind == "rms_rope":
+            names = ("x", "w", "out", "positions")
+            values = {name: values[f"arg{i}"] for i, name in enumerate(names)}
         h = p["h"]
         limit = p.get("position_limit", 256)
         values["positions"][:] = (np.arange(r) * 17 + 1) % limit
@@ -208,6 +219,12 @@ def canonical_validation(kind, p, signature):
             for name, value in values.items()
         }
         x = values["x"].reshape(r, h, d).astype("float64")
+        if kind == "rms_rope":
+            x = (
+                x
+                / np.sqrt(np.mean(x * x, axis=-1, keepdims=True) + p["eps"])
+                * values["w"]
+            )
         angle = values["positions"][:, None, None] * p["theta"] ** (
             -2 * np.arange(d // 2)[None, None, :] / d
         )
@@ -220,6 +237,9 @@ def canonical_validation(kind, p, signature):
             axis=-1,
         )
         expected["out"][:] = out.reshape(expected["out"].shape)
+        if kind == "rms_rope":
+            values = {f"arg{i}": values[name] for i, name in enumerate(names)}
+            expected = {f"arg{i}": expected[name] for i, name in enumerate(names)}
         return ValidationCase(values, expected, rtol=0.0002, atol=2e-05)
     h, kh, cap = (p["h"], p["kh"], p["capacity"])
     chunk, splits = (p.get("chunk", 1), p.get("splits", 16))
@@ -230,6 +250,8 @@ def canonical_validation(kind, p, signature):
         values["positions"][:] = np.minimum(
             cap - 1, np.arange(r) % chunk + max(0, cap - chunk)
         )
+        if position is not None:
+            values["positions"][:] = position
     nvfp4 = p.get("kv_dtype") == "nvfp4"
     quantized = p["kv_dtype"] not in ("float16", "float32")
     rng = np.random.default_rng(29)
@@ -1864,6 +1886,17 @@ VALIDATIONS.update(
 )
 VALIDATIONS["rotary_table"] = rotary_table_validation
 VALIDATIONS["window_grouped"] = window_validation
+VALIDATIONS["tile_attention_partial"] = lambda kind, p, signature: validation(
+    "attention_partial", p, signature
+)
+VALIDATIONS["tile_window_attention"] = lambda kind, p, signature: window_validation(
+    "window_attention", p, signature
+)
+VALIDATIONS["grouped_attention_partial"] = VALIDATIONS["tile_attention_partial"]
+VALIDATIONS["grouped_window_attention"] = VALIDATIONS["tile_window_attention"]
+VALIDATIONS["pipelined_attention_partial"] = VALIDATIONS["tile_attention_partial"]
+VALIDATIONS["pipelined_window_attention"] = VALIDATIONS["tile_window_attention"]
+VALIDATIONS["rms_rope"] = canonical_validation
 VALIDATIONS["cooperative_merge"] = merge_validation
 VALIDATIONS.update(
     cooperative_scores=scores_validation, cooperative_values=values_validation

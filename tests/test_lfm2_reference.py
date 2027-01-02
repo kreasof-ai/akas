@@ -29,6 +29,22 @@ def test_formats_share_inventory_values_and_forward_plan(checkpoint):
     assert compose(a.config).metadata() == compose(b.config).metadata()
 
 
+def test_teacher_forced_oracle_is_causal(checkpoint):
+    from support.oracle import Oracle, TeacherForcedOracle
+
+    tokens = [7, 8, 11, 33]
+    oracle = TeacherForcedOracle(ReferenceCheckpoint(checkpoint[0], tokenizer=False))
+    scores = oracle.forward(tokens)
+    assert scores.dtype == np.float64
+    assert scores.shape == (len(tokens), oracle.config.vocab)
+    reference = Oracle(checkpoint[0], context=len(tokens), kv_dtype="float32")
+    for i, token in enumerate(tokens):
+        np.testing.assert_allclose(
+            scores[i], reference.forward([token]), rtol=0.001, atol=0.0002
+        )
+    np.testing.assert_allclose(oracle.forward(tokens[:-1]), scores[:-1], atol=1e-12)
+
+
 @pytest.mark.parametrize("dtype", ["F16", "BF16"])
 def test_safetensors_native_float_formats(checkpoint, tmp_path, dtype):
     source = ReferenceCheckpoint(checkpoint[0], tokenizer=False)

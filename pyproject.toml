@@ -45,7 +45,7 @@ dev = [
 ]
 
 [tool.uv.sources]
-tensor-workspace = { git = "https://github.com/kreasof-ai/tensor", rev = "75565bf88c989bb3423910a8e5e0344ab54b437a" }
+tensor-workspace = { git = "https://github.com/kreasof-ai/tensor", rev = "5715d7bf342509076c850a19814906bf2af2c5b0" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

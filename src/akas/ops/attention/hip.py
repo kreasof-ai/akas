@@ -70,6 +70,157 @@ def __getattr__(name):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def rms_rope(spec, schedule):
+    """Forward a normalized head through a workgroup tile to rotary mixing."""
+    from tensor.compiler.pdl import Trigger, plan
+    from tensor.compiler.transforms import plan as transform_plan
+    from akas.kernels.spec import KernelSpec
+    from akas.ops.normalization.kernel import rms
+
+    p = dict(spec.parameters)
+    reduction = p.pop("norm_algorithm")
+    norm = rms(
+        KernelSpec("rms", dict(r=p["r"] * p["h"], c=p["d"], eps=p.pop("eps"))),
+        {"algorithm": "serial-tree"}
+        if reduction == "serial-tree"
+        else {"algorithm": "parallel-tree", "sg": reduction == "subgroup"},
+    )
+    rope = _kernel.rope(KernelSpec("rope", p), {})
+    mapping = [
+        dict(x="x", w="w", out="tmp"),
+        dict(x="tmp", out="out", positions="positions"),
+    ]
+    permute = schedule.get("permute", False)
+    if permute and reduction != "subgroup":
+        (tree,) = transform_plan([norm], mapping[:1]).wave_tree(subgroup_size=32)
+        if tree.kernel.same_as(norm):
+            raise ValueError("unsupported rotary normalization tree")
+        norm = tree.kernel
+    placement = schedule.get("placement", "ordered")
+    table = schedule.get("table", False)
+    if (
+        placement not in ("ordered", "prefix", "sink", "early")
+        or type(permute) is not bool
+        or type(table) is not bool
+    ):
+        raise ValueError("invalid rotary schedule")
+    region = plan([norm, rope], mapping)
+    if placement == "early":
+        # Start after accumulation, before the first cross-lane reduction.
+        _, wait = region.operations
+        region = plan([norm, rope], mapping, operations=(Trigger(0, 2), wait))
+    result = region.fuse_tiles(
+        identical_views={"tmp"},
+        private={"tmp"},
+        max_shared_bytes=512,
+        overlap=placement != "ordered",
+        sink_reads=placement == "sink",
+    )
+    if len(result) != 1 or tuple(n for _, n in result[0].bindings) != (
+        "x",
+        "w",
+        "out",
+        "positions",
+    ):
+        raise ValueError("unsupported rotary tile")
+    kernel = result[0].kernel
+    if table:
+        kernel = kernel.with_attr("tensor.hip.constant_lookup", "table")
+    return kernel.with_attr("tensor.hip.shuffle_xor", "permute") if permute else kernel
+
+
+def tile_attention(spec, schedule):
+    """Version just the shared-memory copies in the existing attention loops."""
+    from tensor.compiler.transforms import plan
+
+    kernel = (
+        _kernel.channel_partial(spec, {"key_rows": 16})
+        if spec.kind == "tile_attention_partial"
+        else _kernel.window_prefill(spec, {})
+    )
+    mode = schedule.get("tile_loads", "masked")
+    if mode == "masked":
+        return kernel
+    if mode not in ("full", "bounded"):
+        raise ValueError("unknown attention tile load schedule")
+    names = {b.name: b.name for b in kernel.buffer_map.values()}
+    (result,) = plan([kernel], [names]).specialize_tiles(
+        bound_indices=mode == "bounded"
+    )
+    if result.kernel.same_as(kernel):
+        raise ValueError("unsupported masked attention tile")
+    return result.kernel
+
+
+def grouped_attention(spec, schedule):
+    """Change lane ownership only on the proven complete KV copy path."""
+    from dataclasses import replace
+    from tensor.compiler.transforms import plan
+
+    parent = replace(spec, kind="tile_" + spec.kind.removeprefix("grouped_"))
+    kernel = tile_attention(parent, {"tile_loads": spec.parameter("copy_mode")})
+    elements = schedule.get("copy_elements", 1)
+    names = {b.name: b.name for b in kernel.buffer_map.values()}
+    (result,) = plan([kernel], [names]).group_tile_loads(elements=elements)
+    if elements != 1 and result.kernel.same_as(kernel):
+        raise ValueError("unsupported grouped attention copy")
+    return result.kernel
+
+
+def pipelined_attention(spec, schedule):
+    """Stage immutable KV reads with the parent's exact copy geometry."""
+    from dataclasses import replace
+    from tensor.compiler.transforms import plan
+
+    parameters = dict(spec.parameters)
+    width = parameters.pop("copy_elements")
+    parent = replace(
+        spec,
+        kind="grouped_" + spec.kind.removeprefix("pipelined_"),
+        parameters=parameters,
+    )
+    kernel = grouped_attention(parent, {"copy_elements": width})
+    modes = schedule.get("tile_pipeline", "original").split("+")
+    for mode in modes:
+        if mode == "original":
+            continue
+        names = {b.name: b.name for b in kernel.buffer_map.values()}
+        layout, _, rows = mode.partition("-")
+        if mode in ("broadcast", "readlane"):
+            from tensor.compiler.hip.subgroup import fold_subgroup_guards
+
+            decode = spec.kind == "pipelined_attention_partial"
+            folded = kernel if decode else fold_subgroup_guards(kernel)
+            (result,) = plan([folded], [names]).broadcast_rows(
+                "probabilities" if decode else "probs", subgroup_size=32
+            )
+            if result.kernel.same_as(folded):
+                raise ValueError("unsupported attention probability broadcast")
+            kernel = result.kernel
+        elif layout in ("keys", "values", "kv"):
+            stride = 17 if spec.kind == "pipelined_attention_partial" else 33
+            for name, pitch in (("keys", stride), ("values", spec.parameter("d"))):
+                if layout in (name, "kv"):
+                    (result,) = plan([kernel], [names]).interleave_rows(
+                        name, stride=pitch, rows=int(rows)
+                    )
+                    if result.kernel.same_as(kernel):
+                        raise ValueError("unsupported attention tile layout")
+                    kernel = result.kernel
+        else:
+            (result,) = plan([kernel], [names]).pipeline_tiles(
+                mode=mode, max_shared_bytes=65536
+            )
+            if result.kernel.same_as(kernel):
+                raise ValueError("unsupported attention tile pipeline")
+            kernel = result.kernel
+    if "readlane" in modes:
+        kernel = kernel.with_attr("tensor.hip.broadcast", "readlane")
+    if schedule.get("permute", False):
+        kernel = kernel.with_attr("tensor.hip.shuffle_xor", "permute")
+    return kernel
+
+
 def persistent_scores(spec, schedule):
     return _kernel.persistent_scores(spec, schedule)
 

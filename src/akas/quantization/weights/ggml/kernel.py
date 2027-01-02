@@ -383,7 +383,7 @@ def repack_host(data, *, source="raw", target="planar", encoding=2):
     payload = size - 2
     raw = np.ascontiguousarray(data).view("uint8").reshape(-1)
     if not raw.size or raw.size % size:
-        raise ValueError("GGML layout conversion requires whole blocks")
+        raise ValueError(f"GGML layout conversion requires whole {size}-byte blocks")
     if source == target:
         return raw
     plane = raw.size // size * payload

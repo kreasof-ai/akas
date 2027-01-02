@@ -6,11 +6,11 @@ from akas.compilation.policy import lower
 
 def test_empty_policy_remains_lazy_for_new_model_contract(monkeypatch):
     from akas.graph import Graph
-    import akas.kernels.registry
+    import akas.ops.planning as planning
 
     graph = Graph(contract="new-model")
     monkeypatch.setattr(
-        akas.kernels.registry,
+        planning,
         "planning_rules",
         lambda: pytest.fail("empty policy imported operations"),
     )

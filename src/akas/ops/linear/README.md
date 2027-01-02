@@ -8,6 +8,178 @@ variants have additional explicit results or effects.
 
 ## Backend choice
 
+On gfx1031, `{"linear":{"wave_decode":true}}` searches FP32 wave exchanges
+and byte alignment for Q4_0 shuffle projections, including residual adds.
+Paired gate/up projections also search one to four load stages. The
+16-lane shared tree keeps its original reduction and only searches load
+stages and alignment. Regional compilation checks the parent kernel IR
+and requires bitwise-identical outputs before timing.
+
+`{"linear":{"packed_ffn":true}}` searches byte loads and signed field
+conversion for raw Q4_0 paired projections with the 32-lane reduction.
+`{"linear":{"packed_decode":true}}` extends this search to shuffle
+projections, residual projections and the Q6_K vector projection with
+layout zero. Both policies leave the 16-lane paired tree unchanged.
+Q4_0 searches portable alignment, native alignment and direct byte loads,
+each with either offset-binary conversion or signed extraction. Q6_K keeps
+its original field conversion. Each combination also searches ordinary and
+permutation shuffles at 64, 128 and 256 threads per workgroup.
+`regroup_threads=0` keeps the original workgroup size. Other sizes
+reconstruct the original coordinates of every 32-lane wave and require
+that all shared storage is private to the indexing lane.
+When the grid divides evenly by four, the `:coarsened` implementation
+also searches two and four original blocks at the original thread count.
+It interleaves their serial iterations to expose repeated activation
+loads while preserving the accumulation order of each output. The
+smaller physical grid and extra live registers can reduce occupancy.
+Regional compilation reconstructs the original
+physical schedule from each binary and requires identical output bits
+before timing. Use `compile_regions(..., decode_pipelines=...)` with a
+policy name for a fresh phase search or a tuple of bundle directory,
+program SHA-256 and policy name for a verified prior phase.
+
+`{"linear":{"pipeline_decode":true}}` adds one to four load stages for
+shuffle projections of depth at least 1024. The final lane in each group
+keeps its conditional packed-word read. The 16-lane gate/up tree can also
+forward root sums directly through XOR shuffles in the original tree order.
+The search retains the shared tree, ordinary HIP shuffles and native
+permutations. Every changed tree pins the parent product rounding.
+
+`{"linear":{"overlap_blocks":8}}` stages the first 1, 2, 4 or 8 blocks
+of each compatible decode projection. RMSNorm workgroups share a grid with
+workgroups extracting Q4 scales or assembling the two packed gate/up words.
+The paired projection can also stage down-projection scales in that same
+graph. Each dispatch waits for its predecessor before reading activations
+or staged values. Search checks integer scratch against the byte layout and
+main outputs against the frozen kernels. Unsupported chains keep their
+original calls. Dispatch timestamps are needed to establish actual overlap.
+The decode search compares lazy selection inside the consumer loop with
+separate loop versions chosen once by workgroup ID (`specialize`).
+For the 16-lane tree FFN the specialized versions explicitly preserve the
+original fused multiply-adds and the separately rounded products. The
+frozen binary remains the reference for both versions.
+`compact_scales: true` with `overlap_blocks` assigns one scratch slot
+to each group of four projection lanes using the same Q4_0 scale. Tensor
+checks that every grouped lane executes the same guard and load. Gate/up
+words remain separate because the four lanes read different weight bytes.
+
+`compile_regions(..., compare_staged=True)` treats `overlap_blocks` as
+an upper bound. For each complete pair or triple in each decode phase it
+compares all supported depths up to that bound (1, 2, 4, 8) with the
+frozen ordered graph. All depths use the same weight bytes,
+activation, residual binding and independent working set. It requires
+bitwise intermediates before timing and after each sample set. The staged
+graph must beat the fastest ordered control in each measurement order
+with verified residency and zero spills. Rank by the worse of the two
+latency ratios, preferring fewer staged blocks on ties. If no depth
+qualifies, restore the original calls. Retain only live scratch and save
+all measurements and rejected searches in `staged_partitions`.
+
+The standalone gfx1031 `q4_half` policy covers 8- and 32-row projections
+with raw Q4_0 weights, FP16 activations and FP32 output. Keep the verified
+output tile and vary shared-memory depth (16 or 32), padding (0 or 1), and
+scalar or packed FP16 FMA. Each pair of lanes still accumulates eight terms
+before contributing to the ordered FP32 total. Depth 32 processes two
+successive groups per shared-memory tile. The frozen binary supplies the
+bitwise reference for every choice.
+
+The standalone HIP `prefetch_half` policy searches the original FP16
+projection and paired FFN tiles with and without next-tile register
+prefetch and native packed FP16 FMA. It requires flat FP16 inputs and
+weights, FP32 outputs, complete tiles, and distinct storage. It retains
+the original shared-memory layout, barriers, lane order and FP32 sum.
+Regional searches check each output against the frozen binary before timing.
+
+The HIP `parallel_linear` policy groups two or three adjacent one-row
+Q4_0 projections sharing one FP32 activation. Depth must be a multiple of
+256. Each projection keeps its own weights and FP32 output. The compiler
+keeps 128 threads for a group of vector layout 0 projections. Mixed
+shuffle and vector groups use 256 threads, preserving each reduction order.
+Other historical algorithms, different
+input views, overlapping writes, state and labeled calls prevent grouping.
+Packed tree and archived decode schedules retain the original lanes per row,
+dot products, unrolling and accumulation order. The workgroup size grows to
+fit the widest participating workgroup. The search compares contiguous and
+interleaved block assignments.
+
+For prefill, `parallel_q16` shares packed activations, scales and sums
+between adjacent Q4_0 projections. The compiler restores each projection's
+2-D tile coordinates within its block range. This requires matching historical
+two-component layouts (0 or 1), depth tiles of 32 and no fixed residual.
+The packed Q16 default has the same tile and ownership as layout 0.
+When Q has a different layout, compatible K and V can still share a grid.
+
+The HIP `parallel_unpack` policy moves two independent Q4_0 weight
+dequantizations across an add and RMSNorm into a preceding Q16 projection.
+It uses layout 1, at least 128 activation rows, and input and output widths
+divisible by 256. The two FP16 matrices remain available to later consumers.
+Aliased buffers, state, labels and unsupported layouts keep their original
+order. The search compares contiguous and interleaved workgroups. Both FP16
+outputs require bitwise agreement with the host decoder.
+
+For gfx1031, `{"linear":{"interleave_unpack":true,"overlap_blocks":8}}`
+searches proportional prefill grids alongside staged decode expressions.
+The prefill search tries 2, 4, 8, 16 and the maximum number of equal
+repetitions of projection, gate and up workgroups. It requires activation
+rows divisible by 128 and unpack rows divisible by 16. Each candidate must
+reproduce all three original binaries' outputs before regional timing.
+Workgroup placement can expose overlap; device timestamps establish how
+often it happens on a particular driver.
+Regional compilation compares the selected grid with the original three
+launches measured separately and as an ordered graph. When the grid spills
+or fails either latency comparison, the original five calls (including
+add and RMSNorm) stay in their original order. `region_partitions` records
+the decision and retains the search evidence for rejected grids.
+`interleave_unpack: "nested"` also tests 7, 21 and 168 rounds of alternating
+gate and up blocks per maximal cycle when the post-packing grids admit all
+three layouts. For a 512-row projection with 168 blocks per weight stream
+in each cycle, this gives runs of 24, 8 or 1 block per stream. These layouts
+must pass the same output, residency, spill and ordered timing checks.
+
+`interleave_unpack: "cast"` leaves the projection, add and RMSNorm in
+place. It groups two adjacent Q4_0 weight conversions with the following
+FP32-to-FP16 activation conversion. This keeps the projection tile's
+registers and shared memory out of the conversion grid. All three outputs
+must match bitwise. If the partition loses, all three conversions return
+to their original positions.
+
+Add `packed_prefix_words` (256, 512 or 1024) to `interleave_unpack` for
+direct Q4_0 FFNs. The conversion at 8 or 32 rows, or RMSNorm at one row,
+shares its grid with copies of the first words of both immutable weights.
+The FFN reads these prefixes from private scratch and the remaining words
+from the original weights. The activation dependency still requires a
+completion boundary.
+
+`fuse_half_input` folds the `linear_half_input` conversion into the last
+store loop of a HIP prefill RMSNorm. The FP32 temporary must be private.
+Independent weight unpacking may intervene. Search retains the original
+reduction and compares serial and unrolled output loops. Regional builds
+run both original binaries on the validation inputs and require identical
+FP16 bytes before timing each candidate.
+
+`pipeline_ffn` applies Tensor's register pipeline to paired raw Q4_0
+decode projections with depth divisible by 256 and both widths at least
+2048. It preserves the archived subgroup or 16-lane tree reduction. The
+baseline uses the original serial loop; search can group two, three or
+four iterations of packed reads. A partial last group runs serially.
+Search also compares the native AMD byte-alignment instruction against
+the shift implementation. Regional builds compare each candidate to the
+frozen binary on the validation inputs before timing. The same TIRx
+operation order can produce different floating-point contractions in ISA.
+The 16-lane HIP tree uses the observed per-tile pattern of the retained
+binary: eight fused gate updates and one fused up update followed by seven
+separately rounded products. The single-stage baseline is unchanged. The
+regional search rejects candidates that fail the byte comparison.
+
+With `projection_prefix_words` from 1 to 16384, a compatible preceding
+single-row serial-tree or parallel-tree normalization, including the subgroup
+variant, becomes `rms_projection_prefix`.
+It writes both the normalized activation and a fresh scratch prefix for
+each immutable weight. A completion edge protects the subsequent projection.
+The count is in packed 32-bit words per weight. Oversized prefixes leave
+normalization separate. The validation case replaces the original prefix
+with zeroes after staging to check that the consumer actually uses scratch.
+
 Aligned CUDA FP8 prefill tiles rescale each 128-channel product in FP32.
 `bf16_output` rounds on store for consumers that already round to BF16.
 `fp8_swiglu` shares an activation tile between gate and up projections

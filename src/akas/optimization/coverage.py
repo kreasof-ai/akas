@@ -60,6 +60,113 @@ def _median(samples, key):
     return statistics.median(values) if values else None
 
 
+def validate_qualification(metadata, evidence, shapes, bundle):
+    """Bind separate operation and numerical evidence to the measured program."""
+    from collections import Counter
+    from akas.artifacts.read import read_program
+    from akas.benchmarking.provenance import digest
+    from akas.benchmarking.workload import prompt_digest, synthetic_prompts
+    from akas.graph import Graph
+
+    qualified = evidence["metadata"]
+    if (
+        evidence.get("status") != "passed"
+        or not evidence.get("completed_at")
+        or qualified.get("purpose") != "model-qualification"
+        or evidence.get("source", {}).get("changed_during_run") is not False
+        or any(
+            source.get("changed_during_run") is not False
+            for source in evidence.get("dependency_sources", {}).values()
+        )
+    ):
+        raise ValueError("expected a completed, passed model qualification")
+    for key in ("model", "checkpoint_sha256", "provider", "target", "program_sha256"):
+        if not metadata.get(key) or metadata[key] != qualified.get(key):
+            raise ValueError(f"qualification {key} differs from this run")
+    if qualified["device"]["name"] != metadata["device"]["name"]:
+        raise ValueError("qualification hardware differs from this run")
+    bundle = Path(bundle)
+    if digest(bundle / "program.json") != qualified["program_sha256"]:
+        raise ValueError("qualification program differs from the loaded bundle")
+    program = read_program(bundle)
+    phases = list(program["phases"])
+    if program.get("reset"):
+        phases.append(program["reset"])
+    if program.get("rounds") or any(
+        p.get("commit") or p.get("journal") for p in phases
+    ):
+        raise ValueError("qualification does not cover speculative subgraphs")
+    required = Counter()
+    for phase in phases:
+        path = bundle / phase["path"]
+        if digest(path) != phase["sha256"]:
+            raise ValueError("qualification phase checksum mismatch")
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        calls = Graph.from_metadata(manifest["forward"]).calls
+        for call in calls:
+            binary = manifest["kernels"][call.key]["sha256"]
+            required[phase["path"], call.key, binary] += 1
+    checks = qualified.get("checks", ())
+    observed = Counter()
+    for row in checks:
+        observed[row.get("phase"), row.get("key"), row.get("sha256")] += row.get(
+            "calls", 0
+        )
+    if (
+        not checks
+        or required != observed
+        or any(c.get("status") != "passed" for c in checks)
+        or qualified.get("coverage_gaps") != []
+    ):
+        raise ValueError("missing operation qualification")
+    completed = {
+        (r["case"]["batch"], r["case"]["prompt"])
+        for r in evidence["results"]
+        if r.get("status") == "ok"
+        and r.get("prompt_sha256")
+        == prompt_digest(
+            synthetic_prompts(
+                metadata["vocab"], r["case"]["batch"], r["case"]["prompt"]
+            )
+        )
+        and (
+            qualified.get("program_sha256") == qualified.get("control_sha256")
+            or 0 <= r.get("relative_error", float("inf")) <= 0.01
+        )
+    }
+    if set(map(tuple, shapes)) - completed or (
+        qualified["workload"]["output_tokens"] != metadata["sampling"]["output_tokens"]
+    ):
+        raise ValueError("qualification workload differs from this run")
+    agreement = qualified.get("teacher_forced", {})
+    datasets = agreement.get("datasets", ())
+    references = qualified.get("teacher_cases", ())
+    if (
+        not datasets
+        or len(datasets) != len(references)
+        or any(
+            not d.get("dataset")
+            or type(d.get("matches")) is not int
+            or type(d.get("tokens")) is not int
+            or not 0 <= d["matches"] <= d["tokens"]
+            or d["tokens"] <= 0
+            or d["dataset"] != ref.get("dataset")
+            or len(d.get("top1", ())) != d["tokens"]
+            or len(ref.get("top1", ())) != d["tokens"]
+            or len(ref.get("ids", ())) - ref.get("first_position", 0) != d["tokens"]
+            or sum(a == b for a, b in zip(d["top1"], ref["top1"], strict=True))
+            != d["matches"]
+            for d, ref in zip(datasets, references, strict=True)
+        )
+        or any(
+            sum(d[k] for d in datasets) != agreement.get(k)
+            for k in ("matches", "tokens")
+        )
+        or agreement["matches"] / agreement["tokens"] < 0.90
+    ):
+        raise ValueError("incomplete or insufficient teacher-forced agreement")
+
+
 def validate_comparator(metadata, comparator, shapes):
     """Require a passed, shape-matched run on the same model and hardware."""
     if comparator.get("status") != "passed":

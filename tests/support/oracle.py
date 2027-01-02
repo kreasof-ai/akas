@@ -55,6 +55,57 @@ class Cache:
         return self.data[index]
 
 
+class TeacherForcedOracle(Reference):
+    """FP64 LFM2 equations with streamed GGUF rows and causal attention."""
+
+    def __init__(self, checkpoint):
+        self.config = checkpoint.config
+        self.gguf = checkpoint.gguf
+        self.weights = {
+            name: self.gguf.array(name, dtype=np.float64)
+            for name, info in self.gguf.tensors.items()
+            if len(info.shape) == 1 or name.endswith("conv.weight")
+        }
+        if "output.weight" in self.gguf.tensors:
+            # The head uses the same tiled projector as the hidden layers.
+            self.weights["output.weight"] = None
+
+    def forward(self, tokens):
+        from akas.quantization.weights.ggml.validation import decode_rows
+
+        tokens = np.asarray(tokens, dtype=np.int32)
+        if tokens.ndim != 1 or not 0 < len(tokens) <= self.config.max_context:
+            raise ValueError("expected one nonempty sequence within context")
+        self.context = len(tokens)
+        self.reset()
+        self.caches = {
+            i: tuple(a.astype(np.float64) for a in pair)
+            for i, pair in self.caches.items()
+        }
+        embeddings = np.stack(
+            [self.gguf.row("token_embd.weight", int(t)) for t in tokens]
+        ).astype(np.float64)
+
+        def project(name, x, *, single):
+            info = self.gguf.tensors[name]
+            raw = self.gguf.packed(name)
+            rows, depth = info.shape
+            result = np.empty((len(x), rows), dtype=np.float64)
+            for begin in range(0, rows, 2048):
+                end = min(begin + 2048, rows)
+                weights = decode_rows(raw, info.type, depth, begin, end)
+                result[:, begin:end] = x @ weights.astype(np.float64).T
+            return result
+
+        return self._chunk(
+            tokens,
+            projector=project,
+            embeddings=embeddings,
+            dtype=np.float64,
+            all_positions=True,
+        )
+
+
 class Oracle(Reference):
     def __init__(self, path, *, context=4096, kv_dtype="float16"):
         checkpoint = ReferenceCheckpoint(path, tokenizer=False)

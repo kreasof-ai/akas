@@ -106,11 +106,9 @@ class Definition:
                     f"requested {name} differs from the compiled program; compile that option first"
                 )
         loaded = cls.checkpoint_type(checkpoint, **(checkpoint_options or {}))
-        return Executor.from_program(
-            loaded,
-            bundle,
-            device,
-            graphs=graphs,
-            communicator=communicator,
-            parallelism=parallelism,
-        )
+        options = {}
+        if communicator is not None:
+            options["communicator"] = communicator
+        if parallelism is not None:
+            options["parallelism"] = parallelism
+        return Executor.from_program(loaded, bundle, device, graphs=graphs, **options)

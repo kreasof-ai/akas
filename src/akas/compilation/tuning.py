@@ -111,6 +111,7 @@ def tune(
     device=None,
     reuse=True,
     deadline=None,
+    complete_workloads=False,
 ):
     """Minimize the worst slowdown versus the default on representative workloads.
 
@@ -123,6 +124,8 @@ def tune(
     from tensor.compiler.search import ScheduleSearch
 
     workloads = tuple(workloads)
+    if type(complete_workloads) is not bool:
+        raise ValueError("complete_workloads must be boolean")
     if not workloads or type(budget) is not int or budget <= 0:
         raise ValueError("tuning requires workloads and a positive candidate budget")
     options = dict(
@@ -241,6 +244,11 @@ def tune(
                     *(seed for seed in seeds if seed["family"] != family),
                 ]
     search = ScheduleSearch(seeds, spaces=spaces, width=width)
+    # Scalar progress events omit per-position output hashes, images and raw
+    # samples. Only a complete operation trace may be reused in this mode.
+    if complete_workloads:
+        checkpoint = None
+        reused = False
     events = []
     signature = None
     if checkpoint is not None:
@@ -328,7 +336,16 @@ def tune(
         trials += 1
         item = by_family[config["family"]]
         schedule = {k: v for k, v in config.items() if k not in ("family", "_default")}
-        if trials <= len(events):
+        if (
+            complete_workloads
+            and all(candidate == item.identifier for candidate in baseline_modules)
+            and schedule
+            == {k: v for k, v in (baseline or {}).items() if k != "implementation"}
+        ):
+            # The control itself can be an explicit beam seed. Reuse its
+            # single set of measurements instead of ranking a duplicate.
+            times, recorded_score = baselines, 1.0
+        elif trials <= len(events):
             event = events[trials - 1]
             if event["config"] != config:
                 raise ValueError("search checkpoint frontier mismatch")
@@ -353,7 +370,10 @@ def tune(
                 if not measured.valid:
                     break
                 times.append(measured.seconds)
-                if measured.seconds > baselines[len(times) - 1]:
+                if (
+                    not complete_workloads
+                    and measured.seconds > baselines[len(times) - 1]
+                ):
                     break
             recorded_score = (
                 max(value / base for value, base in zip(times, baselines))
@@ -437,6 +457,9 @@ class SearchSettings:
     efficiency: tuple[EfficiencyTarget, ...] = ()
     matmul_relative: float | None = None
     upstream_relative: dict[str, float] = field(default_factory=dict)
+    hip_events: bool = False
+    decode_positions: tuple[int, ...] = ()
+    hip_sequence: bool = False
 
     def __post_init__(self):
         upstream.validate_operations(self.upstream_relative)
@@ -472,6 +495,48 @@ class SearchSettings:
             raise ValueError("search cache working-set bytes must be nonnegative")
         if type(self.cover_implementations) is not bool:
             raise ValueError("search cover_implementations must be boolean")
+        if isinstance(self.decode_positions, list):
+            object.__setattr__(self, "decode_positions", tuple(self.decode_positions))
+        positions = self.decode_positions
+        if (
+            not isinstance(positions, tuple)
+            or len(positions) > 32
+            or any(type(n) is not int or n < 0 for n in positions)
+            or tuple(sorted(set(positions))) != positions
+            or positions
+            and (
+                not self.cover_implementations
+                or not self.cache_working_set_bytes
+                or self.references()
+                or self.efficiency
+            )
+        ):
+            raise ValueError(
+                "expected up to 32 increasing decode positions with conditioned coverage"
+            )
+        if type(self.hip_events) is not bool or (
+            self.hip_events
+            and (
+                not self.cache_working_set_bytes or self.references() or self.efficiency
+            )
+        ):
+            raise ValueError(
+                "HIP event search requires conditioning and no external timing targets"
+            )
+        if type(self.hip_sequence) is not bool or (
+            self.hip_sequence
+            and (
+                self.hip_events
+                or positions
+                or not self.cache_working_set_bytes
+                or not self.cover_implementations
+                or self.references()
+                or self.efficiency
+            )
+        ):
+            raise ValueError(
+                "HIP sequences require conditioned coverage and isolated timing"
+            )
         if (
             type(self.reuse) is not bool
             or not isinstance(self.only, tuple)
@@ -484,6 +549,133 @@ class SearchSettings:
         if self.matmul_relative is not None:
             requested["matmul"] = self.matmul_relative
         return requested
+
+    def timer(self):
+        from tensor.compiler import tuning
+
+        return tuning.measure_hip if self.hip_events else tuning.measure
+
+
+def regional_timing(timing):
+    """Verify raw intervals and return the comparison protocol and counts."""
+
+    def valid(seconds):
+        return type(seconds) in (float, int) and math.isfinite(seconds) and seconds > 0
+
+    metric = timing["metric"]
+    counts = tuple(timing[k] for k in ("warmup", "samples", "repeats"))
+    warmup, samples, repeats = counts
+    if (
+        any(type(n) is not int for n in counts)
+        or warmup < 0
+        or samples < 1
+        or repeats < 1
+    ):
+        raise ValueError("invalid regional timing counts")
+    if metric == "gpu_seconds" and timing.get("protocol") == "hip-stream-events-v1":
+        raw = timing.get("intervals_seconds", ())
+        if (
+            not isinstance(raw, (list, tuple))
+            or len(raw) != samples
+            or any(
+                not isinstance(row, (list, tuple))
+                or len(row) != repeats
+                or not all(map(valid, row))
+                for row in raw
+            )
+            or [sum(row) / repeats for row in raw] != timing.get(metric)
+            or not valid(timing.get("median_gpu_seconds"))
+            or timing.get("median_gpu_seconds") != timing.get("median_seconds")
+        ):
+            raise ValueError("invalid regional HIP event intervals")
+    elif (
+        metric == "per_call_seconds"
+        and timing.get("protocol") == "hip-graph-sequence-v1"
+    ):
+        from tensor.compiler.hip.working_set import sequence_length
+
+        calls = sequence_length(
+            timing.get("input_bytes"),
+            timing.get("output_bytes"),
+            timing.get("target_bytes"),
+        )
+        raw = timing.get("graph_seconds")
+        intervals = timing.get("intervals_seconds")
+        if (
+            timing.get("execution") != "disjoint-graph"
+            or type(timing.get("calls")) is not int
+            or timing["calls"] != calls
+            or type(timing.get("verified_outputs")) is not int
+            or timing.get("verified_outputs") != 2 * calls
+            or not isinstance(intervals, list)
+            or len(intervals) != samples
+            or any(
+                not isinstance(row, list)
+                or len(row) != repeats
+                or not all(map(valid, row))
+                for row in intervals
+            )
+            or [sum(row) / repeats for row in intervals] != raw
+            or not isinstance(raw, list)
+            or len(raw) != samples
+            or not all(map(valid, raw))
+            or [v / calls for v in raw] != timing.get(metric)
+        ):
+            raise ValueError("invalid regional HIP sequence intervals")
+        counts += (
+            calls,
+            timing["input_bytes"],
+            timing["output_bytes"],
+            timing["target_bytes"],
+        )
+    elif metric != "completed_seconds" or "protocol" in timing:
+        raise ValueError("invalid regional timing protocol")
+    values = timing.get(metric, ())
+    if (
+        not isinstance(values, (list, tuple))
+        or len(values) != samples
+        or not all(map(valid, values))
+        or not valid(timing.get("median_seconds"))
+        or statistics.median(values) != timing["median_seconds"]
+    ):
+        raise ValueError("invalid regional timing samples")
+    return metric, *counts
+
+
+def _decode_case(base, position, cases, recipe):
+    """Keep one large KV fixture and one independent output per position."""
+    from dataclasses import replace
+
+    import numpy as np
+
+    if position not in cases:
+        case = recipe()
+        if (
+            case.arguments.keys() != base.arguments.keys()
+            or case.expected.keys() != case.arguments.keys()
+            or case.arguments["positions"].size != 1
+            or case.arguments["positions"].item() != position
+            or {k for k, x in case.expected.items() if x is not case.arguments[k]}
+            != {"out"}
+        ):
+            raise ValueError("invalid decode fixture")
+        for name, host in base.arguments.items():
+            if name == "positions":
+                continue
+            value = case.arguments[name]
+            if (
+                host.shape != value.shape
+                or host.dtype != value.dtype
+                or not np.array_equal(host.view("uint8"), value.view("uint8"))
+            ):
+                raise ValueError("decode fixture changed across positions")
+        arguments = dict(base.arguments, positions=case.arguments["positions"])
+        cases[position] = replace(
+            case,
+            arguments=arguments,
+            expected=dict(arguments, out=case.expected["out"]),
+        )
+    return cases[position]
 
 
 def coverage_gaps(tuning):
@@ -507,7 +699,199 @@ def coverage_gaps(tuning):
     return gaps
 
 
-def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+@dataclass(frozen=True)
+class ParallelReference:
+    """Independent kernels whose positional arguments are concatenated."""
+
+    records: tuple
+
+
+@dataclass(frozen=True)
+class StagedReference:
+    """Original positional ABI followed by staged integer buffers."""
+
+    record: dict
+    names: tuple[str, ...]
+
+
+def _check_bitwise(
+    device,
+    path,
+    signature,
+    case,
+    buffers,
+    evidence,
+    *,
+    staged=None,
+    measure_ordered=None,
+):
+    """Compare the same inputs on an independently loaded, frozen binary."""
+    from contextlib import ExitStack
+    from hashlib import sha256
+
+    outputs = [n for n, v in case.expected.items() if v is not case.arguments[n]]
+    if not outputs:
+        raise ValueError("bitwise reference requires explicit outputs")
+    with ExitStack() as stack:
+        pair = isinstance(path, tuple)
+        parallel = isinstance(path, ParallelReference)
+        if parallel:
+            if staged is not None or not 2 <= len(path.records) <= 4:
+                raise ValueError("invalid parallel reference")
+            kernels = [stack.enter_context(device.load(p)) for p in path.records]
+            args = []
+            groups = []
+            for kernel in kernels:
+                group = []
+                for arg in kernel.manifest["arguments"]:
+                    name = f"arg{len(args)}"
+                    group.append(name)
+                    args.append(dict(arg, name=name))
+                if (
+                    not group
+                    or [n for n in group if n in outputs] != [group[-1]]
+                    or kernel.manifest["arguments"][-1]["name"] != "out"
+                ):
+                    raise ValueError("parallel reference output ABI mismatch")
+                groups.append(group)
+            if args != signature:
+                raise ValueError("parallel reference ABI mismatch")
+        else:
+            original = stack.enter_context(device.load(path[0] if pair else path))
+            args = original.manifest["arguments"]
+        external = args
+        if staged is not None:
+            if pair or len(args) != len(staged) or len(signature) <= len(args):
+                raise ValueError("invalid staged reference")
+            external = [dict(a, name=n) for a, n in zip(args, staged, strict=True)]
+            extra = signature[len(args) :]
+            if (
+                external != signature[: len(args)]
+                or args[-1]["name"] != "out"
+                or any(a["dtype"] != "uint32" for a in extra)
+                or [n for n in outputs if n in staged] != [staged[-1]]
+            ):
+                raise ValueError("staged reference ABI mismatch")
+            signature = signature[: len(args)]
+        if pair:
+            # The producer's out feeds the consumer's x. Tile forwarding
+            # appends any other consumer inputs in the fused positional ABI.
+            epilogue = stack.enter_context(device.load(path[1]))
+            tail = epilogue.manifest["arguments"]
+            intermediate = [a for a in args if a["name"] == "out"]
+            by_name = {a["name"]: a for a in tail}
+            tiled = len(tail) > 2
+            if (
+                len(intermediate) != 1
+                or len(by_name) != len(tail)
+                or not {"x", "out"} <= by_name.keys()
+                or dict(intermediate[0], name="x") != by_name["x"]
+            ):
+                raise ValueError("bitwise epilogue ABI mismatch")
+            if tiled:
+                external = []
+                groups = [[], []]
+                for group, description, shared in zip(
+                    groups, (args, tail), ("out", "x"), strict=True
+                ):
+                    for arg in description:
+                        if arg["name"] == shared:
+                            group.append("intermediate")
+                        else:
+                            name = f"arg{len(external)}"
+                            external.append(dict(arg, name=name))
+                            group.append(name)
+                if outputs != [groups[1][tail.index(by_name["out"])]]:
+                    raise ValueError("bitwise tile output ABI mismatch")
+            else:
+                if outputs != ["out"]:
+                    raise ValueError("bitwise epilogue ABI mismatch")
+                external = [by_name["out"] if a["name"] == "out" else a for a in args]
+        if sorted(external, key=lambda a: a["name"]) != sorted(
+            signature, key=lambda a: a["name"]
+        ):
+            raise ValueError("bitwise reference ABI mismatch")
+        inputs = {}
+        for arg in external:
+            name = arg["name"]
+            dtype = {"dtype": "bfloat16"} if arg["dtype"] == "bfloat16" else {}
+            inputs[name] = device.from_numpy(case.arguments[name], **dtype)
+            stack.callback(inputs[name].release)
+        if parallel:
+            for kernel, group in zip(kernels, groups, strict=True):
+                kernel.launch(*(inputs[n] for n in group))
+        elif pair:
+            tmp = device.empty(by_name["x"]["shape"], by_name["x"]["dtype"])
+            stack.callback(tmp.release)
+            if tiled:
+                bound = dict(inputs, intermediate=tmp)
+                kernels = [original, epilogue]
+                for kernel, group in zip(kernels, groups, strict=True):
+                    kernel.launch(*(bound[n] for n in group))
+            else:
+                original.launch(*dict(inputs, out=tmp).values())
+                bound = dict(x=tmp, out=inputs["out"])
+                epilogue.launch(*(bound[a["name"]] for a in tail))
+        else:
+            original.launch(*inputs.values())
+        evidence["bitwise_outputs"] = {}
+        for name in outputs:
+            host = staged is not None and name not in inputs
+            before = (
+                case.expected[name] if host else inputs[name].to_numpy()
+            ).tobytes()
+            after = buffers[name].to_numpy().tobytes()
+            evidence["bitwise_outputs"][name] = {
+                "reference_sha256": sha256(before).hexdigest(),
+                "candidate_sha256": sha256(after).hexdigest(),
+                "bitwise": before == after,
+            }
+            if staged is not None:
+                evidence["bitwise_outputs"][name]["source"] = (
+                    "original" if name in inputs else "host"
+                )
+            if before != after:
+                raise ValueError(f"bitwise output mismatch for {name}")
+        if parallel and measure_ordered is not None:
+            measure_ordered(kernels, groups)
+        if pair and tiled and measure_ordered is not None:
+            measure_ordered(kernels, groups, dict(intermediate=tmp))
+
+
+def _ordered_timings(device, kernels, groups, buffers, settings, reset):
+    """Measure the source launches alone and together with identical conditioning."""
+    from akas.execution.plan import ExecutionPlan
+
+    measure = settings.timer()
+    plan = ExecutionPlan(device)
+    for kernel, group in zip(kernels, groups, strict=True):
+        plan.bind(kernel, [buffers[n] for n in group])
+
+    def time_graph(entries):
+        with ExecutionPlan(device, entries).capture(resources=()) as graph:
+            return measure(
+                device,
+                graph.launch,
+                reset=reset,
+                warmup=settings.warmup,
+                samples=settings.samples,
+                repeats=settings.repeats,
+            )
+
+    return dict(
+        launches=[time_graph([entry]) for entry in plan], sequence=time_graph(plan)
+    )
+
+
+def qualify(
+    bundle,
+    out,
+    *,
+    settings=None,
+    device=None,
+    latency_history=None,
+    bitwise_references=None,
+):
     """Automatically qualify every graph operation and build a schedule profile.
 
     Operation-owned recipes supply finite inputs and independent output/state
@@ -525,7 +909,6 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
     import numpy as np
     import tensor
     from tensor.compiler.search import ScheduleProfile
-    from tensor.compiler.tuning import measure as time_kernel
 
     from akas.artifacts.fingerprint import backbone_hashes
     from akas.benchmarking.provenance import source_hashes
@@ -536,15 +919,76 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
     from akas.artifacts.write import publish
     from akas.compilation.emit import compile_kernel
     from akas.compilation.selection import selected_source
-    from akas.compilation.validate import kernel_bindings
+    from akas.compilation.validate import check_argument, kernel_bindings
     from akas.graph import Graph
     from akas.memory.transfer import write
     from akas.ops.planning import validation
     from akas.optimization.latency import length_class
 
     settings = SearchSettings() if settings is None else settings
+    if settings.hip_events and (
+        bundle.provider != "hip" or latency_history is not False
+    ):
+        raise ValueError("HIP event search requires HIP with isolated regional history")
+    if settings.decode_positions and (
+        bundle.provider != "hip" or latency_history is not False
+    ):
+        raise ValueError("decode positions require HIP with isolated regional history")
+    time_kernel = settings.timer()
     graph = Graph.from_metadata(bundle.manifest["forward"])
     out = Path(out)
+    bitwise_references = bitwise_references or {}
+    if settings.hip_sequence and (
+        bundle.provider != "hip"
+        or latency_history is not False
+        or graph.phase not in ("decode", "prefill")
+        or not graph.calls
+        or any(
+            (
+                call.kind != "tree_rms"
+                and (
+                    graph.phase != "decode"
+                    or call.kind
+                    not in (
+                        "packed_linear",
+                        "packed_linear_add",
+                        "packed_ffn",
+                        "packed_vector",
+                    )
+                )
+            )
+            or call.key not in bitwise_references
+            or not isinstance(bitwise_references[call.key], dict)
+            or call.bindings
+            for call in graph.calls
+        )
+    ):
+        raise ValueError("HIP sequences require isolated frozen stateless operations")
+    bitwise_paths = {}
+    staged_names = {}
+    reference_hashes = {}
+    for key, record in bitwise_references.items():
+        if isinstance(record, StagedReference):
+            staged_names[key] = record.names
+            record = record.record
+        parallel = isinstance(record, ParallelReference)
+        pair = isinstance(record, tuple)
+        records = record.records if parallel else record if pair else (record,)
+        if (
+            key not in graph.requirements()
+            or (settings.only and graph.requirements()[key][0] not in settings.only)
+            or (pair and len(records) != 2)
+            or (parallel and not 2 <= len(records) <= 4)
+            or any("logical" in r for r in records)
+        ):
+            raise ValueError("invalid or excluded bitwise reference")
+        paths = tuple(artifact_path(out, r) for r in records)
+        bitwise_paths[key] = (
+            ParallelReference(paths) if parallel else paths if pair else paths[0]
+        )
+        reference_hashes[key] = (
+            [r["sha256"] for r in records] if pair or parallel else record["sha256"]
+        )
     history = None
     if latency_history is not False:
         from akas.optimization.latency import OperationLatencyHistory
@@ -598,10 +1042,15 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             raise ValueError("search device/provider mismatch")
         cache_prepare, cache_description = None, None
         if settings.cache_working_set_bytes:
-            from tensor.compiler.tuning import cuda_working_set
+            if bundle.provider == "hip":
+                from tensor.compiler.hip.working_set import (
+                    hip_working_set as working_set,
+                )
+            else:
+                from tensor.compiler.tuning import cuda_working_set as working_set
 
             cache_prepare, cache_description = stack.enter_context(
-                cuda_working_set(
+                working_set(
                     device,
                     settings.cache_working_set_bytes,
                     target=bundle.target,
@@ -638,6 +1087,8 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             else [repr(item) for item in bundle.catalog],
         )
         references = settings.references()
+        if bitwise_paths:
+            context["bitwise_references"] = reference_hashes
         context["upstream"] = {
             name: dict(**upstream.identity(name, bundle.provider), min_relative=minimum)
             for name, minimum in references.items()
@@ -778,6 +1229,17 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
             measurements = []
             coverage_events = []
             case_cache = {}
+            positions = settings.decode_positions
+            if positions and (
+                kind != "pipelined_attention_partial"
+                or semantic["r"] != 1
+                or positions[-1] >= semantic["capacity"]
+                or original.mapping is not None
+                or key not in bitwise_paths
+            ):
+                raise ValueError("decode positions require frozen single-row attention")
+            position_cases = {}
+            ordered = {}
 
             def deadline():
                 nonlocal reference, goal
@@ -802,6 +1264,9 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
 
             def measure_candidate(implementation, parameters, workload):
                 loaded = None
+                resources = {}
+                if positions:
+                    resources["decode_position"] = workload.inputs
                 candidate_key = identity(
                     kind,
                     dict(
@@ -849,12 +1314,48 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                         source_directory="search-kernels",
                         artifact_directory="search-kernels",
                     )
-                    loaded = device.load(artifact_path(out, record))
+                    binary = artifact_path(out, record)
+                    loaded = device.load(binary)
                     kernel_bindings(graph, key, loaded.manifest["arguments"])
+                    if bundle.provider == "hip":
+                        import subprocess
+
+                        resources["sha256"] = record["sha256"]
+                        launch = resources["launch"] = loaded.manifest["launch"]
+                        try:
+                            from tensor.compiler.hip.resources import inspect_launch
+
+                            info, occupancy = inspect_launch(
+                                binary,
+                                bundle.target,
+                                math.prod(launch["block"]),
+                                launch["shared_memory_bytes"],
+                            )
+                        except (
+                            ImportError,
+                            OSError,
+                            ValueError,
+                            subprocess.SubprocessError,
+                        ) as error:
+                            resources["inspection_error"] = str(error)
+                        else:
+                            resources["hsaco"] = asdict(info)
+                            if occupancy is not None:
+                                resources["occupancy_bound"] = asdict(occupancy)
+                            reason = info.rejection(
+                                math.prod(launch["block"]),
+                                launch["shared_memory_bytes"],
+                                lds_limit=device.limits["shared_memory_bytes"],
+                                allow_spills=True,
+                            )
+                            if reason:
+                                raise ValueError(reason)
                     validation_parameters = {
                         **dict(implementation.defaults),
                         **parameters,
                     }
+                    if positions:
+                        validation_parameters["_decode_position"] = workload.inputs
                     signature_key = json.dumps(
                         [
                             loaded.manifest["arguments"],
@@ -887,6 +1388,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                             for value in reversed(tuple(previous_buffers.values())):
                                 value.release()
                         case_cache.clear()
+                        position_cases.clear()
                         if original.mapping is None:
                             case = validation(
                                 kind,
@@ -930,39 +1432,29 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     case, written, buffers, verified_readonly = case_cache[
                         signature_key
                     ]
+                    base_case = case
+                    if positions:
+                        case = _decode_case(
+                            base_case,
+                            workload.inputs,
+                            position_cases,
+                            lambda: (
+                                base_case
+                                if not position_cases
+                                else validation(
+                                    kind,
+                                    validation_parameters,
+                                    loaded.manifest["arguments"],
+                                )
+                            ),
+                        )
+                        write(device, buffers["positions"], case.arguments["positions"])
                     arguments = tuple(
                         buffers[row["name"]] for row in loaded.manifest["arguments"]
                     )
 
                     def check(name):
-                        expected = case.expected[name]
-                        actual = buffers[name].to_numpy()
-                        if name in case.comparators:
-                            case.comparators[name](actual, expected)
-                        elif actual.dtype.kind in "biu" or (
-                            case.arguments[name] is expected
-                            or np.array_equal(case.arguments[name], expected)
-                        ):
-                            np.testing.assert_array_equal(actual, expected)
-                        elif actual.size > 4_194_304:
-                            flat_a = actual.reshape(-1)
-                            flat_e = expected.reshape(-1)
-                            for start in range(0, flat_a.size, 4_194_304):
-                                np.testing.assert_allclose(
-                                    flat_a[start : start + 4_194_304],
-                                    flat_e[start : start + 4_194_304],
-                                    rtol=case.rtol,
-                                    atol=case.atol,
-                                    equal_nan=False,
-                                )
-                        else:
-                            np.testing.assert_allclose(
-                                actual,
-                                expected,
-                                rtol=case.rtol,
-                                atol=case.atol,
-                                equal_nan=False,
-                            )
+                        check_argument(case, name, buffers[name].to_numpy())
 
                     def reset():
                         for name in written:
@@ -973,10 +1465,43 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     if verified_readonly:
                         reset()
                     loaded.launch(*arguments)
+                    if positions:
+                        check("positions")
                     for name in case.expected if not verified_readonly else written:
                         if name in written or buffers[name].nbytes <= 16 * 1024 * 1024:
                             check(name)
-                    case_cache[signature_key] = (case, written, buffers, True)
+                    if key in bitwise_paths:
+                        if bundle.provider == "hip":
+                            resources["image_sha256"] = loaded.manifest["files"][
+                                "kernel.hsaco"
+                            ]
+                        resources["bitwise_reference_sha256"] = reference_hashes[key]
+
+                        def compare_sequence(kernels, groups, extra=None):
+                            if signature_key not in ordered:
+                                ordered[signature_key] = _ordered_timings(
+                                    device,
+                                    kernels,
+                                    groups,
+                                    {**buffers, **(extra or {})},
+                                    settings,
+                                    reset,
+                                )
+                                for name in written:
+                                    check(name)
+                            resources["ordered_reference"] = ordered[signature_key]
+
+                        _check_bitwise(
+                            device,
+                            bitwise_paths[key],
+                            loaded.manifest["arguments"],
+                            case,
+                            buffers,
+                            resources,
+                            staged=staged_names.get(key),
+                            measure_ordered=compare_sequence,
+                        )
+                    case_cache[signature_key] = (base_case, written, buffers, True)
 
                     # Match serving: resolve arguments once, then time a
                     # prepared plan rather than repeated Python ABI binding.
@@ -984,20 +1509,66 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     from akas.execution.plan import ExecutionPlan
 
                     plan = ExecutionPlan(device)
-                    plan.bind(loaded, arguments)
-                    prepared = plan.capture(resources=(loaded, *arguments))
-                    try:
-                        timing = time_kernel(
+                    bound = plan.bind(loaded, arguments)
+                    if bundle.provider == "hip" and hasattr(device, "active_blocks"):
+                        from tensor.providers.hip.device import HipError
+
+                        try:
+                            active = device.active_blocks(bound)
+                        except HipError as error:
+                            resources["occupancy_error"] = str(error)
+                        else:
+                            resources["active_blocks_per_multiprocessor"] = active
+                            if "occupancy_bound" in resources:
+                                resources["occupancy_matches_query"] = (
+                                    active
+                                    == resources["occupancy_bound"][
+                                        "active_blocks_per_multiprocessor"
+                                    ]
+                                )
+                            if active < 1:
+                                raise ValueError("HIP reports no resident workgroup")
+                    if settings.hip_sequence:
+                        from tensor.compiler.hip.working_set import measure_hip_sequence
+
+                        if written != ["out"] or resources[
+                            "bitwise_outputs"
+                        ].keys() != {"out"}:
+                            raise ValueError(
+                                "expected a single overwritten projection output"
+                            )
+                        timing = measure_hip_sequence(
                             device,
-                            prepared.launch,
-                            reset=reset,
+                            loaded,
+                            arguments,
+                            output=next(
+                                i
+                                for i, a in enumerate(arguments)
+                                if a is buffers["out"]
+                            ),
+                            reference_sha256=resources["bitwise_outputs"]["out"][
+                                "reference_sha256"
+                            ],
+                            target_bytes=settings.cache_working_set_bytes,
+                            condition=cache_prepare,
                             warmup=settings.warmup,
                             samples=settings.samples,
                             repeats=settings.repeats,
                         )
-                    finally:
-                        prepared.close()
-                    timing["execution"] = "prepared-plan"
+                    else:
+                        prepared = plan.capture(resources=(loaded, *arguments))
+                        try:
+                            timing = time_kernel(
+                                device,
+                                prepared.launch,
+                                reset=reset,
+                                warmup=settings.warmup,
+                                samples=settings.samples,
+                                repeats=settings.repeats,
+                            )
+                        finally:
+                            prepared.close()
+                        timing["execution"] = "prepared-plan"
                     for name in written:
                         check(name)
                     if kind in references and not measurements:
@@ -1013,6 +1584,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                             parameters=parameters,
                             status="passed",
                             timing=timing,
+                            **resources,
                         )
                     )
                     coverage_events.append(
@@ -1027,6 +1599,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                             parameters=parameters,
                             status="rejected",
                             reason=str(error),
+                            **resources,
                         )
                     )
                     coverage_events.append(
@@ -1053,7 +1626,8 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                 result = tune(
                     kind,
                     semantic,
-                    [Workload(key)],
+                    [Workload(f"{key}@{n}", inputs=n) for n in positions]
+                    or [Workload(key)],
                     measure_candidate,
                     contract=graph.contract,
                     provider=bundle.provider,
@@ -1074,6 +1648,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     device=device.info.get("name"),
                     reuse=settings.reuse,
                     deadline=deadline,
+                    complete_workloads=bool(positions) or settings.hip_sequence,
                 )
             except ValueError as error:
                 rejected = [row for row in measurements if row["status"] == "rejected"]
@@ -1087,6 +1662,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
                     for value in reversed(tuple(buffers.values())):
                         value.release()
                 case_cache.clear()
+                position_cases.clear()
                 import gc
 
                 gc.collect()

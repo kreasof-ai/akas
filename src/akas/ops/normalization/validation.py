@@ -55,7 +55,7 @@ def validation(kind, p, signature):
     return ValidationCase(values, expected)
 
 
-VALIDATIONS = {name: validation for name in ("rms", "add_rms")}
+VALIDATIONS = {name: validation for name in ("rms", "add_rms", "tree_rms")}
 
 
 def post_add_rms_validation(kind, p, signature):

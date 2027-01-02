@@ -172,8 +172,169 @@ def floating_attention(plan, p, q, kc, vc, ks, vs, out, positions, active):
         plan("attention", p, q, kc, vc, ks, vs, out, positions, active)
 
 
+def _tile_copy_eligible(call):
+    """Only the direct, unlifted FP16 grouped-query kernels have this ABI."""
+    p = call.parameters
+    if (
+        call.bindings
+        or call.label is not None
+        or call.kind not in ("window_attention", "attention_partial")
+        or not p.get("optimized")
+        or p.get("kv_dtype") != "float16"
+        or not p.get("unit_scales")
+        or p.get("d") != 64
+        or p.get("kh", 0) <= 0
+        or p.get("h") != 4 * p["kh"]
+        or p.get("splits", 0) <= 0
+        or p.get("capacity", 0) <= 0
+    ):
+        return False
+    common = {
+        "r",
+        "h",
+        "kh",
+        "d",
+        "capacity",
+        "kv_dtype",
+        "unit_scales",
+        "provider",
+        "optimized",
+        "splits",
+    }
+    if call.kind == "attention_partial":
+        return len(call.arguments) == 8 and p["r"] == 1 and not p.keys() - common
+    return (
+        len(call.arguments) == 6
+        and p.get("chunk") == p["r"]
+        and p["r"] % 4 == 0
+        and p.get("query_rows") == 4
+        and p.get("key_rows") == 32
+        and p.get("window") == 0
+        and not p.keys() - common - {"chunk", "window", "query_rows", "key_rows"}
+    )
+
+
+def _groupable(call):
+    from dataclasses import replace
+
+    return call.kind.startswith("tile_") and _tile_copy_eligible(
+        replace(call, kind=call.kind.removeprefix("tile_"))
+    )
+
+
+def _pipeline_widths(call):
+    """Match the grouped KV copy exactly before changing its issue order."""
+    from dataclasses import replace
+
+    if call.kind not in ("grouped_window_attention", "grouped_attention_partial"):
+        return ()
+    original = call.kind.removeprefix("grouped_")
+    p = dict(call.parameters)
+    if p.pop("copy_mode", None) not in ("full", "bounded"):
+        return ()
+    if not _tile_copy_eligible(replace(call, kind=original, parameters=p)):
+        return ()
+    return (1, 2, 4) if original == "attention_partial" else (1, 2, 4, 8)
+
+
+def bind_schedules(graph, settings, schedules, *, provider, target):
+    if settings.get("fuse_rotary"):
+        reductions = {}
+        for call in graph.calls:
+            if call.kind not in ("rms", "rope") or call.key in reductions:
+                continue
+            choice = schedules.select(
+                call.kind, call.parameters, provider=provider, target=target
+            )
+            if call.kind == "rope":
+                if choice == {"implementation": "attention.reference"}:
+                    reductions[call.key] = "rope"
+            elif choice == {"implementation": "normalization.kernel"}:
+                reductions[call.key] = "serial-tree"
+            elif (
+                choice.get("implementation") == "normalization.webgpu.parallel-subgroup"
+                and choice.keys() == {"implementation", "sg"}
+                and type(choice["sg"]) is bool
+            ):
+                reductions[call.key] = "subgroup" if choice["sg"] else "parallel-tree"
+        return {"tile_sources": reductions}
+    if settings.get("pipeline_tiles"):
+        widths = {}
+        for call in graph.calls:
+            choices = _pipeline_widths(call)
+            if not choices:
+                continue
+            schedule = schedules.select(
+                call.kind, call.parameters, provider=provider, target=target
+            )
+            width = schedule.get("copy_elements", 1)
+            if (
+                type(width) is int
+                and width in choices
+                and schedule.get("implementation") == "attention.hip." + call.kind
+                and not schedule.keys() - {"implementation", "copy_elements"}
+            ):
+                widths[call.key] = width
+        return {"tile_sources": widths}
+    if settings.get("group_tile_loads"):
+        modes = {}
+        for call in graph.calls:
+            if not _groupable(call):
+                continue
+            schedule = schedules.select(
+                call.kind, call.parameters, provider=provider, target=target
+            )
+            mode = schedule.get("tile_loads")
+            if mode in ("full", "bounded") and schedule == dict(
+                implementation="attention.hip." + call.kind, tile_loads=mode
+            ):
+                modes[call.key] = mode
+        return {"tile_sources": modes}
+    if not settings.get("specialize_tiles"):
+        return {}
+    permitted = set()
+    for call in graph.calls:
+        if not _tile_copy_eligible(call):
+            continue
+        expected = (
+            dict(implementation="attention.webgpu.channel_decode", key_rows=16)
+            if call.kind == "attention_partial"
+            else dict(implementation="attention.webgpu.window_attention")
+        )
+        if (
+            schedules.select(
+                call.kind, call.parameters, provider=provider, target=target
+            )
+            == expected
+        ):
+            permitted.add(call.key)
+    return {"tile_sources": permitted}
+
+
 def search_policies(graph, commit, *, provider, target):
     if graph.contract == "reference":
+        tiles = (
+            [{"specialize_tiles": True}]
+            if provider == "hip" and any(_tile_copy_eligible(c) for c in graph.calls)
+            else []
+        )
+        if provider == "hip" and any(_groupable(c) for c in graph.calls):
+            tiles.append({"group_tile_loads": True})
+        if (
+            provider == "hip"
+            and target == "gfx1031"
+            and any(_pipeline_widths(c) for c in graph.calls)
+        ):
+            tiles.append({"pipeline_tiles": True})
+        if (
+            provider == "hip"
+            and target == "gfx1031"
+            and commit is None
+            and any(
+                c.kind == "rope" and c.parameters.get("d") == 64 for c in graph.calls
+            )
+        ):
+            tiles.append({"fuse_rotary": True})
         if any(
             call.kind in ("attention", "attention_partial")
             and call.parameters.get("optimized")
@@ -198,8 +359,8 @@ def search_policies(graph, commit, *, provider, target):
                 choices.insert(
                     0, {"decode_precision": "float16", "minimum_split_groups": 256}
                 )
-            return choices
-        return []
+            return choices + tiles
+        return tiles
     if (
         graph.contract != "block-fp8"
         or provider != "cuda"
@@ -416,8 +577,187 @@ def _stage_prefill(graph, call, workspaces):
     return extent, stage, attention
 
 
-def lower(graph, commit, settings, *, provider, target):
+def _rotary_pairs(graph, reductions):
+    """Move the first rotation across an independent second normalization."""
+    from collections import Counter
     from akas.graph import Call
+
+    families = graph.storage_families()
+    exposed = graph.exposed_buffers()
+    uses = Counter(n for c in graph.calls for n in (*c.arguments, *c.bindings.values()))
+    removed = set()
+    result = []
+
+    def pair(norm, rope):
+        x, w, mid = norm.arguments
+        source, out, positions = rope.arguments
+        p = rope.parameters
+        n = norm.parameters
+        algorithm = "serial-tree" if reductions is None else reductions.get(norm.key)
+        if (
+            source != mid
+            or mid in exposed
+            or families[graph.storage_owner(mid)] != {mid}
+            or uses[mid] != 2
+            or not algorithm
+            or (reductions is not None and rope.key not in reductions)
+            or n.keys() != {"r", "c", "eps"}
+            or p.keys() != {"r", "h", "d", "theta", "provider", "position_limit"}
+            or p["provider"] != "webgpu"
+            or p["d"] != 64
+            or n["c"] != p["d"]
+            or n["r"] != p["r"] * p["h"]
+            or any(graph.buffers[v].role in ("state", "journal") for v in (x, w, out))
+            # Each rotation only reads its position. No position update
+            # or other state access is allowed in this interval.
+            or graph.buffers[positions].role not in ("input", "state", "scratch")
+            or any(graph.buffers[v].dtype != "float32" for v in (x, w, mid, out))
+            or graph.buffers[x].shape != (n["r"] * 64,)
+            or graph.buffers[w].shape != (64,)
+            or graph.buffers[mid].shape != graph.buffers[x].shape
+            or graph.buffers[out].shape != (p["r"], p["h"] * 64)
+            or graph.buffers[positions].shape != (p["r"],)
+            or graph.buffers[positions].dtype != "int32"
+        ):
+            return None
+        return Call(
+            "rms_rope",
+            dict(p, eps=n["eps"], norm_algorithm=algorithm),
+            (x, w, out, positions),
+        )
+
+    i = 0
+    while i < len(graph.calls):
+        size = 2 if i + 1 < len(graph.calls) and graph.calls[i + 1].kind == "rms" else 1
+        group = graph.calls[i : i + 2 * size]
+        if (
+            [c.kind for c in group] == ["rms"] * size + ["rope"] * size
+            and all(
+                c.label is None and len(c.arguments) == 3 and not c.bindings
+                for c in group
+            )
+            and group[size].arguments[2] == group[-1].arguments[2]
+        ):
+            ids = [graph.storage_owner(n) for c in group[:size] for n in c.arguments]
+            ids.extend(graph.storage_owner(c.arguments[1]) for c in group[size:])
+            ids.append(graph.storage_owner(group[size].arguments[2]))
+            if len(set(ids)) == len(ids):
+                pairs = [pair(group[j], group[j + size]) for j in range(size)]
+                if all(pairs):
+                    result.extend(pairs)
+                    removed.update(c.arguments[-1] for c in group[:size])
+                    i += 2 * size
+                    continue
+        result.append(graph.calls[i])
+        i += 1
+    graph.replace_calls(result)
+    graph.retain_buffers(graph.buffers.keys() - removed)
+
+
+def lower(graph, commit, settings, *, provider, target, tile_sources=None):
+    from akas.graph import Call
+
+    if "fuse_rotary" in settings:
+        if (
+            len(settings) != 1
+            or type(settings["fuse_rotary"]) is not bool
+            or provider != "hip"
+            or target != "gfx1031"
+            or graph.contract != "reference"
+            or commit is not None
+        ):
+            raise ValueError(
+                "tile rotary fusion requires a standalone gfx1031 HIP reference policy"
+            )
+        if settings["fuse_rotary"]:
+            _rotary_pairs(graph, tile_sources)
+        return graph, commit
+
+    if "pipeline_tiles" in settings:
+        from dataclasses import replace
+
+        if (
+            len(settings) != 1
+            or type(settings["pipeline_tiles"]) is not bool
+            or provider != "hip"
+            or target != "gfx1031"
+            or graph.contract != "reference"
+        ):
+            raise ValueError(
+                "tile pipelining requires a standalone gfx1031 HIP reference policy"
+            )
+        if settings["pipeline_tiles"]:
+            graph.replace_calls(
+                replace(
+                    c,
+                    kind="pipelined_" + c.kind.removeprefix("grouped_"),
+                    parameters=dict(
+                        c.parameters,
+                        copy_elements=tile_sources[c.key]
+                        if tile_sources is not None
+                        else 1,
+                    ),
+                )
+                if _pipeline_widths(c)
+                and (tile_sources is None or c.key in tile_sources)
+                and len(set(map(graph.storage_owner, c.arguments))) == len(c.arguments)
+                else c
+                for c in graph.calls
+            )
+        return graph, commit
+
+    if "group_tile_loads" in settings:
+        from dataclasses import replace
+
+        if (
+            len(settings) != 1
+            or type(settings["group_tile_loads"]) is not bool
+            or provider != "hip"
+            or graph.contract != "reference"
+        ):
+            raise ValueError("grouped loads require a standalone HIP reference policy")
+        if settings["group_tile_loads"]:
+            graph.replace_calls(
+                replace(
+                    c,
+                    kind="grouped_" + c.kind.removeprefix("tile_"),
+                    parameters=dict(
+                        c.parameters,
+                        copy_mode=tile_sources[c.key]
+                        if tile_sources is not None
+                        else "full",
+                    ),
+                )
+                if _groupable(c)
+                and (tile_sources is None or c.key in tile_sources)
+                and len(set(map(graph.storage_owner, c.arguments))) == len(c.arguments)
+                else c
+                for c in graph.calls
+            )
+        return graph, commit
+
+    if "specialize_tiles" in settings:
+        from dataclasses import replace
+
+        if (
+            len(settings) != 1
+            or type(settings["specialize_tiles"]) is not bool
+            or provider != "hip"
+            or graph.contract != "reference"
+        ):
+            raise ValueError(
+                "tile specialization requires a standalone HIP reference policy"
+            )
+        if settings["specialize_tiles"]:
+            graph.replace_calls(
+                replace(c, kind="tile_" + c.kind)
+                if _tile_copy_eligible(c)
+                and (tile_sources is None or c.key in tile_sources)
+                and len(set(map(graph.storage_owner, c.arguments))) == len(c.arguments)
+                else c
+                for c in graph.calls
+            )
+        return graph, commit
 
     allowed = {
         "splits",
@@ -780,6 +1120,7 @@ def attend(
 OUTPUT_ARGUMENTS = {
     "reference": {
         "rope": (1,),
+        "rms_rope": (2,),
         "cache_write": (2, 3, 4, 5),
         "cache_write_pair": (2, 3, 4, 5),
         "cache_write_single": (1, 2),
@@ -1128,6 +1469,26 @@ IMPLEMENTATIONS = (
         required=("slots", "chunk"),
         factory="native",
         name="attention.cuda.prefill",
+    ),
+    Implementation(
+        "rms_rope",
+        "akas.ops.attention.hip",
+        "reference",
+        provider="hip",
+        targets=("gfx1031",),
+        required=("r", "h", "d", "theta", "position_limit", "eps", "norm_algorithm"),
+        accepts=lambda p: (
+            p["d"] == 64
+            and p.get("provider") == "webgpu"
+            and p["norm_algorithm"] in ("serial-tree", "parallel-tree", "subgroup")
+        ),
+        factory="rms_rope",
+        name="attention.hip.rms_rope",
+        space=(
+            ("placement", ("ordered", "prefix", "sink", "early")),
+            ("permute", (False, True)),
+            ("table", (False, True)),
+        ),
     ),
     Implementation(
         "rope",
@@ -2259,6 +2620,99 @@ SHARED_KERNELS = {
     "window_merge": "simt_window_merge",
 }
 HIP_DIRECT_KERNELS = {"mapped_webgpu": "mapped_webgpu"}
+
+
+for _original, _loads in (
+    ("attention_partial", ("masked", "full", "bounded")),
+    ("window_attention", ("masked", "full")),
+):
+    _kind = "tile_" + _original
+    _required = ("r", "h", "kh", "d", "capacity", "splits", "kv_dtype", "unit_scales")
+    OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((5,), ("out",))
+    IMPLEMENTATIONS += (
+        Implementation(
+            _kind,
+            "akas.ops.attention.hip",
+            "reference",
+            provider="hip",
+            factory="tile_attention",
+            name="attention.hip." + _kind,
+            required=_required,
+            space=(("tile_loads", _loads),),
+        ),
+    )
+    _grouped = "grouped_" + _original
+    _pipelined = "pipelined_" + _original
+    OUTPUT_ARGUMENTS["reference"][_pipelined] = OUTPUT_ARGUMENTS["reference"][_kind]
+    IMPLEMENTATIONS += (
+        Implementation(
+            _pipelined,
+            "akas.ops.attention.hip",
+            "reference",
+            provider="hip",
+            targets=("gfx1031",),
+            factory="pipelined_attention",
+            name="attention.hip." + _pipelined,
+            required=(*_required, "copy_mode", "copy_elements"),
+            accepts=lambda p: (
+                p["copy_mode"] in ("full", "bounded")
+                and type(p["copy_elements"]) is int
+                and p["copy_elements"] in (1, 2, 4, 8)
+            ),
+            space=(
+                ("permute", (False, True)),
+                (
+                    "tile_pipeline",
+                    (
+                        "original",
+                        "scalar",
+                        "unrolled",
+                        "double",
+                        "triple",
+                        "keys-2",
+                        "keys-4",
+                        "keys-8",
+                        "keys-16",
+                        "values-2",
+                        "values-4",
+                        "kv-2",
+                        "kv-4",
+                        "defer",
+                        "stagger",
+                        *(
+                            ("stagger-raw", "readlane+stagger-raw")
+                            if _original == "attention_partial"
+                            else ()
+                        ),
+                        "broadcast",
+                        "readlane",
+                        "keys-4+readlane",
+                        "kv-2+readlane",
+                        "kv-4+readlane",
+                    ),
+                ),
+            ),
+        ),
+    )
+    OUTPUT_ARGUMENTS["reference"][_grouped] = OUTPUT_ARGUMENTS["reference"][_kind]
+    IMPLEMENTATIONS += (
+        Implementation(
+            _grouped,
+            "akas.ops.attention.hip",
+            "reference",
+            provider="hip",
+            factory="grouped_attention",
+            name="attention.hip." + _grouped,
+            required=(*_required, "copy_mode"),
+            accepts=lambda p: p["copy_mode"] in ("full", "bounded"),
+            space=(
+                (
+                    "copy_elements",
+                    (1, 2, 4) if _original == "attention_partial" else (1, 2, 4, 8),
+                ),
+            ),
+        ),
+    )
 
 
 def _hip_implementations():

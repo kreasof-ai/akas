@@ -99,7 +99,1128 @@ def floating_matmuls(graph, *, minimum_rows):
     graph.calls = calls
 
 
+def bind_schedules(graph, settings, schedules, *, provider, target):
+    """Preserve each historical reduction and tile layout when grouping."""
+    wave = (
+        settings.get("wave_decode")
+        or settings.get("pipeline_decode")
+        or settings.get("packed_decode")
+        or (settings.get("overlap_blocks") and graph.phase == "decode")
+    )
+    if provider != "hip" or not (
+        settings.get("parallel_projections")
+        or settings.get("parallel_unpack")
+        or settings.get("interleave_unpack")
+        or settings.get("pipeline_ffn")
+        or settings.get("packed_ffn")
+        or wave
+        or settings.get("prefetch_half")
+        or settings.get("q4_half")
+        or settings.get("fuse_half_input")
+    ):
+        return {}
+    selected = {}
+    for call in graph.calls:
+        if (
+            settings.get("packed_prefix_words")
+            and graph.phase == "prefill"
+            and call.kind in ("ffn", "linear_half_input")
+        ):
+            schedule = schedules.select(
+                call.kind, call.parameters, provider=provider, target=target
+            )
+            if call.kind == "linear_half_input":
+                if schedule == {"implementation": "linear.webgpu.half_input"}:
+                    selected[call.key] = "cast"
+            elif schedule == {"implementation": "linear.webgpu.packed:archived-decode"}:
+                selected[call.key] = "archived"
+            elif schedule == dict(
+                implementation="linear.webgpu.packed:vector-decode", decode_layout=0
+            ):
+                selected[call.key] = "vector"
+            elif schedule == dict(
+                implementation="linear.webgpu.short_half",
+                half_native=True,
+                half_layout=0,
+                half_pad=1,
+            ):
+                selected[call.key] = "half"
+            continue
+        if wave and call.kind in ("linear", "linear_add"):
+            schedule = schedules.select(
+                call.kind, call.parameters, provider=provider, target=target
+            )
+            expected = "linear.hip.shfl_gemv" + (
+                "_add" if call.kind == "linear_add" else ""
+            )
+            if schedule == {"implementation": expected}:
+                selected[call.key] = "shuffle"
+            elif settings.get("packed_decode") and schedule == {
+                "implementation": "linear.webgpu.packed:vector-decode",
+                "decode_layout": 0,
+            }:
+                selected[call.key] = "vector128"
+            continue
+        if (settings.get("prefetch_half") or settings.get("q4_half")) and call.kind in (
+            "linear",
+            "ffn",
+        ):
+            params = dict(call.parameters)
+            if settings.get("stage_weights") and params.get("type") in (2, 14):
+                params.pop("weight_layout", None)
+                params["type"] = 1
+            if settings.get("stage_inputs"):
+                params["input_dtype"] = "float16"
+            schedule = schedules.select(
+                call.kind, params, provider=provider, target=target
+            )
+            if (
+                schedule.get("implementation") == "linear.webgpu.short_half"
+                and not schedule.keys()
+                - {"implementation", "half_layout", "half_pad", "half_native", "half_k"}
+                and schedule.get("half_native", True) is True
+                and schedule.get("half_pad", 1) == 1
+                and schedule.get("half_k", 16) == 16
+            ):
+                selected[replace(call, parameters=params).key] = schedule.get(
+                    "half_layout", 0
+                )
+            continue
+        if call.kind == "ffn" and (
+            settings.get("pipeline_ffn") or settings.get("packed_ffn") or wave
+        ):
+            schedule = schedules.select(
+                "ffn", call.parameters, provider=provider, target=target
+            )
+            if schedule == {"implementation": "linear.webgpu.packed:archived-decode"}:
+                selected[call.key] = True
+            elif schedule == dict(
+                implementation="linear.webgpu.packed:quantized-decode",
+                sg=False,
+                gemv_threads=128,
+                gemv_lanes=16,
+                gemv_unroll=1,
+                gemv_chains=1,
+            ):
+                selected[call.key] = False
+            continue
+        if call.kind == "rms" and (
+            settings.get("projection_prefix_words")
+            or settings.get("fuse_half_input")
+            or settings.get("overlap_blocks")
+            or settings.get("packed_prefix_words")
+        ):
+            schedule = schedules.select(
+                "rms", call.parameters, provider=provider, target=target
+            )
+            if not schedule or schedule == {"implementation": "normalization.kernel"}:
+                selected[call.key] = "serial-tree"
+            elif (
+                schedule.keys() == {"implementation", "sg"}
+                and schedule["implementation"]
+                == "normalization.webgpu.parallel-subgroup"
+                and type(schedule["sg"]) is bool
+            ):
+                selected[call.key] = "subgroup" if schedule["sg"] else "parallel-tree"
+            continue
+        if call.kind != "linear" or call.key in selected:
+            continue
+        schedule = schedules.select(
+            "linear", call.parameters, provider=provider, target=target
+        )
+        impl = schedule.get("implementation")
+        if call.parameters.get("r") != 1:
+            selected[call.key] = None
+            if schedule == {"implementation": "linear.webgpu.packed"}:
+                # Q16 uses packed_integer_matmul's default 16x32 tile.
+                selected[call.key] = 0
+            elif (
+                impl == "linear.webgpu.two_component"
+                and not schedule.keys()
+                - {"implementation", "integer_layout", "integer_k"}
+                and schedule.get("integer_k", 32) == 32
+                and schedule.get("integer_layout", 0) in (0, 1)
+            ):
+                selected[call.key] = schedule.get("integer_layout", 0)
+        elif not schedule or schedule == {"implementation": "linear.hip.shfl_gemv"}:
+            selected[call.key] = "shuffle"
+        elif schedule == {"implementation": "linear.webgpu.packed:archived-decode"}:
+            selected[call.key] = "archived"
+        elif schedule == dict(
+            implementation="linear.webgpu.packed:quantized-decode",
+            sg=False,
+            gemv_threads=128,
+            gemv_lanes=16,
+            gemv_unroll=1,
+            gemv_chains=1,
+        ):
+            selected[call.key] = "tree"
+        elif (
+            impl == "linear.webgpu.packed:vector-decode"
+            and not schedule.keys() - {"implementation", "decode_layout"}
+            and schedule.get("decode_layout", 0) in (0, 1)
+        ):
+            selected[call.key] = (
+                "vector" if schedule.get("decode_layout", 0) else "vector128"
+            )
+        else:
+            selected[call.key] = None
+    return {"projection_algorithms": selected}
+
+
+def _parallel_projections(graph, algorithms=None, prefix=0):
+    """Group adjacent projections over a shared immutable activation."""
+    from akas.graph import Call
+
+    def root(name):
+        while graph.buffers[name].alias_of is not None:
+            name = graph.buffers[name].alias_of
+        return name
+
+    calls = []
+    i = 0
+    while i < len(graph.calls):
+        group, used = [], set()
+        first = graph.calls[i]
+        tiled = first.kind == "linear" and first.parameters.get("q16") is True
+        inputs = 3 if tiled else 1
+        keys = {"r", "k", "o", "ggml", "type", "optimized"}
+        if tiled:
+            keys.update(("integer", "q16"))
+        for call in graph.calls[i : i + 3]:
+            p = call.parameters
+            if (
+                call.kind != "linear"
+                or call.label is not None
+                or len(call.arguments) != inputs + 2
+                or call.bindings
+                or p.keys() - keys
+                or p.get("ggml") is not True
+                or p.get("type") != 2
+                or p.get("r", 0) < 1
+                or p.get("k", 0) < 1
+                or p.get("o", 0) < 1
+                or p["k"] % 256
+                or (algorithms is not None and algorithms.get(call.key) is None)
+                or (not tiled and p["r"] != 1)
+                or (
+                    tiled
+                    and (
+                        algorithms is None
+                        or p["r"] == 1
+                        or p.get("q16") is not True
+                        or p.get("integer") != {"fixed_residual": False}
+                        or algorithms[call.key] != algorithms[first.key]
+                    )
+                )
+                or any(
+                    graph.buffers[n].role in ("state", "journal")
+                    for n in call.arguments
+                )
+            ):
+                break
+            x = call.arguments[:inputs]
+            w, out = call.arguments[-2:]
+            size = p["r"] * p["k"]
+            shapes = (
+                ((size // 2, "uint32"), (size // 16, "float32"), (size // 16, "int32"))
+                if tiled
+                else ((size, "float32"),)
+            )
+            if any(
+                graph.buffers[name].shape != (length,)
+                or graph.buffers[name].dtype != dtype
+                for name, (length, dtype) in zip(
+                    call.arguments,
+                    (
+                        *shapes,
+                        (p["k"] // 32 * 18 * p["o"] // 4, "uint32"),
+                        (p["r"] * p["o"], "float32"),
+                    ),
+                    strict=True,
+                )
+            ):
+                break
+            if group and (
+                x != first.arguments[:inputs]
+                or p["k"] != first.parameters["k"]
+                or p["r"] != first.parameters["r"]
+            ):
+                break
+            used.update(map(root, x))
+            if len(used) != inputs + 2 * len(group):
+                break
+            other = {root(w), root(out)}
+            if len(other) != 2 or used & other:
+                break
+            used.update(other)
+            group.append(call)
+        if len(group) < 2:
+            calls.append(graph.calls[i])
+            i += 1
+            continue
+        widths = [call.parameters["o"] for call in group]
+        args = (
+            *first.arguments[:inputs],
+            *(n for call in group for n in call.arguments[inputs:]),
+        )
+        if tiled:
+            params = dict(
+                r=first.parameters["r"],
+                k=first.parameters["k"],
+                widths=widths,
+                integer_layout=algorithms[first.key],
+            )
+            calls.append(Call("parallel_q16", params, args))
+            i += len(group)
+            continue
+        params = dict(
+            k=group[0].parameters["k"],
+            widths=widths,
+            algorithms=[(algorithms or {}).get(c.key, "shuffle") for c in group],
+        )
+        if any(a in ("shuffle", "vector") for a in params["algorithms"]):
+            # Mixed vector/shuffle groups need a common 256-thread workgroup.
+            params["algorithms"] = [
+                "vector" if a == "vector128" else a for a in params["algorithms"]
+            ]
+        previous = calls[-1] if calls else None
+        if (
+            prefix
+            and previous is not None
+            and previous.kind == "rms"
+            and (algorithms is None or algorithms.get(previous.key))
+            and not previous.bindings
+            and previous.label is None
+            and len(previous.arguments) == 3
+            and previous.arguments[-1] == args[0]
+            and previous.parameters.keys() == {"r", "c", "eps"}
+            and previous.parameters["r"] == 1
+            and previous.parameters["c"] == params["k"]
+            and all(
+                graph.buffers[n].shape == (params["k"],)
+                and graph.buffers[n].dtype == "float32"
+                and graph.buffers[n].role not in ("state", "journal")
+                for n in previous.arguments
+            )
+            and all(
+                graph.buffers[n].role == "weight"
+                and graph.buffers[n].shape[0] >= prefix
+                for n in args[1::2]
+            )
+            and len({root(n) for n in (*previous.arguments, *args[1::2])})
+            == len(group) + 3
+        ):
+            staged = tuple(
+                graph.buffer(f"pipeline.prefix.{i}.{j}", (prefix,), "uint32").name
+                for j in range(len(group))
+            )
+            params.update(prefix_words=prefix, norm_eps=previous.parameters["eps"])
+            if algorithms and algorithms[previous.key] != "serial-tree":
+                params["norm_algorithm"] = algorithms[previous.key]
+            copies = tuple(
+                n for pair in zip(args[1::2], staged, strict=True) for n in pair
+            )
+            calls[-1] = Call(
+                "rms_projection_prefix", dict(params), (*previous.arguments, *copies)
+            )
+            args = (*args, *staged)
+        calls.append(Call("parallel_linear", params, args))
+        i += len(group)
+    return calls
+
+
+def _unpack_group(graph, group, algorithms):
+    """Move two independent raw Q4_0 unpacks ahead of residual and norm."""
+    from akas.graph import Call
+
+    if [c.kind for c in group] != [
+        "linear",
+        "add",
+        "rms",
+        "dequantize_ggml",
+        "dequantize_ggml",
+    ] or any(c.label is not None or c.bindings for c in group):
+        return None
+    projection, add, norm, gate, up = group
+    p = projection.parameters
+    rows, depth, width = (p.get(n, 0) for n in ("r", "k", "o"))
+    unpack = gate.parameters.get("r", 0)
+    if (
+        any(type(n) is not int or n <= 0 for n in (rows, depth, width, unpack))
+        or rows < 128
+        or depth % 256
+        or width % 256
+        or p.keys() - {"r", "k", "o", "type", "ggml", "q16", "integer", "optimized"}
+        or p.get("type") != 2
+        or p.get("ggml") is not True
+        or p.get("q16") is not True
+        or p.get("integer") != {"fixed_residual": False}
+        or (algorithms is not None and algorithms.get(projection.key) != 1)
+        or gate.parameters != dict(r=unpack, k=width, type=2, output_dtype="float16")
+        or gate.parameters != up.parameters
+        or [len(c.arguments) for c in group] != [5, 3, 3, 2, 2]
+    ):
+        return None
+    args = (*projection.arguments, *gate.arguments, *up.arguments)
+    size = rows * depth
+    shapes = (
+        ((size // 2,), "uint32"),
+        ((size // 16,), "float32"),
+        ((size // 16,), "int32"),
+        ((depth // 32 * 18 * width // 4,), "uint32"),
+        ((rows * width,), "float32"),
+        *(((width // 32 * 18 * unpack // 4,), "uint32"), ((unpack, width), "float16"))
+        * 2,
+    )
+    if any(
+        (graph.buffers[n].shape, graph.buffers[n].dtype) != shape
+        for n, shape in zip(args, shapes, strict=True)
+    ):
+        return None
+    owners = tuple(map(graph.storage_owner, args))
+    crossed = {graph.storage_owner(n) for c in (add, norm) for n in c.arguments}
+    if (
+        len(set(owners)) != len(args)
+        or crossed.intersection(owners[5:])
+        or any(
+            graph.buffers[n].role in ("state", "journal") for n in (*owners, *crossed)
+        )
+        or any(graph.buffers[n].role != "weight" for n in owners[5::2])
+        or any(graph.buffers[n].role != "scratch" for n in owners[6::2])
+    ):
+        return None
+    return Call(
+        "parallel_unpack", dict(r=rows, k=depth, o=width, unpack_rows=unpack), args
+    )
+
+
+def _unpack_shape(p):
+    return (
+        all(type(p[n]) is int and p[n] > 0 for n in ("r", "k", "o", "unpack_rows"))
+        and p["r"] >= 128
+        and p["r"] % 128 == 0
+        and p["unpack_rows"] % 16 == 0
+        and p["k"] % 256 == p["o"] % 256 == 0
+    )
+
+
+def _nested_unpack_shape(p):
+    from math import gcd
+
+    if not _unpack_shape(p) or p.get("nested") is not True:
+        return False
+    # 32x64 projection tiles and 256 weights per packed workgroup.
+    projection = p["r"] * p["o"] // 2048
+    stream = p["unpack_rows"] * p["o"] // 256
+    return (stream // gcd(stream, projection)) % 168 == 0
+
+
+def _cast_unpack_shape(p):
+    return (
+        all(type(p.get(n)) is int and p[n] > 0 for n in ("r", "k", "unpack_rows"))
+        and p["r"] % 128 == p["k"] % 256 == p["unpack_rows"] % 16 == 0
+        and max(p["r"], p["unpack_rows"]) * p["k"] < 2**31
+    )
+
+
+def _cast_unpack(graph, group):
+    """Preserve the three adjacent input conversions and their external views."""
+    from akas.graph import Call
+
+    if [c.kind for c in group] != [
+        "dequantize_ggml",
+        "dequantize_ggml",
+        "linear_half_input",
+    ] or any(c.label is not None or c.bindings or len(c.arguments) != 2 for c in group):
+        return None
+    gate, up, cast = group
+    p = dict(cast.parameters, unpack_rows=gate.parameters.get("r"))
+    if cast.parameters.keys() != {"r", "k"} or not _cast_unpack_shape(p):
+        return None
+    rows, depth, width = p["r"], p["k"], p["unpack_rows"]
+    if up.parameters != gate.parameters or gate.parameters != dict(
+        r=width, k=depth, type=2, output_dtype="float16"
+    ):
+        return None
+    args = (*gate.arguments, *up.arguments, *cast.arguments)
+    if len(set(map(graph.storage_owner, args))) != len(args):
+        return None
+    signature = (
+        ((width * depth // 32 * 18 // 4,), "uint32", "weight"),
+        ((width, depth), "float16", "scratch"),
+    ) * 2 + (
+        ((rows * depth,), "float32", "scratch"),
+        ((rows * depth,), "float16", "scratch"),
+    )
+    for name, (shape, dtype, role) in zip(args, signature, strict=True):
+        b = graph.buffers[name]
+        if (
+            b.shape != shape
+            or b.dtype != dtype
+            or b.role != role
+            or graph.storage_owner(name) != name
+        ):
+            return None
+    return Call("cast_unpack", p, args)
+
+
+def _parallel_unpack(graph, algorithms=None, *, interleave=False):
+    calls = []
+    i = 0
+    while i < len(graph.calls):
+        if interleave == "cast":
+            fused = _cast_unpack(graph, graph.calls[i : i + 3])
+            calls.append(fused or graph.calls[i])
+            i += 3 if fused else 1
+            continue
+        group = graph.calls[i : i + 5]
+        replacement = _unpack_group(graph, group, algorithms)
+        if interleave and replacement is not None:
+            p = replacement.parameters
+            if not _unpack_shape(p):
+                replacement = None
+            else:
+                if interleave == "nested":
+                    replacement = replace(replacement, parameters=dict(p, nested=True))
+                replacement = replace(replacement, kind="interleaved_unpack")
+        if replacement is None:
+            calls.append(group[0])
+            i += 1
+        else:
+            calls.extend((replacement, group[1], group[2]))
+            i += 5
+    return calls
+
+
+def _prefix_shape(p):
+    return (
+        all(type(p.get(n)) is int and p[n] > 0 for n in ("r", "k", "o", "prefix_words"))
+        and p["k"] % 256 == p["o"] % 256 == 0
+        and p["k"] * p["o"] < 2**31
+        and p["prefix_words"] in (256, 512, 1024)
+        and p.get("type") == 2
+        and p.get("ggml") is True
+        and (
+            (
+                p["r"] in (8, 32)
+                and p.get("half_accum") is True
+                and p.get("input_dtype") == "float16"
+                and p.get("producer") == "cast"
+                and p.get("projection") == "half"
+            )
+            or (
+                p["r"] == 1
+                and not p.get("half_accum")
+                and "input_dtype" not in p
+                and p.get("producer") in ("serial-tree", "parallel-tree", "subgroup")
+                and p.get("projection") in ("vector", "archived")
+                and "eps" in p
+            )
+        )
+    )
+
+
+def _packed_prefix(graph, first, second, algorithms, words):
+    if (
+        first.kind not in ("linear_half_input", "rms")
+        or second.kind != "ffn"
+        or any(c.label is not None or c.bindings for c in (first, second))
+        or len(first.arguments) != (2 if first.kind == "linear_half_input" else 3)
+        or len(second.arguments) != 4
+        or first.arguments[-1] != second.arguments[0]
+        or second.parameters.keys()
+        - {"r", "k", "o", "ggml", "type", "optimized", "half_accum", "input_dtype"}
+    ):
+        return None
+    cast = first.kind == "linear_half_input"
+    p = dict(second.parameters, prefix_words=words)
+    if cast:
+        if first.parameters != {"r": p.get("r"), "k": p.get("k")}:
+            return None
+    else:
+        if (
+            first.parameters.keys() != {"r", "c", "eps"}
+            or first.parameters["r"] != 1
+            or first.parameters["c"] != p.get("k")
+        ):
+            return None
+        p["eps"] = first.parameters["eps"]
+    p["producer"] = (
+        algorithms.get(first.key)
+        if algorithms is not None
+        else "cast"
+        if cast
+        else "serial-tree"
+    )
+    p["projection"] = (
+        algorithms.get(second.key)
+        if algorithms is not None
+        else "half"
+        if cast
+        else "vector"
+    )
+    if not _prefix_shape(p):
+        return None
+    r, k, o = p["r"], p["k"], p["o"]
+    args = (*first.arguments, *second.arguments[1:])
+    owners = [graph.storage_owner(n) for n in args]
+    if (
+        len(set(owners)) != len(args)
+        or any(graph.buffers[n].role in ("state", "journal") for n in owners)
+        or any(
+            graph.storage_owner(n) != n or graph.buffers[n].role != "weight"
+            for n in second.arguments[1:3]
+        )
+    ):
+        return None
+    signature = [(r * k, "float32")]
+    if not cast:
+        signature.append((k, "float32"))
+    signature.extend(
+        [
+            (r * k, "float16" if cast else "float32"),
+            *((k // 32 * 18 * o // 4, "uint32"),) * 2,
+            (r * o, "float32"),
+        ]
+    )
+    if any(
+        (graph.buffers[n].shape, graph.buffers[n].dtype) != ((length,), dtype)
+        for n, (length, dtype) in zip(args, signature, strict=True)
+    ):
+        return None
+    return p
+
+
+def _prefill_prefixes(graph, calls, algorithms, words):
+    from akas.graph import Call
+
+    result = []
+    for i, c in enumerate(calls):
+        params = (
+            _packed_prefix(graph, result[-1], c, algorithms, words) if result else None
+        )
+        if params is None:
+            result.append(c)
+            continue
+        first = result.pop()
+        early = list(first.arguments)
+        late = list(c.arguments)
+        for j, w in enumerate(c.arguments[1:3]):
+            scratch = graph.buffer(f"packed.prefix.{i}.{j}", (words,), "uint32").name
+            early.extend((w, scratch))
+            late.append(scratch)
+        result.extend(
+            (
+                Call("prefix_prepare", params, tuple(early)),
+                Call("prefix_ffn", dict(params), tuple(late)),
+            )
+        )
+    return result
+
+
+def _pipeline_shape(p):
+    return (
+        p.get("r") == 1
+        and p.get("ggml") is True
+        and p.get("type") == 2
+        and all(type(p.get(n)) is int and p[n] >= 2048 for n in ("k", "o"))
+        and p["k"] % 256 == 0
+    )
+
+
+def _pipeline_ffn(graph, call, algorithms):
+    p = call.parameters
+    if (
+        graph.phase != "decode"
+        or call.kind != "ffn"
+        or not _pipeline_shape(p)
+        or p.keys() - {"r", "k", "o", "optimized", "ggml", "type"}
+        or call.label is not None
+        or call.bindings
+        or len(call.arguments) != 4
+        or (algorithms is not None and type(algorithms.get(call.key)) is not bool)
+        or len(set(map(graph.storage_owner, call.arguments))) != 4
+    ):
+        return call
+    words = p["k"] // 32 * 18 * p["o"] // 4
+    for name, (size, dtype) in zip(
+        call.arguments,
+        (
+            (p["k"], "float32"),
+            (words, "uint32"),
+            (words, "uint32"),
+            (p["o"], "float32"),
+        ),
+        strict=True,
+    ):
+        buf = graph.buffers[name]
+        if (
+            buf.shape != (size,)
+            or buf.dtype != dtype
+            or buf.role in ("state", "journal")
+        ):
+            return call
+    subgroup = algorithms[call.key] if algorithms is not None else True
+    parameters = dict(p, subgroup=subgroup)
+    if not subgroup:
+        # Contraction pattern of the HIP 16-lane packed tree, per tile.
+        parameters["contractions"] = [[True] * 8, [True] + [False] * 7]
+    return replace(call, kind="pipeline_ffn", parameters=parameters)
+
+
+def _packed_ffn(graph, call, algorithms):
+    """Use only the established 32-lane FP32 dot reduction with raw Q4_0."""
+    paired = _pipeline_ffn(graph, call, algorithms)
+    if paired is call or not paired.parameters["subgroup"]:
+        return call
+    return replace(paired, kind="packed_ffn")
+
+
+def _packed_vector_shape(p):
+    return (
+        p.get("type") == 14
+        and p.get("r") == 1
+        and p.get("ggml") is True
+        and all(type(p.get(n)) is int and p[n] > 0 for n in ("k", "o"))
+        and p["k"] % 512 == p["o"] % 4 == 0
+        and p.get("weight_layout", "raw") == "raw"
+    )
+
+
+def _packed_decode(graph, call, algorithms):
+    """Retain the bound Q4 shuffle and Q6 two-chain vector reductions."""
+    if call.kind == "ffn":
+        return _packed_ffn(graph, call, algorithms)
+    p = call.parameters
+    if call.kind == "linear" and _packed_vector_shape(p):
+        if (
+            graph.phase != "decode"
+            or p.keys() - {"r", "k", "o", "ggml", "type", "optimized"}
+            or call.label is not None
+            or call.bindings
+            or len(call.arguments) != 3
+            or len(set(map(graph.storage_owner, call.arguments))) != 3
+            or (algorithms is not None and algorithms.get(call.key) != "vector128")
+        ):
+            return call
+        words = p["k"] // 256 * 210 * p["o"] // 4
+        for name, (size, dtype) in zip(
+            call.arguments,
+            ((p["k"], "float32"), (words, "uint32"), (p["o"], "float32")),
+            strict=True,
+        ):
+            buf = graph.buffers[name]
+            if (
+                buf.shape != (size,)
+                or buf.dtype != dtype
+                or buf.role in ("state", "journal")
+            ):
+                return call
+        return replace(call, kind="packed_vector")
+    wave = _wave_decode(graph, call, algorithms)
+    if wave is call:
+        return call
+    return replace(call, kind="packed_" + call.kind)
+
+
+def _wave_projection_shape(p):
+    return (
+        p.get("r") == 1
+        and p.get("ggml") is True
+        and p.get("type") == 2
+        and all(type(p.get(n)) is int and p[n] > 0 for n in ("k", "o"))
+        and p["k"] % 256 == p["o"] % 8 == 0
+        and p.get("weight_layout", "raw") == "raw"
+    )
+
+
+def _wave_decode(graph, call, algorithms):
+    """Keep the exact wave reduction and each activation/residual binding."""
+    if call.kind == "ffn":
+        paired = _pipeline_ffn(graph, call, algorithms)
+        if paired is not call and paired.parameters["subgroup"]:
+            return replace(paired, kind="wave_ffn")
+        return paired
+    p = call.parameters
+    if (
+        graph.phase != "decode"
+        or call.kind not in ("linear", "linear_add")
+        or not _wave_projection_shape(p)
+        or p.keys() - {"r", "k", "o", "optimized", "ggml", "type"}
+        or call.label is not None
+        or call.bindings
+        or (algorithms is not None and algorithms.get(call.key) != "shuffle")
+    ):
+        return call
+    signature = [(p["k"], "float32"), (p["k"] * p["o"] // 32 * 18 // 4, "uint32")]
+    signature += [(p["o"], "float32")] * (2 if call.kind == "linear_add" else 1)
+    if len(call.arguments) != len(signature) or len(
+        set(map(graph.storage_owner, call.arguments))
+    ) != len(signature):
+        return call
+    for name, (size, dtype) in zip(call.arguments, signature, strict=True):
+        buf = graph.buffers[name]
+        if (
+            buf.shape != (size,)
+            or buf.dtype != dtype
+            or buf.role in ("state", "journal")
+        ):
+            return call
+    return replace(call, kind="wave_" + call.kind)
+
+
+def _pipeline_decode(graph, call, algorithms):
+    wave = _wave_decode(graph, call, algorithms)
+    if wave is call or wave.kind == "wave_ffn":
+        return wave
+    if wave.kind == "pipeline_ffn":
+        return replace(wave, kind="tree_ffn")
+    if call.parameters["k"] < 1024:
+        return wave
+    return replace(wave, kind="pipeline_" + call.kind)
+
+
+def _overlap_shape(p):
+    return (
+        _wave_projection_shape(p)
+        and type(p["paired"]) is bool
+        and type(p["subgroup"]) is bool
+        and p["norm_algorithm"] in ("serial-tree", "parallel-tree", "subgroup")
+        and type(p["stage_blocks"]) is int
+        and p["stage_blocks"] in (1, 2, 4, 8)
+        and type(p.get("compact_scales", False)) is bool
+        and min(p["k"], p["o"]) >= 1024
+        and (not p["paired"] or (_pipeline_shape(p) and p["o"] % 256 == 0))
+        and p["stage_blocks"] * max(p["k"], p["o"]) * 4 <= 2**20
+    )
+
+
+def _overlap_group(graph, index, algorithms, blocks):
+    """Require all boundaries in a short chain, with each physical schedule known."""
+    group = graph.calls[index : index + 3]
+    if (
+        len(group) < 2
+        or group[0].kind != "rms"
+        or group[1].kind not in ("linear", "ffn")
+    ):
+        return None
+    norm, proj = group[:2]
+    if len(norm.arguments) != 3 or norm.bindings or norm.label is not None:
+        return None
+    paired = proj.kind == "ffn"
+    if not paired:
+        group = group[:2]
+    elif len(group) != 3 or group[2].kind != "linear_add":
+        return None
+    projection = _wave_decode(graph, proj, algorithms)
+    if projection is proj or (
+        paired and _wave_decode(graph, group[2], algorithms) is group[2]
+    ):
+        return None
+    if any(a.arguments[-1] != b.arguments[0] for a, b in zip(group, group[1:])):
+        return None
+    k, o = proj.parameters["k"], proj.parameters["o"]
+    if (
+        norm.parameters.keys() != {"r", "c", "eps"}
+        or norm.parameters["r"] != 1
+        or norm.parameters["c"] != k
+        or (algorithms is not None and norm.key not in algorithms)
+        or any(
+            graph.buffers[n].dtype != "float32" or graph.buffers[n].shape != (k,)
+            for n in norm.arguments
+        )
+        or (paired and (group[2].parameters["k"], group[2].parameters["o"]) != (o, k))
+    ):
+        return None
+    weights = [proj.arguments[1]]
+    if paired:
+        weights.extend((proj.arguments[2], group[2].arguments[1]))
+    for c in group:
+        owners = [graph.storage_owner(n) for n in c.arguments]
+        if len(set(owners)) != len(owners) or any(
+            graph.buffers[n].role in ("state", "journal") for n in owners
+        ):
+            return None
+    for name in weights:
+        if (
+            graph.buffers[name].role != "weight"
+            or graph.storage_owner(name) != name
+            or sum(graph.storage_owner(n) == name for c in group for n in c.arguments)
+            != 1
+        ):
+            return None
+    p = dict(
+        r=1,
+        k=k,
+        o=o,
+        type=2,
+        ggml=True,
+        paired=paired,
+        stage_blocks=blocks,
+        norm_algorithm=algorithms[norm.key]
+        if algorithms is not None
+        else "serial-tree",
+        eps=norm.parameters["eps"],
+        subgroup=algorithms[proj.key] if paired and algorithms is not None else True,
+    )
+    if "contractions" in projection.parameters:
+        p["contractions"] = projection.parameters["contractions"]
+    return (group, p) if _overlap_shape(p) else None
+
+
+def _overlap_decode(graph, algorithms, blocks, compact_scales=False):
+    from akas.graph import Call
+
+    result = []
+    i = 0
+    while i < len(graph.calls):
+        item = _overlap_group(graph, i, algorithms, blocks)
+        if item is None:
+            result.append(graph.calls[i])
+            i += 1
+            continue
+        group, p = item
+        if compact_scales:
+            p["compact_scales"] = True
+        extra = [[] for _ in group]
+        for j, consumer in enumerate(group[1:]):
+            paired = consumer.kind == "ffn"
+            weights = consumer.arguments[1 : 3 if paired else 2]
+            width = 128 if paired else 256
+            lanes = 16 if paired and not p["subgroup"] else 32
+            length = blocks * width * (consumer.parameters["k"] // (lanes * 8))
+            if compact_scales and not paired:
+                length //= 4
+            scratch = [
+                graph.buffer(f"overlap.{blocks}.{i}.{j}.{n}", (length,), "uint32").name
+                for n in range(len(weights))
+            ]
+            extra[j].extend((*weights, *scratch))
+            extra[j + 1].extend(scratch)
+        for c, args in zip(group, extra, strict=True):
+            result.append(Call("overlap_" + c.kind, dict(p), (*c.arguments, *args)))
+        i += len(group)
+    return result
+
+
+def _prefetch_shape(p, *, packed=False):
+    return (
+        p.get("half_accum") is True
+        and p.get("ggml") is True
+        and p.get("type") == (2 if packed else 1)
+        and (not packed or p.get("weight_layout", "raw") == "raw")
+        and p.get("input_dtype") == "float16"
+        and type(p.get("half_layout")) is int
+        and p["half_layout"] in (0, 1, 2, 3)
+        and all(type(p.get(n)) is int and 0 < p[n] < 2**31 for n in ("r", "k", "o"))
+        and (p["r"] in (8, 32) if packed else p["r"] % 64 == 0)
+        and p["o"] % 128 == p["k"] % (32 if packed else 16) == 0
+        and p["k"] >= 32
+        and max(p["r"] * p["k"], p["k"] * p["o"], p["r"] * p["o"]) < 2**31
+    )
+
+
+def _prefetch_half(graph, call, algorithms, *, packed=False):
+    if (
+        graph.phase != "prefill"
+        or call.kind not in ("linear", "ffn")
+        or call.label is not None
+        or call.bindings
+        or call.parameters.keys()
+        - {"r", "k", "o", "type", "ggml", "half_accum", "input_dtype", "optimized"}
+    ):
+        return call
+    layout = 0 if algorithms is None else algorithms.get(call.key)
+    p = dict(call.parameters, half_layout=layout)
+    if not _prefetch_shape(p, packed=packed):
+        return call
+    elements = p["o"] * p["k"]
+    weight = (elements // 32 * 18 // 4, "uint32") if packed else (elements, "float16")
+    sizes = (
+        (p["r"] * p["k"], "float16"),
+        *(weight,) * (2 if call.kind == "ffn" else 1),
+        (p["r"] * p["o"], "float32"),
+    )
+    owners = tuple(map(graph.storage_owner, call.arguments))
+    if len(owners) != len(sizes) or len(set(owners)) != len(sizes):
+        return call
+    if packed and any(
+        graph.buffer_at(n).role != "weight" or graph.storage_owner(n) != n
+        for n in call.arguments[1:-1]
+    ):
+        return call
+    for arg, owner, (size, dtype) in zip(call.arguments, owners, sizes, strict=True):
+        buf = graph.buffers[arg]
+        if (
+            buf.shape != (size,)
+            or buf.dtype != dtype
+            or graph.buffers[owner].role in ("state", "journal")
+        ):
+            return call
+    return replace(
+        call, kind=("q4_half_" if packed else "prefetch_") + call.kind, parameters=p
+    )
+
+
+def _half_shape(p):
+    return (
+        type(p["r"]) is int
+        and p["r"] > 0
+        and type(p["c"]) is int
+        and 256 <= p["c"] <= 4096
+        and p["c"] % 256 == 0
+        and p["r"] * p["c"] < 2**31
+        and p["norm_algorithm"] in ("serial-tree", "parallel-tree", "subgroup")
+    )
+
+
+def _half_epilogues(graph, algorithms=None):
+    """Move a private unary conversion across independent weight unpacking."""
+    from akas.graph import Call
+
+    if graph.phase != "prefill":
+        return graph.calls
+    uses = Counter(
+        name
+        for call in graph.calls
+        for name in (*call.arguments, *call.bindings.values())
+    )
+    request = graph.request or {}
+    protected = {
+        request.get("prediction"),
+        *request.get("reset", ()),
+        *request.get("inputs", {}).values(),
+        *request.get("features", {}).values(),
+        *(b.alias_of for b in graph.buffers.values()),
+    }
+    calls = []
+    for cast in graph.calls:
+        if cast.kind != "linear_half_input" or len(cast.arguments) != 2:
+            calls.append(cast)
+            continue
+        i = len(calls) - 1
+        while i >= 0 and calls[i].kind == "dequantize_ggml":
+            i -= 1
+        if i < 0 or calls[i].kind != "rms" or len(calls[i].arguments) != 3:
+            calls.append(cast)
+            continue
+        norm = calls[i]
+        x, w, tmp = norm.arguments
+        source, out = cast.arguments
+        names = {x, w, tmp, out}
+        algorithm = "serial-tree" if algorithms is None else algorithms.get(norm.key)
+        p = dict(norm.parameters, norm_algorithm=algorithm)
+        if (
+            p.keys() != {"r", "c", "eps", "norm_algorithm"}
+            or not _half_shape(p)
+            or cast.parameters != dict(r=p["r"], k=p["c"])
+            or source != tmp
+            or uses[tmp] != 2
+            or tmp in protected
+            or len(names) != 4
+            or any(c.label is not None or c.bindings for c in (*calls[i:], cast))
+            or any(
+                graph.storage_owner(arg) in names
+                for c in calls[i + 1 :]
+                for arg in c.arguments
+            )
+            or any(graph.buffers[n].alias_of is not None for n in names)
+            or any(graph.buffers[n].role != "scratch" for n in (tmp, out))
+            or any(graph.buffers[n].role in ("state", "journal") for n in (x, w))
+            or any(
+                graph.buffers[n].shape != ((p["c"] if n == w else p["r"] * p["c"]),)
+                or graph.buffers[n].dtype != ("float16" if n == out else "float32")
+                for n in names
+            )
+        ):
+            calls.append(cast)
+            continue
+        calls[i] = Call("rms_half_input", p, (x, w, out))
+    return calls
+
+
 def search_policies(graph, commit, *, provider, target):
+    if provider == "hip" and graph.contract == "reference":
+        choices = []
+        if len(_parallel_projections(graph)) < len(graph.calls):
+            choices.append({"parallel_projections": True})
+            if any(c.kind == "rms" and c.parameters.get("r") == 1 for c in graph.calls):
+                choices.append(
+                    {"parallel_projections": True, "projection_prefix_words": 1024}
+                )
+        if (
+            target == "gfx1031"
+            and commit is None
+            and graph.phase == "prefill"
+            and len(_parallel_unpack(graph, interleave="cast")) < len(graph.calls)
+        ):
+            choices.append({"interleave_unpack": "cast"})
+        if len(_parallel_unpack(graph)) < len(graph.calls):
+            choices.append({"parallel_unpack": True})
+            if (
+                target == "gfx1031"
+                and commit is None
+                and len(_parallel_unpack(graph, interleave=True)) < len(graph.calls)
+            ):
+                choices.append({"interleave_unpack": True})
+                if any(
+                    c.kind == "interleaved_unpack"
+                    and _nested_unpack_shape(c.parameters)
+                    for c in _parallel_unpack(graph, interleave="nested")
+                ):
+                    choices.append({"interleave_unpack": "nested"})
+        if (
+            target == "gfx1031"
+            and commit is None
+            and graph.phase == "prefill"
+            and any(
+                _packed_prefix(graph, a, b, None, 256)
+                for a, b in zip(graph.calls, graph.calls[1:])
+            )
+        ):
+            choices.extend(
+                {"interleave_unpack": True, "packed_prefix_words": n}
+                for n in (256, 512, 1024)
+            )
+        if any(_pipeline_ffn(graph, c, None) is not c for c in graph.calls):
+            choices.append({"pipeline_ffn": True})
+            if target == "gfx1031" and commit is None:
+                choices.append({"packed_ffn": True})
+        if (
+            target == "gfx1031"
+            and commit is None
+            and any(_packed_decode(graph, c, None) is not c for c in graph.calls)
+        ):
+            choices.append({"packed_decode": True})
+        if (
+            target == "gfx1031"
+            and commit is None
+            and any(_wave_decode(graph, c, None) is not c for c in graph.calls)
+        ):
+            choices.append({"wave_decode": True})
+            choices.append({"pipeline_decode": True})
+            if any(_overlap_group(graph, i, None, 1) for i in range(len(graph.calls))):
+                choices.extend({"overlap_blocks": b} for b in (1, 2, 4, 8))
+                choices.extend(
+                    {"overlap_blocks": b, "compact_scales": True} for b in (1, 2, 4, 8)
+                )
+        if commit is None and any(
+            _prefetch_half(graph, c, None) is not c for c in graph.calls
+        ):
+            choices.append({"prefetch_half": True})
+        if (
+            target == "gfx1031"
+            and commit is None
+            and any(
+                _prefetch_half(graph, c, None, packed=True) is not c
+                for c in graph.calls
+            )
+        ):
+            choices.append({"q4_half": True})
+        if commit is None and len(_half_epilogues(graph)) < len(graph.calls):
+            choices.append({"fuse_half_input": True})
+        return choices
     if graph.contract not in ("block-fp8", "reference") or provider != "cuda":
         return []
     floating = graph.contract == "reference" and any(
@@ -156,10 +1277,121 @@ def search_policies(graph, commit, *, provider, target):
     return choices
 
 
-def lower(graph, commit, settings, *, provider, target):
+def lower(graph, commit, settings, *, provider, target, projection_algorithms=None):
     from akas.quantization import get
 
+    compact = settings.get("compact_scales", False)
+    if "compact_scales" in settings:
+        if type(compact) is not bool or "overlap_blocks" not in settings:
+            raise ValueError("compact_scales requires staged decode blocks")
+        settings = {k: v for k, v in settings.items() if k != "compact_scales"}
+    if "interleave_unpack" in settings or "packed_prefix_words" in settings:
+        words = settings.get("packed_prefix_words")
+        if (
+            provider != "hip"
+            or target != "gfx1031"
+            or graph.contract != "reference"
+            or commit is not None
+            or (
+                settings.get("interleave_unpack") is not True
+                and settings.get("interleave_unpack") not in ("nested", "cast")
+            )
+            or settings.keys()
+            - {"overlap_blocks", "interleave_unpack", "packed_prefix_words"}
+            or (
+                "packed_prefix_words" in settings
+                and (type(words) is not int or words not in (256, 512, 1024))
+            )
+            or (
+                "overlap_blocks" in settings
+                and (
+                    type(settings["overlap_blocks"]) is not int
+                    or settings["overlap_blocks"] not in (1, 2, 4, 8)
+                )
+            )
+        ):
+            raise ValueError(
+                "interleaved unpack requires a gfx1031 HIP reference graph"
+            )
+        if graph.phase == "prefill":
+            calls = _parallel_unpack(
+                graph, projection_algorithms, interleave=settings["interleave_unpack"]
+            )
+            if words:
+                calls = _prefill_prefixes(graph, calls, projection_algorithms, words)
+            graph.replace_calls(calls)
+            return graph, commit
+        if "overlap_blocks" not in settings:
+            return graph, commit
+        settings = {"overlap_blocks": settings["overlap_blocks"]}
+    if "overlap_blocks" in settings:
+        blocks = settings["overlap_blocks"]
+        if (
+            len(settings) != 1
+            or type(blocks) is not int
+            or blocks not in (1, 2, 4, 8)
+            or provider != "hip"
+            or target != "gfx1031"
+            or graph.contract != "reference"
+            or commit is not None
+        ):
+            raise ValueError("expected 1, 2, 4 or 8 staged blocks on gfx1031")
+        if graph.phase == "decode":
+            graph.replace_calls(
+                _overlap_decode(graph, projection_algorithms, blocks, compact)
+            )
+        return graph, commit
+    if "q4_half" in settings:
+        if (
+            len(settings) != 1
+            or type(settings["q4_half"]) is not bool
+            or provider != "hip"
+            or target != "gfx1031"
+            or graph.contract != "reference"
+            or commit is not None
+        ):
+            raise ValueError(
+                "Q4 half tiles require a standalone gfx1031 reference policy"
+            )
+        if settings["q4_half"]:
+            graph.replace_calls(
+                _prefetch_half(graph, c, projection_algorithms, packed=True)
+                for c in graph.calls
+            )
+        return graph, commit
+    decode_rules = {
+        "wave_decode": _wave_decode,
+        "pipeline_decode": _pipeline_decode,
+        "packed_ffn": _packed_ffn,
+        "packed_decode": _packed_decode,
+    }
+    if settings.keys() & decode_rules.keys():
+        option = next(iter(settings))
+        if (
+            len(settings) != 1
+            or type(settings[option]) is not bool
+            or provider != "hip"
+            or target != "gfx1031"
+            or graph.contract != "reference"
+            or commit is not None
+        ):
+            raise ValueError(
+                "wave decode requires a standalone gfx1031 reference policy"
+            )
+        if settings[option]:
+            rewrite = decode_rules[option]
+            graph.replace_calls(
+                rewrite(graph, c, projection_algorithms) for c in graph.calls
+            )
+        return graph, commit
+
     allowed = {
+        "parallel_projections",
+        "parallel_unpack",
+        "pipeline_ffn",
+        "prefetch_half",
+        "fuse_half_input",
+        "projection_prefix_words",
         "partitions",
         "partition_maximum_rows",
         "columns",
@@ -184,6 +1416,69 @@ def lower(graph, commit, settings, *, provider, target):
     }
     if set(settings) - allowed:
         raise ValueError("unknown projection pipeline policy")
+    prefetch = settings.get("prefetch_half", False)
+    if type(prefetch) is not bool or (
+        prefetch
+        and (
+            provider != "hip"
+            or graph.contract != "reference"
+            or commit is not None
+            or settings.keys() - {"prefetch_half", "stage_weights", "stage_inputs"}
+        )
+    ):
+        raise ValueError(
+            "half prefetch requires a boolean HIP reference policy with optional staging"
+        )
+    half = settings.get("fuse_half_input", False)
+    if type(half) is not bool or (
+        half
+        and (provider != "hip" or graph.contract != "reference" or commit is not None)
+    ):
+        raise ValueError(
+            "half epilogue requires a boolean HIP reference policy without commit"
+        )
+    if "pipeline_ffn" in settings:
+        if type(settings["pipeline_ffn"]) is not bool:
+            raise ValueError("FFN pipeline requires a boolean")
+        if settings["pipeline_ffn"]:
+            if provider != "hip" or graph.contract != "reference":
+                raise ValueError("FFN pipeline requires the HIP reference contract")
+            graph.replace_calls(
+                _pipeline_ffn(graph, c, projection_algorithms) for c in graph.calls
+            )
+        settings = {k: v for k, v in settings.items() if k != "pipeline_ffn"}
+    unpack = settings.get("parallel_unpack", False)
+    if type(unpack) is not bool or (
+        unpack and (provider != "hip" or graph.contract != "reference")
+    ):
+        raise ValueError("parallel unpack requires a boolean HIP reference policy")
+    prefix = settings.get("projection_prefix_words", 0)
+    if (
+        type(prefix) is not int
+        or not 0 <= prefix <= 16384
+        or (prefix and not settings.get("parallel_projections"))
+    ):
+        raise ValueError(
+            "projection prefix requires parallel projections and 0–16384 words"
+        )
+    if "parallel_projections" in settings:
+        if type(settings["parallel_projections"]) is not bool:
+            raise ValueError("parallel projections policy must be boolean")
+        if settings["parallel_projections"]:
+            if graph.contract != "reference" or provider != "hip":
+                raise ValueError(
+                    "parallel projections require the HIP reference contract"
+                )
+            graph.calls = _parallel_projections(graph, projection_algorithms, prefix)
+        settings = {
+            k: v
+            for k, v in settings.items()
+            if k
+            not in (
+                "parallel_projections",
+                "projection_prefix_words",
+            )
+        }
     if graph.contract == "reference":
         if type(settings.get("floating_matmul", False)) is not bool:
             raise ValueError("floating matmul policy must be a boolean")
@@ -304,7 +1599,8 @@ def lower(graph, commit, settings, *, provider, target):
                 if (
                     call.kind not in ("linear", "linear_add", "ffn")
                     or not (
-                        native_mma or (provider == "webgpu" and p.get("half_accum"))
+                        native_mma
+                        or (provider in ("webgpu", "hip") and p.get("half_accum"))
                     )
                     or p["r"] == 1
                 ):
@@ -334,6 +1630,20 @@ def lower(graph, commit, settings, *, provider, target):
                     )
                 )
             graph.calls = calls
+        if prefetch:
+            graph.replace_calls(
+                _prefetch_half(graph, c, projection_algorithms) for c in graph.calls
+            )
+        if unpack:
+            graph.calls = _parallel_unpack(graph, projection_algorithms)
+        if half:
+            previous = graph.calls
+            graph.replace_calls(_half_epilogues(graph, projection_algorithms))
+            live = {
+                arg for c in graph.calls for arg in (*c.arguments, *c.bindings.values())
+            }
+            removed = {arg for c in previous for arg in c.arguments} - live
+            graph.retain_buffers(graph.buffers.keys() - removed)
         settings = {
             name: value
             for name, value in settings.items()
@@ -343,6 +1653,9 @@ def lower(graph, commit, settings, *, provider, target):
                 "split_ffn_min_rows",
                 "stage_weights",
                 "stage_inputs",
+                "parallel_unpack",
+                "fuse_half_input",
+                "prefetch_half",
                 "floating_matmul",
                 "floating_matmul_minimum_rows",
             }
@@ -2930,3 +4243,403 @@ IMPLEMENTATIONS += (
 
 
 IMPLEMENTATIONS += _hip_implementations()
+
+
+def _parallel_outputs(call):
+    start = 4 if call.kind == "parallel_q16" else 2
+    positions = tuple(range(start, start + 2 * len(call.parameters["widths"]), 2))
+    return OutputABI(positions, tuple(f"arg{i}" for i in positions))
+
+
+def _parallel_shape(p):
+    prefix = p.get("prefix_words", 0)
+    return (
+        type(p["k"]) is int
+        and p["k"] > 0
+        and p["k"] % 256 == 0
+        and 2 <= len(p["widths"]) <= 3
+        and len(p["algorithms"]) == len(p["widths"])
+        and (
+            all(
+                a in ("shuffle", "vector", "vector128", "tree", "archived")
+                for a in p["algorithms"]
+            )
+            and not (
+                "vector128" in p["algorithms"]
+                and any(a in ("shuffle", "vector") for a in p["algorithms"])
+            )
+        )
+        and p.get("norm_algorithm", "serial-tree")
+        in ("serial-tree", "subgroup", "parallel-tree")
+        and all(type(w) is int and w > 0 for w in p["widths"])
+        and type(prefix) is int
+        and 0 <= prefix <= min(16384, min(p["widths"]) * p["k"] // 32 * 18 // 4)
+        and (not prefix or "norm_eps" in p)
+    )
+
+
+OUTPUT_ARGUMENTS["reference"]["parallel_linear"] = _parallel_outputs
+OUTPUT_ARGUMENTS["reference"]["cast_unpack"] = OutputABI(
+    (1, 3, 5), ("arg1", "arg3", "arg5")
+)
+OUTPUT_ARGUMENTS["reference"]["overlap_rms"] = lambda call: (
+    OutputABI((2, 5, 6), ("arg2", "arg5", "arg6"))
+    if call.parameters["paired"]
+    else OutputABI((2, 4), ("arg2", "arg4"))
+)
+OUTPUT_ARGUMENTS["reference"]["overlap_ffn"] = OutputABI((3, 7), ("arg3", "arg7"))
+OUTPUT_ARGUMENTS["reference"]["overlap_linear"] = OutputABI((2,), ("out",))
+OUTPUT_ARGUMENTS["reference"]["overlap_linear_add"] = OutputABI((3,), ("out",))
+OUTPUT_ARGUMENTS["reference"]["prefix_prepare"] = lambda call: (
+    OutputABI((1, 3, 5), ("arg1", "arg3", "arg5"))
+    if call.parameters["producer"] == "cast"
+    else OutputABI((2, 4, 6), ("arg2", "arg4", "arg6"))
+)
+OUTPUT_ARGUMENTS["reference"]["prefix_ffn"] = OutputABI((3,), ("out",))
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        targets=("gfx1031",),
+        required=(
+            "r",
+            "k",
+            "o",
+            "type",
+            "ggml",
+            "producer",
+            "projection",
+            "prefix_words",
+        ),
+        accepts=_prefix_shape,
+        factory="prefill_prefix",
+        name="linear.hip." + kind,
+        space=(("interleave", (True, False)),) if kind == "prefix_prepare" else (),
+    )
+    for kind in ("prefix_prepare", "prefix_ffn")
+)
+for _overlap in ("overlap_rms", "overlap_ffn", "overlap_linear", "overlap_linear_add"):
+    IMPLEMENTATIONS += (
+        Implementation(
+            _overlap,
+            "akas.ops.linear.hip",
+            "reference",
+            provider="hip",
+            targets=("gfx1031",),
+            required=(
+                "r",
+                "k",
+                "o",
+                "type",
+                "ggml",
+                "paired",
+                "subgroup",
+                "norm_algorithm",
+                "eps",
+                "stage_blocks",
+            ),
+            accepts=_overlap_shape,
+            factory="overlap_decode",
+            name="linear.hip." + _overlap,
+            space=(("native_align", (False, True)), ("specialize", (False, True)))
+            if _overlap != "overlap_rms"
+            else (),
+        ),
+    )
+OUTPUT_ARGUMENTS["reference"]["parallel_q16"] = _parallel_outputs
+OUTPUT_ARGUMENTS["reference"]["pipeline_ffn"] = OutputABI((-1,), ("out",))
+for _packed, _shape in (
+    ("packed_ffn", lambda p: _pipeline_shape(p) and p["subgroup"] is True),
+    ("packed_linear", _wave_projection_shape),
+    ("packed_linear_add", _wave_projection_shape),
+    ("packed_vector", _packed_vector_shape),
+):
+    OUTPUT_ARGUMENTS["reference"][_packed] = OUTPUT_ARGUMENTS["reference"][
+        "pipeline_ffn"
+    ]
+    IMPLEMENTATIONS += (
+        Implementation(
+            _packed,
+            "akas.ops.linear.hip",
+            "reference",
+            provider="hip",
+            targets=("gfx1031",),
+            required=("r", "k", "o", "ggml", "type")
+            + (("subgroup",) if _packed == "packed_ffn" else ()),
+            accepts=_shape,
+            factory="packed_decode",
+            name="linear.hip." + _packed,
+            space=(
+                (
+                    "packed_mode",
+                    ("portable", "native", "loads")
+                    if _packed == "packed_vector"
+                    else (
+                        "portable",
+                        "native",
+                        "fields",
+                        "native-fields",
+                        "loads",
+                        "both",
+                    ),
+                ),
+                ("permute", (False, True)),
+                (
+                    "regroup_threads",
+                    (0, 64, 256)
+                    if _packed in ("packed_ffn", "packed_vector")
+                    else (0, 64, 128),
+                ),
+            ),
+        ),
+    )
+    _base = IMPLEMENTATIONS[-1]
+    IMPLEMENTATIONS += (
+        replace(
+            _base,
+            name=_base.identifier + ":coarsened",
+            factory="coarsen_decode",
+            priority=_base.priority - 1,
+            accepts=lambda p, shape=_shape, kind=_packed: (
+                shape(p)
+                and p["o"] % (16 if kind in ("packed_ffn", "packed_vector") else 32)
+                == 0
+            ),
+            space=(*_base.space[:2], ("coarsen_blocks", (2, 4))),
+        ),
+    )
+for _wave in (
+    "wave_linear",
+    "wave_linear_add",
+    "wave_ffn",
+    "pipeline_linear",
+    "pipeline_linear_add",
+):
+    OUTPUT_ARGUMENTS["reference"][_wave] = OutputABI((-1,), ("out",))
+    IMPLEMENTATIONS += (
+        Implementation(
+            _wave,
+            "akas.ops.linear.hip",
+            "reference",
+            provider="hip",
+            targets=("gfx1031",),
+            required=("r", "k", "o", "ggml", "type")
+            + (("subgroup",) if _wave == "wave_ffn" else ()),
+            accepts=(lambda p: _pipeline_shape(p) and p["subgroup"] is True)
+            if _wave == "wave_ffn"
+            else _wave_projection_shape,
+            factory="wave_decode",
+            name="linear.hip." + _wave,
+            space=(("permute", (False, True)), ("native_align", (False, True)))
+            + (
+                (("load_stages", (1, 2, 3, 4)),)
+                if _wave == "wave_ffn" or _wave.startswith("pipeline_")
+                else ()
+            ),
+        ),
+    )
+OUTPUT_ARGUMENTS["reference"]["tree_ffn"] = OUTPUT_ARGUMENTS["reference"][
+    "pipeline_ffn"
+]
+IMPLEMENTATIONS += (
+    Implementation(
+        "tree_ffn",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        targets=("gfx1031",),
+        required=("r", "k", "o", "ggml", "type", "subgroup", "contractions"),
+        accepts=lambda p: _pipeline_shape(p) and p["subgroup"] is False,
+        factory="pipeline_ffn",
+        name="linear.hip.tree_ffn",
+        space=(
+            ("load_stages", (1, 2, 3, 4)),
+            ("native_align", (False, True)),
+            ("tree", ("shared", "shuffle", "permute")),
+        ),
+    ),
+)
+OUTPUT_ARGUMENTS["reference"]["prefetch_ffn"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["reference"]["prefetch_linear"] = OutputABI((-1,), ("out",))
+for _kind in ("q4_half_linear", "q4_half_ffn"):
+    OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((-1,), ("out",))
+    IMPLEMENTATIONS += (
+        Implementation(
+            _kind,
+            "akas.ops.linear.hip",
+            "reference",
+            provider="hip",
+            targets=("gfx1031",),
+            required=(
+                "r",
+                "k",
+                "o",
+                "type",
+                "ggml",
+                "half_accum",
+                "input_dtype",
+                "half_layout",
+            ),
+            accepts=lambda p: _prefetch_shape(p, packed=True),
+            factory="q4_half",
+            name="linear.hip." + _kind,
+            space=(
+                ("half_k", (16, 32)),
+                ("half_pad", (1, 0)),
+                ("packed_fma", (False, True)),
+            ),
+        ),
+    )
+OUTPUT_ARGUMENTS["reference"]["rms_half_input"] = OutputABI((-1,), ("out",))
+OUTPUT_ARGUMENTS["reference"]["parallel_unpack"] = OutputABI(
+    (4, 6, 8), ("arg4", "arg6", "arg8")
+)
+OUTPUT_ARGUMENTS["reference"]["interleaved_unpack"] = OUTPUT_ARGUMENTS["reference"][
+    "parallel_unpack"
+]
+OUTPUT_ARGUMENTS["reference"]["rms_projection_prefix"] = lambda call: OutputABI(
+    (2, *range(4, len(call.arguments), 2)),
+    ("arg2", *(f"arg{i}" for i in range(4, len(call.arguments), 2))),
+)
+IMPLEMENTATIONS += tuple(
+    Implementation(
+        kind,
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        required=(
+            "r",
+            "k",
+            "o",
+            "type",
+            "ggml",
+            "half_accum",
+            "input_dtype",
+            "half_layout",
+        ),
+        accepts=_prefetch_shape,
+        factory="prefetch_half",
+        name="linear.hip." + kind,
+        space=(("prefetch", (False, True)), ("packed_fma", (False, True))),
+    )
+    for kind in ("prefetch_linear", "prefetch_ffn")
+)
+IMPLEMENTATIONS += (
+    Implementation(
+        "rms_half_input",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        required=("r", "c", "eps", "norm_algorithm"),
+        accepts=_half_shape,
+        factory="rms_half_input",
+        name="linear.hip.rms_half_input",
+        space=(("unroll_epilogue", (False, True)),),
+    ),
+    Implementation(
+        "pipeline_ffn",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        required=("r", "k", "o", "ggml", "type", "subgroup"),
+        accepts=lambda p: _pipeline_shape(p) and type(p["subgroup"]) is bool,
+        factory="pipeline_ffn",
+        name="linear.hip.pipeline_ffn",
+        space=(("load_stages", (1, 2, 3, 4)), ("native_align", (False, True))),
+    ),
+    Implementation(
+        "cast_unpack",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        targets=("gfx1031",),
+        required=("r", "k", "unpack_rows"),
+        accepts=_cast_unpack_shape,
+        factory="cast_unpack",
+        name="linear.hip.cast_unpack",
+        space=(("cycles", ("full", 2, 4, 8, 16)),),
+    ),
+    Implementation(
+        "interleaved_unpack",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        targets=("gfx1031",),
+        required=("r", "k", "o", "unpack_rows"),
+        accepts=lambda p: _unpack_shape(p) and "tail_cycles" not in p,
+        factory="parallel_unpack",
+        name="linear.hip.interleaved_unpack",
+        space=(("cycles", ("full", 2, 4, 8, 16)),),
+    ),
+    Implementation(
+        "interleaved_unpack",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        targets=("gfx1031",),
+        required=("r", "k", "o", "unpack_rows", "nested"),
+        accepts=lambda p: _nested_unpack_shape(p) and "cycles" not in p,
+        priority=9,
+        factory="parallel_unpack",
+        name="linear.hip.nested_unpack",
+        space=(("tail_cycles", (7, 21, 168)),),
+    ),
+    Implementation(
+        "parallel_unpack",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        required=("r", "k", "o", "unpack_rows"),
+        accepts=lambda p: (
+            all(type(p[n]) is int and p[n] > 0 for n in ("r", "k", "o", "unpack_rows"))
+            and p["r"] >= 128
+            and p["k"] % 256 == p["o"] % 256 == 0
+        ),
+        factory="parallel_unpack",
+        name="linear.hip.parallel_unpack",
+        space=(("interleave", (False, True)),),
+    ),
+    Implementation(
+        "parallel_q16",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        required=("r", "k", "widths", "integer_layout"),
+        accepts=lambda p: (
+            type(p["r"]) is int
+            and p["r"] > 1
+            and type(p["k"]) is int
+            and p["k"] > 0
+            and p["k"] % 256 == 0
+            and 2 <= len(p["widths"]) <= 3
+            and all(type(w) is int and w > 0 for w in p["widths"])
+            and p["integer_layout"] in (0, 1)
+        ),
+        factory="parallel_linear",
+        name="linear.hip.parallel_q16",
+        space=(("interleave", (False, True)),),
+    ),
+    Implementation(
+        "rms_projection_prefix",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        required=("k", "widths", "algorithms", "norm_eps", "prefix_words"),
+        accepts=lambda p: _parallel_shape(p) and p["prefix_words"] > 0,
+        factory="parallel_linear",
+        name="linear.hip.rms_projection_prefix",
+    ),
+    Implementation(
+        "parallel_linear",
+        "akas.ops.linear.hip",
+        "reference",
+        provider="hip",
+        required=("k", "widths", "algorithms"),
+        accepts=_parallel_shape,
+        factory="parallel_linear",
+        name="linear.hip.parallel_q4",
+        space=(("interleave", (False, True)),),
+    ),
+)

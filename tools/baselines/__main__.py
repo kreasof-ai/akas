@@ -227,6 +227,10 @@ def main():
         help="mark this timing run as covered by separate full-model qualification evidence",
     )
     parser.add_argument(
+        "--qualification-run",
+        help="sealed operation, diagnostic and teacher-forced evidence for this exact AKAS text program",
+    )
+    parser.add_argument(
         "--comparator-run",
         help="passed historical run for a matched performance comparison",
     )
@@ -342,6 +346,8 @@ def main():
         if args.runtime != "akas" and args.bundle is not None:
             parser.error("--bundle applies to AKAS decision measurements")
     native_text = args.runtime == "akas" and not args.decision
+    if args.qualification_run and (not native_text or not args.model_throughput_qualified):
+        parser.error("--qualification-run requires qualified AKAS text measurements")
     if native_text and (
         args.bundle is None
         or not args.streaming
@@ -594,6 +600,8 @@ def main():
     if native_text:
         metadata.update(
             kv_dtype=program["model_options"]["kv_dtype"],
+            vocab=config["vocab"],
+            program_sha256=digest(args.bundle / "program.json"),
             model_throughput_qualified=bool(args.model_throughput_qualified),
         )
     comparator = None
@@ -610,6 +618,20 @@ def main():
     if args.model_throughput_qualified and args.runtime == "akas":
         from akas.optimization.coverage import check_program
 
+        if args.qualification_run:
+            from akas.benchmarking.history import load_record
+            from akas.optimization.coverage import validate_qualification
+
+            evidence = load_record(args.history, args.qualification_run)
+            try:
+                validate_qualification(metadata, evidence, config["shapes"], args.bundle)
+            except ValueError as error:
+                parser.error(str(error))
+            metadata.update(
+                qualification_run_id=evidence["id"],
+                teacher_forced=evidence["metadata"]["teacher_forced"],
+                incumbents=evidence["metadata"].get("incumbents", []),
+            )
         failures = check_program(config["bundle"])
         if failures:
             parser.error(

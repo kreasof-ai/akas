@@ -77,6 +77,9 @@ class Reference:
         projector=None,
         observer=None,
         residual=None,
+        dtype=np.float32,
+        all_positions=False,
+        embeddings=None,
     ):
         c = self.config
         r = len(tokens)
@@ -101,16 +104,13 @@ class Reference:
         def norm(name, x):
             return (
                 x
-                / np.sqrt(
-                    np.mean(x * x, axis=-1, keepdims=True) + np.float32(c.epsilon)
-                )
+                / np.sqrt(np.mean(x * x, axis=-1, keepdims=True) + dtype(c.epsilon))
                 * w[name]
             )
 
         def rotate(x):
-            angles = np.arange(start, start + r, dtype=np.float32)[:, None] * np.exp(
-                np.arange(d // 2, dtype=np.float32)
-                * np.float32(-np.log(c.theta) * 2 / d)
+            angles = np.arange(start, start + r, dtype=dtype)[:, None] * np.exp(
+                np.arange(d // 2, dtype=dtype) * dtype(-np.log(c.theta) * 2 / d)
             )
             co, si = np.cos(angles)[:, None, :], np.sin(angles)[:, None, :]
             left, right = np.split(x, 2, axis=-1)
@@ -118,7 +118,7 @@ class Reference:
                 (left * co - right * si, left * si + right * co), axis=-1
             )
 
-        hidden = w["token_embd.weight"][tokens]
+        hidden = w["token_embd.weight"][tokens] if embeddings is None else embeddings
         for i, kind in enumerate(c.layers):
             p = f"blk.{i}."
             x = norm(p + "attn_norm.weight", hidden)
@@ -144,12 +144,12 @@ class Reference:
                 kc[start : start + r] = k
                 vc[start : start + r] = v
                 keys = np.repeat(
-                    kc[: start + r].astype(np.float32), c.heads // c.kv_heads, axis=1
+                    kc[: start + r].astype(dtype), c.heads // c.kv_heads, axis=1
                 ).transpose(1, 0, 2)
                 vals = np.repeat(
-                    vc[: start + r].astype(np.float32), c.heads // c.kv_heads, axis=1
+                    vc[: start + r].astype(dtype), c.heads // c.kv_heads, axis=1
                 ).transpose(1, 0, 2)
-                scores = (q.transpose(1, 0, 2) @ keys.transpose(0, 2, 1)) * np.float32(
+                scores = (q.transpose(1, 0, 2) @ keys.transpose(0, 2, 1)) * dtype(
                     d**-0.5
                 )
                 mask = (
@@ -177,14 +177,15 @@ class Reference:
             hidden = hidden + mixed if residual is None else residual(hidden, mixed)
             if observer is not None:
                 observer(i, hidden)
-        final = norm("token_embd_norm.weight", hidden[-1:])
+        final = norm("token_embd_norm.weight", hidden if all_positions else hidden[-1:])
         self.position += count
         projection_half = head_half
-        return project(
+        logits = project(
             "output.weight" if "output.weight" in w else "token_embd.weight",
             final,
             single=not head_half,
-        )[0]
+        )
+        return logits if all_positions else logits[0]
 
     def feed_forward(self, layer, x, project):
         prefix = f"blk.{layer}."

@@ -237,9 +237,10 @@ class Executor(DeviceOwner):
             )
         return result
 
-    def _phase_rows(self, chunk):
+    def _phase_rows(self, chunk, phase=None):
         records = getattr(self.batches, "records", ())
-        phase = "decode" if chunk == 1 else "prefill"
+        if phase is None:
+            phase = "decode" if chunk == 1 else "prefill"
         rows = [
             row["rows"]
             for row in records
@@ -369,6 +370,14 @@ class Executor(DeviceOwner):
 
     def prefill_batch(self, requests, sequences, chunk, *, on_chunk=None):
         self.last_restore = None
+        # Scheduler turns contain slices. Select a context-specialized phase
+        # using the same full prompt lengths as a single prefill() invocation.
+        options = {}
+        if getattr(self, "prefill_phases", None):
+            options["full_prompts"] = [
+                getattr(request, "prompt", sequence)
+                for request, sequence in zip(requests, sequences, strict=True)
+            ]
         streams = {}
         for request in requests:
             pending = getattr(request, "cache_stream", None)
@@ -381,6 +390,7 @@ class Executor(DeviceOwner):
                 chunk=self.prefill_geometry(chunk),
                 on_chunk=on_chunk,
                 streams=streams,
+                **options,
             )
             for request in requests:
                 request.cache_stream = None
@@ -390,6 +400,7 @@ class Executor(DeviceOwner):
             sequences,
             chunk=self.prefill_geometry(chunk),
             on_chunk=on_chunk,
+            **options,
         )
 
     def _prefill_groups(
@@ -407,7 +418,7 @@ class Executor(DeviceOwner):
         self._check()
         slots, sequences = self._validate_batch(slots, sequences, chunk)
         result = []
-        group_size = self._phase_rows(chunk)
+        group_size = self._phase_rows(chunk, phase)
         if (
             phase is None
             and start
@@ -439,7 +450,15 @@ class Executor(DeviceOwner):
         return result
 
     def prefill(
-        self, slots, prompts, *, chunk=None, check=None, on_chunk=None, streams=None
+        self,
+        slots,
+        prompts,
+        *,
+        chunk=None,
+        check=None,
+        on_chunk=None,
+        streams=None,
+        full_prompts=None,
     ):
         """Execute chunks and consume exposed features before their workspace is reused.
 
@@ -470,7 +489,9 @@ class Executor(DeviceOwner):
             raise ValueError("invalid prefill sequence")
         budget = self.prefill_geometry(chunk)
         config = getattr(self, "prefill_phases", None) or {}
-        selected_phase = self.prefill_phase(prompts)
+        selected_phase = self.prefill_phase(
+            prompts if full_prompts is None else full_prompts
+        )
         state_name = (
             config.get(
                 "long_state" if selected_phase == config.get("long") else "short_state",
@@ -479,16 +500,14 @@ class Executor(DeviceOwner):
             if config
             else "prefill_state"
         )
-        phases = {
-            "decode",
-            "prefill",
-            *(config.get(name) for name in ("short", "long") if config.get(name)),
-        }
+        phases = {selected_phase} if selected_phase else {"decode", "prefill"}
         qualified = {
             row["chunk"]
             for row in getattr(self.batches, "records", ())
             if row["phase"] in phases and row["chunk"] <= budget
         }
+        if not qualified and selected_phase:
+            raise ValueError("no qualified geometry for selected prefill phase")
         qualified = qualified or {budget}
         dynamic = any(
             row.get("dynamic_prefill") for row in getattr(self.batches, "records", ())

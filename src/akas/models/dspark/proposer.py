@@ -31,10 +31,11 @@ def load(
         and checksum(Path(bundle) / "program.json") != program_sha256
     ):
         raise ValueError("draft program manifest has changed")
-    sidecar = GGUF(checkpoint)
-    draft_type = (
-        InklingDSparkDraft if "joint_proj.weight" in sidecar.tensors else DSparkDraft
-    )
+    draft_type = DSparkDraft
+    if Path(checkpoint).is_file():
+        sidecar = GGUF(checkpoint)
+        if "joint_proj.weight" in sidecar.tensors:
+            draft_type = InklingDSparkDraft
     draft = draft_type(
         checkpoint,
         bundle,

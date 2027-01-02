@@ -60,6 +60,19 @@ def validation(kind, parameters, signature):
     return matches[0](kind, parameters, signature)
 
 
+def dispatch_writes(graph):
+    """A missing write set fences the whole operation, including state views."""
+    for call in graph.calls:
+        names = (*call.arguments, *call.bindings.values())
+        outputs = graph_outputs(call, contract=graph.contract)
+        if not outputs or any(
+            graph.buffers[name].role in ("state", "journal") for name in names
+        ):
+            yield None
+        else:
+            yield outputs
+
+
 def graph_outputs(call, *, contract):
     """Return operation-declared outputs; unknown ABIs keep the full graph.
 

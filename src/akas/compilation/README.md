@@ -37,6 +37,22 @@ parameter selector. Their settings override that family's supplied defaults;
 ordinary entries continue to select kernels. Effective overrides are recorded
 with each compiled phase, including its derived state-only prefill phase.
 
+For single-device HIP programs, `policy={"dispatch": {"queues": 2}}` enables
+dependency scheduling during graph capture. The queue limit is 1–8; 1 keeps
+ordered submission. Declared outputs identify writes. Unknown effects and
+state or journal arguments fence the schedule. Tensor checks the bound byte
+ranges so overlapping views and reused scratch slots stay ordered. Without
+graph capture, the original operation order is preserved. Concurrent execution
+depends on available hardware resources.
+
+On HIP, `policy={"linear": {"parallel_projections": True}}` enables local
+fusion of compatible raw Q4_0 decode projections. Set `projection_prefix_words`
+in the same mapping to stage a prefix of each weight during an immediately
+preceding RMSNorm. Zero keeps ordinary input loads. These settings can be
+combined with `dispatch.queues`. See the [linear contract](../ops/linear/README.md).
+HIP tuning records launch dimensions, compiled HSACO resources and the
+device occupancy bound when the toolchain and runtime expose them.
+
 | File | Responsibility |
 | --- | --- |
 | `compile.py` | Coordinate phases, state reset, verification commits and publication |

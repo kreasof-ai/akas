@@ -80,7 +80,9 @@ def validate_layout(shape, *, encoding, layout="raw"):
         (encoding == 2 and shape[-1] % 256 == 0)
         or (encoding == 8 and shape[-1] % 32 == 0)
     ):
-        raise ValueError("planar storage requires aligned Q4_0 or Q8_0 rows")
+        raise ValueError(
+            "planar storage requires Q4_0 rows divisible by 256 or Q8_0 rows divisible by 32"
+        )
 
 
 # HIP registers portable implementations from kernel.py and keeps provider-

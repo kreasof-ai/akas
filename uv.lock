@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.12.*"
 resolution-markers = [
     "sys_platform == 'darwin'",
@@ -116,9 +116,9 @@ requires-dist = [
     { name = "modal", marker = "extra == 'cloud'", specifier = ">=1,<2" },
     { name = "pillow", marker = "extra == 'serving'", specifier = ">=10" },
     { name = "regex", specifier = "==2026.9.29" },
-    { name = "tensor-workspace", git = "https://github.com/kreasof-ai/tensor?rev=75565bf88c989bb3423910a8e5e0344ab54b437a" },
-    { name = "tensor-workspace", extras = ["compiler"], marker = "extra == 'compiler'", git = "https://github.com/kreasof-ai/tensor?rev=75565bf88c989bb3423910a8e5e0344ab54b437a" },
-    { name = "tensor-workspace", extras = ["webgpu"], marker = "extra == 'webgpu'", git = "https://github.com/kreasof-ai/tensor?rev=75565bf88c989bb3423910a8e5e0344ab54b437a" },
+    { name = "tensor-workspace", git = "https://github.com/kreasof-ai/tensor?rev=5715d7bf342509076c850a19814906bf2af2c5b0" },
+    { name = "tensor-workspace", extras = ["compiler"], marker = "extra == 'compiler'", git = "https://github.com/kreasof-ai/tensor?rev=5715d7bf342509076c850a19814906bf2af2c5b0" },
+    { name = "tensor-workspace", extras = ["webgpu"], marker = "extra == 'webgpu'", git = "https://github.com/kreasof-ai/tensor?rev=5715d7bf342509076c850a19814906bf2af2c5b0" },
     { name = "torch", marker = "extra == 'reference'", specifier = ">=2.8" },
     { name = "transformers", marker = "extra == 'reference'", specifier = ">=4.57,<6" },
 ]
@@ -1260,7 +1260,7 @@ wheels = [
 [[package]]
 name = "tensor-workspace"
 version = "0.1.0"
-source = { git = "https://github.com/kreasof-ai/tensor?rev=75565bf88c989bb3423910a8e5e0344ab54b437a#75565bf88c989bb3423910a8e5e0344ab54b437a" }
+source = { git = "https://github.com/kreasof-ai/tensor?rev=5715d7bf342509076c850a19814906bf2af2c5b0#5715d7bf342509076c850a19814906bf2af2c5b0" }
 dependencies = [
     { name = "numpy" },
 ]

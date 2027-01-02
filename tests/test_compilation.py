@@ -3,6 +3,7 @@
 from dataclasses import replace
 import importlib
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -337,12 +338,64 @@ def test_common_build_cache_checks_source_target_provider_and_compiler(
     build(declaration, tmp_path)
     # A valid pooled artifact repairs a corrupted generation without recompiling.
     assert len(calls) == 9
-    assert json.loads((tmp_path / "first.tbin").read_text())["source"] == "source changed"
+    assert (
+        json.loads((tmp_path / "first.tbin").read_text())["source"] == "source changed"
+    )
     for path in (tmp_path / "search-kernels").glob("*.tbin"):
         path.write_text("broken pooled artifact")
     (tmp_path / "first.tbin").write_text("broken artifact")
     build(declaration, tmp_path)
     assert len(calls) == 10
+
+
+def test_compiler_hashes_the_exact_multiline_source_bytes(tmp_path, compiler):
+    calls, _ = compiler
+    declaration = bundle()
+    text = "# generated\nvalue = 1\n"
+    declaration.kernels[0] = replace(declaration.kernels[0], source=text)
+    build(declaration, tmp_path)
+    source = tmp_path / "first.py"
+    assert source.read_bytes() == text.encode()
+    build(declaration, tmp_path)
+    assert len(calls) == 2
+    source.write_bytes(text.replace("\n", "\r\n").encode())
+    build(declaration, tmp_path)
+    assert source.read_bytes() == text.encode()
+    assert len(calls) == 2
+
+
+@pytest.mark.skipif(not os.environ.get("TENSOR_HIPCC"), reason="HIP compiler")
+def test_hip_reuses_identical_search_container_across_phases(tmp_path, monkeypatch):
+    from akas.compilation import emit
+    from tensor.compiler.hip.toolchain import HipCompiler
+
+    text = """import tilelang.language as T
+
+@T.prim_func
+def copy(x: T.Tensor((32,), "float32"), y: T.Tensor((32,), "float32")):
+    with T.Kernel(1, threads=32):
+        for i in T.Parallel(32):
+            y[i] = x[i]
+
+def tensor_export():
+    return {"kernel": copy}
+"""
+    options = dict(provider="hip", target="gfx1031")
+    first = Kernel("first", "copy", {}, text)
+    record = emit.compile_kernel(tmp_path, first, **options)
+    monkeypatch.setattr(emit, "build_artifact", lambda *a, **kw: pytest.fail("rebuilt"))
+    for kernel in (first, replace(first, key="second")):
+        reused = emit.compile_kernel(tmp_path, kernel, **options)
+        assert reused["sha256"] == record["sha256"]
+    (pooled,) = (tmp_path / "search-kernels").glob("*.tbin")
+    assert checksum(pooled) == record["sha256"]
+    original = HipCompiler.identity
+    monkeypatch.setattr(
+        HipCompiler,
+        "identity",
+        lambda self, target: dict(original(self, target), version="changed"),
+    )
+    assert emit.needs_build(pooled.with_suffix(".py"), pooled, text, **options)
 
 
 def test_rebuild_does_not_overwrite_seeded_artifacts(tmp_path, compiler):
@@ -356,7 +409,9 @@ def test_rebuild_does_not_overwrite_seeded_artifacts(tmp_path, compiler):
     version[0] = "new compiler"
     build(bundle(), out)
     assert len(calls) == 4
-    assert {p.name: p.read_bytes() for p in (prior / "search-kernels").iterdir()} == original
+    assert {
+        p.name: p.read_bytes() for p in (prior / "search-kernels").iterdir()
+    } == original
 
 
 def test_corrupted_source_pair_does_not_authorize_another_kernel(tmp_path, compiler):
@@ -440,7 +495,7 @@ def test_shared_entry_uses_supplied_checkpoint_reader_and_profile(
         compose=compose,
         checkpoint_type=lambda path, **options: (
             calls.append((path, options)) or SimpleNamespace(config="geometry")
-        )
+        ),
     )
     module = SimpleNamespace(
         produce=lambda checkpoint, out, **options: (checkpoint.config, out, options)
