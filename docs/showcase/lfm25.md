@@ -105,7 +105,7 @@ Results from the [October 25, 2026 comparison](https://github.com/kreasof-ai/aka
 with one request generating 128 tokens. All rates are tokens per second;
 both runtimes use FP16 KV.
 
-![Prefill and decode throughput across prefixes 32 through 130,944, comparing AKAS and llama.cpp with FP16 KV on AMD Radeon RX 6700 XT.](https://raw.githubusercontent.com/kreasof-ai/akas/1313601fac2716250811b46f727493a64df4b82d/benchmarks/reports/20261024T191042Z-60f28059ed28/throughput.svg)
+![Prefill and decode throughput across prefixes 32 through 130,944, comparing AKAS WebGPU, AKAS HIP and llama.cpp with FP16 KV on AMD Radeon RX 6700 XT.](../assets/lfm25/rx6700xt-q4-throughput.svg)
 
 <details>
 <summary>Measurements (tokens per second)</summary>
@@ -164,14 +164,11 @@ for mixed-precision prefill, FP32 decode arithmetic, qualification and output
 agreement, and the [replay instructions](https://github.com/kreasof-ai/akas/blob/2a5fff2394e5822373e18fdb9f072c9d204169e8/benchmarks/runs/20261025123404575934-98dca4dc/REPRODUCE.md)
 for retained programs and plotting commands.
 
-Regenerate the plot after retrieving the archived report:
-
-```sh
-python -m tools.benchmark_archive fetch reports 20261024T191042Z-60f28059ed28
-uv run python -m tools.vulkan_plot REPORT_DIRECTORY/report.json build/throughput.png
-```
-
-Replace `REPORT_DIRECTORY` with the verified directory printed by the fetch command.
+The chart above plots the exact WebGPU (best per prefix), HIP and llama.cpp
+values in the table; see the regeneration command at the bottom of this section.
+The original October WebGPU/llama.cpp plot is also available from the archived
+report (`python -m tools.benchmark_archive fetch reports 20261024T191042Z-60f28059ed28`,
+then `uv run python -m tools.vulkan_plot REPORT_DIRECTORY/report.json build/throughput.png`).
 
 ## Radeon RX 6700 XT: retained HIP evidence
 
@@ -190,23 +187,65 @@ greedy token IDs on every sequence.
 
 Evidence: [run report](https://github.com/kreasof-ai/akas/blob/5b555ee85b0cc3e40d93d0eada1e4dd8d0e9013f/benchmarks/runs/20270102002812537748-d95ea24c/report.json) · [run record and artifacts](https://github.com/kreasof-ai/akas/blob/5b555ee85b0cc3e40d93d0eada1e4dd8d0e9013f/benchmarks/runs/20270102002812537748-d95ea24c/run.json) · [linked model qualification](https://github.com/kreasof-ai/akas/blob/5b555ee85b0cc3e40d93d0eada1e4dd8d0e9013f/benchmarks/runs/20270101235648488249-d9699bb6/report.json) · previous HIP run `20261219185403770189-dc034df6` ([archived report](https://github.com/kreasof-ai/akas/blob/b586c26f29a578caeadc8a21126dc5061bb2a558/benchmarks/runs/20261219185403770189-dc034df6/report.json)).
 
-Regenerate the plot from the retained runs:
+Regenerate both charts above from the retained runs:
 
 ```sh
 run=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20270102002812537748-d95ea24c)
-web=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261025121928791585-816cf540)
+w1=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261025121928791585-816cf540)
+w2=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261024182401411794-847a6f68)
+w3=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261024215325218226-fd38f777)
 llama=$(uv run --no-sync python -m tools.benchmark_archive fetch runs 20261024191042883833-974e6fff)
-uv run --no-sync python -m tools.lfm3_plot "$run/report.json" \
-  docs/assets/lfm25/hip-webgpu-throughput.svg \
-  --baseline-report "$web/report.json" \
-  --llama-report "$llama/report.json" \
-  --title "LFM2.5-2.6B on AMD Radeon RX 6700 XT" \
-  --subtitle "Q4_0 weights  ·  HIP, WebGPU and llama.cpp  ·  FP16 KV  ·  1 request × 128 output tokens  ·  January 2027" \
-  --akas-label "AKAS · HIP" \
-  --baseline-label "AKAS · WebGPU" \
-  --llama-label "llama.cpp · Vulkan" \
-  --footer "Native token-step timing · one retained sample per prefix after one warmup"
+
+RUN_DIR="$run" W_DIRS="$w1 $w2 $w3" LLAMA_DIR="$llama" uv run --no-sync python - <<'PY'
+import json, os
+from pathlib import Path
+from tools.lfm3_plot import plot
+
+prefixes = [32, 512, 2048, 8192, 16384, 32768, 65536, 130944]
+best = {n: {"prefill_tok_s": 0.0, "decode_tok_s": 0.0} for n in prefixes}
+for folder in os.environ["W_DIRS"].split():
+    for row in json.loads(Path(folder, "report.json").read_text())["results"]:
+        entry = best[row["case"]["prompt"]]
+        entry["prefill_tok_s"] = max(entry["prefill_tok_s"], row["summary"]["prefill_tokens_per_second"]["median"])
+        entry["decode_tok_s"] = max(entry["decode_tok_s"], row["summary"]["decode_tokens_per_second"]["median"])
+for entry in best.values():
+    entry["samples"] = [{"prefill_tokens_per_second": entry["prefill_tok_s"], "decode_tokens_per_second": entry["decode_tok_s"]}]
+web_prof = [{"kind": "baseline", "measurements": [{**best[n], "prefix": n} for n in prefixes]}]
+
+hip_rows = json.loads(Path(os.environ["RUN_DIR"], "report.json").read_text())["results"]
+hip_prof = [{"kind": "akas", "measurements": [
+    {"prefix": r["case"]["prompt"],
+     "prefill_tok_s": r["summary"]["prefill_tokens_per_second"]["median"],
+     "decode_tok_s": r["summary"]["decode_tokens_per_second"]["median"],
+     "samples": [{"prefill_tokens_per_second": r["summary"]["prefill_tokens_per_second"]["median"],
+                  "decode_tokens_per_second": r["summary"]["decode_tokens_per_second"]["median"]}]}
+    for r in sorted(hip_rows, key=lambda x: x["case"]["prompt"])]}]
+
+llama_rows = json.loads(Path(os.environ["LLAMA_DIR"], "report.json").read_text())["results"]
+llama_prof = [{"kind": "llama", "measurements": [
+    {"prefix": r["case"]["prompt"], "prefill_tok_s": r["samples"][0]["prefill_tokens_per_second"],
+     "decode_tok_s": r["samples"][0]["decode_tokens_per_second"], "samples": [r["samples"][0]]}
+    for r in sorted(llama_rows, key=lambda x: x["case"]["prompt"])]}]
+
+Path("build").mkdir(exist_ok=True)
+Path("build/lfm25-plot-web.json").write_text(json.dumps({"profiles": web_prof}))
+Path("build/lfm25-plot-all.json").write_text(json.dumps({"profiles": hip_prof + web_prof + llama_prof}))
+
+plot("build/lfm25-plot-all.json", "docs/assets/lfm25/rx6700xt-q4-throughput.svg",
+     title="LFM2.5-2.6B Q4_0 on AMD Radeon RX 6700 XT",
+     subtitle="Q4_0 weights  ·  AKAS HIP, AKAS WebGPU and llama.cpp  ·  FP16 KV  ·  1 request × 128 output tokens",
+     akas_label="AKAS · HIP", baseline_label="AKAS · WebGPU (best per prefix)", llama_label="llama.cpp · Vulkan",
+     footer="Native token-step timing for AKAS (one retained sample per prefix after one warmup) · llama.cpp server eval phases · Phase boundaries differ across runtimes.",
+     hashsalt="akas-lfm25-rx6700xt-q4-v1")
+
+plot("build/lfm25-plot-all.json", "docs/assets/lfm25/hip-webgpu-throughput.svg",
+     title="LFM2.5-2.6B on AMD Radeon RX 6700 XT",
+     subtitle="Q4_0 weights  ·  HIP, WebGPU and llama.cpp  ·  FP16 KV  ·  1 request × 128 output tokens  ·  January 2027",
+     akas_label="AKAS · HIP", baseline_label="AKAS · WebGPU (best per prefix)", llama_label="llama.cpp · Vulkan",
+     footer="Native token-step timing · one retained sample per prefix after one warmup",
+     hashsalt="akas-lfm25-hip-webgpu-v2")
+PY
 ```
 
-The retained run directory contains the exact source snapshot, benchmark
-profile, program manifests, and kernel evidence.
+The retained run directories and archive catalog contain the exact source
+snapshots, benchmark profiles, program manifests, and kernel evidence.
