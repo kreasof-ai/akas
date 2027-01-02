@@ -1,0 +1,2919 @@
+diff --git a/src/akas/artifacts/write.py b/src/akas/artifacts/write.py
+index 124c01fb..a4bbb81b 100644
+--- a/src/akas/artifacts/write.py
++++ b/src/akas/artifacts/write.py
+@@ -6,6 +6,7 @@ from akas.artifacts.read import artifacts
+ from akas.benchmarking.provenance import digest as checksum
+ from pathlib import Path
+ 
++
+ def publish(path, value):
+     """Expose a manifest only after every referenced artifact exists."""
+     path = Path(path)
+@@ -15,29 +16,40 @@ def publish(path, value):
+     temporary.replace(path)
+ 
+ 
++def _bundle_paths(source, out, relative):
++    relative = Path(relative)
++    if relative.is_absolute() or not (out / relative).resolve().is_relative_to(out):
++        raise ValueError("source artifact must use a relative bundle path")
++    path = (source / relative).resolve()
++    if not path.is_relative_to(source):
++        raise ValueError("source artifact path or checksum mismatch")
++    return path, out / relative
++
++
++def _checked_files(source, out, rows):
++    for row in rows:
++        relative = Path(row.get("path", row.get("artifact", "")))
++        path, destination = _bundle_paths(source, out, relative)
++        if checksum(path) != row["sha256"]:
++            raise ValueError("source artifact path or checksum mismatch")
++        yield path, destination
++        entry = relative.with_suffix(".py")
++        if (source / entry).is_file():
++            yield _bundle_paths(source, out, entry)
++
+ 
+ def copy(source, out, filename="prefill.json"):
+     source, out = Path(source).resolve(), Path(out).resolve()
+     if out == source or out.is_relative_to(source) or source.is_relative_to(out):
+         raise ValueError("output must be separate from the input bundle")
+-    manifest = json.loads((source / filename).read_text())
+-    rows = list(artifacts(manifest["kernels"]))
++    path, target = _bundle_paths(source, out, filename)
++    manifest = json.loads(path.read_text())
+     # Validate everything before changing the destination.
+-    for row in rows:
+-        relative = Path(row.get("path", row.get("artifact", "")))
+-        if relative.is_absolute() or not (out / relative).resolve().is_relative_to(out):
+-            raise ValueError("source artifact must use a relative bundle path")
+-        path = (source / relative).resolve()
+-        if not path.is_relative_to(source) or checksum(path) != row["sha256"]:
+-            raise ValueError("source artifact path or checksum mismatch")
+-    out.mkdir(parents=True, exist_ok=True)
+-    (out / filename).unlink(missing_ok=True)
+-    for row in rows:
+-        relative = row.get("path", row.get("artifact"))
+-        destination = out / relative
++    files = list(_checked_files(source, out, artifacts(manifest["kernels"])))
++    target.parent.mkdir(parents=True, exist_ok=True)
++    target.unlink(missing_ok=True)
++    for path, destination in files:
+         destination.parent.mkdir(parents=True, exist_ok=True)
+-        shutil.copyfile(source / relative, destination)
+-        entry = (source / relative).with_suffix(".py")
+-        if entry.is_file():
+-            shutil.copyfile(entry, destination.with_suffix(".py"))
++        destination.unlink(missing_ok=True)
++        shutil.copyfile(path, destination)
+     return manifest
+diff --git a/src/akas/compilation/README.md b/src/akas/compilation/README.md
+index f7725b28..bf5b0f5d 100644
+--- a/src/akas/compilation/README.md
++++ b/src/akas/compilation/README.md
+@@ -37,6 +37,22 @@ parameter selector. Their settings override that family's supplied defaults;
+ ordinary entries continue to select kernels. Effective overrides are recorded
+ with each compiled phase, including its derived state-only prefill phase.
+ 
++For single-device HIP programs, `policy={"dispatch": {"queues": 2}}` enables
++dependency scheduling during graph capture. The queue limit is 1–8; 1 keeps
++ordered submission. Declared outputs identify writes. Unknown effects and
++state or journal arguments fence the schedule. Tensor checks the bound byte
++ranges so overlapping views and reused scratch slots stay ordered. Without
++graph capture, the original operation order is preserved. Concurrent execution
++depends on available hardware resources.
++
++On HIP, `policy={"linear": {"parallel_projections": True}}` enables local
++fusion of compatible raw Q4_0 decode projections. Set `projection_prefix_words`
++in the same mapping to stage a prefix of each weight during an immediately
++preceding RMSNorm. Zero keeps ordinary input loads. These settings can be
++combined with `dispatch.queues`. See the [linear contract](../ops/linear/README.md).
++HIP tuning records launch dimensions, compiled HSACO resources and the
++device occupancy bound when the toolchain and runtime expose them.
++
+ | File | Responsibility |
+ | --- | --- |
+ | `compile.py` | Coordinate phases, state reset, verification commits and publication |
+diff --git a/src/akas/compilation/compile.py b/src/akas/compilation/compile.py
+index 0e5a3db7..194577b9 100644
+--- a/src/akas/compilation/compile.py
++++ b/src/akas/compilation/compile.py
+@@ -39,8 +39,11 @@ def build(
+     search_settings=None,
+     device=None,
+     latency_history=None,
++    bitwise_references=None,
+ ):
+     """Build any profile's kernel declarations through one common pipeline."""
++    if bitwise_references and (not search or "forward" not in bundle.manifest):
++        raise ValueError("bitwise comparisons require a searched forward graph")
+     out = Path(out)
+     out.mkdir(parents=True, exist_ok=True)
+     destination = out / bundle.filename
+@@ -62,6 +65,7 @@ def build(
+                 settings=search_settings,
+                 device=device,
+                 latency_history=latency_history,
++                bitwise_references=bitwise_references,
+             )
+             graph = Graph.from_metadata(manifest["forward"])
+             retained = {
+@@ -411,6 +415,7 @@ def compile_program(
+     scratch_arena=False,
+     model_options=None,
+     schedules=None,
++    rewrite_schedules=None,
+     device=None,
+     policy=None,
+     catalog=None,
+@@ -426,6 +431,10 @@ def compile_program(
+     ``parallel`` adds external communication placements; ``shard`` applies a
+     compiler-owned canonical weight/graph sharding recipe and records the
+     resulting per-rank weight slices in ``upload_options``.
++
++    ``rewrite_schedules`` can supply the selected profiles of an unfused
++    program by (phase, rows, chunk). This lets a rewrite preserve the actual
++    component algorithms while leaving search seeds for unchanged calls intact.
+     """
+     from dataclasses import asdict
+     from uuid import uuid4
+@@ -433,6 +442,13 @@ def compile_program(
+     from akas.benchmarking.provenance import digest as checksum
+ 
+     out = Path(out)
++    operation_policy = dict(policy or {})
++    dispatch = operation_policy.pop("dispatch", {})
++    from akas.compilation.policy import dispatch_queues
++
++    queues = dispatch_queues(dispatch, provider)
++    if queues > 1 and (parallel or parallelism or shard):
++        raise ValueError("concurrent dispatch requires a single-device HIP program")
+     if type(scratch_arena) is not bool or (scratch_arena and provider != "cuda"):
+         raise ValueError("scratch arenas require a CUDA program")
+     if shard is not None and (deferred or round_windows):
+@@ -544,18 +560,23 @@ def compile_program(
+ 
+         policy_phase = "prefill" if phase == "prefill_start" else phase
+         phase_policy = resolve(
+-            policy,
++            operation_policy,
+             schedules,
+             dict(phase=policy_phase, rows=rows, chunk=chunk),
+-            provider=composition_provider,
++            provider=provider,
+             target=target,
+         )
+         graph, commit = lower(
+             graph,
+             commit,
+             policy=phase_policy,
+-            provider=composition_provider,
++            provider=provider,
+             target=target,
++            schedules=(
++                schedules
++                if rewrite_schedules is None
++                else rewrite_schedules[policy_phase, rows, chunk]
++            ),
+         )
+         graph, shard_map, rank_parallelism = _apply_external_shard(
+             graph, shard, parallelism
+@@ -611,6 +632,9 @@ def compile_program(
+         bundle.artifact_directory = (
+             f"{generation}/phases/{phase}-b{rows}-t{chunk}/kernels"
+         )
++        if queues > 1:
++            bundle.manifest["dispatch"] = {"version": 1, "queues": queues}
++            phase_policy["dispatch"] = dispatch
+         built = build(
+             bundle,
+             out,
+diff --git a/src/akas/compilation/emit.py b/src/akas/compilation/emit.py
+index fd957be6..9357f6e5 100644
+--- a/src/akas/compilation/emit.py
++++ b/src/akas/compilation/emit.py
+@@ -27,10 +27,21 @@ def needs_build(source, destination, text, target, *, provider="cuda"):
+ 
+     from tensor.artifacts.format import read_artifact
+ 
+-    if not source.is_file() or not destination.is_file() or source.read_text() != text:
++    if (
++        not source.is_file()
++        or not destination.is_file()
++        or source.read_bytes() != text.encode()
++    ):
+         return True
+     try:
+         manifest, _ = read_artifact(destination)
++        if provider == "hip":
++            from tensor.compiler.hip.build import producer_identity
++            from tensor.compiler.hip.toolchain import HipCompiler
++
++            identity = producer_identity(HipCompiler(), target)
++        else:
++            identity = compiler_identity(provider)
+         return (
+             manifest["target"] != target
+             or manifest.get("source_sha256")
+@@ -38,7 +49,7 @@ def needs_build(source, destination, text, target, *, provider="cuda"):
+             or manifest.get("provider", "cuda") != provider
+             or any(
+                 manifest.get("compiler", {}).get(key) != value
+-                for key, value in compiler_identity(provider).items()
++                for key, value in identity.items()
+             )
+         )
+     except (ValueError, KeyError, OSError):
+@@ -100,7 +111,7 @@ def compile_kernel(
+         # Seeded caches can share inodes with another build. Replacing a
+         # specialization must never rewrite its predecessor's source.
+         source.unlink(missing_ok=True)
+-        source.write_text(text)
++        source.write_bytes(text.encode())
+         search_pool = out / "search-kernels"
+         search_pool.mkdir(parents=True, exist_ok=True)
+         digest = hashlib.sha256(text.encode()).hexdigest()
+@@ -121,7 +132,7 @@ def compile_kernel(
+                 )
+                 if pooled_artifact.resolve() != artifact.resolve():
+                     pooled_source.unlink(missing_ok=True)
+-                    pooled_source.write_text(text)
++                    pooled_source.write_bytes(text.encode())
+                     pooled_artifact.unlink(missing_ok=True)
+                     shutil.copyfile(artifact, pooled_artifact)
+     record = dict(
+diff --git a/src/akas/compilation/policy.py b/src/akas/compilation/policy.py
+index 6437046d..54fb8d90 100644
+--- a/src/akas/compilation/policy.py
++++ b/src/akas/compilation/policy.py
+@@ -1,6 +1,21 @@
+ """Operation-owned graph policies run before kernel selection and tuning."""
+ 
+ 
++def dispatch_queues(dispatch, provider):
++    """Validate the execution policy independently from operation lowering."""
++    if (
++        not isinstance(dispatch, dict)
++        or dispatch.keys() - {"queues"}
++        or type(dispatch.get("queues", 1)) is not int
++        or not 1 <= dispatch.get("queues", 1) <= 8
++    ):
++        raise ValueError("dispatch policy requires 1–8 queues")
++    queues = dispatch.get("queues", 1)
++    if queues > 1 and provider != "hip":
++        raise ValueError("concurrent dispatch requires a HIP program")
++    return queues
++
++
+ def resolve(policy, schedules, parameters, *, provider, target):
+     """Select phase policies through the existing parameter-profile matcher.
+ 
+@@ -45,7 +60,9 @@ def resolve(policy, schedules, parameters, *, provider, target):
+     return options
+ 
+ 
+-def lower(graph, commit=None, *, policy=None, provider="cuda", target=None):
++def lower(
++    graph, commit=None, *, policy=None, provider="cuda", target=None, schedules=None
++):
+     """Apply explicit pipeline choices without model or runtime dispatch.
+ 
+     Each operation owns its policy keys and numerical lowerings. New models
+@@ -57,8 +74,9 @@ def lower(graph, commit=None, *, policy=None, provider="cuda", target=None):
+     from akas.ops.planning import planning_rules
+ 
+     options = dict(policy or {})
++    dispatch_queues(options.pop("dispatch", {}), provider)
+     callbacks = {
+-        module.__name__.split(".")[-2]: module.lower
++        module.__name__.split(".")[-2]: module
+         for module in planning_rules()
+         if hasattr(module, "lower")
+     }
+@@ -78,8 +96,14 @@ def lower(graph, commit=None, *, policy=None, provider="cuda", target=None):
+     for operation, settings in ordered:
+         if not isinstance(settings, dict):
+             raise ValueError(f"{operation} policy must be a mapping")
+-        graph, commit = callbacks[operation](
+-            graph, commit, settings, provider=provider, target=target
++        module = callbacks[operation]
++        lowering_args = {}
++        if schedules is not None and hasattr(module, "bind_schedules"):
++            lowering_args = module.bind_schedules(
++                graph, settings, schedules, provider=provider, target=target
++            )
++        graph, commit = module.lower(
++            graph, commit, settings, provider=provider, target=target, **lowering_args
+         )
+     return graph, commit
+ 
+@@ -102,6 +126,19 @@ def candidates(graph, *, provider, target, commit=None):
+             combined[name] = choices[0]
+     if len(combined) > 1:
+         alternatives.append(combined)
++    if provider == "hip":
++        from tensor.providers.hip.graph import HipGraph
++
++        if hasattr(HipGraph, "from_calls"):
++            alternatives.extend({"dispatch": {"queues": n}} for n in (2, 3))
++            # Match each isolated projection choice against the same graph
++            # with scheduling, without changing attention or vocabulary.
++            alternatives.extend(
++                {**choice, "dispatch": {"queues": 2}}
++                for choice in tuple(alternatives)
++                if set(choice) == {"linear"}
++                and choice["linear"].get("parallel_projections")
++            )
+     return alternatives
+ 
+ 
+diff --git a/src/akas/compilation/tuning.py b/src/akas/compilation/tuning.py
+index 52065ca5..24c4aae1 100644
+--- a/src/akas/compilation/tuning.py
++++ b/src/akas/compilation/tuning.py
+@@ -507,7 +507,74 @@ def coverage_gaps(tuning):
+     return gaps
+ 
+ 
+-def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
++def _check_bitwise(device, path, signature, case, buffers, evidence):
++    """Compare the same inputs on an independently loaded, frozen binary."""
++    from contextlib import ExitStack
++    from hashlib import sha256
++
++    outputs = [n for n, v in case.expected.items() if v is not case.arguments[n]]
++    if not outputs:
++        raise ValueError("bitwise reference requires explicit outputs")
++    with ExitStack() as stack:
++        pair = isinstance(path, tuple)
++        original = stack.enter_context(device.load(path[0] if pair else path))
++        args = original.manifest["arguments"]
++        external = args
++        if pair:
++            # Unary epilogue: the producer's out feeds the consumer's x.
++            epilogue = stack.enter_context(device.load(path[1]))
++            tail = epilogue.manifest["arguments"]
++            intermediate = [a for a in args if a["name"] == "out"]
++            by_name = {a["name"]: a for a in tail}
++            if (
++                len(intermediate) != 1
++                or len(tail) != 2
++                or by_name.keys() != {"x", "out"}
++                or dict(intermediate[0], name="x") != by_name["x"]
++                or outputs != ["out"]
++            ):
++                raise ValueError("bitwise epilogue ABI mismatch")
++            external = [by_name["out"] if a["name"] == "out" else a for a in args]
++        if sorted(external, key=lambda a: a["name"]) != sorted(
++            signature, key=lambda a: a["name"]
++        ):
++            raise ValueError("bitwise reference ABI mismatch")
++        inputs = {}
++        for arg in external:
++            name = arg["name"]
++            dtype = {"dtype": "bfloat16"} if arg["dtype"] == "bfloat16" else {}
++            inputs[name] = device.from_numpy(case.arguments[name], **dtype)
++            stack.callback(inputs[name].release)
++        if pair:
++            tmp = device.empty(by_name["x"]["shape"], by_name["x"]["dtype"])
++            stack.callback(tmp.release)
++            original.launch(*dict(inputs, out=tmp).values())
++            bound = dict(x=tmp, out=inputs["out"])
++            epilogue.launch(*(bound[a["name"]] for a in tail))
++        else:
++            original.launch(*inputs.values())
++        evidence["bitwise_outputs"] = {}
++        for name in outputs:
++            before = inputs[name].to_numpy().tobytes()
++            after = buffers[name].to_numpy().tobytes()
++            evidence["bitwise_outputs"][name] = {
++                "reference_sha256": sha256(before).hexdigest(),
++                "candidate_sha256": sha256(after).hexdigest(),
++                "bitwise": before == after,
++            }
++            if before != after:
++                raise ValueError(f"bitwise output mismatch for {name}")
++
++
++def qualify(
++    bundle,
++    out,
++    *,
++    settings=None,
++    device=None,
++    latency_history=None,
++    bitwise_references=None,
++):
+     """Automatically qualify every graph operation and build a schedule profile.
+ 
+     Operation-owned recipes supply finite inputs and independent output/state
+@@ -536,7 +603,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+     from akas.artifacts.write import publish
+     from akas.compilation.emit import compile_kernel
+     from akas.compilation.selection import selected_source
+-    from akas.compilation.validate import kernel_bindings
++    from akas.compilation.validate import check_argument, kernel_bindings
+     from akas.graph import Graph
+     from akas.memory.transfer import write
+     from akas.ops.planning import validation
+@@ -545,6 +612,24 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+     settings = SearchSettings() if settings is None else settings
+     graph = Graph.from_metadata(bundle.manifest["forward"])
+     out = Path(out)
++    bitwise_references = bitwise_references or {}
++    bitwise_paths = {}
++    reference_hashes = {}
++    for key, record in bitwise_references.items():
++        pair = isinstance(record, tuple)
++        records = record if pair else (record,)
++        if (
++            key not in graph.requirements()
++            or (settings.only and graph.requirements()[key][0] not in settings.only)
++            or (pair and len(records) != 2)
++            or any("logical" in r for r in records)
++        ):
++            raise ValueError("invalid or excluded bitwise reference")
++        paths = tuple(artifact_path(out, r) for r in records)
++        bitwise_paths[key] = paths if pair else paths[0]
++        reference_hashes[key] = (
++            [r["sha256"] for r in records] if pair else record["sha256"]
++        )
+     history = None
+     if latency_history is not False:
+         from akas.optimization.latency import OperationLatencyHistory
+@@ -598,10 +683,15 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+             raise ValueError("search device/provider mismatch")
+         cache_prepare, cache_description = None, None
+         if settings.cache_working_set_bytes:
+-            from tensor.compiler.tuning import cuda_working_set
++            if bundle.provider == "hip":
++                from tensor.compiler.hip.working_set import (
++                    hip_working_set as working_set,
++                )
++            else:
++                from tensor.compiler.tuning import cuda_working_set as working_set
+ 
+             cache_prepare, cache_description = stack.enter_context(
+-                cuda_working_set(
++                working_set(
+                     device,
+                     settings.cache_working_set_bytes,
+                     target=bundle.target,
+@@ -638,6 +728,8 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+             else [repr(item) for item in bundle.catalog],
+         )
+         references = settings.references()
++        if bitwise_paths:
++            context["bitwise_references"] = reference_hashes
+         context["upstream"] = {
+             name: dict(**upstream.identity(name, bundle.provider), min_relative=minimum)
+             for name, minimum in references.items()
+@@ -802,6 +894,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+ 
+             def measure_candidate(implementation, parameters, workload):
+                 loaded = None
++                resources = {}
+                 candidate_key = identity(
+                     kind,
+                     dict(
+@@ -849,8 +942,36 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+                         source_directory="search-kernels",
+                         artifact_directory="search-kernels",
+                     )
+-                    loaded = device.load(artifact_path(out, record))
++                    binary = artifact_path(out, record)
++                    loaded = device.load(binary)
+                     kernel_bindings(graph, key, loaded.manifest["arguments"])
++                    if bundle.provider == "hip":
++                        import subprocess
++
++                        resources["sha256"] = record["sha256"]
++                        resources["launch"] = loaded.manifest["launch"]
++                        try:
++                            from tensor.compiler.hip.resources import inspect_artifact
++
++                            info = inspect_artifact(binary)
++                        except (
++                            ImportError,
++                            OSError,
++                            ValueError,
++                            subprocess.SubprocessError,
++                        ) as error:
++                            resources["inspection_error"] = str(error)
++                        else:
++                            resources["hsaco"] = asdict(info)
++                            launch = resources["launch"]
++                            reason = info.rejection(
++                                math.prod(launch["block"]),
++                                launch["shared_memory_bytes"],
++                                lds_limit=device.limits["shared_memory_bytes"],
++                                allow_spills=True,
++                            )
++                            if reason:
++                                raise ValueError(reason)
+                     validation_parameters = {
+                         **dict(implementation.defaults),
+                         **parameters,
+@@ -935,34 +1056,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+                     )
+ 
+                     def check(name):
+-                        expected = case.expected[name]
+-                        actual = buffers[name].to_numpy()
+-                        if name in case.comparators:
+-                            case.comparators[name](actual, expected)
+-                        elif actual.dtype.kind in "biu" or (
+-                            case.arguments[name] is expected
+-                            or np.array_equal(case.arguments[name], expected)
+-                        ):
+-                            np.testing.assert_array_equal(actual, expected)
+-                        elif actual.size > 4_194_304:
+-                            flat_a = actual.reshape(-1)
+-                            flat_e = expected.reshape(-1)
+-                            for start in range(0, flat_a.size, 4_194_304):
+-                                np.testing.assert_allclose(
+-                                    flat_a[start : start + 4_194_304],
+-                                    flat_e[start : start + 4_194_304],
+-                                    rtol=case.rtol,
+-                                    atol=case.atol,
+-                                    equal_nan=False,
+-                                )
+-                        else:
+-                            np.testing.assert_allclose(
+-                                actual,
+-                                expected,
+-                                rtol=case.rtol,
+-                                atol=case.atol,
+-                                equal_nan=False,
+-                            )
++                        check_argument(case, name, buffers[name].to_numpy())
+ 
+                     def reset():
+                         for name in written:
+@@ -976,6 +1070,20 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+                     for name in case.expected if not verified_readonly else written:
+                         if name in written or buffers[name].nbytes <= 16 * 1024 * 1024:
+                             check(name)
++                    if key in bitwise_paths:
++                        if bundle.provider == "hip":
++                            resources["image_sha256"] = loaded.manifest["files"][
++                                "kernel.hsaco"
++                            ]
++                        resources["bitwise_reference_sha256"] = reference_hashes[key]
++                        _check_bitwise(
++                            device,
++                            bitwise_paths[key],
++                            loaded.manifest["arguments"],
++                            case,
++                            buffers,
++                            resources,
++                        )
+                     case_cache[signature_key] = (case, written, buffers, True)
+ 
+                     # Match serving: resolve arguments once, then time a
+@@ -984,7 +1092,18 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+                     from akas.execution.plan import ExecutionPlan
+ 
+                     plan = ExecutionPlan(device)
+-                    plan.bind(loaded, arguments)
++                    bound = plan.bind(loaded, arguments)
++                    if bundle.provider == "hip" and hasattr(device, "active_blocks"):
++                        from tensor.providers.hip.device import HipError
++
++                        try:
++                            active = device.active_blocks(bound)
++                        except HipError as error:
++                            resources["occupancy_error"] = str(error)
++                        else:
++                            resources["active_blocks_per_multiprocessor"] = active
++                            if active < 1:
++                                raise ValueError("HIP reports no resident workgroup")
+                     prepared = plan.capture(resources=(loaded, *arguments))
+                     try:
+                         timing = time_kernel(
+@@ -1013,6 +1132,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+                             parameters=parameters,
+                             status="passed",
+                             timing=timing,
++                            **resources,
+                         )
+                     )
+                     coverage_events.append(
+@@ -1027,6 +1147,7 @@ def qualify(bundle, out, *, settings=None, device=None, latency_history=None):
+                             parameters=parameters,
+                             status="rejected",
+                             reason=str(error),
++                            **resources,
+                         )
+                     )
+                     coverage_events.append(
+diff --git a/src/akas/compilation/validate.py b/src/akas/compilation/validate.py
+index f33d4990..1eceb894 100644
+--- a/src/akas/compilation/validate.py
++++ b/src/akas/compilation/validate.py
+@@ -1,6 +1,35 @@
+ """Check candidate buffer contracts against every call in the model graph."""
+ 
+ 
++def check_argument(case, name, actual):
++    """Apply the same numerical and immutable-input checks to search and final artifacts."""
++    import numpy as np
++
++    expected = case.expected[name]
++    if name in case.comparators:
++        case.comparators[name](actual, expected)
++    elif actual.dtype.kind in "biu" or (
++        case.arguments[name] is expected
++        or np.array_equal(case.arguments[name], expected)
++    ):
++        np.testing.assert_array_equal(actual, expected)
++    elif actual.size > 4_194_304:
++        flat_a = actual.reshape(-1)
++        flat_e = expected.reshape(-1)
++        for start in range(0, flat_a.size, 4_194_304):
++            np.testing.assert_allclose(
++                flat_a[start : start + 4_194_304],
++                flat_e[start : start + 4_194_304],
++                rtol=case.rtol,
++                atol=case.atol,
++                equal_nan=False,
++            )
++    else:
++        np.testing.assert_allclose(
++            actual, expected, rtol=case.rtol, atol=case.atol, equal_nan=False
++        )
++
++
+ def kernel_bindings(graph, key, signature):
+     """Reject schedules or algorithms that change the declared operation ABI."""
+     for call in graph.calls:
+diff --git a/src/akas/execution/executor.py b/src/akas/execution/executor.py
+index 429982be..0117914f 100644
+--- a/src/akas/execution/executor.py
++++ b/src/akas/execution/executor.py
+@@ -237,9 +237,10 @@ class Executor(DeviceOwner):
+             )
+         return result
+ 
+-    def _phase_rows(self, chunk):
++    def _phase_rows(self, chunk, phase=None):
+         records = getattr(self.batches, "records", ())
+-        phase = "decode" if chunk == 1 else "prefill"
++        if phase is None:
++            phase = "decode" if chunk == 1 else "prefill"
+         rows = [
+             row["rows"]
+             for row in records
+@@ -369,6 +370,14 @@ class Executor(DeviceOwner):
+ 
+     def prefill_batch(self, requests, sequences, chunk, *, on_chunk=None):
+         self.last_restore = None
++        # Scheduler turns contain slices. Select a context-specialized phase
++        # using the same full prompt lengths as a single prefill() invocation.
++        options = {}
++        if getattr(self, "prefill_phases", None):
++            options["full_prompts"] = [
++                getattr(request, "prompt", sequence)
++                for request, sequence in zip(requests, sequences, strict=True)
++            ]
+         streams = {}
+         for request in requests:
+             pending = getattr(request, "cache_stream", None)
+@@ -381,6 +390,7 @@ class Executor(DeviceOwner):
+                 chunk=self.prefill_geometry(chunk),
+                 on_chunk=on_chunk,
+                 streams=streams,
++                **options,
+             )
+             for request in requests:
+                 request.cache_stream = None
+@@ -390,6 +400,7 @@ class Executor(DeviceOwner):
+             sequences,
+             chunk=self.prefill_geometry(chunk),
+             on_chunk=on_chunk,
++            **options,
+         )
+ 
+     def _prefill_groups(
+@@ -407,7 +418,7 @@ class Executor(DeviceOwner):
+         self._check()
+         slots, sequences = self._validate_batch(slots, sequences, chunk)
+         result = []
+-        group_size = self._phase_rows(chunk)
++        group_size = self._phase_rows(chunk, phase)
+         if (
+             phase is None
+             and start
+@@ -439,7 +450,15 @@ class Executor(DeviceOwner):
+         return result
+ 
+     def prefill(
+-        self, slots, prompts, *, chunk=None, check=None, on_chunk=None, streams=None
++        self,
++        slots,
++        prompts,
++        *,
++        chunk=None,
++        check=None,
++        on_chunk=None,
++        streams=None,
++        full_prompts=None,
+     ):
+         """Execute chunks and consume exposed features before their workspace is reused.
+ 
+@@ -470,7 +489,9 @@ class Executor(DeviceOwner):
+             raise ValueError("invalid prefill sequence")
+         budget = self.prefill_geometry(chunk)
+         config = getattr(self, "prefill_phases", None) or {}
+-        selected_phase = self.prefill_phase(prompts)
++        selected_phase = self.prefill_phase(
++            prompts if full_prompts is None else full_prompts
++        )
+         state_name = (
+             config.get(
+                 "long_state" if selected_phase == config.get("long") else "short_state",
+@@ -479,16 +500,14 @@ class Executor(DeviceOwner):
+             if config
+             else "prefill_state"
+         )
+-        phases = {
+-            "decode",
+-            "prefill",
+-            *(config.get(name) for name in ("short", "long") if config.get(name)),
+-        }
++        phases = {selected_phase} if selected_phase else {"decode", "prefill"}
+         qualified = {
+             row["chunk"]
+             for row in getattr(self.batches, "records", ())
+             if row["phase"] in phases and row["chunk"] <= budget
+         }
++        if not qualified and selected_phase:
++            raise ValueError("no qualified geometry for selected prefill phase")
+         qualified = qualified or {budget}
+         dynamic = any(
+             row.get("dynamic_prefill") for row in getattr(self.batches, "records", ())
+diff --git a/src/akas/execution/forward.py b/src/akas/execution/forward.py
+index 8783fdea..b150c272 100644
+--- a/src/akas/execution/forward.py
++++ b/src/akas/execution/forward.py
+@@ -90,7 +90,8 @@ class Forward:
+                 if graphs or getattr(device, "info", {}).get("provider") == "webgpu":
+                     self.graph = self.plan.capture(
+                         resources=tuple(self.buffers.values())
+-                        + tuple(self.kernels.values())
++                        + tuple(self.kernels.values()),
++                        **self._dispatch_options(manifest),
+                     )
+             self._capture_resources = tuple(self.buffers.values()) + tuple(
+                 self.kernels.values()
+@@ -99,6 +100,35 @@ class Forward:
+             self.close()
+             raise
+ 
++    def _dispatch_options(self, manifest):
++        dispatch = manifest.get("dispatch")
++        if dispatch is None:
++            return {}
++        if (
++            not isinstance(dispatch, dict)
++            or set(dispatch) != {"version", "queues"}
++            or type(dispatch["version"]) is not int
++            or dispatch["version"] != 1
++            or type(dispatch["queues"]) is not int
++            or not 2 <= dispatch["queues"] <= 8
++            or manifest.get("provider") != "hip"
++        ):
++            raise ValueError("invalid HIP dispatch plan")
++        from akas.ops.planning import graph_outputs
++
++        writes = []
++        for call in self.definition.calls:
++            names = (*call.arguments, *call.bindings.values())
++            outputs = graph_outputs(call, contract=self.definition.contract)
++            if not outputs or any(
++                self.definition.buffers[name].role in ("state", "journal")
++                for name in names
++            ):
++                writes.append(None)
++            else:
++                writes.append(tuple(self.buffers[name] for name in outputs))
++        return {"writes": writes, "queues": dispatch["queues"]}
++
+     def run(self):
+         if self.closed:
+             raise RuntimeError("forward is closed")
+diff --git a/src/akas/execution/plan.py b/src/akas/execution/plan.py
+index d041d51f..05d56a0e 100644
+--- a/src/akas/execution/plan.py
++++ b/src/akas/execution/plan.py
+@@ -31,8 +31,10 @@ class ExecutionPlan(list):
+     def submit(self):
+         submit(self.device, self)
+ 
+-    def capture(self, *, resources):
+-        return capture(self.device, self, resources=resources)
++    def capture(self, *, resources, queues=1, writes=None):
++        return capture(
++            self.device, self, resources=resources, queues=queues, writes=writes
++        )
+ 
+ 
+ class KernelPlan:
+diff --git a/src/akas/kernels/definition.py b/src/akas/kernels/definition.py
+index 351abc7c..0787c9cd 100644
+--- a/src/akas/kernels/definition.py
++++ b/src/akas/kernels/definition.py
+@@ -1,20 +1,25 @@
+-"""Definition definitions for kernels."""
++"""Resolve operation schedules and instantiate their kernel factories."""
+ 
+ from importlib import import_module
+ 
+ from akas.kernels.spec import Capabilities, KernelSpec, _check_schedule
+ 
+ 
+-def definition(spec, schedule=None, capabilities=None, *, preferred=None, catalog=None):
+-    """Resolve a definition without importing TileLang or a provider compiler."""
+-    from akas.kernels.registry import select
+-
++def _inputs(spec, capabilities):
+     spec = spec if isinstance(spec, KernelSpec) else KernelSpec(**spec)
+     capabilities = (
+         capabilities
+         if isinstance(capabilities, Capabilities)
+         else Capabilities(**capabilities or {})
+     )
++    return spec, capabilities
++
++
++def definition(spec, schedule=None, capabilities=None, *, preferred=None, catalog=None):
++    """Resolve a definition without importing TileLang or a provider compiler."""
++    from akas.kernels.registry import select
++
++    spec, capabilities = _inputs(spec, capabilities)
+     schedule = dict(schedule or {})
+     requested = schedule.pop("implementation", preferred)
+     if preferred is not None and requested != preferred:
+@@ -38,6 +43,16 @@ def definition(spec, schedule=None, capabilities=None, *, preferred=None, catalo
+     return (implementation, schedule)
+ 
+ 
++def _instantiate(spec, schedule, implementation):
++    from dataclasses import replace
++
++    bound = replace(spec, parameters={**implementation["defaults"], **spec.parameters})
++    factory = getattr(
++        import_module(implementation["module"]), implementation["factory"]
++    )
++    return factory(bound, schedule)
++
++
+ def define(spec, schedule=None, capabilities=None, implementation=None):
+     """Construct a kernel through the same API for CUDA, WebGPU and HIP.
+ 
+@@ -45,12 +60,7 @@ def define(spec, schedule=None, capabilities=None, implementation=None):
+     Direct callers may omit it and use the operation registry. Resolved choices
+     keep exported sources independent of registry discovery and custom catalogs.
+     """
+-    spec = spec if isinstance(spec, KernelSpec) else KernelSpec(**spec)
+-    capabilities = (
+-        capabilities
+-        if isinstance(capabilities, Capabilities)
+-        else Capabilities(**capabilities or {})
+-    )
++    spec, capabilities = _inputs(spec, capabilities)
+     if implementation is None:
+         selected, schedule = definition(spec, schedule, capabilities)
+         implementation = selected.declaration()
+@@ -76,13 +86,7 @@ def define(spec, schedule=None, capabilities=None, implementation=None):
+             implementation["semantic_keys"],
+             implementation["axes"],
+         )
+-    from dataclasses import replace
+-
+-    bound = replace(spec, parameters={**implementation["defaults"], **spec.parameters})
+-    factory = getattr(
+-        import_module(implementation["module"]), implementation["factory"]
+-    )
+-    prim = factory(bound, schedule)
++    prim = _instantiate(spec, schedule, implementation)
+     if (
+         capabilities.provider == "webgpu"
+         and hasattr(prim, "params")
+diff --git a/src/akas/ops/attention/README.md b/src/akas/ops/attention/README.md
+index 9ae44f82..21397dbb 100644
+--- a/src/akas/ops/attention/README.md
++++ b/src/akas/ops/attention/README.md
+@@ -8,6 +8,14 @@ algorithms and optional output gating. Conceptually: `attention(query, cache, se
+ 
+ ## Backend choice
+ 
++The HIP reference policy `{"attention": {"specialize_tiles": true}}`
++searches alternative load loops for direct FP16 grouped-query attention
++with four query heads per KV head and 64 channels. Tensor checks the tile
++coordinates before removing individual masks. Partial tiles retain the
++original lazy loads. The search includes the original masked loop and,
++for decode, a variant exposing proven coordinate bounds to HIP lowering.
++All paths retain the reduction, causal mask and output layout.
++
+ For block-bidirectional prompts, `uniform_limit` guarantees a common
+ inclusive last key position for every query in a request. The CUDA kernel
+ uses this bound for complete KV tile loads and masks the final partial
+diff --git a/src/akas/ops/attention/definition.py b/src/akas/ops/attention/definition.py
+index a676d7d2..97d221da 100644
+--- a/src/akas/ops/attention/definition.py
++++ b/src/akas/ops/attention/definition.py
+@@ -172,8 +172,77 @@ def floating_attention(plan, p, q, kc, vc, ks, vs, out, positions, active):
+         plan("attention", p, q, kc, vc, ks, vs, out, positions, active)
+ 
+ 
++def _tile_copy_eligible(call):
++    """Only the direct, unlifted FP16 grouped-query kernels have this ABI."""
++    p = call.parameters
++    if (
++        call.bindings
++        or call.label is not None
++        or call.kind not in ("window_attention", "attention_partial")
++        or not p.get("optimized")
++        or p.get("kv_dtype") != "float16"
++        or not p.get("unit_scales")
++        or p.get("d") != 64
++        or p.get("kh", 0) <= 0
++        or p.get("h") != 4 * p["kh"]
++        or p.get("splits", 0) <= 0
++        or p.get("capacity", 0) <= 0
++    ):
++        return False
++    common = {
++        "r",
++        "h",
++        "kh",
++        "d",
++        "capacity",
++        "kv_dtype",
++        "unit_scales",
++        "provider",
++        "optimized",
++        "splits",
++    }
++    if call.kind == "attention_partial":
++        return len(call.arguments) == 8 and p["r"] == 1 and not p.keys() - common
++    return (
++        len(call.arguments) == 6
++        and p.get("chunk") == p["r"]
++        and p["r"] % 4 == 0
++        and p.get("query_rows") == 4
++        and p.get("key_rows") == 32
++        and p.get("window") == 0
++        and not p.keys() - common - {"chunk", "window", "query_rows", "key_rows"}
++    )
++
++
++def bind_schedules(graph, settings, schedules, *, provider, target):
++    if not settings.get("specialize_tiles"):
++        return {}
++    permitted = set()
++    for call in graph.calls:
++        if not _tile_copy_eligible(call):
++            continue
++        expected = (
++            dict(implementation="attention.webgpu.channel_decode", key_rows=16)
++            if call.kind == "attention_partial"
++            else dict(implementation="attention.webgpu.window_attention")
++        )
++        if (
++            schedules.select(
++                call.kind, call.parameters, provider=provider, target=target
++            )
++            == expected
++        ):
++            permitted.add(call.key)
++    return {"tile_sources": permitted}
++
++
+ def search_policies(graph, commit, *, provider, target):
+     if graph.contract == "reference":
++        tiles = (
++            [{"specialize_tiles": True}]
++            if provider == "hip" and any(_tile_copy_eligible(c) for c in graph.calls)
++            else []
++        )
+         if any(
+             call.kind in ("attention", "attention_partial")
+             and call.parameters.get("optimized")
+@@ -198,8 +267,8 @@ def search_policies(graph, commit, *, provider, target):
+                 choices.insert(
+                     0, {"decode_precision": "float16", "minimum_split_groups": 256}
+                 )
+-            return choices
+-        return []
++            return choices + tiles
++        return tiles
+     if (
+         graph.contract != "block-fp8"
+         or provider != "cuda"
+@@ -416,9 +485,32 @@ def _stage_prefill(graph, call, workspaces):
+     return extent, stage, attention
+ 
+ 
+-def lower(graph, commit, settings, *, provider, target):
++def lower(graph, commit, settings, *, provider, target, tile_sources=None):
+     from akas.graph import Call
+ 
++    if "specialize_tiles" in settings:
++        from dataclasses import replace
++
++        if (
++            len(settings) != 1
++            or type(settings["specialize_tiles"]) is not bool
++            or provider != "hip"
++            or graph.contract != "reference"
++        ):
++            raise ValueError(
++                "tile specialization requires a standalone HIP reference policy"
++            )
++        if settings["specialize_tiles"]:
++            graph.replace_calls(
++                replace(c, kind="tile_" + c.kind)
++                if _tile_copy_eligible(c)
++                and (tile_sources is None or c.key in tile_sources)
++                and len(set(map(graph.storage_owner, c.arguments))) == len(c.arguments)
++                else c
++                for c in graph.calls
++            )
++        return graph, commit
++
+     allowed = {
+         "splits",
+         "decoded_kv",
+@@ -2261,6 +2353,35 @@ SHARED_KERNELS = {
+ HIP_DIRECT_KERNELS = {"mapped_webgpu": "mapped_webgpu"}
+ 
+ 
++for _original, _loads in (
++    ("attention_partial", ("masked", "full", "bounded")),
++    ("window_attention", ("masked", "full")),
++):
++    _kind = "tile_" + _original
++    OUTPUT_ARGUMENTS["reference"][_kind] = OutputABI((5,), ("out",))
++    IMPLEMENTATIONS += (
++        Implementation(
++            _kind,
++            "akas.ops.attention.hip",
++            "reference",
++            provider="hip",
++            factory="tile_attention",
++            name="attention.hip." + _kind,
++            required=(
++                "r",
++                "h",
++                "kh",
++                "d",
++                "capacity",
++                "splits",
++                "kv_dtype",
++                "unit_scales",
++            ),
++            space=(("tile_loads", _loads),),
++        ),
++    )
++
++
+ def _hip_implementations():
+     from dataclasses import replace
+ 
+diff --git a/src/akas/ops/attention/hip.py b/src/akas/ops/attention/hip.py
+index 5e331f09..c4c33ec6 100644
+--- a/src/akas/ops/attention/hip.py
++++ b/src/akas/ops/attention/hip.py
+@@ -70,6 +70,29 @@ def __getattr__(name):
+     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+ 
+ 
++def tile_attention(spec, schedule):
++    """Version just the shared-memory copies in the existing attention loops."""
++    from tensor.compiler.pdl import plan
++
++    kernel = (
++        _kernel.channel_partial(spec, {"key_rows": 16})
++        if spec.kind == "tile_attention_partial"
++        else _kernel.window_prefill(spec, {})
++    )
++    mode = schedule.get("tile_loads", "masked")
++    if mode == "masked":
++        return kernel
++    if mode not in ("full", "bounded"):
++        raise ValueError("unknown attention tile load schedule")
++    names = {b.name: b.name for b in kernel.buffer_map.values()}
++    (result,) = plan([kernel], [names]).specialize_tiles(
++        bound_indices=mode == "bounded"
++    )
++    if result.kernel.same_as(kernel):
++        raise ValueError("unsupported masked attention tile")
++    return result.kernel
++
++
+ def persistent_scores(spec, schedule):
+     return _kernel.persistent_scores(spec, schedule)
+ 
+diff --git a/src/akas/ops/attention/validation.py b/src/akas/ops/attention/validation.py
+index 1d84b5ea..05fe1355 100644
+--- a/src/akas/ops/attention/validation.py
++++ b/src/akas/ops/attention/validation.py
+@@ -1864,6 +1864,12 @@ VALIDATIONS.update(
+ )
+ VALIDATIONS["rotary_table"] = rotary_table_validation
+ VALIDATIONS["window_grouped"] = window_validation
++VALIDATIONS["tile_attention_partial"] = lambda kind, p, signature: validation(
++    "attention_partial", p, signature
++)
++VALIDATIONS["tile_window_attention"] = lambda kind, p, signature: window_validation(
++    "window_attention", p, signature
++)
+ VALIDATIONS["cooperative_merge"] = merge_validation
+ VALIDATIONS.update(
+     cooperative_scores=scores_validation, cooperative_values=values_validation
+diff --git a/src/akas/ops/linear/README.md b/src/akas/ops/linear/README.md
+index 19049e20..2d22bb8a 100644
+--- a/src/akas/ops/linear/README.md
++++ b/src/akas/ops/linear/README.md
+@@ -8,6 +8,63 @@ variants have additional explicit results or effects.
+ 
+ ## Backend choice
+ 
++The HIP `parallel_linear` policy groups two or three adjacent one-row
++Q4_0 projections sharing one FP32 activation. Depth must be a multiple of
++256. Each projection keeps its own weights and FP32 output. The compiler
++keeps 128 threads for a group of vector layout 0 projections. Mixed
++shuffle and vector groups use 256 threads, preserving each reduction order.
++Other historical algorithms, different
++input views, overlapping writes, state and labeled calls prevent grouping.
++Packed tree and archived decode schedules retain the original lanes per row,
++dot products, unrolling and accumulation order. The workgroup size grows to
++fit the widest participating workgroup. The search compares contiguous and
++interleaved block assignments.
++
++For prefill, `parallel_q16` shares packed activations, scales and sums
++between adjacent Q4_0 projections. The compiler restores each projection's
++2-D tile coordinates within its block range. This requires matching historical
++two-component layouts (0 or 1), depth tiles of 32 and no fixed residual.
++The packed Q16 default has the same tile and ownership as layout 0.
++When Q has a different layout, compatible K and V can still share a grid.
++
++The HIP `parallel_unpack` policy moves two independent Q4_0 weight
++dequantizations across an add and RMSNorm into a preceding Q16 projection.
++It uses layout 1, at least 128 activation rows, and input and output widths
++divisible by 256. The two FP16 matrices remain available to later consumers.
++Aliased buffers, state, labels and unsupported layouts keep their original
++order. The search compares contiguous and interleaved workgroups. Both FP16
++outputs require bitwise agreement with the host decoder.
++
++`fuse_half_input` folds the `linear_half_input` conversion into the last
++store loop of a HIP prefill RMSNorm. The FP32 temporary must be private.
++Independent weight unpacking may intervene. Search retains the original
++reduction and compares serial and unrolled output loops. Regional builds
++run both original binaries on the validation inputs and require identical
++FP16 bytes before timing each candidate.
++
++`pipeline_ffn` applies Tensor's register pipeline to paired raw Q4_0
++decode projections with depth divisible by 256 and both widths at least
++2048. It preserves the archived subgroup or 16-lane tree reduction. The
++baseline uses the original serial loop; search can group two, three or
++four iterations of packed reads. A partial last group runs serially.
++Search also compares the native AMD byte-alignment instruction against
++the shift implementation. Regional builds compare each candidate to the
++frozen binary on the validation inputs before timing. The same TIRx
++operation order can produce different floating-point contractions in ISA.
++The 16-lane HIP tree uses the observed per-tile pattern of the retained
++binary: eight fused gate updates and one fused up update followed by seven
++separately rounded products. The single-stage baseline is unchanged. The
++regional search rejects candidates that fail the byte comparison.
++
++With `projection_prefix_words` from 1 to 16384, a compatible preceding
++single-row serial-tree or parallel-tree normalization, including the subgroup
++variant, becomes `rms_projection_prefix`.
++It writes both the normalized activation and a fresh scratch prefix for
++each immutable weight. A completion edge protects the subsequent projection.
++The count is in packed 32-bit words per weight. Oversized prefixes leave
++normalization separate. The validation case replaces the original prefix
++with zeroes after staging to check that the consumer actually uses scratch.
++
+ Aligned CUDA FP8 prefill tiles rescale each 128-channel product in FP32.
+ `bf16_output` rounds on store for consumers that already round to BF16.
+ `fp8_swiglu` shares an activation tile between gate and up projections
+diff --git a/src/akas/ops/linear/definition.py b/src/akas/ops/linear/definition.py
+index e5314398..c76e759e 100644
+--- a/src/akas/ops/linear/definition.py
++++ b/src/akas/ops/linear/definition.py
+@@ -99,7 +99,479 @@ def floating_matmuls(graph, *, minimum_rows):
+     graph.calls = calls
+ 
+ 
++def bind_schedules(graph, settings, schedules, *, provider, target):
++    """Preserve each historical reduction and tile layout when grouping."""
++    if provider != "hip" or not (
++        settings.get("parallel_projections")
++        or settings.get("parallel_unpack")
++        or settings.get("pipeline_ffn")
++        or settings.get("fuse_half_input")
++    ):
++        return {}
++    selected = {}
++    for call in graph.calls:
++        if call.kind == "ffn" and settings.get("pipeline_ffn"):
++            schedule = schedules.select(
++                "ffn", call.parameters, provider=provider, target=target
++            )
++            if schedule == {"implementation": "linear.webgpu.packed:archived-decode"}:
++                selected[call.key] = True
++            elif schedule == dict(
++                implementation="linear.webgpu.packed:quantized-decode",
++                sg=False,
++                gemv_threads=128,
++                gemv_lanes=16,
++                gemv_unroll=1,
++                gemv_chains=1,
++            ):
++                selected[call.key] = False
++            continue
++        if call.kind == "rms" and (
++            settings.get("projection_prefix_words") or settings.get("fuse_half_input")
++        ):
++            schedule = schedules.select(
++                "rms", call.parameters, provider=provider, target=target
++            )
++            if not schedule or schedule == {"implementation": "normalization.kernel"}:
++                selected[call.key] = "serial-tree"
++            elif (
++                schedule.keys() == {"implementation", "sg"}
++                and schedule["implementation"]
++                == "normalization.webgpu.parallel-subgroup"
++                and type(schedule["sg"]) is bool
++            ):
++                selected[call.key] = "subgroup" if schedule["sg"] else "parallel-tree"
++            continue
++        if call.kind != "linear" or call.key in selected:
++            continue
++        schedule = schedules.select(
++            "linear", call.parameters, provider=provider, target=target
++        )
++        impl = schedule.get("implementation")
++        if call.parameters.get("r") != 1:
++            selected[call.key] = None
++            if schedule == {"implementation": "linear.webgpu.packed"}:
++                # Q16 uses packed_integer_matmul's default 16x32 tile.
++                selected[call.key] = 0
++            elif (
++                impl == "linear.webgpu.two_component"
++                and not schedule.keys()
++                - {"implementation", "integer_layout", "integer_k"}
++                and schedule.get("integer_k", 32) == 32
++                and schedule.get("integer_layout", 0) in (0, 1)
++            ):
++                selected[call.key] = schedule.get("integer_layout", 0)
++        elif not schedule or schedule == {"implementation": "linear.hip.shfl_gemv"}:
++            selected[call.key] = "shuffle"
++        elif schedule == {"implementation": "linear.webgpu.packed:archived-decode"}:
++            selected[call.key] = "archived"
++        elif schedule == dict(
++            implementation="linear.webgpu.packed:quantized-decode",
++            sg=False,
++            gemv_threads=128,
++            gemv_lanes=16,
++            gemv_unroll=1,
++            gemv_chains=1,
++        ):
++            selected[call.key] = "tree"
++        elif (
++            impl == "linear.webgpu.packed:vector-decode"
++            and not schedule.keys() - {"implementation", "decode_layout"}
++            and schedule.get("decode_layout", 0) in (0, 1)
++        ):
++            selected[call.key] = (
++                "vector" if schedule.get("decode_layout", 0) else "vector128"
++            )
++        else:
++            selected[call.key] = None
++    return {"projection_algorithms": selected}
++
++
++def _parallel_projections(graph, algorithms=None, prefix=0):
++    """Group adjacent projections over a shared immutable activation."""
++    from akas.graph import Call
++
++    def root(name):
++        while graph.buffers[name].alias_of is not None:
++            name = graph.buffers[name].alias_of
++        return name
++
++    calls = []
++    i = 0
++    while i < len(graph.calls):
++        group, used = [], set()
++        first = graph.calls[i]
++        tiled = first.kind == "linear" and first.parameters.get("q16") is True
++        inputs = 3 if tiled else 1
++        keys = {"r", "k", "o", "ggml", "type", "optimized"}
++        if tiled:
++            keys.update(("integer", "q16"))
++        for call in graph.calls[i : i + 3]:
++            p = call.parameters
++            if (
++                call.kind != "linear"
++                or call.label is not None
++                or len(call.arguments) != inputs + 2
++                or call.bindings
++                or p.keys() - keys
++                or p.get("ggml") is not True
++                or p.get("type") != 2
++                or p.get("r", 0) < 1
++                or p.get("k", 0) < 1
++                or p.get("o", 0) < 1
++                or p["k"] % 256
++                or (algorithms is not None and algorithms.get(call.key) is None)
++                or (not tiled and p["r"] != 1)
++                or (
++                    tiled
++                    and (
++                        algorithms is None
++                        or p["r"] == 1
++                        or p.get("q16") is not True
++                        or p.get("integer") != {"fixed_residual": False}
++                        or algorithms[call.key] != algorithms[first.key]
++                    )
++                )
++                or any(
++                    graph.buffers[n].role in ("state", "journal")
++                    for n in call.arguments
++                )
++            ):
++                break
++            x = call.arguments[:inputs]
++            w, out = call.arguments[-2:]
++            size = p["r"] * p["k"]
++            shapes = (
++                ((size // 2, "uint32"), (size // 16, "float32"), (size // 16, "int32"))
++                if tiled
++                else ((size, "float32"),)
++            )
++            if any(
++                graph.buffers[name].shape != (length,)
++                or graph.buffers[name].dtype != dtype
++                for name, (length, dtype) in zip(
++                    call.arguments,
++                    (
++                        *shapes,
++                        (p["k"] // 32 * 18 * p["o"] // 4, "uint32"),
++                        (p["r"] * p["o"], "float32"),
++                    ),
++                    strict=True,
++                )
++            ):
++                break
++            if group and (
++                x != first.arguments[:inputs]
++                or p["k"] != first.parameters["k"]
++                or p["r"] != first.parameters["r"]
++            ):
++                break
++            used.update(map(root, x))
++            if len(used) != inputs + 2 * len(group):
++                break
++            other = {root(w), root(out)}
++            if len(other) != 2 or used & other:
++                break
++            used.update(other)
++            group.append(call)
++        if len(group) < 2:
++            calls.append(graph.calls[i])
++            i += 1
++            continue
++        widths = [call.parameters["o"] for call in group]
++        args = (
++            *first.arguments[:inputs],
++            *(n for call in group for n in call.arguments[inputs:]),
++        )
++        if tiled:
++            params = dict(
++                r=first.parameters["r"],
++                k=first.parameters["k"],
++                widths=widths,
++                integer_layout=algorithms[first.key],
++            )
++            calls.append(Call("parallel_q16", params, args))
++            i += len(group)
++            continue
++        params = dict(
++            k=group[0].parameters["k"],
++            widths=widths,
++            algorithms=[(algorithms or {}).get(c.key, "shuffle") for c in group],
++        )
++        if any(a in ("shuffle", "vector") for a in params["algorithms"]):
++            # Mixed vector/shuffle groups need a common 256-thread workgroup.
++            params["algorithms"] = [
++                "vector" if a == "vector128" else a for a in params["algorithms"]
++            ]
++        previous = calls[-1] if calls else None
++        if (
++            prefix
++            and previous is not None
++            and previous.kind == "rms"
++            and (algorithms is None or algorithms.get(previous.key))
++            and not previous.bindings
++            and previous.label is None
++            and len(previous.arguments) == 3
++            and previous.arguments[-1] == args[0]
++            and previous.parameters.keys() == {"r", "c", "eps"}
++            and previous.parameters["r"] == 1
++            and previous.parameters["c"] == params["k"]
++            and all(
++                graph.buffers[n].shape == (params["k"],)
++                and graph.buffers[n].dtype == "float32"
++                and graph.buffers[n].role not in ("state", "journal")
++                for n in previous.arguments
++            )
++            and all(
++                graph.buffers[n].role == "weight"
++                and graph.buffers[n].shape[0] >= prefix
++                for n in args[1::2]
++            )
++            and len({root(n) for n in (*previous.arguments, *args[1::2])})
++            == len(group) + 3
++        ):
++            staged = tuple(
++                graph.buffer(f"pipeline.prefix.{i}.{j}", (prefix,), "uint32").name
++                for j in range(len(group))
++            )
++            params.update(prefix_words=prefix, norm_eps=previous.parameters["eps"])
++            if algorithms and algorithms[previous.key] != "serial-tree":
++                params["norm_algorithm"] = algorithms[previous.key]
++            copies = tuple(
++                n for pair in zip(args[1::2], staged, strict=True) for n in pair
++            )
++            calls[-1] = Call(
++                "rms_projection_prefix", dict(params), (*previous.arguments, *copies)
++            )
++            args = (*args, *staged)
++        calls.append(Call("parallel_linear", params, args))
++        i += len(group)
++    return calls
++
++
++def _unpack_group(graph, group, algorithms):
++    """Move two independent raw Q4_0 unpacks ahead of residual and norm."""
++    from akas.graph import Call
++
++    if [c.kind for c in group] != [
++        "linear",
++        "add",
++        "rms",
++        "dequantize_ggml",
++        "dequantize_ggml",
++    ] or any(c.label is not None or c.bindings for c in group):
++        return None
++    projection, add, norm, gate, up = group
++    p = projection.parameters
++    rows, depth, width = (p.get(n, 0) for n in ("r", "k", "o"))
++    unpack = gate.parameters.get("r", 0)
++    if (
++        any(type(n) is not int or n <= 0 for n in (rows, depth, width, unpack))
++        or rows < 128
++        or depth % 256
++        or width % 256
++        or p.keys() - {"r", "k", "o", "type", "ggml", "q16", "integer", "optimized"}
++        or p.get("type") != 2
++        or p.get("ggml") is not True
++        or p.get("q16") is not True
++        or p.get("integer") != {"fixed_residual": False}
++        or (algorithms is not None and algorithms.get(projection.key) != 1)
++        or gate.parameters != dict(r=unpack, k=width, type=2, output_dtype="float16")
++        or gate.parameters != up.parameters
++        or [len(c.arguments) for c in group] != [5, 3, 3, 2, 2]
++    ):
++        return None
++    args = (*projection.arguments, *gate.arguments, *up.arguments)
++    size = rows * depth
++    shapes = (
++        ((size // 2,), "uint32"),
++        ((size // 16,), "float32"),
++        ((size // 16,), "int32"),
++        ((depth // 32 * 18 * width // 4,), "uint32"),
++        ((rows * width,), "float32"),
++        *(((width // 32 * 18 * unpack // 4,), "uint32"), ((unpack, width), "float16"))
++        * 2,
++    )
++    if any(
++        (graph.buffers[n].shape, graph.buffers[n].dtype) != shape
++        for n, shape in zip(args, shapes, strict=True)
++    ):
++        return None
++    owners = tuple(map(graph.storage_owner, args))
++    crossed = {graph.storage_owner(n) for c in (add, norm) for n in c.arguments}
++    if (
++        len(set(owners)) != len(args)
++        or crossed.intersection(owners[5:])
++        or any(
++            graph.buffers[n].role in ("state", "journal") for n in (*owners, *crossed)
++        )
++        or any(graph.buffers[n].role != "weight" for n in owners[5::2])
++        or any(graph.buffers[n].role != "scratch" for n in owners[6::2])
++    ):
++        return None
++    return Call(
++        "parallel_unpack", dict(r=rows, k=depth, o=width, unpack_rows=unpack), args
++    )
++
++
++def _parallel_unpack(graph, algorithms=None):
++    calls = []
++    i = 0
++    while i < len(graph.calls):
++        group = graph.calls[i : i + 5]
++        replacement = _unpack_group(graph, group, algorithms)
++        if replacement is None:
++            calls.append(group[0])
++            i += 1
++        else:
++            calls.extend((replacement, group[1], group[2]))
++            i += 5
++    return calls
++
++
++def _pipeline_shape(p):
++    return (
++        p.get("r") == 1
++        and p.get("ggml") is True
++        and p.get("type") == 2
++        and all(type(p.get(n)) is int and p[n] >= 2048 for n in ("k", "o"))
++        and p["k"] % 256 == 0
++    )
++
++
++def _pipeline_ffn(graph, call, algorithms):
++    p = call.parameters
++    if (
++        graph.phase != "decode"
++        or call.kind != "ffn"
++        or not _pipeline_shape(p)
++        or p.keys() - {"r", "k", "o", "optimized", "ggml", "type"}
++        or call.label is not None
++        or call.bindings
++        or len(call.arguments) != 4
++        or (algorithms is not None and type(algorithms.get(call.key)) is not bool)
++        or len(set(map(graph.storage_owner, call.arguments))) != 4
++    ):
++        return call
++    words = p["k"] // 32 * 18 * p["o"] // 4
++    for name, (size, dtype) in zip(
++        call.arguments,
++        (
++            (p["k"], "float32"),
++            (words, "uint32"),
++            (words, "uint32"),
++            (p["o"], "float32"),
++        ),
++        strict=True,
++    ):
++        buf = graph.buffers[name]
++        if (
++            buf.shape != (size,)
++            or buf.dtype != dtype
++            or buf.role in ("state", "journal")
++        ):
++            return call
++    subgroup = algorithms[call.key] if algorithms is not None else True
++    parameters = dict(p, subgroup=subgroup)
++    if not subgroup:
++        # Contraction pattern of the HIP 16-lane packed tree, per tile.
++        parameters["contractions"] = [[True] * 8, [True] + [False] * 7]
++    return replace(call, kind="pipeline_ffn", parameters=parameters)
++
++
++def _half_shape(p):
++    return (
++        type(p["r"]) is int
++        and p["r"] > 0
++        and type(p["c"]) is int
++        and 256 <= p["c"] <= 4096
++        and p["c"] % 256 == 0
++        and p["r"] * p["c"] < 2**31
++        and p["norm_algorithm"] in ("serial-tree", "parallel-tree", "subgroup")
++    )
++
++
++def _half_epilogues(graph, algorithms=None):
++    """Move a private unary conversion across independent weight unpacking."""
++    from akas.graph import Call
++
++    if graph.phase != "prefill":
++        return graph.calls
++    uses = Counter(
++        name
++        for call in graph.calls
++        for name in (*call.arguments, *call.bindings.values())
++    )
++    request = graph.request or {}
++    protected = {
++        request.get("prediction"),
++        *request.get("reset", ()),
++        *request.get("inputs", {}).values(),
++        *request.get("features", {}).values(),
++        *(b.alias_of for b in graph.buffers.values()),
++    }
++    calls = []
++    for cast in graph.calls:
++        if cast.kind != "linear_half_input" or len(cast.arguments) != 2:
++            calls.append(cast)
++            continue
++        i = len(calls) - 1
++        while i >= 0 and calls[i].kind == "dequantize_ggml":
++            i -= 1
++        if i < 0 or calls[i].kind != "rms" or len(calls[i].arguments) != 3:
++            calls.append(cast)
++            continue
++        norm = calls[i]
++        x, w, tmp = norm.arguments
++        source, out = cast.arguments
++        names = {x, w, tmp, out}
++        algorithm = "serial-tree" if algorithms is None else algorithms.get(norm.key)
++        p = dict(norm.parameters, norm_algorithm=algorithm)
++        if (
++            p.keys() != {"r", "c", "eps", "norm_algorithm"}
++            or not _half_shape(p)
++            or cast.parameters != dict(r=p["r"], k=p["c"])
++            or source != tmp
++            or uses[tmp] != 2
++            or tmp in protected
++            or len(names) != 4
++            or any(c.label is not None or c.bindings for c in (*calls[i:], cast))
++            or any(
++                graph.storage_owner(arg) in names
++                for c in calls[i + 1 :]
++                for arg in c.arguments
++            )
++            or any(graph.buffers[n].alias_of is not None for n in names)
++            or any(graph.buffers[n].role != "scratch" for n in (tmp, out))
++            or any(graph.buffers[n].role in ("state", "journal") for n in (x, w))
++            or any(
++                graph.buffers[n].shape != ((p["c"] if n == w else p["r"] * p["c"]),)
++                or graph.buffers[n].dtype != ("float16" if n == out else "float32")
++                for n in names
++            )
++        ):
++            calls.append(cast)
++            continue
++        calls[i] = Call("rms_half_input", p, (x, w, out))
++    return calls
++
++
+ def search_policies(graph, commit, *, provider, target):
++    if provider == "hip" and graph.contract == "reference":
++        choices = []
++        if len(_parallel_projections(graph)) < len(graph.calls):
++            choices.append({"parallel_projections": True})
++            if any(c.kind == "rms" and c.parameters.get("r") == 1 for c in graph.calls):
++                choices.append(
++                    {"parallel_projections": True, "projection_prefix_words": 1024}
++                )
++        if len(_parallel_unpack(graph)) < len(graph.calls):
++            choices.append({"parallel_unpack": True})
++        if any(_pipeline_ffn(graph, c, None) is not c for c in graph.calls):
++            choices.append({"pipeline_ffn": True})
++        if commit is None and len(_half_epilogues(graph)) < len(graph.calls):
++            choices.append({"fuse_half_input": True})
++        return choices
+     if graph.contract not in ("block-fp8", "reference") or provider != "cuda":
+         return []
+     floating = graph.contract == "reference" and any(
+@@ -156,10 +628,15 @@ def search_policies(graph, commit, *, provider, target):
+     return choices
+ 
+ 
+-def lower(graph, commit, settings, *, provider, target):
++def lower(graph, commit, settings, *, provider, target, projection_algorithms=None):
+     from akas.quantization import get
+ 
+     allowed = {
++        "parallel_projections",
++        "parallel_unpack",
++        "pipeline_ffn",
++        "fuse_half_input",
++        "projection_prefix_words",
+         "partitions",
+         "partition_maximum_rows",
+         "columns",
+@@ -184,6 +661,56 @@ def lower(graph, commit, settings, *, provider, target):
+     }
+     if set(settings) - allowed:
+         raise ValueError("unknown projection pipeline policy")
++    half = settings.get("fuse_half_input", False)
++    if type(half) is not bool or (
++        half
++        and (provider != "hip" or graph.contract != "reference" or commit is not None)
++    ):
++        raise ValueError(
++            "half epilogue requires a boolean HIP reference policy without commit"
++        )
++    if "pipeline_ffn" in settings:
++        if type(settings["pipeline_ffn"]) is not bool:
++            raise ValueError("FFN pipeline requires a boolean")
++        if settings["pipeline_ffn"]:
++            if provider != "hip" or graph.contract != "reference":
++                raise ValueError("FFN pipeline requires the HIP reference contract")
++            graph.replace_calls(
++                _pipeline_ffn(graph, c, projection_algorithms) for c in graph.calls
++            )
++        settings = {k: v for k, v in settings.items() if k != "pipeline_ffn"}
++    unpack = settings.get("parallel_unpack", False)
++    if type(unpack) is not bool or (
++        unpack and (provider != "hip" or graph.contract != "reference")
++    ):
++        raise ValueError("parallel unpack requires a boolean HIP reference policy")
++    prefix = settings.get("projection_prefix_words", 0)
++    if (
++        type(prefix) is not int
++        or not 0 <= prefix <= 16384
++        or (prefix and not settings.get("parallel_projections"))
++    ):
++        raise ValueError(
++            "projection prefix requires parallel projections and 0–16384 words"
++        )
++    if "parallel_projections" in settings:
++        if type(settings["parallel_projections"]) is not bool:
++            raise ValueError("parallel projections policy must be boolean")
++        if settings["parallel_projections"]:
++            if graph.contract != "reference" or provider != "hip":
++                raise ValueError(
++                    "parallel projections require the HIP reference contract"
++                )
++            graph.calls = _parallel_projections(graph, projection_algorithms, prefix)
++        settings = {
++            k: v
++            for k, v in settings.items()
++            if k
++            not in (
++                "parallel_projections",
++                "projection_prefix_words",
++            )
++        }
+     if graph.contract == "reference":
+         if type(settings.get("floating_matmul", False)) is not bool:
+             raise ValueError("floating matmul policy must be a boolean")
+@@ -304,7 +831,8 @@ def lower(graph, commit, settings, *, provider, target):
+                 if (
+                     call.kind not in ("linear", "linear_add", "ffn")
+                     or not (
+-                        native_mma or (provider == "webgpu" and p.get("half_accum"))
++                        native_mma
++                        or (provider in ("webgpu", "hip") and p.get("half_accum"))
+                     )
+                     or p["r"] == 1
+                 ):
+@@ -334,6 +862,16 @@ def lower(graph, commit, settings, *, provider, target):
+                     )
+                 )
+             graph.calls = calls
++        if unpack:
++            graph.calls = _parallel_unpack(graph, projection_algorithms)
++        if half:
++            previous = graph.calls
++            graph.replace_calls(_half_epilogues(graph, projection_algorithms))
++            live = {
++                arg for c in graph.calls for arg in (*c.arguments, *c.bindings.values())
++            }
++            removed = {arg for c in previous for arg in c.arguments} - live
++            graph.retain_buffers(graph.buffers.keys() - removed)
+         settings = {
+             name: value
+             for name, value in settings.items()
+@@ -343,6 +881,8 @@ def lower(graph, commit, settings, *, provider, target):
+                 "split_ffn_min_rows",
+                 "stage_weights",
+                 "stage_inputs",
++                "parallel_unpack",
++                "fuse_half_input",
+                 "floating_matmul",
+                 "floating_matmul_minimum_rows",
+             }
+@@ -2930,3 +3470,129 @@ IMPLEMENTATIONS += (
+ 
+ 
+ IMPLEMENTATIONS += _hip_implementations()
++
++
++def _parallel_outputs(call):
++    start = 4 if call.kind == "parallel_q16" else 2
++    positions = tuple(range(start, start + 2 * len(call.parameters["widths"]), 2))
++    return OutputABI(positions, tuple(f"arg{i}" for i in positions))
++
++
++def _parallel_shape(p):
++    prefix = p.get("prefix_words", 0)
++    return (
++        type(p["k"]) is int
++        and p["k"] > 0
++        and p["k"] % 256 == 0
++        and 2 <= len(p["widths"]) <= 3
++        and len(p["algorithms"]) == len(p["widths"])
++        and (
++            all(
++                a in ("shuffle", "vector", "vector128", "tree", "archived")
++                for a in p["algorithms"]
++            )
++            and not (
++                "vector128" in p["algorithms"]
++                and any(a in ("shuffle", "vector") for a in p["algorithms"])
++            )
++        )
++        and p.get("norm_algorithm", "serial-tree")
++        in ("serial-tree", "subgroup", "parallel-tree")
++        and all(type(w) is int and w > 0 for w in p["widths"])
++        and type(prefix) is int
++        and 0 <= prefix <= min(16384, min(p["widths"]) * p["k"] // 32 * 18 // 4)
++        and (not prefix or "norm_eps" in p)
++    )
++
++
++OUTPUT_ARGUMENTS["reference"]["parallel_linear"] = _parallel_outputs
++OUTPUT_ARGUMENTS["reference"]["parallel_q16"] = _parallel_outputs
++OUTPUT_ARGUMENTS["reference"]["pipeline_ffn"] = OutputABI((-1,), ("out",))
++OUTPUT_ARGUMENTS["reference"]["rms_half_input"] = OutputABI((-1,), ("out",))
++OUTPUT_ARGUMENTS["reference"]["parallel_unpack"] = OutputABI(
++    (4, 6, 8), ("arg4", "arg6", "arg8")
++)
++OUTPUT_ARGUMENTS["reference"]["rms_projection_prefix"] = lambda call: OutputABI(
++    (2, *range(4, len(call.arguments), 2)),
++    ("arg2", *(f"arg{i}" for i in range(4, len(call.arguments), 2))),
++)
++IMPLEMENTATIONS += (
++    Implementation(
++        "rms_half_input",
++        "akas.ops.linear.hip",
++        "reference",
++        provider="hip",
++        required=("r", "c", "eps", "norm_algorithm"),
++        accepts=_half_shape,
++        factory="rms_half_input",
++        name="linear.hip.rms_half_input",
++        space=(("unroll_epilogue", (False, True)),),
++    ),
++    Implementation(
++        "pipeline_ffn",
++        "akas.ops.linear.hip",
++        "reference",
++        provider="hip",
++        required=("r", "k", "o", "ggml", "type", "subgroup"),
++        accepts=lambda p: _pipeline_shape(p) and type(p["subgroup"]) is bool,
++        factory="pipeline_ffn",
++        name="linear.hip.pipeline_ffn",
++        space=(("load_stages", (1, 2, 3, 4)), ("native_align", (False, True))),
++    ),
++    Implementation(
++        "parallel_unpack",
++        "akas.ops.linear.hip",
++        "reference",
++        provider="hip",
++        required=("r", "k", "o", "unpack_rows"),
++        accepts=lambda p: (
++            all(type(p[n]) is int and p[n] > 0 for n in ("r", "k", "o", "unpack_rows"))
++            and p["r"] >= 128
++            and p["k"] % 256 == p["o"] % 256 == 0
++        ),
++        factory="parallel_unpack",
++        name="linear.hip.parallel_unpack",
++        space=(("interleave", (False, True)),),
++    ),
++    Implementation(
++        "parallel_q16",
++        "akas.ops.linear.hip",
++        "reference",
++        provider="hip",
++        required=("r", "k", "widths", "integer_layout"),
++        accepts=lambda p: (
++            type(p["r"]) is int
++            and p["r"] > 1
++            and type(p["k"]) is int
++            and p["k"] > 0
++            and p["k"] % 256 == 0
++            and 2 <= len(p["widths"]) <= 3
++            and all(type(w) is int and w > 0 for w in p["widths"])
++            and p["integer_layout"] in (0, 1)
++        ),
++        factory="parallel_linear",
++        name="linear.hip.parallel_q16",
++        space=(("interleave", (False, True)),),
++    ),
++    Implementation(
++        "rms_projection_prefix",
++        "akas.ops.linear.hip",
++        "reference",
++        provider="hip",
++        required=("k", "widths", "algorithms", "norm_eps", "prefix_words"),
++        accepts=lambda p: _parallel_shape(p) and p["prefix_words"] > 0,
++        factory="parallel_linear",
++        name="linear.hip.rms_projection_prefix",
++    ),
++    Implementation(
++        "parallel_linear",
++        "akas.ops.linear.hip",
++        "reference",
++        provider="hip",
++        required=("k", "widths", "algorithms"),
++        accepts=_parallel_shape,
++        factory="parallel_linear",
++        name="linear.hip.parallel_q4",
++        space=(("interleave", (False, True)),),
++    ),
++)
+diff --git a/src/akas/ops/linear/hip.py b/src/akas/ops/linear/hip.py
+index 0c67a205..94a0d3b8 100644
+--- a/src/akas/ops/linear/hip.py
++++ b/src/akas/ops/linear/hip.py
+@@ -14,6 +14,208 @@ from .definition import (
+ _HIP_BINDINGS = {"quantized": "quantized", "projection": "simt_projection"}
+ 
+ 
++def rms_half_input(spec, schedule):
++    """Forward each normalized scalar into the original rounding computation."""
++    from tensor.compiler.pdl import plan
++    from akas.kernels.spec import KernelSpec
++    from akas.ops.normalization.kernel import rms
++
++    p = spec.parameters
++    reduction = p["norm_algorithm"]
++    norm = rms(
++        KernelSpec("rms", {k: p[k] for k in ("r", "c", "eps")}),
++        {"algorithm": "serial-tree"}
++        if reduction == "serial-tree"
++        else {"algorithm": "parallel-tree", "sg": reduction == "subgroup"},
++    )
++    cast = _kernel.half_input(
++        KernelSpec("linear_half_input", dict(r=p["r"], k=p["c"])), {}
++    )
++    fused = plan(
++        (norm, cast), (dict(x="x", w="w", out="tmp"), dict(x="tmp", out="out"))
++    ).fuse(
++        identical_views={"tmp"},
++        private={"tmp"},
++        unroll_epilogue=schedule.get("unroll_epilogue", False),
++    )
++    if len(fused) != 1 or dict(fused[0].bindings) != dict(x="x", w="w", out="out"):
++        raise ValueError("unsupported normalization epilogue")
++    return fused[0].kernel
++
++
++def pipeline_ffn(spec, schedule):
++    """Group weight and activation reads without changing the reduction."""
++    from tensor.compiler.pdl import plan
++
++    kernel = _kernel.gemv_packed(
++        dict(spec.parameters, sg=spec.parameter("subgroup")), paired=True
++    )
++    stages = schedule.get("load_stages", 1)
++    if stages > 1 and spec.parameters.get("contractions"):
++        from tensor.compiler.hip.accumulation import pin_products
++
++        # The 16-lane tree's original HSACO contracts all gate updates,
++        # but only the first of the eight up updates in each iteration.
++        kernel = pin_products(kernel, spec.parameter("contractions"))
++    names = {b.name: b.name for b in kernel.buffer_map.values()}
++    (result,) = plan([kernel], [names]).pipeline(stages=stages)
++    if stages != 1 and result.kernel.same_as(kernel):
++        raise ValueError("unsupported FFN reduction pipeline")
++    if schedule.get("native_align", False):
++        return result.kernel.with_attr("tensor.hip.byte_align", "native")
++    return result.kernel
++
++
++def parallel_unpack(spec, schedule):
++    """Keep the Q16 tile and both codec computations in independent blocks."""
++    from tensor.compiler.pdl import plan
++    from akas.kernels.spec import KernelSpec
++    from akas.quantization.weights.ggml.hip import dequantize
++
++    p = spec.parameters
++    linear = KernelSpec(
++        "linear",
++        dict(
++            r=p["r"],
++            k=p["k"],
++            o=p["o"],
++            type=2,
++            ggml=True,
++            q16=True,
++            integer={"fixed_residual": False},
++        ),
++        spec.contract,
++        spec.phase,
++    )
++    weight = KernelSpec(
++        "dequantize_ggml",
++        dict(r=p["unpack_rows"], k=p["o"], type=2, output_dtype="float16"),
++        spec.contract,
++        spec.phase,
++    )
++    projection = _kernel.integer_prefill(linear, dict(integer_layout=1, integer_k=32))
++    unpack = dequantize(weight, {})
++    region = plan(
++        (projection, unpack, unpack),
++        (
++            dict(packed="packed", scales="scales", sums="sums", w="w", out="out"),
++            dict(w="gate", out="gate_half"),
++            dict(w="up", out="up_half"),
++        ),
++    ).horizontal(interleave=schedule.get("interleave", False), retile=True)
++    if len(region) != 1 or len(region[0].bindings) != 9:
++        raise ValueError("incompatible projection and weight grids")
++    return region[0].kernel
++
++
++def parallel_linear(spec, schedule):
++    """Compile independent Q4_0 projections as disjoint ranges of a single grid."""
++    from tensor.compiler.pdl import plan
++    from akas.kernels.spec import KernelSpec
++
++    kernels, bindings = [], []
++    tiled = spec.kind == "parallel_q16"
++    algorithms = spec.parameters.get("algorithms", ())
++    threads = 256 if any(a in ("shuffle", "vector") for a in algorithms) else 128
++    if algorithms and all(a == "archived" for a in algorithms):
++        threads = max(
++            _kernel.archived_geometry(
++                "linear", dict(k=spec.parameter("k"), o=w, type=2)
++            ).get("gemv_threads", 128)
++            for w in spec.parameter("widths")
++        )
++    shared = ("packed", "scales", "sums") if tiled else ("x",)
++    for i, width in enumerate(spec.parameter("widths")):
++        params = dict(
++            k=spec.parameter("k"),
++            o=width,
++            type=2,
++            ggml=True,
++            r=spec.parameters.get("r", 1),
++        )
++        if tiled:
++            params.update(q16=True, integer={"fixed_residual": False})
++        part = KernelSpec("linear", params, spec.contract, spec.phase)
++        algorithm = "integer" if tiled else spec.parameter("algorithms")[i]
++        if tiled:
++            kernels.append(
++                _kernel.integer_prefill(
++                    part,
++                    {
++                        "integer_layout": spec.parameter("integer_layout"),
++                        "integer_k": 32,
++                    },
++                )
++            )
++        elif algorithm == "archived":
++            # Changing rows per block leaves lane membership, dot products,
++            # unrolling and all independent accumulator chains untouched.
++            geometry = _kernel.archived_geometry("linear", params)
++            kernels.append(
++                _kernel.kernel_linear(
++                    part, {**geometry, "sg": True, "gemv_threads": threads}
++                )
++            )
++        elif algorithm == "tree":
++            kernels.append(
++                _kernel.kernel_linear(
++                    part,
++                    dict(
++                        sg=False,
++                        gemv_threads=threads,
++                        gemv_lanes=16,
++                        gemv_unroll=1,
++                        gemv_chains=1,
++                    ),
++                )
++            )
++        elif algorithm in ("vector", "vector128"):
++            # Layouts 0 and 1 have identical lanes, unrolling, dot products and
++            # accumulation order. Layout 1 matches the shuffle's 256 threads.
++            kernels.append(
++                _kernel.vector_decode(
++                    part, {"decode_layout": int(algorithm == "vector")}
++                )
++            )
++        elif algorithm == "shuffle":
++            kernels.append(_kernel_shfl_gemv(part, {}))
++        else:
++            raise ValueError("unsupported parallel projection algorithm")
++        bindings.append({**{n: n for n in shared}, "w": f"w{i}", "out": f"out{i}"})
++    region = plan(kernels, bindings).horizontal(
++        identical_views=shared, interleave=schedule.get("interleave", False)
++    )
++    expected = [*shared, *(name for b in bindings for name in (b["w"], b["out"]))]
++    if len(region) != 1 or region[0].bindings != tuple(
++        (f"arg{i}", key) for i, key in enumerate(expected)
++    ):
++        raise ValueError("incompatible horizontal projection region")
++    if spec.parameters.get("prefix_words"):
++        from akas.ops.normalization.kernel import rms
++
++        reduction = spec.parameters.get("norm_algorithm", "serial-tree")
++        norm = rms(
++            KernelSpec(
++                "rms", dict(r=1, c=spec.parameter("k"), eps=spec.parameter("norm_eps"))
++            ),
++            {"algorithm": "parallel-tree", "sg": reduction == "subgroup"}
++            if reduction != "serial-tree"
++            else {"algorithm": "serial-tree"},
++        )
++        prefixes = {
++            b["w"]: (f"prefix{i}", spec.parameter("prefix_words"))
++            for i, b in enumerate(bindings)
++        }
++        first, second = plan(
++            (norm, region[0].kernel),
++            (dict(x="input", w="scale", out="x"), dict(region[0].bindings)),
++        ).stage_inputs(prefixes)
++        if first.launches != (0, 1):
++            raise ValueError("incompatible projection prefix")
++        return first.kernel if spec.kind == "rms_projection_prefix" else second.kernel
++    return region[0].kernel
++
++
+ def __getattr__(name):
+     target = _HIP_BINDINGS.get(name)
+     if target is not None:
+diff --git a/src/akas/ops/linear/kernel.py b/src/akas/ops/linear/kernel.py
+index e2f6735e..5dfcbeff 100644
+--- a/src/akas/ops/linear/kernel.py
++++ b/src/akas/ops/linear/kernel.py
+@@ -1161,9 +1161,8 @@ def vector_decode(spec: KernelSpec, schedule: Mapping[str, object]):
+     )
+ 
+ 
+-def archived_decode(spec: KernelSpec, schedule: Mapping[str, object]):
+-    """Replay the RX 6700 XT packed F32 schedules retained at Tensor d5ee508."""
+-    p = {**spec.parameters, **schedule}
++def archived_geometry(kind, p):
++    """Row ownership and accumulation parameters of the archived packed GEMV."""
+     selected = {
+         (2048, 128000, 14): dict(
+             gemv_q6_dot=True, gemv_threads=256, gemv_unroll=4, gemv_chains=1
+@@ -1177,7 +1176,13 @@ def archived_decode(spec: KernelSpec, schedule: Mapping[str, object]):
+             gemv_lanes=32, gemv_threads=64, gemv_dot=True, gemv_unroll=4
+         ),
+     }
+-    config = {} if spec.kind == "ffn" else selected.get((p["k"], p["o"], p["type"]), {})
++    return {} if kind == "ffn" else selected.get((p["k"], p["o"], p["type"]), {})
++
++
++def archived_decode(spec: KernelSpec, schedule: Mapping[str, object]):
++    """Replay the RX 6700 XT packed F32 schedules retained at Tensor d5ee508."""
++    p = {**spec.parameters, **schedule}
++    config = archived_geometry(spec.kind, p)
+     return gemv_packed(
+         {**p, "sg": True, **config},
+         paired=spec.kind == "ffn",
+diff --git a/src/akas/ops/linear/validation.py b/src/akas/ops/linear/validation.py
+index 95d6c665..69ad6c36 100644
+--- a/src/akas/ops/linear/validation.py
++++ b/src/akas/ops/linear/validation.py
+@@ -703,6 +703,89 @@ def q4_q8_ffn_validation(kind, p, signature):
+     )
+ 
+ 
++def parallel_validation(kind, p, signature):
++    import numpy as np
++    from akas.quantization.weights.ggml.validation import decode_rows, sample_weight
++    from akas.validation import ValidationCase, sample_arguments
++
++    values = sample_arguments(signature)
++    expected = dict(values)
++    if kind in ("parallel_q16", "parallel_unpack"):
++        from akas.quantization.activations.q16.validation import encode, decode
++
++        rows, depth = p["r"], p["k"]
++        source = (
++            np.random.default_rng(43).normal(0, 0.15, (rows, depth)).astype("float32")
++        )
++        for j, part in enumerate(encode(source, fixed_residual=False)):
++            target = values[f"arg{j}"]
++            target[:] = part.reshape(target.shape)
++        x = decode(values["arg0"], values["arg1"], rows=rows, depth=depth)
++        widths = [p["o"]] if kind == "parallel_unpack" else p["widths"]
++        for i, width in enumerate(widths):
++            weight = values[f"arg{3 + 2 * i}"]
++            decoded = sample_weight(weight, 2, seed=31 + i).reshape(width, depth)
++            out = f"arg{4 + 2 * i}"
++            expected[out] = (x @ decoded.astype("float64").T).reshape(values[out].shape)
++        if kind == "parallel_unpack":
++
++            def exact(actual, reference):
++                np.testing.assert_array_equal(
++                    actual.view("uint16"), reference.view("uint16")
++                )
++
++            for i in (5, 7):
++                weight = values[f"arg{i}"]
++                sample_weight(weight, 2, seed=31 + i, decode=False)
++                out = f"arg{i + 1}"
++                result = np.empty_like(values[out])
++                for start in range(0, p["unpack_rows"], 512):
++                    stop = min(start + 512, p["unpack_rows"])
++                    result[start:stop] = decode_rows(weight, 2, p["o"], start, stop)
++                expected[out] = result
++            return ValidationCase(
++                values, expected, comparators={"arg6": exact, "arg8": exact}
++            )
++        return ValidationCase(values, expected)
++    x = values["arg0"].astype("float64")
++    if kind == "rms_projection_prefix":
++        expected["arg2"] = x / np.sqrt(np.mean(x * x) + p["norm_eps"]) * values["arg1"]
++        for i in range(len(p["widths"])):
++            weight = values[f"arg{3 + 2 * i}"]
++            expected[f"arg{4 + 2 * i}"] = weight[: p["prefix_words"]].copy()
++        return ValidationCase(values, expected)
++    for i, width in enumerate(p["widths"]):
++        weight = values[f"arg{2 * i + 1}"]
++        sample_weight(weight, 2, seed=31 + i, decode=False)
++        if p.get("prefix_words"):
++            # Different valid data in the original prefix catches a kernel
++            # that ignores scratch or switches sources at the wrong index.
++            original = weight.copy()
++            values[f"staged{i}"][:] = original[: p["prefix_words"]]
++            weight[: p["prefix_words"]] = 0
++            weight = original
++        out = f"arg{2 * i + 2}"
++        result = values[out].copy()
++        for start in range(0, width, 128):
++            stop = min(start + 128, width)
++            decoded = decode_rows(weight, 2, p["k"], start, stop)
++            result[start:stop] = decoded.astype("float64") @ x
++        expected[out] = result
++    return ValidationCase(values, expected)
++
++
++def rms_half_validation(kind, p, signature):
++    from akas.ops.normalization.validation import validation as normalize
++
++    return normalize("rms", p, signature)
++
++
++VALIDATIONS["rms_half_input"] = rms_half_validation
++VALIDATIONS["parallel_linear"] = parallel_validation
++VALIDATIONS["parallel_q16"] = parallel_validation
++VALIDATIONS["parallel_unpack"] = parallel_validation
++VALIDATIONS["pipeline_ffn"] = lambda kind, p, signature: validation("ffn", p, signature)
++VALIDATIONS["rms_projection_prefix"] = parallel_validation
+ VALIDATIONS["matmul"] = validation
+ VALIDATIONS["linear_half_input"] = half_input_validation
+ VALIDATIONS.update(
+diff --git a/src/akas/optimization/coverage.py b/src/akas/optimization/coverage.py
+index 88960c7d..c6645a43 100644
+--- a/src/akas/optimization/coverage.py
++++ b/src/akas/optimization/coverage.py
+@@ -60,6 +60,113 @@ def _median(samples, key):
+     return statistics.median(values) if values else None
+ 
+ 
++def validate_qualification(metadata, evidence, shapes, bundle):
++    """Bind separate operation and numerical evidence to the measured program."""
++    from collections import Counter
++    from akas.artifacts.read import read_program
++    from akas.benchmarking.provenance import digest
++    from akas.benchmarking.workload import prompt_digest, synthetic_prompts
++    from akas.graph import Graph
++
++    qualified = evidence["metadata"]
++    if (
++        evidence.get("status") != "passed"
++        or not evidence.get("completed_at")
++        or qualified.get("purpose") != "model-qualification"
++        or evidence.get("source", {}).get("changed_during_run") is not False
++        or any(
++            source.get("changed_during_run") is not False
++            for source in evidence.get("dependency_sources", {}).values()
++        )
++    ):
++        raise ValueError("expected a completed, passed model qualification")
++    for key in ("model", "checkpoint_sha256", "provider", "target", "program_sha256"):
++        if not metadata.get(key) or metadata[key] != qualified.get(key):
++            raise ValueError(f"qualification {key} differs from this run")
++    if qualified["device"]["name"] != metadata["device"]["name"]:
++        raise ValueError("qualification hardware differs from this run")
++    bundle = Path(bundle)
++    if digest(bundle / "program.json") != qualified["program_sha256"]:
++        raise ValueError("qualification program differs from the loaded bundle")
++    program = read_program(bundle)
++    phases = list(program["phases"])
++    if program.get("reset"):
++        phases.append(program["reset"])
++    if program.get("rounds") or any(
++        p.get("commit") or p.get("journal") for p in phases
++    ):
++        raise ValueError("qualification does not cover speculative subgraphs")
++    required = Counter()
++    for phase in phases:
++        path = bundle / phase["path"]
++        if digest(path) != phase["sha256"]:
++            raise ValueError("qualification phase checksum mismatch")
++        manifest = json.loads(path.read_text(encoding="utf-8"))
++        calls = Graph.from_metadata(manifest["forward"]).calls
++        for call in calls:
++            binary = manifest["kernels"][call.key]["sha256"]
++            required[phase["path"], call.key, binary] += 1
++    checks = qualified.get("checks", ())
++    observed = Counter()
++    for row in checks:
++        observed[row.get("phase"), row.get("key"), row.get("sha256")] += row.get(
++            "calls", 0
++        )
++    if (
++        not checks
++        or required != observed
++        or any(c.get("status") != "passed" for c in checks)
++        or qualified.get("coverage_gaps") != []
++    ):
++        raise ValueError("missing operation qualification")
++    completed = {
++        (r["case"]["batch"], r["case"]["prompt"])
++        for r in evidence["results"]
++        if r.get("status") == "ok"
++        and r.get("prompt_sha256")
++        == prompt_digest(
++            synthetic_prompts(
++                metadata["vocab"], r["case"]["batch"], r["case"]["prompt"]
++            )
++        )
++        and (
++            qualified.get("program_sha256") == qualified.get("control_sha256")
++            or 0 <= r.get("relative_error", float("inf")) <= 0.01
++        )
++    }
++    if set(map(tuple, shapes)) - completed or (
++        qualified["workload"]["output_tokens"] != metadata["sampling"]["output_tokens"]
++    ):
++        raise ValueError("qualification workload differs from this run")
++    agreement = qualified.get("teacher_forced", {})
++    datasets = agreement.get("datasets", ())
++    references = qualified.get("teacher_cases", ())
++    if (
++        not datasets
++        or len(datasets) != len(references)
++        or any(
++            not d.get("dataset")
++            or type(d.get("matches")) is not int
++            or type(d.get("tokens")) is not int
++            or not 0 <= d["matches"] <= d["tokens"]
++            or d["tokens"] <= 0
++            or d["dataset"] != ref.get("dataset")
++            or len(d.get("top1", ())) != d["tokens"]
++            or len(ref.get("top1", ())) != d["tokens"]
++            or len(ref.get("ids", ())) - ref.get("first_position", 0) != d["tokens"]
++            or sum(a == b for a, b in zip(d["top1"], ref["top1"], strict=True))
++            != d["matches"]
++            for d, ref in zip(datasets, references, strict=True)
++        )
++        or any(
++            sum(d[k] for d in datasets) != agreement.get(k)
++            for k in ("matches", "tokens")
++        )
++        or agreement["matches"] / agreement["tokens"] < 0.90
++    ):
++        raise ValueError("incomplete or insufficient teacher-forced agreement")
++
++
+ def validate_comparator(metadata, comparator, shapes):
+     """Require a passed, shape-matched run on the same model and hardware."""
+     if comparator.get("status") != "passed":
+diff --git a/src/akas/optimization/worker.py b/src/akas/optimization/worker.py
+index cfc8579a..296cd03a 100644
+--- a/src/akas/optimization/worker.py
++++ b/src/akas/optimization/worker.py
+@@ -133,7 +133,7 @@ def candidate(job, output):
+             metadata["weight_format"] = {"bfloat16": "bf16", "float16": "f16"}.get(
+                 precision, "safetensors"
+             )
+-        graphs = []
++        graphs, original_graphs = [], []
+         for b, t, *phase in geometries:
+             composed = model.compose(
+                 loaded,
+@@ -147,6 +147,15 @@ def candidate(job, output):
+             )
+             from akas.compilation.policy import lower
+ 
++            phase_name = phase[0] if phase else "decode" if t == 1 else "prefill"
++            if recipe["policy"].get("linear", {}).get("parallel_projections"):
++                # The grouped operation needs the historical schedules of its
++                # component projections, which disappear during policy lowering.
++                from akas.graph import Graph
++
++                original_graphs.append(
++                    (phase_name, Graph.from_metadata(composed.graph.metadata()))
++                )
+             graph, _ = lower(
+                 composed.graph,
+                 composed.commit,
+@@ -154,9 +163,7 @@ def candidate(job, output):
+                 provider=recipe["provider"],
+                 target=recipe["target"],
+             )
+-            graphs.append(
+-                (phase[0] if phase else "decode" if t == 1 else "prefill", graph)
+-            )
++            graphs.append((phase_name, graph))
+         bounds, resident = program_memory(graph for _, graph in graphs)
+         needed = max(bound["largest_buffer_bytes"] for bound in bounds)
+         memory = context.get("memory_bytes")
+@@ -187,7 +194,7 @@ def candidate(job, output):
+ 
+         schedules, origins = seed(
+             job["history"],
+-            graphs,
++            graphs + original_graphs,
+             provider=recipe["provider"],
+             target=recipe["target"],
+             checkpoint_sha256=job["checkpoint_sha256"],
+@@ -213,7 +220,7 @@ def candidate(job, output):
+         )
+         fully_seeded = bool(required_ops) and required_ops <= seeded_ops
+         need_gpu_search = not skip_autotune and (
+-            recipe["trials"] > 1 or not fully_seeded
++            recipe["trials"] > 1 or not fully_seeded or bool(original_graphs)
+         )
+         precompiled = os.environ.get("AKAS_PRECOMPILED_PROGRAM")
+         if (
+diff --git a/src/akas/tensor/executor.py b/src/akas/tensor/executor.py
+index 31d94a92..e1eb4192 100644
+--- a/src/akas/tensor/executor.py
++++ b/src/akas/tensor/executor.py
+@@ -52,7 +52,7 @@ class DirectPlan:
+         self.resources = ()
+ 
+ 
+-def capture(device, calls, *, resources):
++def capture(device, calls, *, resources, queues=1, writes=None):
+     if any(getattr(entry[1], "capturable", True) is False for entry in calls):
+         raise ValueError("communication plan is not capturable")
+     provider = device.info.get("provider", "cuda")
+@@ -61,6 +61,14 @@ def capture(device, calls, *, resources):
+     if provider == "hip":
+         from tensor.providers.hip.graph import HipGraph
+ 
++        if queues > 1 and hasattr(HipGraph, "from_calls"):
++            return HipGraph.from_calls(
++                device,
++                tuple(entry[1] for entry in calls),
++                writes,
++                resources=resources,
++                width=queues,
++            )
+         return HipGraph(device, lambda: submit(device, calls), resources=resources)
+     from tensor.providers.cuda.graph import CudaGraph
+ 
+diff --git a/tests/support/numpy_reference.py b/tests/support/numpy_reference.py
+index 1a14ca6c..e0823817 100644
+--- a/tests/support/numpy_reference.py
++++ b/tests/support/numpy_reference.py
+@@ -77,6 +77,9 @@ class Reference:
+         projector=None,
+         observer=None,
+         residual=None,
++        dtype=np.float32,
++        all_positions=False,
++        embeddings=None,
+     ):
+         c = self.config
+         r = len(tokens)
+@@ -101,16 +104,13 @@ class Reference:
+         def norm(name, x):
+             return (
+                 x
+-                / np.sqrt(
+-                    np.mean(x * x, axis=-1, keepdims=True) + np.float32(c.epsilon)
+-                )
++                / np.sqrt(np.mean(x * x, axis=-1, keepdims=True) + dtype(c.epsilon))
+                 * w[name]
+             )
+ 
+         def rotate(x):
+-            angles = np.arange(start, start + r, dtype=np.float32)[:, None] * np.exp(
+-                np.arange(d // 2, dtype=np.float32)
+-                * np.float32(-np.log(c.theta) * 2 / d)
++            angles = np.arange(start, start + r, dtype=dtype)[:, None] * np.exp(
++                np.arange(d // 2, dtype=dtype) * dtype(-np.log(c.theta) * 2 / d)
+             )
+             co, si = np.cos(angles)[:, None, :], np.sin(angles)[:, None, :]
+             left, right = np.split(x, 2, axis=-1)
+@@ -118,7 +118,7 @@ class Reference:
+                 (left * co - right * si, left * si + right * co), axis=-1
+             )
+ 
+-        hidden = w["token_embd.weight"][tokens]
++        hidden = w["token_embd.weight"][tokens] if embeddings is None else embeddings
+         for i, kind in enumerate(c.layers):
+             p = f"blk.{i}."
+             x = norm(p + "attn_norm.weight", hidden)
+@@ -144,12 +144,12 @@ class Reference:
+                 kc[start : start + r] = k
+                 vc[start : start + r] = v
+                 keys = np.repeat(
+-                    kc[: start + r].astype(np.float32), c.heads // c.kv_heads, axis=1
++                    kc[: start + r].astype(dtype), c.heads // c.kv_heads, axis=1
+                 ).transpose(1, 0, 2)
+                 vals = np.repeat(
+-                    vc[: start + r].astype(np.float32), c.heads // c.kv_heads, axis=1
++                    vc[: start + r].astype(dtype), c.heads // c.kv_heads, axis=1
+                 ).transpose(1, 0, 2)
+-                scores = (q.transpose(1, 0, 2) @ keys.transpose(0, 2, 1)) * np.float32(
++                scores = (q.transpose(1, 0, 2) @ keys.transpose(0, 2, 1)) * dtype(
+                     d**-0.5
+                 )
+                 mask = (
+@@ -177,14 +177,15 @@ class Reference:
+             hidden = hidden + mixed if residual is None else residual(hidden, mixed)
+             if observer is not None:
+                 observer(i, hidden)
+-        final = norm("token_embd_norm.weight", hidden[-1:])
++        final = norm("token_embd_norm.weight", hidden if all_positions else hidden[-1:])
+         self.position += count
+         projection_half = head_half
+-        return project(
++        logits = project(
+             "output.weight" if "output.weight" in w else "token_embd.weight",
+             final,
+             single=not head_half,
+-        )[0]
++        )
++        return logits if all_positions else logits[0]
+ 
+     def feed_forward(self, layer, x, project):
+         prefix = f"blk.{layer}."
+diff --git a/tests/support/oracle.py b/tests/support/oracle.py
+index f5527dd0..d638f978 100644
+--- a/tests/support/oracle.py
++++ b/tests/support/oracle.py
+@@ -55,6 +55,57 @@ class Cache:
+         return self.data[index]
+ 
+ 
++class TeacherForcedOracle(Reference):
++    """FP64 LFM2 equations with streamed GGUF rows and causal attention."""
++
++    def __init__(self, checkpoint):
++        self.config = checkpoint.config
++        self.gguf = checkpoint.gguf
++        self.weights = {
++            name: self.gguf.array(name, dtype=np.float64)
++            for name, info in self.gguf.tensors.items()
++            if len(info.shape) == 1 or name.endswith("conv.weight")
++        }
++        if "output.weight" in self.gguf.tensors:
++            # The head uses the same tiled projector as the hidden layers.
++            self.weights["output.weight"] = None
++
++    def forward(self, tokens):
++        from akas.quantization.weights.ggml.validation import decode_rows
++
++        tokens = np.asarray(tokens, dtype=np.int32)
++        if tokens.ndim != 1 or not 0 < len(tokens) <= self.config.max_context:
++            raise ValueError("expected one nonempty sequence within context")
++        self.context = len(tokens)
++        self.reset()
++        self.caches = {
++            i: tuple(a.astype(np.float64) for a in pair)
++            for i, pair in self.caches.items()
++        }
++        embeddings = np.stack(
++            [self.gguf.row("token_embd.weight", int(t)) for t in tokens]
++        ).astype(np.float64)
++
++        def project(name, x, *, single):
++            info = self.gguf.tensors[name]
++            raw = self.gguf.packed(name)
++            rows, depth = info.shape
++            result = np.empty((len(x), rows), dtype=np.float64)
++            for begin in range(0, rows, 2048):
++                end = min(begin + 2048, rows)
++                weights = decode_rows(raw, info.type, depth, begin, end)
++                result[:, begin:end] = x @ weights.astype(np.float64).T
++            return result
++
++        return self._chunk(
++            tokens,
++            projector=project,
++            embeddings=embeddings,
++            dtype=np.float64,
++            all_positions=True,
++        )
++
++
+ class Oracle(Reference):
+     def __init__(self, path, *, context=4096, kv_dtype="float16"):
+         checkpoint = ReferenceCheckpoint(path, tokenizer=False)
+diff --git a/tests/test_compilation.py b/tests/test_compilation.py
+index abb47d69..09860ccc 100644
+--- a/tests/test_compilation.py
++++ b/tests/test_compilation.py
+@@ -3,6 +3,7 @@
+ from dataclasses import replace
+ import importlib
+ import json
++import os
+ from pathlib import Path
+ from types import SimpleNamespace
+ 
+@@ -337,7 +338,9 @@ def test_common_build_cache_checks_source_target_provider_and_compiler(
+     build(declaration, tmp_path)
+     # A valid pooled artifact repairs a corrupted generation without recompiling.
+     assert len(calls) == 9
+-    assert json.loads((tmp_path / "first.tbin").read_text())["source"] == "source changed"
++    assert (
++        json.loads((tmp_path / "first.tbin").read_text())["source"] == "source changed"
++    )
+     for path in (tmp_path / "search-kernels").glob("*.tbin"):
+         path.write_text("broken pooled artifact")
+     (tmp_path / "first.tbin").write_text("broken artifact")
+@@ -345,6 +348,56 @@ def test_common_build_cache_checks_source_target_provider_and_compiler(
+     assert len(calls) == 10
+ 
+ 
++def test_compiler_hashes_the_exact_multiline_source_bytes(tmp_path, compiler):
++    calls, _ = compiler
++    declaration = bundle()
++    text = "# generated\nvalue = 1\n"
++    declaration.kernels[0] = replace(declaration.kernels[0], source=text)
++    build(declaration, tmp_path)
++    source = tmp_path / "first.py"
++    assert source.read_bytes() == text.encode()
++    build(declaration, tmp_path)
++    assert len(calls) == 2
++    source.write_bytes(text.replace("\n", "\r\n").encode())
++    build(declaration, tmp_path)
++    assert source.read_bytes() == text.encode()
++    assert len(calls) == 2
++
++
++@pytest.mark.skipif(not os.environ.get("TENSOR_HIPCC"), reason="HIP compiler")
++def test_hip_reuses_identical_search_container_across_phases(tmp_path, monkeypatch):
++    from akas.compilation import emit
++    from tensor.compiler.hip.toolchain import HipCompiler
++
++    text = """import tilelang.language as T
++
++@T.prim_func
++def copy(x: T.Tensor((32,), "float32"), y: T.Tensor((32,), "float32")):
++    with T.Kernel(1, threads=32):
++        for i in T.Parallel(32):
++            y[i] = x[i]
++
++def tensor_export():
++    return {"kernel": copy}
++"""
++    options = dict(provider="hip", target="gfx1031")
++    first = Kernel("first", "copy", {}, text)
++    record = emit.compile_kernel(tmp_path, first, **options)
++    monkeypatch.setattr(emit, "build_artifact", lambda *a, **kw: pytest.fail("rebuilt"))
++    for kernel in (first, replace(first, key="second")):
++        reused = emit.compile_kernel(tmp_path, kernel, **options)
++        assert reused["sha256"] == record["sha256"]
++    (pooled,) = (tmp_path / "search-kernels").glob("*.tbin")
++    assert checksum(pooled) == record["sha256"]
++    original = HipCompiler.identity
++    monkeypatch.setattr(
++        HipCompiler,
++        "identity",
++        lambda self, target: dict(original(self, target), version="changed"),
++    )
++    assert emit.needs_build(pooled.with_suffix(".py"), pooled, text, **options)
++
++
+ def test_rebuild_does_not_overwrite_seeded_artifacts(tmp_path, compiler):
+     from akas.compilation.cache import seed
+ 
+@@ -356,7 +409,9 @@ def test_rebuild_does_not_overwrite_seeded_artifacts(tmp_path, compiler):
+     version[0] = "new compiler"
+     build(bundle(), out)
+     assert len(calls) == 4
+-    assert {p.name: p.read_bytes() for p in (prior / "search-kernels").iterdir()} == original
++    assert {
++        p.name: p.read_bytes() for p in (prior / "search-kernels").iterdir()
++    } == original
+ 
+ 
+ def test_corrupted_source_pair_does_not_authorize_another_kernel(tmp_path, compiler):
+@@ -440,7 +495,7 @@ def test_shared_entry_uses_supplied_checkpoint_reader_and_profile(
+         compose=compose,
+         checkpoint_type=lambda path, **options: (
+             calls.append((path, options)) or SimpleNamespace(config="geometry")
+-        )
++        ),
+     )
+     module = SimpleNamespace(
+         produce=lambda checkpoint, out, **options: (checkpoint.config, out, options)
+diff --git a/tests/test_executor.py b/tests/test_executor.py
+index b3d467ff..bd592e60 100644
+--- a/tests/test_executor.py
++++ b/tests/test_executor.py
+@@ -118,6 +118,43 @@ def test_scheduler_uses_same_executor_for_all_bindings(executor):
+         assert engine.scheduler.stats["completed"] == 12
+ 
+ 
++def test_scheduler_selects_context_phase_from_full_prompt(executor):
++    from akas import Engine, EngineConfig
++
++    executor.prefill_phases = dict(short="prefill", long="prefill_long", threshold=5)
++    executor.decode_phases = dict(short="decode", long="decode_long", threshold=5)
++    executor.batches.records = [
++        dict(phase=name, chunk=chunk, rows=1)
++        for name, chunk in (
++            ("decode", 1),
++            ("decode_long", 1),
++            ("prefill", 2),
++            ("prefill", 4),
++            ("prefill_long", 4),
++        )
++    ]
++    calls = []
++    select = executor.batches.select
++
++    def capture(count, chunk, *, phase=None):
++        calls.append((phase, chunk))
++        return select(count, chunk, phase=phase)
++
++    executor.batches.select = capture
++    with Engine(executor, config=EngineConfig(prefill_chunk=4)) as engine:
++        for length in (2, 5):
++            engine.submit([1] * length, max_tokens=2)
++            while engine.step():
++                pass
++    assert calls == [
++        ("prefill", 2),
++        ("decode", 1),
++        ("prefill_long", 4),
++        ("prefill_long", 4),
++        ("decode_long", 1),
++    ]
++
++
+ def test_scheduled_text_generation_releases_only_its_own_slot(executor):
+     tokenizer = SimpleNamespace(
+         encode=lambda _: [1, 2], eos=None, decode=lambda ids: str(ids)
+diff --git a/tests/test_lfm2_reference.py b/tests/test_lfm2_reference.py
+index 840bce10..8b52a115 100644
+--- a/tests/test_lfm2_reference.py
++++ b/tests/test_lfm2_reference.py
+@@ -29,6 +29,22 @@ def test_formats_share_inventory_values_and_forward_plan(checkpoint):
+     assert compose(a.config).metadata() == compose(b.config).metadata()
+ 
+ 
++def test_teacher_forced_oracle_is_causal(checkpoint):
++    from support.oracle import Oracle, TeacherForcedOracle
++
++    tokens = [7, 8, 11, 33]
++    oracle = TeacherForcedOracle(ReferenceCheckpoint(checkpoint[0], tokenizer=False))
++    scores = oracle.forward(tokens)
++    assert scores.dtype == np.float64
++    assert scores.shape == (len(tokens), oracle.config.vocab)
++    reference = Oracle(checkpoint[0], context=len(tokens), kv_dtype="float32")
++    for i, token in enumerate(tokens):
++        np.testing.assert_allclose(
++            scores[i], reference.forward([token]), rtol=0.001, atol=0.0002
++        )
++    np.testing.assert_allclose(oracle.forward(tokens[:-1]), scores[:-1], atol=1e-12)
++
++
+ @pytest.mark.parametrize("dtype", ["F16", "BF16"])
+ def test_safetensors_native_float_formats(checkpoint, tmp_path, dtype):
+     source = ReferenceCheckpoint(checkpoint[0], tokenizer=False)
+diff --git a/tests/test_optimization_coverage.py b/tests/test_optimization_coverage.py
+index bd01dc68..06770b2a 100644
+--- a/tests/test_optimization_coverage.py
++++ b/tests/test_optimization_coverage.py
+@@ -42,6 +42,74 @@ def test_search_disabled_and_inherited_phases_are_distinguished():
+     )
+ 
+ 
++def test_qualification_checks_every_binding_and_reference(tmp_path, monkeypatch):
++    import pytest
++    from akas.artifacts import read
++    from akas.benchmarking.provenance import digest, write
++    from akas.benchmarking.workload import prompt_digest, synthetic_prompts
++    from akas.graph import Graph
++    from akas.optimization.coverage import validate_qualification
++
++    graph = Graph(contract="reference")
++    x = graph.buffer("x", (4,), "float32")
++    graph("copy", {}, x, x)
++    graph("copy", {}, x, x)
++    key = graph.calls[0].key
++    phase = tmp_path / "phase.json"
++    write(phase, dict(forward=graph.metadata(), kernels={key: dict(sha256="binary")}))
++    program = dict(phases=[dict(path=phase.name, sha256=digest(phase))])
++    write(tmp_path / "program.json", program)
++    monkeypatch.setattr(read, "read_program", lambda _: program)
++    meta = dict(
++        model="model",
++        checkpoint_sha256="weights",
++        provider="hip",
++        target="gfx1031",
++        device=dict(name="device"),
++        program_sha256=digest(tmp_path / "program.json"),
++        sampling=dict(output_tokens=128),
++        vocab=100,
++    )
++    check = dict(status="passed", key=key, phase=phase.name, sha256="binary", calls=2)
++    dataset = dict(dataset="text", tokens=2, matches=2, top1=[4, 5])
++    qualified = dict(
++        **meta,
++        purpose="model-qualification",
++        checks=[check],
++        coverage_gaps=[],
++        workload=dict(output_tokens=128),
++        teacher_forced=dict(matches=2, tokens=2, datasets=[dataset]),
++        teacher_cases=[dict(dataset="text", ids=[1, 2], first_position=0, top1=[4, 5])],
++    )
++    row = dict(
++        case=dict(batch=1, prompt=32),
++        relative_error=0.001,
++        status="ok",
++        prompt_sha256=prompt_digest(synthetic_prompts(100, 1, 32)),
++    )
++    evidence = dict(
++        metadata=qualified,
++        status="passed",
++        completed_at="done",
++        source=dict(changed_during_run=False),
++        results=[row],
++    )
++    args = (meta, evidence, [(1, 32)], tmp_path)
++    validate_qualification(*args)
++    for target, name, wrong in [
++        (qualified, "program_sha256", "another"),
++        (check, "calls", 1),
++        (check, "sha256", "another"),
++        (row, "relative_error", 0.02),
++        (row, "prompt_sha256", "another"),
++        (dataset, "top1", [5, 5]),
++    ]:
++        with monkeypatch.context() as patch:
++            patch.setitem(target, name, wrong)
++            with pytest.raises(ValueError):
++                validate_qualification(*args)
++
++
+ def test_comparison_uses_canonical_rates_and_requires_speedup():
+     metadata = {
+         "model": "model",
+diff --git a/tools/baselines/__main__.py b/tools/baselines/__main__.py
+index cf9392db..8fb1e845 100644
+--- a/tools/baselines/__main__.py
++++ b/tools/baselines/__main__.py
+@@ -226,6 +226,10 @@ def main():
+         action="store_true",
+         help="mark this timing run as covered by separate full-model qualification evidence",
+     )
++    parser.add_argument(
++        "--qualification-run",
++        help="sealed operation, diagnostic and teacher-forced evidence for this exact AKAS text program",
++    )
+     parser.add_argument(
+         "--comparator-run",
+         help="passed historical run for a matched performance comparison",
+@@ -342,6 +346,8 @@ def main():
+         if args.runtime != "akas" and args.bundle is not None:
+             parser.error("--bundle applies to AKAS decision measurements")
+     native_text = args.runtime == "akas" and not args.decision
++    if args.qualification_run and (not native_text or not args.model_throughput_qualified):
++        parser.error("--qualification-run requires qualified AKAS text measurements")
+     if native_text and (
+         args.bundle is None
+         or not args.streaming
+@@ -594,6 +600,8 @@ def main():
+     if native_text:
+         metadata.update(
+             kv_dtype=program["model_options"]["kv_dtype"],
++            vocab=config["vocab"],
++            program_sha256=digest(args.bundle / "program.json"),
+             model_throughput_qualified=bool(args.model_throughput_qualified),
+         )
+     comparator = None
+@@ -610,6 +618,20 @@ def main():
+     if args.model_throughput_qualified and args.runtime == "akas":
+         from akas.optimization.coverage import check_program
+ 
++        if args.qualification_run:
++            from akas.benchmarking.history import load_record
++            from akas.optimization.coverage import validate_qualification
++
++            evidence = load_record(args.history, args.qualification_run)
++            try:
++                validate_qualification(metadata, evidence, config["shapes"], args.bundle)
++            except ValueError as error:
++                parser.error(str(error))
++            metadata.update(
++                qualification_run_id=evidence["id"],
++                teacher_forced=evidence["metadata"]["teacher_forced"],
++                incumbents=evidence["metadata"].get("incumbents", []),
++            )
+         failures = check_program(config["bundle"])
+         if failures:
+             parser.error(

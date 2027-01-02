@@ -1,0 +1,49 @@
+{
+  "device_name": "AMD Radeon RX 6700 XT",
+  "checkpoint": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\checkpoints\\lfm2.5-2.6b\\q4_0.gguf",
+  "mode": "ar",
+  "provider": "hip",
+  "output_tokens": 128,
+  "shapes": [
+    [
+      1,
+      32
+    ],
+    [
+      1,
+      512
+    ],
+    [
+      1,
+      2048
+    ],
+    [
+      1,
+      8192
+    ],
+    [
+      1,
+      16384
+    ],
+    [
+      1,
+      32768
+    ],
+    [
+      1,
+      65536
+    ],
+    [
+      1,
+      130944
+    ]
+  ],
+  "runtime_options": {},
+  "optimized": true,
+  "streaming": true,
+  "warmup": 1,
+  "repeats": 3,
+  "deadline_seconds": 10800,
+  "vocab": 128000,
+  "bundle": "D:\\Workspace\\kreasof-ai\\github\\akas\\build\\hip-pdl-projections\\historical-q4-half"
+}

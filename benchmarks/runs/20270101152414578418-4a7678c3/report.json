@@ -1,0 +1,3748 @@
+{
+  "schema": "akas.benchmark.v1",
+  "metadata": {
+    "purpose": "model-qualification",
+    "runtime": "akas",
+    "provider": "hip",
+    "target": "gfx1031",
+    "protocol": "hip-program-qualification-v1",
+    "model": "LiquidAI/LFM2.5-2.6B",
+    "checkpoint_sha256": "e1a61bf937bc60726e18626e97f7ee9bfd2574d95744c2ed909de98b78006fbe",
+    "variant": "historical-balanced",
+    "workload": {
+      "schema": "akas.workload.v1",
+      "id": "single-user-long-context-v1",
+      "description": "Single-user text inference from short prompts to a 131072-token total context window.",
+      "batches": [
+        1
+      ],
+      "prefix_tokens": [
+        32,
+        512,
+        2048,
+        8192,
+        16384,
+        32768,
+        65536,
+        130944
+      ],
+      "output_tokens": 128,
+      "cached_prefix_tokens": 0,
+      "early_eos": false,
+      "sampling": {
+        "temperature": 0
+      },
+      "prefix_cache": false,
+      "cpu_offload": false,
+      "timing": "Prefill includes the first predicted token; decode measures the remaining 127 committed tokens. The longest prompt reserves 128 positions inside the 131072-token model context.",
+      "metrics": [
+        "prefill_tokens_per_second",
+        "decode_tokens_per_second",
+        "ttft_seconds",
+        "inter_token_seconds",
+        "peak_vram_bytes",
+        "cpu_peak_rss_bytes"
+      ]
+    },
+    "control_sha256": "906aa1711a4988ce19531ca5775b649b8a7f584de49e8a5c432d6307a4d45884",
+    "checks": [
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "baeedd0b6efee18a35c20c25",
+        "kind": "embedding",
+        "sha256": "2e2bf2cc7c75dd015b8e1a7b558d72b4ba4c8293351c395aedb42d5127d4fbaa",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "db0e71f62a5f9549a80f1c83",
+        "kind": "rms",
+        "sha256": "20c1ef27bfce0dc5bed4464dc83beca6bf95108cc5fa018a2b086337d0a046f5",
+        "calls": 61,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "93d8072e2142c53411faa8d8",
+        "kind": "linear",
+        "sha256": "966e722cff519408261186882088c79fa2555811a9ddc48c3038f011d7043f4b",
+        "calls": 22,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "3f97bbede891ba68f2454228",
+        "kind": "conv",
+        "sha256": "472ef3dfd0d7cc0fb4dd7c05aacddc2e8e7aa6c43ca07b114a676e3c0ef6ba52",
+        "calls": 22,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "e540203a32d71d648ea2badd",
+        "kind": "linear_add",
+        "sha256": "e32f4866728376068238dd29dc7d7304caefdaa01fd0d84f85f6ba8b11b3bf70",
+        "calls": 30,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "b4109543a71ff5b5ee87406f",
+        "kind": "linear_add",
+        "sha256": "b37abe8193165115ec7ae47e8305f62023f15b1e0004a3a1fb71d8a54b181282",
+        "calls": 30,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "2ab8ae1b57cfd6e2ad0bb10b",
+        "kind": "linear",
+        "sha256": "61aeac6c181523d55768353bc6d9c9ee41181f6fd0eedafcb46f384a6582e122",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "454df02c5b9bde2c222a09ba",
+        "kind": "linear",
+        "sha256": "833eaa1604fb014ce4f3985e28cd5c9cf63adb73feafae41943bed3946c1d18a",
+        "calls": 16,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "042beb4bf20ad0e957d061b0",
+        "kind": "rms",
+        "sha256": "446baf3bf9c558f4cfe6211a9f2a774850a96c7134cc7e79a832154965c3c53a",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "de7459d0d905f2174f64c79e",
+        "kind": "rms",
+        "sha256": "65b643e332e917514420e11cc57587a9308adc7cc475850cb6118e3962e21020",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "c28fbe290397333385017970",
+        "kind": "rope",
+        "sha256": "7a17de066b493b89d34836f64844f024a47a47f7f57daf392c4959cfea4797b2",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "43fa23669df34814971735ab",
+        "kind": "rope",
+        "sha256": "25dea30754ca3ff2f88dbf09406f752c107785897e112448254416dd722779a4",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "f6dd347a8cbe7602845f65a3",
+        "kind": "cache_write",
+        "sha256": "b9f121bced4c6e66b886e2d5b95b5b91ebfc24c1dd2a505b09bb0bb6409c852a",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "15cc6f86c2c7dacfa1f64420",
+        "kind": "attention_merge",
+        "sha256": "34031140209f3e4b7fd794a98ee153fe64464034c947599ac22e16e974f9f3de",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "af638860c53ee1619b3ea528",
+        "kind": "linear",
+        "sha256": "fc320505e673703a7a9271727b457b4c36bc942887b0ef53b3b45554b8ca8378",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "a12da79150d236b8c6996740",
+        "kind": "argmax_partial",
+        "sha256": "4885fe4141b737c7d65fafca452c2c624bfa02202db170d6fcb4f2857ffe583d",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "f1e2f6d20cf9a3c1fe1405ff",
+        "kind": "argmax_merge",
+        "sha256": "0df00a2915602f184147206b08cbcdee17bac2a6838e2761f82b96949346a1b4",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "2c6aabae5c0fc6a492e7d643",
+        "kind": "next_tokens",
+        "sha256": "2912f1ff82abf11a05fd545672b0707eee32023918fdf0cbaf829240e4269346",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "2f11093a3a2ada5ea1d6890b",
+        "kind": "advance",
+        "sha256": "bd634da9312bacea326a7a9d30861b6ee26c2923a6d4a1b4468a71786eda5bc1",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "fd7d88ca4e1246179e1d758e",
+        "kind": "grouped_attention_partial",
+        "sha256": "e7e9c6d36853bdd4ffead1ff2e698507362655605f1c425ac9fbb6940f558785",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/f60cd233b2fe4b80a41246b258b20fff/phases/decode-b1-t1.json",
+        "key": "939ef133070fc96af2da5886",
+        "kind": "pipeline_ffn",
+        "sha256": "35a74666d395cf89ab0e204d5ce90220ed612c3ad0b0b331dba85a9d18bc3971",
+        "calls": 30,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "379b36003da444184e2c8006",
+        "kind": "chunk_controls",
+        "sha256": "42a50b70ed277c2cc4e785e8aebe07cc49975159803c1382f0be565347b99941",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "61056ef50117ae210b4a9082",
+        "kind": "embedding",
+        "sha256": "309e988040a8a7e1ee25d8a9117ede26175a82d0ae440fa2e35c39f3f1f741f8",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "d529ecc138e9f9412e83dba7",
+        "kind": "rms",
+        "sha256": "0254b3424043358db14047b736977a54be3a23243a36e947a53b3b703ae5b3dc",
+        "calls": 55,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "7e51d10ea856bfe23b5dc083",
+        "kind": "linear_half_input",
+        "sha256": "18b70e932480a0d865aa98c793aab85087842366edb5f883586d5b1968ed8a66",
+        "calls": 47,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "10e5502a75a40dfe5adccb9c",
+        "kind": "linear",
+        "sha256": "349a10421dca9def75e7edfa65a8d793782095e9e19751951fad50d42bc4f95f",
+        "calls": 20,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "bba1f58ad3d84af5754a1ea6",
+        "kind": "conv",
+        "sha256": "a26fbd8fdb6512a27d00fd3fe440a10390fd756c16ef027fc74f9acf5c66cde3",
+        "calls": 20,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "baf4785147f4e900720d8afc",
+        "kind": "quantize_q16",
+        "sha256": "18aead5d7a18b0b7ac0faebef58856fe41dda1bdf0f974243167d6d97651cf04",
+        "calls": 35,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "41797679440e70e3f445364a",
+        "kind": "linear",
+        "sha256": "c56f973d627e825efd3fffc60228803265cee19567b4ab22f1b4780fbcfefd4c",
+        "calls": 34,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "0c561066d429e07e138b31d4",
+        "kind": "add",
+        "sha256": "8c5751fd0e1c6dee5f4d0bd870f2e6cc21ee603f4e6ed9a2d774d80201015f97",
+        "calls": 54,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "f6c8aeff230ef69c7b7059af",
+        "kind": "ffn",
+        "sha256": "51617b2e4f4b67dd0d931333879673423f35493197cade54a54b12ba2808f3eb",
+        "calls": 27,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "c158af8f744e1da4bbbd13cd",
+        "kind": "quantize_q16",
+        "sha256": "2e809436a1e7b25ba7abc9e0c5ce03a3f377eecf1aa41c5a9f26e0b58c23dbbb",
+        "calls": 27,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "49aecfc1923a2730aa1ab4b3",
+        "kind": "linear",
+        "sha256": "f46b5a53e29385cd5d78fd718f36ecedc0de857804b32f5f6ff352893f25c3d4",
+        "calls": 27,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "157972df998b4819a3534995",
+        "kind": "linear",
+        "sha256": "640e49f7b215ef29006beb18764612a6828faff0549d3c9bfdd0e60970fce3b0",
+        "calls": 16,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "199aca56b91a2a4c6408f64e",
+        "kind": "rms",
+        "sha256": "7015d302df25b66e4408a291748a028de432896566e91df48b43de0d6afa6ae6",
+        "calls": 7,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "8af1324264d42dcb47301b6e",
+        "kind": "rms",
+        "sha256": "df7413e3a48d239fde98a4b1d35e99f50d3fb10a3f4d44fa707465f1f5bdd78e",
+        "calls": 9,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "9054d23a9e557452bfe85a27",
+        "kind": "rope",
+        "sha256": "7263d93ef49ec0b0606bfbf8a78448a597f3ed6139b665e292917660ae3674a6",
+        "calls": 7,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "8bfe0d4871ac98441dcc4b64",
+        "kind": "rope",
+        "sha256": "b96fdee5606120d6d36a66b6c20e98ae0d2078abb550cd8d2d66b40a7e5a067d",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "2826ea856799aa904865cb1e",
+        "kind": "cache_write",
+        "sha256": "be689643714eeb016bfc133c409df55580627e9585722085b31db4820234a60c",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "4301f7e4146a80e1fde6929c",
+        "kind": "attention",
+        "sha256": "c6d654f5dc91794cc56ded6ee476ef995c4b55845ced50374529ed63c629cfb7",
+        "calls": 7,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "e5a9d7093f2a68db99fc7b95",
+        "kind": "tail_controls",
+        "sha256": "b10725538c07945aedf698dfe20096321b6b429603a392c2bbd7749e690771ab",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "c6095558fda635a710043e5d",
+        "kind": "chunk_tail",
+        "sha256": "512fec319bb0c890e7d476efad518cb3dbb1b9469029df17a1a7b2efdb64a912",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "f687332c660f6c317e687606",
+        "kind": "quantize_q16",
+        "sha256": "c7eb7033dd8e051cf6c7318bc4ee45d73c99d645afcc6aea152fe4c70405568e",
+        "calls": 3,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "a69c4a49d196b990a0d5dd0a",
+        "kind": "linear",
+        "sha256": "198f811e08cc1b6e5ffe57b5012ae8129e2d9173abcbf3d2742281e17c099b60",
+        "calls": 3,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "a2f995df8ded579153e45314",
+        "kind": "rope",
+        "sha256": "c58032e37459c71dd3d6da0daaf4d189e8ceb7944647015672225558b55137d0",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "1ef954571482d559b0349849",
+        "kind": "attention",
+        "sha256": "227ea282f8d569a197a72cf27256bd6f465d5d4ec2eba86711747ff8fac421f3",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "a3b5abf151eb967089199ce7",
+        "kind": "add",
+        "sha256": "850beb9299f36c706f58247adbf084515880a33c9ec26293d1b37d0125ba23d2",
+        "calls": 4,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "3189359353f9928f605950cb",
+        "kind": "rms",
+        "sha256": "c454c032c3cde5d15b084311728033c356aa33a522e709ccffcd23968f857d0a",
+        "calls": 4,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "d51b71df597face7804c801a",
+        "kind": "linear_half_input",
+        "sha256": "aa6fd08a717ddd2eb9cafc4af8f126abadb5595e1ed17aba996fa7c956a67e90",
+        "calls": 4,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "5ea8354e6353d642a3163893",
+        "kind": "ffn",
+        "sha256": "22e78625ee350dcd7b053cf1e0cd769a377cea29339e9700bcce69a6c4ec23b5",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "94b8b5dde80f8a378c65bc02",
+        "kind": "quantize_q16",
+        "sha256": "72a7393009a8a8476785e07f2bbabd9d4486a8fa72d9ccbd2da7a0a018770678",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "8386c15f118e96224d9c1861",
+        "kind": "linear",
+        "sha256": "eb746941f6af28e00eb07ebdd3aaaae459bae7389baa77761002da3dabceb6a0",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "027d379489dab48f36265b17",
+        "kind": "linear",
+        "sha256": "edf8176130713c78c3ea1b9b5c9ff8e12da38f66bf132f356d6abaedbda35f1e",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "786b2a53d89aa50061058478",
+        "kind": "conv",
+        "sha256": "bf65a4f49db94e44a96a6f7eb3da2063759c57946d1045bb7264779f28f07393",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "2b9d5708faac3571af00c596",
+        "kind": "chunk_last",
+        "sha256": "4d19b0e9f760c6fa559470cc2d13ec06dac2baa4b2b474e46712793f96fd8823",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "e540203a32d71d648ea2badd",
+        "kind": "linear_add",
+        "sha256": "cb1bd7409d76b7634d1a342d5ef74975c7f6fce90062445cf2590de1d08f7e22",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "db0e71f62a5f9549a80f1c83",
+        "kind": "rms",
+        "sha256": "80e9058376031a73f327c0d1f854e39b6e7caadc9029c611603a7ad255981b55",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "7020db819d99446ec8d69267",
+        "kind": "ffn",
+        "sha256": "338846c7c6f2eb9e1f52856f0d4fd29e2edc1028134eb015af2f831c128691e9",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "b4109543a71ff5b5ee87406f",
+        "kind": "linear_add",
+        "sha256": "84669dbc2f30ee4c4719fc510974fc93ead2d2ff458505b6c0d9d8abdb9bb923",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "af638860c53ee1619b3ea528",
+        "kind": "linear",
+        "sha256": "7fbaa6afb2922a81db9771831c95a00009c7138e72483f6e660073635da6448f",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "49241e9138cf354653597e2e",
+        "kind": "masked_copy",
+        "sha256": "db9677202b7a6bf1ebd912531baedd3fbc5becd24ae4710e6da039ed399af87c",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "26d3f3abc4a869c3a7f2f5f7",
+        "kind": "argmax",
+        "sha256": "754a9aaaa3d136550b01adb3a0a4126ca461c96336f8d14cd61d35294132ce2c",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "2c6aabae5c0fc6a492e7d643",
+        "kind": "next_tokens",
+        "sha256": "fdf0788342286056f09eb7a3a618cad6d9b63f10ef294bb92010e96efd2194d4",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t32.json",
+        "key": "efb504f41b3959539525e68e",
+        "kind": "advance",
+        "sha256": "d3e7a8787f1eff7aacda78be3c63a38390e09d90588fd000c1850d760e6aca36",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "379b36003da444184e2c8006",
+        "kind": "chunk_controls",
+        "sha256": "42a50b70ed277c2cc4e785e8aebe07cc49975159803c1382f0be565347b99941",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "61056ef50117ae210b4a9082",
+        "kind": "embedding",
+        "sha256": "309e988040a8a7e1ee25d8a9117ede26175a82d0ae440fa2e35c39f3f1f741f8",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "d529ecc138e9f9412e83dba7",
+        "kind": "rms",
+        "sha256": "0254b3424043358db14047b736977a54be3a23243a36e947a53b3b703ae5b3dc",
+        "calls": 55,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "7e51d10ea856bfe23b5dc083",
+        "kind": "linear_half_input",
+        "sha256": "18b70e932480a0d865aa98c793aab85087842366edb5f883586d5b1968ed8a66",
+        "calls": 47,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "10e5502a75a40dfe5adccb9c",
+        "kind": "linear",
+        "sha256": "349a10421dca9def75e7edfa65a8d793782095e9e19751951fad50d42bc4f95f",
+        "calls": 20,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "bba1f58ad3d84af5754a1ea6",
+        "kind": "conv",
+        "sha256": "a26fbd8fdb6512a27d00fd3fe440a10390fd756c16ef027fc74f9acf5c66cde3",
+        "calls": 20,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "baf4785147f4e900720d8afc",
+        "kind": "quantize_q16",
+        "sha256": "18aead5d7a18b0b7ac0faebef58856fe41dda1bdf0f974243167d6d97651cf04",
+        "calls": 35,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "41797679440e70e3f445364a",
+        "kind": "linear",
+        "sha256": "c56f973d627e825efd3fffc60228803265cee19567b4ab22f1b4780fbcfefd4c",
+        "calls": 34,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "0c561066d429e07e138b31d4",
+        "kind": "add",
+        "sha256": "8c5751fd0e1c6dee5f4d0bd870f2e6cc21ee603f4e6ed9a2d774d80201015f97",
+        "calls": 54,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "f6c8aeff230ef69c7b7059af",
+        "kind": "ffn",
+        "sha256": "51617b2e4f4b67dd0d931333879673423f35493197cade54a54b12ba2808f3eb",
+        "calls": 27,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "c158af8f744e1da4bbbd13cd",
+        "kind": "quantize_q16",
+        "sha256": "2e809436a1e7b25ba7abc9e0c5ce03a3f377eecf1aa41c5a9f26e0b58c23dbbb",
+        "calls": 27,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "49aecfc1923a2730aa1ab4b3",
+        "kind": "linear",
+        "sha256": "f46b5a53e29385cd5d78fd718f36ecedc0de857804b32f5f6ff352893f25c3d4",
+        "calls": 27,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "157972df998b4819a3534995",
+        "kind": "linear",
+        "sha256": "640e49f7b215ef29006beb18764612a6828faff0549d3c9bfdd0e60970fce3b0",
+        "calls": 16,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "199aca56b91a2a4c6408f64e",
+        "kind": "rms",
+        "sha256": "7015d302df25b66e4408a291748a028de432896566e91df48b43de0d6afa6ae6",
+        "calls": 7,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "8af1324264d42dcb47301b6e",
+        "kind": "rms",
+        "sha256": "df7413e3a48d239fde98a4b1d35e99f50d3fb10a3f4d44fa707465f1f5bdd78e",
+        "calls": 9,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "9054d23a9e557452bfe85a27",
+        "kind": "rope",
+        "sha256": "7263d93ef49ec0b0606bfbf8a78448a597f3ed6139b665e292917660ae3674a6",
+        "calls": 7,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "8bfe0d4871ac98441dcc4b64",
+        "kind": "rope",
+        "sha256": "b96fdee5606120d6d36a66b6c20e98ae0d2078abb550cd8d2d66b40a7e5a067d",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "2826ea856799aa904865cb1e",
+        "kind": "cache_write",
+        "sha256": "be689643714eeb016bfc133c409df55580627e9585722085b31db4820234a60c",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "4301f7e4146a80e1fde6929c",
+        "kind": "attention",
+        "sha256": "c6d654f5dc91794cc56ded6ee476ef995c4b55845ced50374529ed63c629cfb7",
+        "calls": 7,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "e5a9d7093f2a68db99fc7b95",
+        "kind": "tail_controls",
+        "sha256": "b10725538c07945aedf698dfe20096321b6b429603a392c2bbd7749e690771ab",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "c6095558fda635a710043e5d",
+        "kind": "chunk_tail",
+        "sha256": "512fec319bb0c890e7d476efad518cb3dbb1b9469029df17a1a7b2efdb64a912",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "f687332c660f6c317e687606",
+        "kind": "quantize_q16",
+        "sha256": "c7eb7033dd8e051cf6c7318bc4ee45d73c99d645afcc6aea152fe4c70405568e",
+        "calls": 3,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "a69c4a49d196b990a0d5dd0a",
+        "kind": "linear",
+        "sha256": "198f811e08cc1b6e5ffe57b5012ae8129e2d9173abcbf3d2742281e17c099b60",
+        "calls": 3,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "a2f995df8ded579153e45314",
+        "kind": "rope",
+        "sha256": "c58032e37459c71dd3d6da0daaf4d189e8ceb7944647015672225558b55137d0",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "1ef954571482d559b0349849",
+        "kind": "attention",
+        "sha256": "227ea282f8d569a197a72cf27256bd6f465d5d4ec2eba86711747ff8fac421f3",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "a3b5abf151eb967089199ce7",
+        "kind": "add",
+        "sha256": "850beb9299f36c706f58247adbf084515880a33c9ec26293d1b37d0125ba23d2",
+        "calls": 4,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "3189359353f9928f605950cb",
+        "kind": "rms",
+        "sha256": "c454c032c3cde5d15b084311728033c356aa33a522e709ccffcd23968f857d0a",
+        "calls": 4,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "d51b71df597face7804c801a",
+        "kind": "linear_half_input",
+        "sha256": "aa6fd08a717ddd2eb9cafc4af8f126abadb5595e1ed17aba996fa7c956a67e90",
+        "calls": 4,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "5ea8354e6353d642a3163893",
+        "kind": "ffn",
+        "sha256": "22e78625ee350dcd7b053cf1e0cd769a377cea29339e9700bcce69a6c4ec23b5",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "94b8b5dde80f8a378c65bc02",
+        "kind": "quantize_q16",
+        "sha256": "72a7393009a8a8476785e07f2bbabd9d4486a8fa72d9ccbd2da7a0a018770678",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "8386c15f118e96224d9c1861",
+        "kind": "linear",
+        "sha256": "eb746941f6af28e00eb07ebdd3aaaae459bae7389baa77761002da3dabceb6a0",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "027d379489dab48f36265b17",
+        "kind": "linear",
+        "sha256": "edf8176130713c78c3ea1b9b5c9ff8e12da38f66bf132f356d6abaedbda35f1e",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "786b2a53d89aa50061058478",
+        "kind": "conv",
+        "sha256": "bf65a4f49db94e44a96a6f7eb3da2063759c57946d1045bb7264779f28f07393",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t32.json",
+        "key": "efb504f41b3959539525e68e",
+        "kind": "advance",
+        "sha256": "d3e7a8787f1eff7aacda78be3c63a38390e09d90588fd000c1850d760e6aca36",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "6081568e6e0f833cd4982aea",
+        "kind": "chunk_controls",
+        "sha256": "10983cebaebf8f1dc654f741cb759cf089f89d0e065ef0786bc1bc85b80abe2a",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "f5c3def66822ea54cad5e99a",
+        "kind": "embedding",
+        "sha256": "759f0ca259c119afd6b55ecb58cdf00810f44c7dd8e952e971077e4635b4f7be",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "6d5fef45ba08f42e7c7ea15f",
+        "kind": "rms",
+        "sha256": "b6797bffa7113d3b8fbc14b33dcc0fdbb5bbed20887f97df71f3673347da2d67",
+        "calls": 55,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "77f8b5306267d7315e885aa6",
+        "kind": "dequantize_ggml",
+        "sha256": "a26202d9c42329b8cf3e20e12b9109bb52d86065302c41f4d10f464e1f6fbc54",
+        "calls": 20,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "6192da5e600e616d29b613c1",
+        "kind": "linear_half_input",
+        "sha256": "f6684067d51ef64539736d2bffff87ba3b3de33d9b0649af2e0323c02f638c65",
+        "calls": 47,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "35648cafc48929db873aefc6",
+        "kind": "conv",
+        "sha256": "f9e5bfbd7c6acf4416e688636b89ed750ae78e17084abebbc67f572fdce0fb16",
+        "calls": 20,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "ba5e251f687ccb10db6fc56a",
+        "kind": "quantize_q16",
+        "sha256": "4e5172eee24c32170f6d4f4b6fbe4e8576918c82704dada0306cbf935f6e3022",
+        "calls": 35,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "7fd0129c52beedc08e01247a",
+        "kind": "linear",
+        "sha256": "2ec6b6872775e8be800adadafd08cdd1ebce5dc37f60f7cf65a6f5e3aaea408d",
+        "calls": 34,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "9a42f03363ed051999ff1f77",
+        "kind": "add",
+        "sha256": "b4d45e7e1cd156918897c74764390e3a214585db49fa685c27aa1468fd5d513b",
+        "calls": 54,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "1899d86f00569c97b9c80532",
+        "kind": "dequantize_ggml",
+        "sha256": "501535e6da726b0a28884b5c118d5b8aa87ea5adfcc78b57dc1325937810f21e",
+        "calls": 54,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "4e96eb05abc2cf4852fcbef2",
+        "kind": "quantize_q16",
+        "sha256": "de0e105d5df482edbc3d8ed6f39d4a58c8d5be3c1682757d4c8446a49fd9fdc6",
+        "calls": 27,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "72f649e7993b04813ea0588a",
+        "kind": "linear",
+        "sha256": "bb7c2f734762a0e888d12bd5f5d240c00f7305decac8fc230909c5c0a959b606",
+        "calls": 27,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "34c8c9c967327a149de253bc",
+        "kind": "linear",
+        "sha256": "4524346c23801a3ccff3a12cfcc94b5fedf646d728e6a57b53b492b51e9d2cb2",
+        "calls": 16,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "2a676f111edff8ea735ba2ae",
+        "kind": "rms",
+        "sha256": "9a4a7fbc05af227406f6584e98b132a17bff6012a7a88f3f19db9da7aafa3ad8",
+        "calls": 7,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "199aca56b91a2a4c6408f64e",
+        "kind": "rms",
+        "sha256": "9612195593a2e560139a5dee949b5f99a3b7aeb433141e58e84e9e8e28361224",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "d6b5de8cf0e97503c7070c09",
+        "kind": "rope",
+        "sha256": "93c79ee3eeb555054960700ec9653e133a919fc2acebd8b7851470f3470091d2",
+        "calls": 7,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "065aa560d3c172ace595c7fe",
+        "kind": "rope",
+        "sha256": "9cad71d459d1c4cfb0ba961c0c9b11535d73430aeda2b1558a2516264541111e",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "5d45691ceb00f52e4ac2752d",
+        "kind": "cache_write",
+        "sha256": "3d06365aae0b4202f4ec407085dd9d7b129fc732e8ea66a16f47a48f43597b8c",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "8d5ad717e6ccafd879a43bdd",
+        "kind": "attention",
+        "sha256": "f6aec91ded0237dc9384fc3259e7b5277d199f7416fc86e73f997505f18d1259",
+        "calls": 7,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "ead2386fd7346bb03a15b106",
+        "kind": "tail_controls",
+        "sha256": "ebd9e58be9c5ce35ba82c941a99bcab649a03d83dfd21fe125cb6dff10a9d420",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "9cda3199a45330a666e5465f",
+        "kind": "chunk_tail",
+        "sha256": "d0edee21321da42c955cf50ceb31c4fb41aea3ded58e54a84858d867f3adcdf1",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "f687332c660f6c317e687606",
+        "kind": "quantize_q16",
+        "sha256": "bce8ae347eee203ef47daf0f04121ed51717d9fa2cf7fe48a71c95c5e4ebb4af",
+        "calls": 3,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "a69c4a49d196b990a0d5dd0a",
+        "kind": "linear",
+        "sha256": "9417cf68c62c31cbc48432bb48f9e21dc9cbb58674e614d5c13afd9371e56322",
+        "calls": 3,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "8af1324264d42dcb47301b6e",
+        "kind": "rms",
+        "sha256": "5b19c955422343a6d137d5cc1c96eabac3575d3de731b3a04350fc3fe13ae44c",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "a2f995df8ded579153e45314",
+        "kind": "rope",
+        "sha256": "ba50c6e241aff3b44844f0b2c6abf5610a774dbe150b3132284a3cfd7cabe500",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "1ef954571482d559b0349849",
+        "kind": "attention",
+        "sha256": "9e02d8d93a496683a70b860f627d306f0053e0ae60d4f019657e9b577c11657b",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "a3b5abf151eb967089199ce7",
+        "kind": "add",
+        "sha256": "5297153776710fb5629cb12ad6bd3821169b623b8913208aa26db03d6b64a61f",
+        "calls": 4,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "3189359353f9928f605950cb",
+        "kind": "rms",
+        "sha256": "d71107b74edad7d0341b294e9dade8bc44b6eb127e7effdfab0c6ba81347ac71",
+        "calls": 4,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "d51b71df597face7804c801a",
+        "kind": "linear_half_input",
+        "sha256": "45a5d56efd15e8ee975a848a7fb01168e4828709aa919e464f24b5bedc7841d7",
+        "calls": 4,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "5ea8354e6353d642a3163893",
+        "kind": "ffn",
+        "sha256": "66f3674c2663a30411074e4d494bf46efda2a64488164791ced7c90c4c0d4867",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "94b8b5dde80f8a378c65bc02",
+        "kind": "quantize_q16",
+        "sha256": "69fc6885ebe30f619c5b6ec262bdbc63d7eec4feccccce958120e46bf763f4ca",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "8386c15f118e96224d9c1861",
+        "kind": "linear",
+        "sha256": "6ba218385e821d0e86c362ec1f1fd6a28ceab56aee202673972bac5e46a573f4",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "027d379489dab48f36265b17",
+        "kind": "linear",
+        "sha256": "3538c0e9fe5d3c44494c0cd66667646c81b70157d1739ac8fb49cef70ec3792a",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "786b2a53d89aa50061058478",
+        "kind": "conv",
+        "sha256": "21750d091818b8874b4468baaff6c742fcf4c43c6973474da45b9d67fe7df28f",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "2b9d5708faac3571af00c596",
+        "kind": "chunk_last",
+        "sha256": "92db0ce399ee36f13d1b5f4cb23c360a8b783a591ad9eb2e2cf8df154bfb51a2",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "e540203a32d71d648ea2badd",
+        "kind": "linear_add",
+        "sha256": "9b4b95be837f5d1ea3dd3a9f9120b707fd7fc81f08137610fb398e573c4340ec",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "db0e71f62a5f9549a80f1c83",
+        "kind": "rms",
+        "sha256": "1bb781861ebcb5d62e7fd6be7a8593dc455d3a50f6deff47ded86d4bedc54c55",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "7020db819d99446ec8d69267",
+        "kind": "ffn",
+        "sha256": "53b6c6d403f332fcbdff0f436d18f3c4796918c1142375ded8e6549d8be121b0",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "b4109543a71ff5b5ee87406f",
+        "kind": "linear_add",
+        "sha256": "624e32c2d1448de93f57631ba8a40d9dc8473dd78ae742043df907f1e4984574",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "af638860c53ee1619b3ea528",
+        "kind": "linear",
+        "sha256": "614ad8df48be0bf7100513e206ceb5b52143c6b551403869ae5d96dcaa4e95c4",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "49241e9138cf354653597e2e",
+        "kind": "masked_copy",
+        "sha256": "84a8973ace8f5594c08d9201b0478c9d776a4754f0f955f4a13ddddd9f51468b",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "26d3f3abc4a869c3a7f2f5f7",
+        "kind": "argmax",
+        "sha256": "2bca8c7314a6df0a8ede7ef00855124a41e009d3d1ec71c88d5f81b80f9431e5",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "2c6aabae5c0fc6a492e7d643",
+        "kind": "next_tokens",
+        "sha256": "5cbbff161653c77ba0428d54cd86e82a6c71a754132ab91aa3c114db5b98e6a6",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "3695de25b46622e2b6a0a0ba",
+        "kind": "advance",
+        "sha256": "ac2b8b99200bdff0a64ba424967a3f4b9042bd8e6f4a0e9503462de2cd23749a",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "44843e69d0d65c3869df13f1",
+        "kind": "prefetch_linear",
+        "sha256": "9c68503bb16dd0f12d200feb822d2dc39a31a8d385445eef361d9db4e83e9490",
+        "calls": 20,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t128.json",
+        "key": "62c5048c1a49c0d59cf91022",
+        "kind": "prefetch_ffn",
+        "sha256": "c9176998440b30f881a02831fa1b7c3a5e6f5d7532a6aa52d41bc62be5f08f7b",
+        "calls": 27,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "6081568e6e0f833cd4982aea",
+        "kind": "chunk_controls",
+        "sha256": "10983cebaebf8f1dc654f741cb759cf089f89d0e065ef0786bc1bc85b80abe2a",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "f5c3def66822ea54cad5e99a",
+        "kind": "embedding",
+        "sha256": "759f0ca259c119afd6b55ecb58cdf00810f44c7dd8e952e971077e4635b4f7be",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "6d5fef45ba08f42e7c7ea15f",
+        "kind": "rms",
+        "sha256": "b6797bffa7113d3b8fbc14b33dcc0fdbb5bbed20887f97df71f3673347da2d67",
+        "calls": 55,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "77f8b5306267d7315e885aa6",
+        "kind": "dequantize_ggml",
+        "sha256": "a26202d9c42329b8cf3e20e12b9109bb52d86065302c41f4d10f464e1f6fbc54",
+        "calls": 20,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "6192da5e600e616d29b613c1",
+        "kind": "linear_half_input",
+        "sha256": "f6684067d51ef64539736d2bffff87ba3b3de33d9b0649af2e0323c02f638c65",
+        "calls": 47,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "35648cafc48929db873aefc6",
+        "kind": "conv",
+        "sha256": "f9e5bfbd7c6acf4416e688636b89ed750ae78e17084abebbc67f572fdce0fb16",
+        "calls": 20,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "ba5e251f687ccb10db6fc56a",
+        "kind": "quantize_q16",
+        "sha256": "4e5172eee24c32170f6d4f4b6fbe4e8576918c82704dada0306cbf935f6e3022",
+        "calls": 35,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "7fd0129c52beedc08e01247a",
+        "kind": "linear",
+        "sha256": "2ec6b6872775e8be800adadafd08cdd1ebce5dc37f60f7cf65a6f5e3aaea408d",
+        "calls": 34,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "9a42f03363ed051999ff1f77",
+        "kind": "add",
+        "sha256": "b4d45e7e1cd156918897c74764390e3a214585db49fa685c27aa1468fd5d513b",
+        "calls": 54,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "1899d86f00569c97b9c80532",
+        "kind": "dequantize_ggml",
+        "sha256": "501535e6da726b0a28884b5c118d5b8aa87ea5adfcc78b57dc1325937810f21e",
+        "calls": 54,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "4e96eb05abc2cf4852fcbef2",
+        "kind": "quantize_q16",
+        "sha256": "de0e105d5df482edbc3d8ed6f39d4a58c8d5be3c1682757d4c8446a49fd9fdc6",
+        "calls": 27,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "72f649e7993b04813ea0588a",
+        "kind": "linear",
+        "sha256": "bb7c2f734762a0e888d12bd5f5d240c00f7305decac8fc230909c5c0a959b606",
+        "calls": 27,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "34c8c9c967327a149de253bc",
+        "kind": "linear",
+        "sha256": "4524346c23801a3ccff3a12cfcc94b5fedf646d728e6a57b53b492b51e9d2cb2",
+        "calls": 16,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "2a676f111edff8ea735ba2ae",
+        "kind": "rms",
+        "sha256": "9a4a7fbc05af227406f6584e98b132a17bff6012a7a88f3f19db9da7aafa3ad8",
+        "calls": 7,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "199aca56b91a2a4c6408f64e",
+        "kind": "rms",
+        "sha256": "9612195593a2e560139a5dee949b5f99a3b7aeb433141e58e84e9e8e28361224",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "d6b5de8cf0e97503c7070c09",
+        "kind": "rope",
+        "sha256": "93c79ee3eeb555054960700ec9653e133a919fc2acebd8b7851470f3470091d2",
+        "calls": 7,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "065aa560d3c172ace595c7fe",
+        "kind": "rope",
+        "sha256": "9cad71d459d1c4cfb0ba961c0c9b11535d73430aeda2b1558a2516264541111e",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "5d45691ceb00f52e4ac2752d",
+        "kind": "cache_write",
+        "sha256": "3d06365aae0b4202f4ec407085dd9d7b129fc732e8ea66a16f47a48f43597b8c",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "8d5ad717e6ccafd879a43bdd",
+        "kind": "attention",
+        "sha256": "f6aec91ded0237dc9384fc3259e7b5277d199f7416fc86e73f997505f18d1259",
+        "calls": 7,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "ead2386fd7346bb03a15b106",
+        "kind": "tail_controls",
+        "sha256": "ebd9e58be9c5ce35ba82c941a99bcab649a03d83dfd21fe125cb6dff10a9d420",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "9cda3199a45330a666e5465f",
+        "kind": "chunk_tail",
+        "sha256": "d0edee21321da42c955cf50ceb31c4fb41aea3ded58e54a84858d867f3adcdf1",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "f687332c660f6c317e687606",
+        "kind": "quantize_q16",
+        "sha256": "bce8ae347eee203ef47daf0f04121ed51717d9fa2cf7fe48a71c95c5e4ebb4af",
+        "calls": 3,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "a69c4a49d196b990a0d5dd0a",
+        "kind": "linear",
+        "sha256": "9417cf68c62c31cbc48432bb48f9e21dc9cbb58674e614d5c13afd9371e56322",
+        "calls": 3,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "8af1324264d42dcb47301b6e",
+        "kind": "rms",
+        "sha256": "5b19c955422343a6d137d5cc1c96eabac3575d3de731b3a04350fc3fe13ae44c",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "a2f995df8ded579153e45314",
+        "kind": "rope",
+        "sha256": "ba50c6e241aff3b44844f0b2c6abf5610a774dbe150b3132284a3cfd7cabe500",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "1ef954571482d559b0349849",
+        "kind": "attention",
+        "sha256": "9e02d8d93a496683a70b860f627d306f0053e0ae60d4f019657e9b577c11657b",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "a3b5abf151eb967089199ce7",
+        "kind": "add",
+        "sha256": "5297153776710fb5629cb12ad6bd3821169b623b8913208aa26db03d6b64a61f",
+        "calls": 4,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "3189359353f9928f605950cb",
+        "kind": "rms",
+        "sha256": "d71107b74edad7d0341b294e9dade8bc44b6eb127e7effdfab0c6ba81347ac71",
+        "calls": 4,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "d51b71df597face7804c801a",
+        "kind": "linear_half_input",
+        "sha256": "45a5d56efd15e8ee975a848a7fb01168e4828709aa919e464f24b5bedc7841d7",
+        "calls": 4,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "5ea8354e6353d642a3163893",
+        "kind": "ffn",
+        "sha256": "66f3674c2663a30411074e4d494bf46efda2a64488164791ced7c90c4c0d4867",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "94b8b5dde80f8a378c65bc02",
+        "kind": "quantize_q16",
+        "sha256": "69fc6885ebe30f619c5b6ec262bdbc63d7eec4feccccce958120e46bf763f4ca",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "8386c15f118e96224d9c1861",
+        "kind": "linear",
+        "sha256": "6ba218385e821d0e86c362ec1f1fd6a28ceab56aee202673972bac5e46a573f4",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "027d379489dab48f36265b17",
+        "kind": "linear",
+        "sha256": "3538c0e9fe5d3c44494c0cd66667646c81b70157d1739ac8fb49cef70ec3792a",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "786b2a53d89aa50061058478",
+        "kind": "conv",
+        "sha256": "21750d091818b8874b4468baaff6c742fcf4c43c6973474da45b9d67fe7df28f",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "3695de25b46622e2b6a0a0ba",
+        "kind": "advance",
+        "sha256": "ac2b8b99200bdff0a64ba424967a3f4b9042bd8e6f4a0e9503462de2cd23749a",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "44843e69d0d65c3869df13f1",
+        "kind": "prefetch_linear",
+        "sha256": "9c68503bb16dd0f12d200feb822d2dc39a31a8d385445eef361d9db4e83e9490",
+        "calls": 20,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t128.json",
+        "key": "62c5048c1a49c0d59cf91022",
+        "kind": "prefetch_ffn",
+        "sha256": "c9176998440b30f881a02831fa1b7c3a5e6f5d7532a6aa52d41bc62be5f08f7b",
+        "calls": 27,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "e798efc3b6171f3fb4b4456c",
+        "kind": "chunk_controls",
+        "sha256": "0bfb8706c9866f39354941f00aa0650d2542e6d589ef1c28ca90a48fb555687d",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "533ad098ea568f9cdf3d69bb",
+        "kind": "embedding",
+        "sha256": "943db5f2b76b999f9f3eab8630d5cc375cdaedf1ad3e04c32f34a658a2877839",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "58693d72a5a8ae51ba1a5e68",
+        "kind": "rms",
+        "sha256": "d34876b9b9687ce8df8997f7b2018ae459077ee1355fd17ebd126060a5062d04",
+        "calls": 55,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "77f8b5306267d7315e885aa6",
+        "kind": "dequantize_ggml",
+        "sha256": "e9f9da4a8c75a9b591155813089ad063cf768416f0bac807f7c2e01eed0db9d2",
+        "calls": 20,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "51d117931ae7a790ac6b84ea",
+        "kind": "linear_half_input",
+        "sha256": "78cf23b6698b729b547d567bbbd056f85ae92f07e1b0156098721dc3580c9541",
+        "calls": 47,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "a2971d3974a1e66febfaa103",
+        "kind": "conv",
+        "sha256": "e050fb4be20c0517fb4a81855dc13bcfd8e905bd11efa69c276ed2466c722b26",
+        "calls": 20,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "93867fff5842af764ac04685",
+        "kind": "quantize_q16",
+        "sha256": "89a4e5931249ee8a40b1a22f2a10c6cb27188745b4a6ec0c37c309df7269a377",
+        "calls": 35,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "ba0b8b6e6da588f159346329",
+        "kind": "linear",
+        "sha256": "9fe91dcf16dad83fc31b31723e81c5630bff4f680731b76f1e16c029b672f4db",
+        "calls": 34,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "08c958ee01a79d31a4786262",
+        "kind": "add",
+        "sha256": "f513d54cca29737bb37f24ea2c70baebc7a9cc4ea952f2bd0a786be3265ed10d",
+        "calls": 54,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "1899d86f00569c97b9c80532",
+        "kind": "dequantize_ggml",
+        "sha256": "3c5243a1b6eaefa6caf786f0b7b87bfb277ec9ba579d94539801330762b526cf",
+        "calls": 54,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "08ca5e530fe1873a3da7110f",
+        "kind": "quantize_q16",
+        "sha256": "1102e26a70cccdba5d2fb01450250f2b86aaadf5a0458b289deb4cc822997161",
+        "calls": 27,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "32960c439b24e40e7554c86c",
+        "kind": "linear",
+        "sha256": "6fe4a34d5bfaddf8842cec28e58ea64821ef4ac3fb11c8ac25325411232e9c00",
+        "calls": 27,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "998504e49dd341826cf975f7",
+        "kind": "linear",
+        "sha256": "30be700e2906dbb091d93830d8ca7fc96d12daacd7e9712a4b3119eea704b596",
+        "calls": 16,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "d68e013c56e8fdbea61cdaa1",
+        "kind": "rms",
+        "sha256": "64966d608367d7a863e64bc7792c07d940c35dffe51b4879cfd6d2837185b06c",
+        "calls": 7,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "2a676f111edff8ea735ba2ae",
+        "kind": "rms",
+        "sha256": "1895a8696d7e26bf7d0c127e8d008eedca8883860be4c40c285bcd8e64bb32fb",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "fe20c527ee7702d0ffcbf9a0",
+        "kind": "rope",
+        "sha256": "a196e5bd3616d9bbd2a646d460887ba512fc6b147e16c8e945c895ece31f5c45",
+        "calls": 7,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "cac9217ebe714552f49f2679",
+        "kind": "rope",
+        "sha256": "10249bf6112387c94c75fc2b3bcbe82cc13e021b43fb596725dfda0e39cbe496",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "ca428981c54c6d17ec622af8",
+        "kind": "cache_write",
+        "sha256": "1bcce7e6aeca6f909474cdc68fc1e14ee02ffa7cc9386f17b238e5937e73fe80",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "9c4f4a9712229fc44b6bc651",
+        "kind": "attention",
+        "sha256": "eb9be3c5188b76c352c2cc9eaf541a800bc86a3e6532ba2fa77e62fbfc1dc9bc",
+        "calls": 7,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "bd3cd40c8446037134eb6fcc",
+        "kind": "tail_controls",
+        "sha256": "360a31f34fb83446a12d331074a8bd203c99b98a02ff9b003e0f7854c07e048e",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "e55df36818b2c8b3640a1ba4",
+        "kind": "chunk_tail",
+        "sha256": "8505c0c68d022a5b235c47fb2fe2f9586619f2eb31ab7fd51007b0b4f71b1277",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "f687332c660f6c317e687606",
+        "kind": "quantize_q16",
+        "sha256": "234a552c232a29d05b347416edb7584437a4dfc151174643a452c0789882b50d",
+        "calls": 3,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "a69c4a49d196b990a0d5dd0a",
+        "kind": "linear",
+        "sha256": "0e20cac0627979fa862d478bde81d3af68bd95e8b5260313e27fc549ea6f5c12",
+        "calls": 3,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "8af1324264d42dcb47301b6e",
+        "kind": "rms",
+        "sha256": "625ea5bff2d36c2cc063f816bf89e0f5f305f52a04fa3de4350f301ee6dcd2a5",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "a2f995df8ded579153e45314",
+        "kind": "rope",
+        "sha256": "c838b214c11d4464b29fdb214886b9c169c4b55cb9c01c009175b4ef00aa4ba8",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "1ef954571482d559b0349849",
+        "kind": "attention",
+        "sha256": "1b720f616078fb451b1b2b9bc09086abdf0925c6e4bac91028f4cf6bbadee479",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "a3b5abf151eb967089199ce7",
+        "kind": "add",
+        "sha256": "63341b91c54f1cc3e40ea9353aacb7f51495469dadcf7bbbd8e38c3f9debd1b7",
+        "calls": 4,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "3189359353f9928f605950cb",
+        "kind": "rms",
+        "sha256": "d1195ea053d06a2cc401a25ee5aa296a313e3ed80e512d8df69a486d122ccc5c",
+        "calls": 4,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "d51b71df597face7804c801a",
+        "kind": "linear_half_input",
+        "sha256": "83394ad553725d0a05754c82247b224384fecb04991691c57d8b3aff75e75fd3",
+        "calls": 4,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "5ea8354e6353d642a3163893",
+        "kind": "ffn",
+        "sha256": "1533a14d054e161f828441bf02990f444e1f6ee4a5d02b380fe9ce5bee092085",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "94b8b5dde80f8a378c65bc02",
+        "kind": "quantize_q16",
+        "sha256": "f319cbcc3f24e54aa1beb390ca7b8134d877466d128ca8d2eae3bed9a3d77f13",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "8386c15f118e96224d9c1861",
+        "kind": "linear",
+        "sha256": "cfb66a0d7421927004671235cca993f822735d19e28bac8a5b94f0128a9d8f00",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "027d379489dab48f36265b17",
+        "kind": "linear",
+        "sha256": "f7af289e6c5f73379d744d1fb4fe97cf7e521181d5a6e630f3f095863abfab82",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "786b2a53d89aa50061058478",
+        "kind": "conv",
+        "sha256": "b741a38f769bd45cf43ab5e897cdbff36960bcd0ebf2210d5a5181ba7ca527b0",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "2b9d5708faac3571af00c596",
+        "kind": "chunk_last",
+        "sha256": "1bfc83b15fc89e46b56606b7675074afa99baaf44fb3e09fa5edf6b42ab38f5d",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "e540203a32d71d648ea2badd",
+        "kind": "linear_add",
+        "sha256": "1b30d9b7be6417df11e28b62be3d35881a26a1bb76bfd469d42efeab9f280338",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "db0e71f62a5f9549a80f1c83",
+        "kind": "rms",
+        "sha256": "9e5d2ef67f9798f24699b4a9f8d205645bf83951d090e0ada5ce488a4bbd77f4",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "7020db819d99446ec8d69267",
+        "kind": "ffn",
+        "sha256": "b252080aa6c71bf2c010036f1e9a029723d1577968ed9570f119e312a8887042",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "b4109543a71ff5b5ee87406f",
+        "kind": "linear_add",
+        "sha256": "bc417414797798f9f1fac2b324bd2c001dca764fac00005e5b530bfa958686ad",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "af638860c53ee1619b3ea528",
+        "kind": "linear",
+        "sha256": "0b7ec7fc92c57aeb1d60096a794aa78d2acb7179afd7b95b6df0e973b410f45c",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "49241e9138cf354653597e2e",
+        "kind": "masked_copy",
+        "sha256": "ac757a393e2fc0f8c4843ae1379a67eda85b71094f9cfe538e6ec612d078221a",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "26d3f3abc4a869c3a7f2f5f7",
+        "kind": "argmax",
+        "sha256": "b9857690d97681e79986cbbc8065137df3ba8dbddebf8760ec8768feefc8fe66",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "2c6aabae5c0fc6a492e7d643",
+        "kind": "next_tokens",
+        "sha256": "9388697e01dc053a53b161166fb69e1d70da69b18a7fd4f84e78b02a775fd9a2",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "cc4592ac2de05ef93d725f5a",
+        "kind": "advance",
+        "sha256": "a50c03a45542e8c039f5efc38b2d2419f624bdab69b14c28d5128a658031c43f",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "e781c1473917553ec664a9b4",
+        "kind": "prefetch_linear",
+        "sha256": "265ca430eda0415162cf6d0c74e2749b16bbc603ef5d8a02da8cd48e33713fea",
+        "calls": 20,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-b1-t512.json",
+        "key": "f04543b234ab38fc75559005",
+        "kind": "prefetch_ffn",
+        "sha256": "89297357d87a35f1a6b6125704734eb628daa7c872163578228032e87db14fde",
+        "calls": 27,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "e798efc3b6171f3fb4b4456c",
+        "kind": "chunk_controls",
+        "sha256": "0bfb8706c9866f39354941f00aa0650d2542e6d589ef1c28ca90a48fb555687d",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "533ad098ea568f9cdf3d69bb",
+        "kind": "embedding",
+        "sha256": "943db5f2b76b999f9f3eab8630d5cc375cdaedf1ad3e04c32f34a658a2877839",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "58693d72a5a8ae51ba1a5e68",
+        "kind": "rms",
+        "sha256": "d34876b9b9687ce8df8997f7b2018ae459077ee1355fd17ebd126060a5062d04",
+        "calls": 55,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "77f8b5306267d7315e885aa6",
+        "kind": "dequantize_ggml",
+        "sha256": "e9f9da4a8c75a9b591155813089ad063cf768416f0bac807f7c2e01eed0db9d2",
+        "calls": 20,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "51d117931ae7a790ac6b84ea",
+        "kind": "linear_half_input",
+        "sha256": "78cf23b6698b729b547d567bbbd056f85ae92f07e1b0156098721dc3580c9541",
+        "calls": 47,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "a2971d3974a1e66febfaa103",
+        "kind": "conv",
+        "sha256": "e050fb4be20c0517fb4a81855dc13bcfd8e905bd11efa69c276ed2466c722b26",
+        "calls": 20,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "93867fff5842af764ac04685",
+        "kind": "quantize_q16",
+        "sha256": "89a4e5931249ee8a40b1a22f2a10c6cb27188745b4a6ec0c37c309df7269a377",
+        "calls": 35,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "ba0b8b6e6da588f159346329",
+        "kind": "linear",
+        "sha256": "9fe91dcf16dad83fc31b31723e81c5630bff4f680731b76f1e16c029b672f4db",
+        "calls": 34,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "08c958ee01a79d31a4786262",
+        "kind": "add",
+        "sha256": "f513d54cca29737bb37f24ea2c70baebc7a9cc4ea952f2bd0a786be3265ed10d",
+        "calls": 54,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "1899d86f00569c97b9c80532",
+        "kind": "dequantize_ggml",
+        "sha256": "3c5243a1b6eaefa6caf786f0b7b87bfb277ec9ba579d94539801330762b526cf",
+        "calls": 54,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "08ca5e530fe1873a3da7110f",
+        "kind": "quantize_q16",
+        "sha256": "1102e26a70cccdba5d2fb01450250f2b86aaadf5a0458b289deb4cc822997161",
+        "calls": 27,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "32960c439b24e40e7554c86c",
+        "kind": "linear",
+        "sha256": "6fe4a34d5bfaddf8842cec28e58ea64821ef4ac3fb11c8ac25325411232e9c00",
+        "calls": 27,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "998504e49dd341826cf975f7",
+        "kind": "linear",
+        "sha256": "30be700e2906dbb091d93830d8ca7fc96d12daacd7e9712a4b3119eea704b596",
+        "calls": 16,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "d68e013c56e8fdbea61cdaa1",
+        "kind": "rms",
+        "sha256": "64966d608367d7a863e64bc7792c07d940c35dffe51b4879cfd6d2837185b06c",
+        "calls": 7,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "2a676f111edff8ea735ba2ae",
+        "kind": "rms",
+        "sha256": "1895a8696d7e26bf7d0c127e8d008eedca8883860be4c40c285bcd8e64bb32fb",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "fe20c527ee7702d0ffcbf9a0",
+        "kind": "rope",
+        "sha256": "a196e5bd3616d9bbd2a646d460887ba512fc6b147e16c8e945c895ece31f5c45",
+        "calls": 7,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "cac9217ebe714552f49f2679",
+        "kind": "rope",
+        "sha256": "10249bf6112387c94c75fc2b3bcbe82cc13e021b43fb596725dfda0e39cbe496",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "ca428981c54c6d17ec622af8",
+        "kind": "cache_write",
+        "sha256": "1bcce7e6aeca6f909474cdc68fc1e14ee02ffa7cc9386f17b238e5937e73fe80",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "9c4f4a9712229fc44b6bc651",
+        "kind": "attention",
+        "sha256": "eb9be3c5188b76c352c2cc9eaf541a800bc86a3e6532ba2fa77e62fbfc1dc9bc",
+        "calls": 7,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "bd3cd40c8446037134eb6fcc",
+        "kind": "tail_controls",
+        "sha256": "360a31f34fb83446a12d331074a8bd203c99b98a02ff9b003e0f7854c07e048e",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "e55df36818b2c8b3640a1ba4",
+        "kind": "chunk_tail",
+        "sha256": "8505c0c68d022a5b235c47fb2fe2f9586619f2eb31ab7fd51007b0b4f71b1277",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "f687332c660f6c317e687606",
+        "kind": "quantize_q16",
+        "sha256": "234a552c232a29d05b347416edb7584437a4dfc151174643a452c0789882b50d",
+        "calls": 3,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "a69c4a49d196b990a0d5dd0a",
+        "kind": "linear",
+        "sha256": "0e20cac0627979fa862d478bde81d3af68bd95e8b5260313e27fc549ea6f5c12",
+        "calls": 3,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "8af1324264d42dcb47301b6e",
+        "kind": "rms",
+        "sha256": "625ea5bff2d36c2cc063f816bf89e0f5f305f52a04fa3de4350f301ee6dcd2a5",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "a2f995df8ded579153e45314",
+        "kind": "rope",
+        "sha256": "c838b214c11d4464b29fdb214886b9c169c4b55cb9c01c009175b4ef00aa4ba8",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "1ef954571482d559b0349849",
+        "kind": "attention",
+        "sha256": "1b720f616078fb451b1b2b9bc09086abdf0925c6e4bac91028f4cf6bbadee479",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "a3b5abf151eb967089199ce7",
+        "kind": "add",
+        "sha256": "63341b91c54f1cc3e40ea9353aacb7f51495469dadcf7bbbd8e38c3f9debd1b7",
+        "calls": 4,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "3189359353f9928f605950cb",
+        "kind": "rms",
+        "sha256": "d1195ea053d06a2cc401a25ee5aa296a313e3ed80e512d8df69a486d122ccc5c",
+        "calls": 4,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "d51b71df597face7804c801a",
+        "kind": "linear_half_input",
+        "sha256": "83394ad553725d0a05754c82247b224384fecb04991691c57d8b3aff75e75fd3",
+        "calls": 4,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "5ea8354e6353d642a3163893",
+        "kind": "ffn",
+        "sha256": "1533a14d054e161f828441bf02990f444e1f6ee4a5d02b380fe9ce5bee092085",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "94b8b5dde80f8a378c65bc02",
+        "kind": "quantize_q16",
+        "sha256": "f319cbcc3f24e54aa1beb390ca7b8134d877466d128ca8d2eae3bed9a3d77f13",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "8386c15f118e96224d9c1861",
+        "kind": "linear",
+        "sha256": "cfb66a0d7421927004671235cca993f822735d19e28bac8a5b94f0128a9d8f00",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "027d379489dab48f36265b17",
+        "kind": "linear",
+        "sha256": "f7af289e6c5f73379d744d1fb4fe97cf7e521181d5a6e630f3f095863abfab82",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "786b2a53d89aa50061058478",
+        "kind": "conv",
+        "sha256": "b741a38f769bd45cf43ab5e897cdbff36960bcd0ebf2210d5a5181ba7ca527b0",
+        "calls": 2,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "cc4592ac2de05ef93d725f5a",
+        "kind": "advance",
+        "sha256": "a50c03a45542e8c039f5efc38b2d2419f624bdab69b14c28d5128a658031c43f",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "e781c1473917553ec664a9b4",
+        "kind": "prefetch_linear",
+        "sha256": "265ca430eda0415162cf6d0c74e2749b16bbc603ef5d8a02da8cd48e33713fea",
+        "calls": 20,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/prefill-state-b1-t512.json",
+        "key": "f04543b234ab38fc75559005",
+        "kind": "prefetch_ffn",
+        "sha256": "89297357d87a35f1a6b6125704734eb628daa7c872163578228032e87db14fde",
+        "calls": 27,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "baeedd0b6efee18a35c20c25",
+        "kind": "embedding",
+        "sha256": "a83defbdc13c434f05ef1262fbc165a053bfd80f494d590796d34039ce37b871",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "db0e71f62a5f9549a80f1c83",
+        "kind": "rms",
+        "sha256": "13bb41ce596e0732759c8f19f2ed5ea31a5ea89b3d26d30d8b2a4361cc7dd0af",
+        "calls": 61,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "3f97bbede891ba68f2454228",
+        "kind": "conv",
+        "sha256": "be95f827001db9a69082732cda53ebb8430b45689201d5a92c591d239f2bca8e",
+        "calls": 22,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "042beb4bf20ad0e957d061b0",
+        "kind": "rms",
+        "sha256": "94d0994f75e0710c2d00f5e21833f99e3f12f71fa4ed5cd1a1b2405e3f1165e0",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "de7459d0d905f2174f64c79e",
+        "kind": "rms",
+        "sha256": "51e3e99f1b274d3a77983e1522a1728c2362140d77368450103fcf06a80afb62",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "c28fbe290397333385017970",
+        "kind": "rope",
+        "sha256": "66205555132340299e2ec86663aa08c47ad8d2b901d28137e6755a520a4645ee",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "43fa23669df34814971735ab",
+        "kind": "rope",
+        "sha256": "a8523f690d6905c8b971dd8ae58191cfe2fe95a724b798c095c0d61a468930c5",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "f6dd347a8cbe7602845f65a3",
+        "kind": "cache_write",
+        "sha256": "4e6fc0224da882c7f948d5c38abeacca5beb753ca07dd9be417b06b8bdf753d8",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "c5eaf2560d2ea6d920206c5e",
+        "kind": "attention_merge",
+        "sha256": "cfd64124536314912815935c9fe0cac2884a7ec209750f371376c1d414c43bf5",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "af638860c53ee1619b3ea528",
+        "kind": "linear",
+        "sha256": "fc320505e673703a7a9271727b457b4c36bc942887b0ef53b3b45554b8ca8378",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "a12da79150d236b8c6996740",
+        "kind": "argmax_partial",
+        "sha256": "4b9f0cb797b29b1c659e77068c1f139e1266cb03f5cba6f996a047a38b89be83",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "f1e2f6d20cf9a3c1fe1405ff",
+        "kind": "argmax_merge",
+        "sha256": "3706f55fcfa82cb474cfb21ff39925b51409f383757f53e00b55957d57f18005",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "2c6aabae5c0fc6a492e7d643",
+        "kind": "next_tokens",
+        "sha256": "34fe4d4741448f3bc53a8aafa8a02b229d66a5d57462ff561e942552ad475a51",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "2f11093a3a2ada5ea1d6890b",
+        "kind": "advance",
+        "sha256": "629f3bc83f29f2b9d8654e322acb44d633f861e3dfbb5b78ff63cc531c9d76b2",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "36cf65d73445c916f984dc33",
+        "kind": "grouped_attention_partial",
+        "sha256": "3c4876a23de273c17049ddd89330ca1c55a0d066840073bb573d75acdff6f74a",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "2afbf5332e0b1808dfcae024",
+        "kind": "wave_linear_add",
+        "sha256": "c97d31e3328b54fa3b1e7eea51149806b052371359beb69d62fcce63638947ed",
+        "calls": 30,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "30d8e4e0fb18a1d936cca0b7",
+        "kind": "wave_linear",
+        "sha256": "681529492a5986fb7496033111f70d19d2262527c2c37e4258deae278b2cd0b6",
+        "calls": 22,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "4a6f8f21af9f4aaea3936798",
+        "kind": "wave_linear",
+        "sha256": "d65b03f857316ab18f5368218e542403df8378254a8383f6b9892f37ebf5803b",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "4e791aeabefca7dd0bc7ac77",
+        "kind": "wave_linear",
+        "sha256": "c80a4b653497b9a47b04540aaff4402952ccf08b0279ac74ea534142d48afea4",
+        "calls": 16,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "7448764676f8e71c65a54b54",
+        "kind": "wave_linear_add",
+        "sha256": "a4e05b3eb6a75fead6d4214b375fd9208c5549d4021e6d7e4b75fc7d55f13226",
+        "calls": 30,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\decode-long-decode_long-phases\\decode-b1-t1.json",
+        "key": "e255213f9f87331f585ac7da",
+        "kind": "pipeline_ffn",
+        "sha256": "b97a50d06774a60a6ea861667aaa6b0e0e6f28ed3ca5943e5e04b9d57c2108a5",
+        "calls": 30,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "e798efc3b6171f3fb4b4456c",
+        "kind": "chunk_controls",
+        "sha256": "1360fc22827d6f4742b3e85479fcee4a217704ac966fee3cb0d92c39aab340fa",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "533ad098ea568f9cdf3d69bb",
+        "kind": "embedding",
+        "sha256": "ee8bd9ddc0c8f72f2203e1ce6e3d4c16a3751b2dafdaec17689a31ea3e26b02d",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "58693d72a5a8ae51ba1a5e68",
+        "kind": "rms",
+        "sha256": "93661e764de3990fbfecdfc59f7596af17cd32dd03a7f2cc81f2b820bc7a80ff",
+        "calls": 59,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "77f8b5306267d7315e885aa6",
+        "kind": "dequantize_ggml",
+        "sha256": "87f564ae45237cd93a253cec5e0236260d410c4e4be6800610b78f7d2051eef5",
+        "calls": 22,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "51d117931ae7a790ac6b84ea",
+        "kind": "linear_half_input",
+        "sha256": "4e13bb07fec115369ac4ff594473cf4b38b1049a9526c9952a9bf2a382659217",
+        "calls": 51,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "a2971d3974a1e66febfaa103",
+        "kind": "conv",
+        "sha256": "1009e406ec383e00a74495e8f7c0cc0c3e3a4b54e9af762bfa8c1cf54337d931",
+        "calls": 22,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "93867fff5842af764ac04685",
+        "kind": "quantize_q16",
+        "sha256": "0a34be023999967dbc0ee31dc341c15fd2100cea64c6d38131d4f56b36f02926",
+        "calls": 37,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "ba0b8b6e6da588f159346329",
+        "kind": "linear",
+        "sha256": "844660e632a81b31fc2669594777f62856ac940c479618e79c7161f054f4a979",
+        "calls": 37,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "08c958ee01a79d31a4786262",
+        "kind": "add",
+        "sha256": "3a939dbc893c24a2eedbfab42160f48c41ed7b0cd5fb4261d230662dc12db16b",
+        "calls": 58,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "1899d86f00569c97b9c80532",
+        "kind": "dequantize_ggml",
+        "sha256": "11f8f2ba109d469d8b9786f0fa551a7ec63aedba4c54904afce38887c61b5afd",
+        "calls": 58,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "08ca5e530fe1873a3da7110f",
+        "kind": "quantize_q16",
+        "sha256": "4e0fc4bff386ea80ad354797e7d75c4fde8e9519f0e482e6f00b2132611d0ecd",
+        "calls": 29,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "32960c439b24e40e7554c86c",
+        "kind": "linear",
+        "sha256": "38240f3a506c77667cbd5e67d7102fba49d87dd3cb0fb6bdc948a5b4c75a9a59",
+        "calls": 29,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "998504e49dd341826cf975f7",
+        "kind": "linear",
+        "sha256": "f9f011ff857d5f10e52b3fc85a66a34be929e7ac4dddaa0d72b3b9bd950d0952",
+        "calls": 16,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "d68e013c56e8fdbea61cdaa1",
+        "kind": "rms",
+        "sha256": "d342f15a2f164a1da9132fbcb575b9354efcab1a558da685edeac63bb305261b",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "2a676f111edff8ea735ba2ae",
+        "kind": "rms",
+        "sha256": "a02c38b82fc0a3a6f3219df381caad0468fc2ecc010619bce068613cc978360e",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "fe20c527ee7702d0ffcbf9a0",
+        "kind": "rope",
+        "sha256": "13b0e680e33aae2faec4bf472dc9148f1d799bf04fbac49a5244763d77406828",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "cac9217ebe714552f49f2679",
+        "kind": "rope",
+        "sha256": "1f53b073007aab75ede08d800af006acae742b3e84ac6acd082464e5688b1ee0",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "ca428981c54c6d17ec622af8",
+        "kind": "cache_write",
+        "sha256": "cfec768b21538b62044132392e400000bdf51099e559bf3e7f1c147ae07d94ce",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "8ba635b0662744b6019b793e",
+        "kind": "window_merge",
+        "sha256": "b619127f61bc8190b4f6a24e37cc863b55c1a5167a1829610c5c9cf45e56cbae",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "4af844dba07c6b9edecdce47",
+        "kind": "chunk_last",
+        "sha256": "a9ed66b31256e086bc9c2b779a96196bad880d34cc1ade1cad33f7561407b867",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "e540203a32d71d648ea2badd",
+        "kind": "linear_add",
+        "sha256": "6f6de7df91209298c257a77f9b75067e1b26ffa24b9f5a251cbbbedaee8a3baf",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "db0e71f62a5f9549a80f1c83",
+        "kind": "rms",
+        "sha256": "5d76b657a452f9acdf15441354a4beae502a23b98219081a5eb2ccf1c78d3975",
+        "calls": 2,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "7020db819d99446ec8d69267",
+        "kind": "ffn",
+        "sha256": "c170d1e60d019d60a8f4a4fd21e0c93f1f93599b213cd8b71e2dde6352750b26",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "b4109543a71ff5b5ee87406f",
+        "kind": "linear_add",
+        "sha256": "868e3af7c6260ac87480aedbbb8430bc6fdd9dd0e27fbb8811f442324e878526",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "af638860c53ee1619b3ea528",
+        "kind": "linear",
+        "sha256": "0213707e799ffc94e9fbbbfa874dc79626cb9afe4c5a3ec20eba9061a811874b",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "49241e9138cf354653597e2e",
+        "kind": "masked_copy",
+        "sha256": "a56eacda41d776e67dd7844475664ca04dfb7fecb42b314a78f5e9c19267cdeb",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "a12da79150d236b8c6996740",
+        "kind": "argmax_partial",
+        "sha256": "013e357348f5d5f0626de8a781f18b996cadb3d55dddd331e115befe3d608a02",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "f1e2f6d20cf9a3c1fe1405ff",
+        "kind": "argmax_merge",
+        "sha256": "619c5de79b7a8b8d35d8eb9a7f0f32d5a62bc9ea25fcb46925286622eb19c554",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "2c6aabae5c0fc6a492e7d643",
+        "kind": "next_tokens",
+        "sha256": "e47b2ebd8daab78b86d775defc4420b1b1d20f7214b6ab0b42d9235f0414da2c",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "cc4592ac2de05ef93d725f5a",
+        "kind": "advance",
+        "sha256": "fee59731c724707f3a5fa7afc63267c793dcf3560a23d23abb4a75fbceb7b798",
+        "calls": 1,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "e781c1473917553ec664a9b4",
+        "kind": "prefetch_linear",
+        "sha256": "265ca430eda0415162cf6d0c74e2749b16bbc603ef5d8a02da8cd48e33713fea",
+        "calls": 22,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "f04543b234ab38fc75559005",
+        "kind": "prefetch_ffn",
+        "sha256": "89297357d87a35f1a6b6125704734eb628daa7c872163578228032e87db14fde",
+        "calls": 29,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-phases\\prefill-b1-t512.json",
+        "key": "9b31af8814c9e27d738dbfbc",
+        "kind": "grouped_window_attention",
+        "sha256": "44d4cbcab571262534ec74703da84a3c304bf6a262f0f922853cccae9ef5107c",
+        "calls": 8,
+        "status": "passed"
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "e798efc3b6171f3fb4b4456c",
+        "kind": "chunk_controls",
+        "sha256": "1360fc22827d6f4742b3e85479fcee4a217704ac966fee3cb0d92c39aab340fa",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "533ad098ea568f9cdf3d69bb",
+        "kind": "embedding",
+        "sha256": "ee8bd9ddc0c8f72f2203e1ce6e3d4c16a3751b2dafdaec17689a31ea3e26b02d",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "58693d72a5a8ae51ba1a5e68",
+        "kind": "rms",
+        "sha256": "93661e764de3990fbfecdfc59f7596af17cd32dd03a7f2cc81f2b820bc7a80ff",
+        "calls": 59,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "77f8b5306267d7315e885aa6",
+        "kind": "dequantize_ggml",
+        "sha256": "87f564ae45237cd93a253cec5e0236260d410c4e4be6800610b78f7d2051eef5",
+        "calls": 22,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "51d117931ae7a790ac6b84ea",
+        "kind": "linear_half_input",
+        "sha256": "4e13bb07fec115369ac4ff594473cf4b38b1049a9526c9952a9bf2a382659217",
+        "calls": 51,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "a2971d3974a1e66febfaa103",
+        "kind": "conv",
+        "sha256": "1009e406ec383e00a74495e8f7c0cc0c3e3a4b54e9af762bfa8c1cf54337d931",
+        "calls": 22,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "93867fff5842af764ac04685",
+        "kind": "quantize_q16",
+        "sha256": "0a34be023999967dbc0ee31dc341c15fd2100cea64c6d38131d4f56b36f02926",
+        "calls": 37,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "ba0b8b6e6da588f159346329",
+        "kind": "linear",
+        "sha256": "844660e632a81b31fc2669594777f62856ac940c479618e79c7161f054f4a979",
+        "calls": 37,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "08c958ee01a79d31a4786262",
+        "kind": "add",
+        "sha256": "3a939dbc893c24a2eedbfab42160f48c41ed7b0cd5fb4261d230662dc12db16b",
+        "calls": 58,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "1899d86f00569c97b9c80532",
+        "kind": "dequantize_ggml",
+        "sha256": "11f8f2ba109d469d8b9786f0fa551a7ec63aedba4c54904afce38887c61b5afd",
+        "calls": 58,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "08ca5e530fe1873a3da7110f",
+        "kind": "quantize_q16",
+        "sha256": "4e0fc4bff386ea80ad354797e7d75c4fde8e9519f0e482e6f00b2132611d0ecd",
+        "calls": 29,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "32960c439b24e40e7554c86c",
+        "kind": "linear",
+        "sha256": "38240f3a506c77667cbd5e67d7102fba49d87dd3cb0fb6bdc948a5b4c75a9a59",
+        "calls": 29,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "998504e49dd341826cf975f7",
+        "kind": "linear",
+        "sha256": "f9f011ff857d5f10e52b3fc85a66a34be929e7ac4dddaa0d72b3b9bd950d0952",
+        "calls": 16,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "d68e013c56e8fdbea61cdaa1",
+        "kind": "rms",
+        "sha256": "d342f15a2f164a1da9132fbcb575b9354efcab1a558da685edeac63bb305261b",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "2a676f111edff8ea735ba2ae",
+        "kind": "rms",
+        "sha256": "a02c38b82fc0a3a6f3219df381caad0468fc2ecc010619bce068613cc978360e",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "fe20c527ee7702d0ffcbf9a0",
+        "kind": "rope",
+        "sha256": "13b0e680e33aae2faec4bf472dc9148f1d799bf04fbac49a5244763d77406828",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "cac9217ebe714552f49f2679",
+        "kind": "rope",
+        "sha256": "1f53b073007aab75ede08d800af006acae742b3e84ac6acd082464e5688b1ee0",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "ca428981c54c6d17ec622af8",
+        "kind": "cache_write",
+        "sha256": "cfec768b21538b62044132392e400000bdf51099e559bf3e7f1c147ae07d94ce",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "8ba635b0662744b6019b793e",
+        "kind": "window_merge",
+        "sha256": "b619127f61bc8190b4f6a24e37cc863b55c1a5167a1829610c5c9cf45e56cbae",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "cc4592ac2de05ef93d725f5a",
+        "kind": "advance",
+        "sha256": "fee59731c724707f3a5fa7afc63267c793dcf3560a23d23abb4a75fbceb7b798",
+        "calls": 1,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "e781c1473917553ec664a9b4",
+        "kind": "prefetch_linear",
+        "sha256": "265ca430eda0415162cf6d0c74e2749b16bbc603ef5d8a02da8cd48e33713fea",
+        "calls": 22,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "f04543b234ab38fc75559005",
+        "kind": "prefetch_ffn",
+        "sha256": "89297357d87a35f1a6b6125704734eb628daa7c872163578228032e87db14fde",
+        "calls": 29,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs\\prefill-long-state-phases\\prefill-state-b1-t512.json",
+        "key": "9b31af8814c9e27d738dbfbc",
+        "kind": "grouped_window_attention",
+        "sha256": "44d4cbcab571262534ec74703da84a3c304bf6a262f0f922853cccae9ef5107c",
+        "calls": 8,
+        "status": "passed",
+        "identical_binary_checked": true
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/reset.json",
+        "key": "e1468966c8569832dc07dbb4",
+        "kind": "clear_rows",
+        "sha256": "60802bbbdd733cad119533ad95da0f6522bfed0dbd9ff4cc4fd976d89c4d4c0d",
+        "calls": 22,
+        "status": "passed"
+      },
+      {
+        "phase": "programs/5600e44ea0ed4884841b4c060b389af0/phases/reset.json",
+        "key": "ba9904aca75899218d55b195",
+        "kind": "clear_rows",
+        "sha256": "4b4477bd538cbb8bc266c1fb3cabaca92a46b842fa3017b2b3ca4b3be9a0328a",
+        "calls": 1,
+        "status": "passed"
+      }
+    ],
+    "reference_run_id": "20261231161458962967-6db0cd58",
+    "device": {
+      "ordinal": 0,
+      "provider": "hip",
+      "name": "AMD Radeon RX 6700 XT",
+      "arch": "gfx1031"
+    },
+    "parent_qualification_run_id": "20270101105150776046-7b091d34",
+    "native_run_id": "20261219185403770189-dc034df6",
+    "decode_phases": {
+      "short": "decode",
+      "long": "decode_long",
+      "threshold": 65536
+    },
+    "prefill_phases": {
+      "short": "prefill",
+      "long": "prefill_long",
+      "short_state": "prefill_state",
+      "long_state": "prefill_long_state",
+      "threshold": 32768
+    },
+    "matched_schedules": [
+      {
+        "phase": "decode",
+        "chunk": 1,
+        "shared": 20,
+        "changed": [],
+        "added": [
+          "939ef133070fc96af2da5886"
+        ],
+        "removed": [
+          "7020db819d99446ec8d69267"
+        ]
+      },
+      {
+        "phase": "prefill",
+        "chunk": 32,
+        "shared": 43,
+        "changed": [],
+        "added": [],
+        "removed": []
+      },
+      {
+        "phase": "prefill_state",
+        "chunk": 32,
+        "shared": 34,
+        "changed": [],
+        "added": [],
+        "removed": []
+      },
+      {
+        "phase": "prefill",
+        "chunk": 128,
+        "shared": 46,
+        "changed": [],
+        "added": [],
+        "removed": []
+      },
+      {
+        "phase": "prefill_state",
+        "chunk": 128,
+        "shared": 37,
+        "changed": [],
+        "added": [],
+        "removed": []
+      },
+      {
+        "phase": "prefill",
+        "chunk": 512,
+        "shared": 46,
+        "changed": [],
+        "added": [],
+        "removed": []
+      },
+      {
+        "phase": "prefill_state",
+        "chunk": 512,
+        "shared": 37,
+        "changed": [],
+        "added": [],
+        "removed": []
+      },
+      {
+        "phase": "decode_long",
+        "chunk": 1,
+        "shared": 15,
+        "changed": [],
+        "added": [
+          "2afbf5332e0b1808dfcae024",
+          "30d8e4e0fb18a1d936cca0b7",
+          "4a6f8f21af9f4aaea3936798",
+          "4e791aeabefca7dd0bc7ac77",
+          "7448764676f8e71c65a54b54",
+          "e255213f9f87331f585ac7da"
+        ],
+        "removed": [
+          "2ab8ae1b57cfd6e2ad0bb10b",
+          "454df02c5b9bde2c222a09ba",
+          "7020db819d99446ec8d69267",
+          "93d8072e2142c53411faa8d8",
+          "b4109543a71ff5b5ee87406f",
+          "e540203a32d71d648ea2badd"
+        ]
+      },
+      {
+        "phase": "prefill_long",
+        "chunk": 512,
+        "shared": 33,
+        "changed": [],
+        "added": [],
+        "removed": []
+      },
+      {
+        "phase": "prefill_long_state",
+        "chunk": 512,
+        "shared": 23,
+        "changed": [],
+        "added": [],
+        "removed": []
+      }
+    ],
+    "decode_qualifications": {
+      "decode": "20261231235532828781-2c893602",
+      "decode_long": "20270101120423595304-c11eadd0"
+    },
+    "policy": {
+      "attention": {
+        "splits": 128,
+        "adaptive_splits": true,
+        "specialize_tiles": true,
+        "group_tile_loads": true
+      },
+      "linear": {
+        "stage_weights": true,
+        "stage_inputs": true,
+        "prefetch_half": true
+      }
+    },
+    "program_sha256": "a8516b0a8b347e60d08b9c190ded8689794df88bc4495bf6840b1a77b4e6ea74",
+    "coverage_gaps": [],
+    "phases": [
+      {
+        "phase": "decode",
+        "chunk": 1,
+        "calls": 281,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      },
+      {
+        "phase": "prefill",
+        "chunk": 32,
+        "calls": 455,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      },
+      {
+        "phase": "prefill_state",
+        "chunk": 32,
+        "calls": 444,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      },
+      {
+        "phase": "prefill",
+        "chunk": 128,
+        "calls": 529,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      },
+      {
+        "phase": "prefill_state",
+        "chunk": 128,
+        "calls": 518,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      },
+      {
+        "phase": "prefill",
+        "chunk": 512,
+        "calls": 529,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      },
+      {
+        "phase": "prefill_state",
+        "chunk": 512,
+        "calls": 518,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      },
+      {
+        "phase": "decode_long",
+        "chunk": 1,
+        "calls": 281,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      },
+      {
+        "phase": "prefill_long",
+        "chunk": 512,
+        "calls": 540,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      },
+      {
+        "phase": "prefill_long_state",
+        "chunk": 512,
+        "calls": 528,
+        "grouped": 0,
+        "staged_prefill": 0,
+        "staged_decode": 0,
+        "queues": 1
+      }
+    ],
+    "teacher_cases": [
+      {
+        "dataset": "src/akas/models/README.md",
+        "sha256": "23a82ba2e681cac4dc93392e1f8d38c895b302f8b9bd9c3c1727f9e4f285964a",
+        "ids": [
+          124894,
+          11,
+          11400,
+          20179,
+          8,
+          14055,
+          2331,
+          5430,
+          273,
+          734,
+          1251,
+          10665,
+          1446,
+          296,
+          3570,
+          9466,
+          43673,
+          49060,
+          1389,
+          17568,
+          207,
+          17206,
+          91,
+          20,
+          435,
+          5173,
+          278,
+          4053,
+          5439,
+          20519,
+          63908,
+          25797,
+          63513,
+          207,
+          3162,
+          38454,
+          4952,
+          360,
+          62456,
+          920,
+          360,
+          767,
+          920,
+          360,
+          19113,
+          920,
+          360,
+          38488,
+          920,
+          360,
+          4131,
+          71,
+          8525,
+          2778,
+          920,
+          360,
+          4131,
+          38139,
+          920,
+          360,
+          14027,
+          747,
+          75,
+          7897,
+          6107,
+          360,
+          6381,
+          30131,
+          920,
+          360,
+          7575,
+          9466,
+          42748,
+          920,
+          4673,
+          360,
+          9253,
+          360,
+          1288,
+          1126,
+          4790,
+          91953,
+          20,
+          10136,
+          30131,
+          514,
+          63956,
+          72,
+          2091,
+          4790,
+          72,
+          5533,
+          278,
+          17655,
+          5718
+        ],
+        "first_position": 31,
+        "top1": [
+          63513,
+          207,
+          3134,
+          2300,
+          4952,
+          360,
+          5439,
+          34,
+          360,
+          5439,
+          10729,
+          360,
+          767,
+          34,
+          360,
+          19113,
+          16923,
+          360,
+          38488,
+          95002,
+          820,
+          2778,
+          34,
+          4016,
+          38488,
+          71,
+          37931,
+          2225,
+          4131,
+          34,
+          7730,
+          1059,
+          10,
+          3559,
+          4131,
+          71,
+          920,
+          360,
+          6381,
+          48605,
+          8270,
+          833,
+          360,
+          360,
+          21744,
+          63956,
+          1288,
+          1224,
+          4790,
+          25173,
+          20,
+          5718,
+          17,
+          20,
+          63907,
+          72,
+          804,
+          4790,
+          2431,
+          355,
+          278,
+          5439,
+          2483,
+          374
+        ]
+      },
+      {
+        "dataset": "src/akas/compilation/README.md",
+        "sha256": "5cf1f7d2681af88ecca6808e7c214197273094de40311c4a5f33760c46e4a1f2",
+        "ids": [
+          124894,
+          11,
+          4429,
+          11307,
+          8,
+          72,
+          6545,
+          666,
+          43673,
+          72,
+          12170,
+          2300,
+          26995,
+          918,
+          267,
+          27282,
+          1708,
+          22,
+          3570,
+          6545,
+          666,
+          71,
+          17206,
+          65388,
+          43616,
+          207,
+          32693,
+          34765,
+          1993,
+          20,
+          5439,
+          23,
+          11108,
+          29020,
+          309,
+          2300,
+          5550,
+          22,
+          3570,
+          6545,
+          666,
+          45124,
+          5222,
+          1296,
+          10196,
+          3729,
+          91,
+          23268,
+          1125,
+          278,
+          21205,
+          8146,
+          35,
+          278,
+          97172,
+          56327,
+          310,
+          532,
+          1708,
+          3008,
+          63908,
+          25173,
+          91,
+          437,
+          12595,
+          415,
+          3570,
+          454,
+          301,
+          97833,
+          11119,
+          1229,
+          87984,
+          5167,
+          9641,
+          370,
+          7986,
+          15682,
+          20,
+          41316,
+          6390,
+          207,
+          404,
+          18547,
+          20,
+          309,
+          12554,
+          7426,
+          9795,
+          7986,
+          31057,
+          22,
+          1126,
+          4790,
+          3487
+        ],
+        "first_position": 31,
+        "top1": [
+          13794,
+          6506,
+          20,
+          4679,
+          7272,
+          342,
+          3570,
+          6545,
+          666,
+          71,
+          5222,
+          72,
+          72,
+          26025,
+          91,
+          267,
+          487,
+          267,
+          62456,
+          2300,
+          302,
+          3570,
+          3570,
+          5558,
+          310,
+          3570,
+          1446,
+          207,
+          207,
+          72,
+          520,
+          437,
+          27282,
+          296,
+          3570,
+          26129,
+          389,
+          1517,
+          91,
+          1229,
+          72,
+          2431,
+          1219,
+          370,
+          374,
+          278,
+          302,
+          5167,
+          6390,
+          20,
+          404,
+          2300,
+          302,
+          309,
+          3570,
+          15493,
+          13530,
+          342,
+          278,
+          6940,
+          42593,
+          4790,
+          302,
+          207
+        ]
+      }
+    ],
+    "oracle": "NumPy FP64, GGUF host dequantization",
+    "teacher_forced": {
+      "datasets": [
+        {
+          "dataset": "src/akas/models/README.md",
+          "matches": 64,
+          "tokens": 64,
+          "top1": [
+            63513,
+            207,
+            3134,
+            2300,
+            4952,
+            360,
+            5439,
+            34,
+            360,
+            5439,
+            10729,
+            360,
+            767,
+            34,
+            360,
+            19113,
+            16923,
+            360,
+            38488,
+            95002,
+            820,
+            2778,
+            34,
+            4016,
+            38488,
+            71,
+            37931,
+            2225,
+            4131,
+            34,
+            7730,
+            1059,
+            10,
+            3559,
+            4131,
+            71,
+            920,
+            360,
+            6381,
+            48605,
+            8270,
+            833,
+            360,
+            360,
+            21744,
+            63956,
+            1288,
+            1224,
+            4790,
+            25173,
+            20,
+            5718,
+            17,
+            20,
+            63907,
+            72,
+            804,
+            4790,
+            2431,
+            355,
+            278,
+            5439,
+            2483,
+            374
+          ],
+          "decode_logits_sha256": "26b1bf37b43883792ce466052ca3f536e67d35a5b6e7c33e5ff9fc4490bb7ffa"
+        },
+        {
+          "dataset": "src/akas/compilation/README.md",
+          "matches": 64,
+          "tokens": 64,
+          "top1": [
+            13794,
+            6506,
+            20,
+            4679,
+            7272,
+            342,
+            3570,
+            6545,
+            666,
+            71,
+            5222,
+            72,
+            72,
+            26025,
+            91,
+            267,
+            487,
+            267,
+            62456,
+            2300,
+            302,
+            3570,
+            3570,
+            5558,
+            310,
+            3570,
+            1446,
+            207,
+            207,
+            72,
+            520,
+            437,
+            27282,
+            296,
+            3570,
+            26129,
+            389,
+            1517,
+            91,
+            1229,
+            72,
+            2431,
+            1219,
+            370,
+            374,
+            278,
+            302,
+            5167,
+            6390,
+            20,
+            404,
+            2300,
+            302,
+            309,
+            3570,
+            15493,
+            13530,
+            342,
+            278,
+            6940,
+            42593,
+            4790,
+            302,
+            207
+          ],
+          "decode_logits_sha256": "1b97ee495704cfdfd7df6de16ab4fcc30630897c9cb80259bdcf886b65df52ec"
+        }
+      ],
+      "matches": 128,
+      "tokens": 128
+    }
+  },
+  "results": [
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 32,
+        "generated": 3
+      },
+      "status": "ok",
+      "samples": [],
+      "prompt_sha256": "904590f4d6b33631f7d4a744e26c945eed8549d5ce3b65e5adc39121499d51aa",
+      "relative_error": 0.0,
+      "bitwise": true
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 512,
+        "generated": 3
+      },
+      "status": "ok",
+      "samples": [],
+      "prompt_sha256": "246d02652a8fc68d592c68c03b612f2488b4d33961e28147a782b596ecec8c3c",
+      "relative_error": 0.0,
+      "bitwise": true
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 2048,
+        "generated": 3
+      },
+      "status": "ok",
+      "samples": [],
+      "prompt_sha256": "4c55d026e7a85cadf670b6d157dc0d86f49afc1c3df0afd0f05ae956f02ab4e7",
+      "relative_error": 0.0,
+      "bitwise": true
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 8192,
+        "generated": 3
+      },
+      "status": "ok",
+      "samples": [],
+      "prompt_sha256": "04119ecee0db5808547e97ee731a8b1d668aaea1aa0b47db65ebe35dcce19b65",
+      "relative_error": 0.0,
+      "bitwise": true
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 16384,
+        "generated": 3
+      },
+      "status": "ok",
+      "samples": [],
+      "prompt_sha256": "bf670e4338cc732f8ca767dbe6b801d11130088db634b054c8b6269dbd72d7c0",
+      "relative_error": 0.0,
+      "bitwise": true
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 32768,
+        "generated": 3
+      },
+      "status": "ok",
+      "samples": [],
+      "prompt_sha256": "60eff717fad4806c7153ec7ced19e5f352899bd7e28f6de76aeb85fdffa8134f",
+      "relative_error": 0.0,
+      "bitwise": true
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 65536,
+        "generated": 3
+      },
+      "status": "ok",
+      "samples": [],
+      "prompt_sha256": "deec467c99c15c59f764a5096cdd55f53ffe4c862832fa8248d8751472ecd104",
+      "relative_error": 0.0,
+      "bitwise": true
+    },
+    {
+      "case": {
+        "batch": 1,
+        "prompt": 130944,
+        "generated": 3
+      },
+      "status": "ok",
+      "samples": [],
+      "prompt_sha256": "1aea2ab20e0b423e10d5b08b3d8695e52da6bf09c72bfcca4c91cbd821ec049a",
+      "relative_error": 0.0,
+      "bitwise": true
+    }
+  ]
+}
